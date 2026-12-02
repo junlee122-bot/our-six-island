@@ -129,7 +129,7 @@
 - **함께 낚시**: 같은 낚시터에서 최근 90초 안에 던진 다른 친구 수(최대 3). 친구 1명당 크기 +3%, 보물 +2%p, 게이지 줄어드는 속도 −5%. 결과 카드에 "함께 낚은 친구" 표시.
 - **주간 낚시 대회**(KST 월요일 00시 ~ 일요일 24시): 잡은 물고기마다 점수 = 희귀 점수(흔함 10 / 보통 20 / 드묾 40 / 전설 100) × (1 + 크기 백분위) × (완벽 1.2). 친구별 **상위 3마리 합계**가 대회 점수. 주가 바뀌면 지난주 1~3위를 `cupHistory`(최근 4주)에 남깁니다.
 - 상품: 1위 5,000범 · 2위 3,000범 · 3위 1,500범, `cupClaim` 행동으로 본인이 받음(원장 `grantBeom` 경유, 주 1회). 세 명 이상 참가한 주만 상품이 있습니다.
-- **어시장 상인 훅**: `anglingHooks` — `tournamentStandings(life, week)`, `tournamentResult(life, week)`, `villageFishTotal(life)`(항구 구역 열림 조건 "마을 공동 낚시 합계"), `dawnAuctionBonus`(새벽 경매용 자리, 지금은 0). NPC 코드는 넣지 않았습니다.
+- **어시장 상인 훅**: `anglingHooks` — `tournamentStandings(life, week)`, `tournamentResult(life, week)`, `villageFishTotal(life)`(항구 구역 열림 조건 "마을 공동 낚시 합계")(새벽 경매 값은 `lounge-town.ts` 한 곳에만 있습니다. 빈 `dawnAuctionBonus`는 FX1에서 지웠습니다). NPC 코드는 넣지 않았습니다.
 
 ## 10. 경제: 시간당 수익 비교
 
@@ -169,7 +169,7 @@
 - 손맛 겨루기는 계속 누르고 떼는 조작이 필요합니다. 운동 기능이 불편한 친구를 위한 "쉬운 손맛"(칸 크게·게이지 천천히) 설정은 아직 없습니다.
 - 소프트웨어 GPU 테스트 하니스(`npm run ui:shots`)에서는 모의 서버 왕복이 입질 창보다 길어져 겨루기 화면 캡처가 불안정합니다. 그래서 `--fishing-fight` 선택 옵션으로만 찍고, 겨루기 화면은 UI 키트(`?ui-kit` → 손맛 겨루기 탭)에서 서버 없이 확인할 수 있습니다.
 - 옛 클라이언트의 `cast`/`reel`은 그대로 동작합니다(배포 중 섞여도 안전). 옛 흐름으로 낚은 물고기는 품질·기록장(`angling.u.log`)에 남지 않고 마을 최대어(`records`)와 개인 최고(`ext.best`)에만 남습니다.
-- 서버가 이동을 막는 조건(`lounge-cloud-engine.ts`의 `ext.pending`)은 옛 던지기만 봅니다. 새 던지기 중 이동은 클라이언트가 막습니다. 필요하면 `anglingBusy()`를 같은 자리에 더하면 됩니다(공유 파일이라 이번에는 손대지 않음).
+- 서버가 이동을 막는 조건(`lounge-cloud-engine.ts`)은 FX1부터 `fishingBusy()`로 옛 던지기(`ext.pending`)와 새 던지기·겨루기(`anglingBusy`)를 함께 봅니다.
 
 ## 14. 2026-10-02 물고기 판매 규칙 변경 (사용자 결정)
 

@@ -698,6 +698,9 @@ export class CloudRoom {
       }).finally(() => { this.portalPending = false; });
     }
     if (action.kind === 'area') this.cancelMovement();
+    // FX1: the server checks a cast against where I last stood, so the final
+    // walking sample goes first on the same ordered queue (like a portal).
+    if ((action as { kind?: string }).kind === 'anglerCast' && this.movement) void this.queueMovement();
     return this.enqueue({ op: 'action', code: this.view.code, action }, onSend);
   }
   private cancelMovement() {

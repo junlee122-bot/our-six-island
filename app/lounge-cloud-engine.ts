@@ -68,6 +68,11 @@ import { regionToNetwork } from './lounge-areas.ts';
 import { HARBOR_VOYAGE } from './lounge-harbor-layout.ts';
 import { isPortalArea, nearPortal, portalHint, portalNetwork, portalOpen } from './lounge-portals.ts';
 import { areaOpen } from './lounge-growth.ts';
+// 낚시 중 이동 잠금 (FX1): the legacy pending and the new cast/fight; where a line may be cast.
+import { fishingBusy } from './lounge-fish-engine.ts';
+import { CAST_REJECT, castReachOk } from './lounge-fish-reach.ts';
+import { SPOT_INFO, type Spot } from './lounge-items.ts';
+const isSpotId = (s: unknown): s is Spot => typeof s === 'string' && Object.hasOwn(SPOT_INFO, s);
 import { registerTalkBooks } from './lounge-npc-talk.ts';
 import { NPC_TALK } from './npc-talk/index.ts';
 
@@ -493,7 +498,7 @@ export function cloudTransition(
         const life = readLife(g.life);
         const presence: FinancePresence[] = entry.snapshot.players.filter((p) => entry.leases[p.id]?.seen >= now - CLOUD_LEASE_MS).map((p) => ({
           ...p, busy: Object.values(entry.snapshot.tables ?? {}).some((t) => t?.members.includes(p.id)) ||
-            (life.ext?.[p.id]?.pending?.expiresAt ?? 0) > now,
+            fishingBusy(life, p.id, now),
         }));
         const next = financeAction(g.finance, g.ledger, life, member.id, command.action, now, presence);
         g.finance = next.state; g.ledger = next.ledger; g.life = next.life;
@@ -523,7 +528,7 @@ export function cloudTransition(
             const life = readLife(g.life);
             assertNpcSocialContext(command.action, life.ext?.[member.id]?.npcRelations, {
               area: player.area ?? 'village', home: player.home, actor: member.actor,
-              fishing: (life.ext?.[member.id]?.pending?.expiresAt ?? 0) > now,
+              fishing: fishingBusy(life, member.id, now),
               x: player.x, y: player.y,
               hill: (life.flags ?? []).includes('district-hillside'),
               ranch: (life.flags ?? []).includes('district-ranch'),
@@ -541,7 +546,7 @@ export function cloudTransition(
               const life = readLife(g.life);
               assertNpcSocialContext({ kind: 'npcSocial', npc: act.npc as NpcId, op: 'talk' }, life.ext?.[member.id]?.npcRelations, {
                 area: player.area ?? 'village', home: player.home, actor: member.actor,
-                fishing: (life.ext?.[member.id]?.pending?.expiresAt ?? 0) > now,
+                fishing: fishingBusy(life, member.id, now),
                 x: player.x, y: player.y,
                 hill: (life.flags ?? []).includes('district-hillside'),
                 ranch: (life.flags ?? []).includes('district-ranch'),
@@ -566,7 +571,7 @@ export function cloudTransition(
               const life = readLife(g.life);
               assertNpcSocialContext({ kind: 'npcSocial', npc: act.npc as NpcId, op: 'talk' }, life.ext?.[member.id]?.npcRelations, {
                 area: player.area ?? 'village', home: player.home, actor: member.actor,
-                fishing: (life.ext?.[member.id]?.pending?.expiresAt ?? 0) > now,
+                fishing: fishingBusy(life, member.id, now),
                 x: player.x, y: player.y,
                 hill: (life.flags ?? []).includes('district-hillside'),
                 ranch: (life.flags ?? []).includes('district-ranch'),
@@ -582,10 +587,16 @@ export function cloudTransition(
             if (where && (!lease || !player || (player.area ?? 'village') !== where))
               throw new CloudError(where === 'harbor' ? '항구 큰 선착장의 출항 안내판 앞에서 타 주세요.' : '멀미약은 파는 곳에 가서 사 주세요.', 409);
           }
-          if ((command.action as { kind?: string; spot?: unknown }).kind === 'anglerCast' && (command.action as { spot?: unknown }).spot === 'offshore') {
+          if ((command.action as { kind?: string }).kind === 'anglerCast') {
             // 먼바다: casting from the deck only (the fishing engine checks the voyage itself).
+            // FX1: a shore spot needs me at its water (lounge-fish-reach.ts), from where I last stood.
+            const spot = (command.action as { spot?: unknown }).spot;
             const player = entry?.snapshot.players.find((p) => p.id === member.id);
-            if (!lease || !player || player.area !== 'offshore') throw new CloudError('배 위에서만 먼바다 낚시를 할 수 있어요.', 409);
+            if (spot === 'offshore') {
+              if (!lease || !player || player.area !== 'offshore') throw new CloudError('배 위에서만 먼바다 낚시를 할 수 있어요.', 409);
+            } else if (isSpotId(spot)) {
+              if (!lease || !player || !castReachOk(spot, player.area ?? 'village', player)) throw new CloudError(CAST_REJECT, 409);
+            }
           }
           if ((command.action as { kind?: string }).kind === 'cupClaim' && (readLife(g.life).flags ?? []).includes('district-harbor')) {
             // 주간 낚시 대회 is held at the harbor once it is open: prizes are handed out at 낚시조합.
@@ -745,7 +756,7 @@ export function cloudTransition(
           if (resolvedAction.kind === 'portal') {
             const player = r.hostedPlayer(member.id), life = readLife(g.life);
             if (!player || !nearPortal(player)) throw new CloudError('포탈 앞에서 이용해 주세요.', 409);
-            if ((life.ext?.[member.id]?.pending?.expiresAt ?? 0) > now)
+            if (fishingBusy(life, member.id, now))
               throw new CloudError('낚시를 마치거나 취소한 뒤 움직일 수 있어요.', 409);
             if (Object.values(entry.snapshot.seats).some((seats) => seats.includes(member.id)))
               throw new CloudError('자리에서 일어난 뒤 포탈을 이용해 주세요.', 409);
@@ -758,7 +769,7 @@ export function cloudTransition(
             resolvedAction = { kind: 'area', area: to, ...portalNetwork(to) };
           }
           const action = resolvedAction as { kind?: unknown; area?: unknown; home?: unknown };
-          if ((action.kind === 'move' || action.kind === 'area') && (g.life?.ext?.[member.id]?.pending?.expiresAt ?? 0) > now)
+          if ((action.kind === 'move' || action.kind === 'area') && fishingBusy(g.life, member.id, now))
             throw new CloudError('낚시를 마치거나 취소한 뒤 움직일 수 있어요.', 409);
           // Walking into a friend's room ('home' + owner) honours their access setting.
           if (action.kind === 'area' && action.area === 'home') {

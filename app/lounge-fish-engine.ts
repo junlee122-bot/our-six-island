@@ -1101,9 +1101,11 @@ export function anglingView(life: LifeState, uid: string, _actor: number, now: n
 
 // ---------------------------------------------------------------- hooks for later features
 /**
- * For the future harbor district and its fishmonger NPC (design-npcs-stage2):
- * the weekly cup standings and results, the village fish total (the district
- * opens on a shared fishing goal) and a dawn-auction price bonus slot.
+ * For the harbor district and its fishmonger NPC (design-npcs-stage2): the
+ * weekly cup standings and results and the village fish total (the district
+ * opens on a shared fishing goal). The dawn-auction price lives in one place,
+ * lounge-town.ts (AUCTION_HOURS, AUCTION_PREMIUM); the empty
+ * `dawnAuctionBonus` slot that used to sit here was removed in FX1.
  */
 export const anglingHooks = {
   tournamentStandings(life: LifeState, week: number) {
@@ -1116,14 +1118,28 @@ export const anglingHooks = {
     return life.angling?.cupHistory?.find((h) => h.week === week) ?? null;
   },
   villageFishTotal: (life: LifeState) => life.angling?.total ?? 0,
-  /** Share added to fish prices during a dawn auction (none until the NPC exists). */
-  dawnAuctionBonus: (_now: number) => 0,
 };
 
 /** True while this friend has a live cast or fight (movement and menus wait). */
 export function anglingBusy(life: LifeState, uid: string, now: number) {
   const u = life.angling?.u?.[uid];
   return !!((u?.cast && now <= u.cast.expiresAt) || (u?.fight && now - u.fight.hookAt <= FIGHT_STALE_MS));
+}
+/**
+ * The server's fishing lock (FX1, design-fishing-upgrade §13): the legacy
+ * cast/reel (`ext.pending`) or a live new-flow cast or fight. Reads the stored
+ * shape defensively, so the cloud engine can ask before normalizing.
+ */
+export function fishingBusy(life: { ext?: unknown; angling?: unknown } | null | undefined, uid: string, now: number) {
+  if (!life) return false;
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const pending = obj(obj(obj(life.ext)[uid]).pending);
+  const legacy = num(pending.expiresAt);
+  if (legacy !== null && legacy > now) return true;
+  const u = obj(obj(obj(life.angling).u)[uid]);
+  const castEnd = num(obj(u.cast).expiresAt),
+    hookAt = num(obj(u.fight).hookAt);
+  return (castEnd !== null && now <= castEnd) || (hookAt !== null && now - hookAt <= FIGHT_STALE_MS);
 }
 /** Item names used by the engine's texts (kept local to avoid a view import). */
 export const fishName = (id: string) => FISH_BY_ID[id]?.name ?? ITEM_BY_ID[id]?.name ?? id;
