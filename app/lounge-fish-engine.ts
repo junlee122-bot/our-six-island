@@ -32,7 +32,7 @@ import {
 } from './lounge-fish-data.ts';
 // 어종 묶음 (민물, 바다 and later data files): rod/bait conditions and body builds.
 import { PACK_BUILD, packGateOk as fishGateOk } from './lounge-fish-packs.ts';
-import { BAR_BASE, BAR_MAX, GAIN, MAX_TICKS, TICK_MS, baseLoss, replayTrace, type FightResult, type FightSetup } from './lounge-fish-minigame.ts';
+import { BAR_BASE, BAR_MAX, GAIN, MAX_TICKS, TICK_MS, baseLoss, easySetup, replayTrace, type FightResult, type FightSetup } from './lounge-fish-minigame.ts';
 import { fishQualitySplit, type FishQ } from './lounge-fish-quality.ts';
 import { CROPS, CROP_INFO, LifeError, addCount, cropInSeason, type Crop, type LifeState, type Quality } from './lounge-life.ts';
 import {
@@ -98,6 +98,8 @@ export const TACKLE_FLOAT_BAR = 700;
 export const LEVEL_BAR = 50;
 /** Weekly cup: rarity points, best three catches per friend, prizes for the top three. */
 export const CUP_POINTS = { common: 10, uncommon: 20, rare: 40, legend: 100 } as const;
+/** 쉬운 손맛: weekly cup points ×0.8 (village records still count in full). */
+export const EASY_CUP = 0.8;
 export const CUP_PRIZES = [5_000, 3_000, 1_500] as const;
 export const CUP_MIN_PLAYERS = 3;
 export const CUP_HISTORY = 4;
@@ -147,6 +149,8 @@ export type AnglerCast = {
   cm: number;
   bait?: BaitId;
   coop: number;
+  /** 쉬운 손맛 asked for at the cast (the hook may still turn it on or off). */
+  easy?: true;
 };
 export type AnglerFight = {
   token: string;
@@ -182,6 +186,8 @@ export type AnglerLast = {
   seconds?: number;
   cupScore?: number;
   reason?: 'early' | 'late' | 'escaped' | 'refused';
+  /** Fought with 쉬운 손맛 (quality by size only, cup ×0.8). */
+  easy?: boolean;
 };
 export type SpeciesLog = { n: number; cm: number; g: number; q: Quality; first: number };
 export type CrabPot = { spot: Spot; at: number; bait: boolean };
@@ -210,8 +216,8 @@ export type AnglingState = {
 };
 export type AnglingExt = { angling?: AnglingState };
 export type AnglingAction =
-  | { kind: 'anglerCast'; spot: Spot; bait?: BaitId | null }
-  | { kind: 'anglerHook'; token: string }
+  | { kind: 'anglerCast'; spot: Spot; bait?: BaitId | null; easy?: boolean }
+  | { kind: 'anglerHook'; token: string; easy?: boolean }
   | { kind: 'anglerLand'; token: string; runs: number[] }
   | { kind: 'anglerCancel'; token: string }
   | { kind: 'anglerTackle'; slot: number; item: TackleId | null }
@@ -244,7 +250,8 @@ function readSetup(v: unknown): FightSetup | undefined {
     !(BEHAVIOURS as readonly unknown[]).includes(s.behaviour) ||
     ![s.difficulty, s.bar, s.gain, s.loss].every((n) => nat(n) && n <= 10_000) ||
     (t && (!nat(t.at) || !nat(t.pos) || t.at > MAX_TICKS || t.pos > 10_000)) ||
-    (s.sway !== undefined && (!nat(s.sway) || s.sway > SWAY_MAX))
+    (s.sway !== undefined && (!nat(s.sway) || s.sway > SWAY_MAX)) ||
+    (s.easy !== undefined && s.easy !== true)
   )
     return;
   return {
@@ -256,6 +263,7 @@ function readSetup(v: unknown): FightSetup | undefined {
     loss: s.loss as number,
     treasure: t ? { at: t.at as number, pos: t.pos as number } : null,
     ...(s.sway ? { sway: s.sway as number } : {}),
+    ...(s.easy === true ? { easy: true as const } : {}),
   };
 }
 function readCast(v: unknown): AnglerCast | undefined {
@@ -273,6 +281,7 @@ function readCast(v: unknown): AnglerCast | undefined {
     cm: c.cm as number,
     ...(isBait(c.bait) ? { bait: c.bait } : {}),
     coop: nat(c.coop) ? Math.min(COOP_MAX, c.coop) : 0,
+    ...(c.easy === true ? { easy: true as const } : {}),
   };
 }
 function readFight(v: unknown): AnglerFight | undefined {
@@ -311,7 +320,7 @@ function readLast(v: unknown): AnglerLast | undefined {
   }
   if (out.reactionMs !== undefined) out.grade = reactionGrade(out.reactionMs);
   if (isQ(l.quality)) out.quality = l.quality;
-  for (const k of ['perfect', 'record', 'best', 'legend', 'treasureLost'] as const) if (l[k] === true) out[k] = true;
+  for (const k of ['perfect', 'record', 'best', 'legend', 'treasureLost', 'easy'] as const) if (l[k] === true) out[k] = true;
   const loot = readLoot(l.treasure);
   if (loot) out.treasure = loot;
   const parcel = obj(l.parcel);
@@ -494,14 +503,17 @@ export const fishGrams = (id: string, cm: number) => Math.max(1, Math.round(15.5
 export const gramsText = (g: number) => (g >= 1000 ? `${(g / 1000).toFixed(g >= 10_000 ? 0 : 1)}kg` : `${g}g`);
 /** Size percentile 0–1 inside the species' range. */
 export const sizePct = (f: FishDef, cm: number) => (f.cm[1] > f.cm[0] ? Math.max(0, Math.min(1, (cm - f.cm[0]) / (f.cm[1] - f.cm[0]))) : 0.5);
-/** Quality from size (≥60% silver, ≥90% gold) and a perfect fight (+1). */
-export function catchQuality(f: FishDef, cm: number, perfect: boolean): Quality {
+/**
+ * Quality from size (≥60% silver, ≥90% gold) and a perfect fight (+1). With
+ * 쉬운 손맛 a perfect fight does not raise it: size alone (금별 at most).
+ */
+export function catchQuality(f: FishDef, cm: number, perfect: boolean, easy = false): Quality {
   const p = sizePct(f, cm),
     base = p >= 0.9 ? 2 : p >= 0.6 ? 1 : 0;
-  return Math.min(2, base + (perfect ? 1 : 0)) as Quality;
+  return Math.min(2, base + (perfect && !easy ? 1 : 0)) as Quality;
 }
-export function cupScore(f: FishDef, cm: number, perfect: boolean) {
-  return Math.round(CUP_POINTS[rarityOf(f)] * (1 + sizePct(f, cm)) * (perfect ? 1.2 : 1));
+export function cupScore(f: FishDef, cm: number, perfect: boolean, easy = false) {
+  return Math.round(CUP_POINTS[rarityOf(f)] * (1 + sizePct(f, cm)) * (perfect ? 1.2 : 1) * (easy ? EASY_CUP : 1));
 }
 /** Catch zone height for a rod tier, skill level and the big float. */
 export const barHeight = (rod: number, level: number, float: boolean) =>
@@ -715,7 +727,7 @@ export function anglingAction(
         rodWindow = rod >= 4 ? 1.75 : ROD_WINDOW[Math.max(1, Math.min(3, rod)) as 1 | 2 | 3],
         windowMs = Math.round(fish.windowMs * rodWindow * luck.window * (1 + mods.biteWindow) * insp.window * companionFishMods(life, uid, spot, now, coop).window);
       delete u.fight;
-      u.cast = { token, spot, castAt: now, biteAt, windowMs, expiresAt: biteAt + windowMs + hookSlackMs(fish), fish: fish.id, cm, ...(bait ? { bait } : {}), coop };
+      u.cast = { token, spot, castAt: now, biteAt, windowMs, expiresAt: biteAt + windowMs + hookSlackMs(fish), fish: fish.id, cm, ...(bait ? { bait } : {}), coop, ...(a.easy === true ? { easy: true as const } : {}) };
       break;
     }
     case 'anglerHook': {
@@ -753,7 +765,7 @@ export function anglingAction(
           hash32(`fight-treasure:${c!.token}`) % 100 < chance
             ? { at: 40 + (hash32(`fight-at:${c!.token}`) % 160), pos: 1_000 + (hash32(`fight-pos:${c!.token}`) % 8_001) }
             : null;
-      const setup: FightSetup = {
+      const normal: FightSetup = {
         seed,
         behaviour: p.behaviour,
         difficulty: p.difficulty,
@@ -763,6 +775,9 @@ export function anglingAction(
         treasure,
         ...(sway ? { sway } : {}),
       };
+      // 쉬운 손맛 (FX1): the hook's flag wins, else the cast's; stored in the setup so the replay agrees.
+      const easy = typeof a.easy === 'boolean' ? a.easy : c!.easy === true;
+      const setup = easy ? easySetup(normal) : normal;
       // Tackle wears one use per hooked fish.
       if (u.tackle) {
         u.tackle = u.tackle.map((t) => ({ ...t, uses: t.uses - 1 })).filter((t) => t.uses > 0);
@@ -792,13 +807,14 @@ export function anglingAction(
       const result: FightResult = check.result;
       const seconds = Math.round((result.ticks * TICK_MS) / 1000);
       if (!result.caught) {
-        u.last = { ok: false, at: now, reason: 'escaped', seconds, ...grade, ...(fight!.setup.treasure ? { treasureLost: true } : {}) };
+        u.last = { ok: false, at: now, reason: 'escaped', seconds, ...grade, ...(fight!.setup.treasure ? { treasureLost: true } : {}), ...(fight!.setup.easy ? { easy: true } : {}) };
         gainXp(life, uid, 'fish', XP.fishMiss, now);
         break;
       }
+      const easy = fight!.setup.easy === true;
       const cm = fight!.cm,
         grams = fishGrams(f.id, cm),
-        quality = catchQuality(f, cm, result.perfect),
+        quality = catchQuality(f, cm, result.perfect, easy),
         legend = isLegend(f);
       addInv(life, uid, f.id, 1);
       noteQuality(life, uid, f.id, quality);
@@ -853,7 +869,7 @@ export function anglingAction(
       }
       // Weekly cup: best three catches per friend.
       const cup = rollCup(life, now),
-        score = cupScore(f, cm, result.perfect),
+        score = cupScore(f, cm, result.perfect, easy),
         mine = [...(cup.e[String(actor)] ?? []), { fish: f.id, cm, score }].sort((p, q) => q.score - p.score).slice(0, 3);
       cup.e[String(actor)] = mine;
       life.angling!.total = Math.min(Number.MAX_SAFE_INTEGER, (life.angling!.total ?? 0) + 1);
@@ -876,6 +892,7 @@ export function anglingAction(
         ...(legend ? { legend: true } : {}),
         ...(fight!.coop ? { coop: fight!.coop } : {}),
         ...(parcel ? { parcel } : {}),
+        ...(easy ? { easy: true } : {}),
       };
       break;
     }
@@ -1057,7 +1074,7 @@ export function anglingView(life: LifeState, uid: string, _actor: number, now: n
   const history = [...(st.cupHistory ?? []).filter((h) => !pending.some((p) => p.week === h.week)), ...pending].slice(-CUP_HISTORY);
   return {
     me: {
-      cast: cast ? { token: cast.token, spot: cast.spot, castAt: cast.castAt, biteAt: cast.biteAt, windowMs: cast.windowMs, expiresAt: cast.expiresAt, coop: cast.coop, ...(cast.bait ? { bait: cast.bait } : {}) } : null,
+      cast: cast ? { token: cast.token, spot: cast.spot, castAt: cast.castAt, biteAt: cast.biteAt, windowMs: cast.windowMs, expiresAt: cast.expiresAt, coop: cast.coop, ...(cast.bait ? { bait: cast.bait } : {}), ...(cast.easy ? { easy: true as const } : {}) } : null,
       fight: fight
         ? {
             token: fight.token,

@@ -168,7 +168,8 @@ export function FishingOverlay({
       const before = room.snapshot().life?.me.dex ?? [];
       setPhase('reeling');
       lifeSfx('tick');
-      const ok = await room.life({ kind: 'anglerHook', token: p.token });
+      // 쉬운 손맛 (설정 → 게임): the server builds the easier fight and marks the catch.
+      const ok = await room.life({ kind: 'anglerHook', token: p.token, easy: getSettings().easyReel });
       token.current = null;
       busyRef.current = false;
       const a = room.snapshot().life?.angling;
@@ -221,7 +222,8 @@ export function FishingOverlay({
       let sent = performance.now();
       const chosen = baitRef.current,
         have = chosen ? (room.snapshot().life?.me.inv?.[chosen] ?? 0) : 0;
-      const ok = await room.life({ kind: 'anglerCast', spot, ...(chosen && have > 0 ? { bait: chosen } : {}) }, (at) => {
+      const easy = getSettings().easyReel;
+      const ok = await room.life({ kind: 'anglerCast', spot, ...(chosen && have > 0 ? { bait: chosen } : {}), ...(easy ? { easy } : {}) }, (at) => {
         sent = at;
       });
       const pending = room.snapshot().life?.angling?.me.cast;
@@ -365,7 +367,8 @@ export function FishingOverlay({
       lifeSfx('pickup');
     } else notify(done);
   };
-  const actKey = keyLabel(getSettings().keys.action);
+  const { easyReel, keys } = getSettings();
+  const actKey = keyLabel(keys.action);
   const fighting = phase === 'fight' && fight;
   return (
     <div
@@ -385,6 +388,11 @@ export function FishingOverlay({
         </span>
         <span className="l-angler-tags">
           <span className="l-tag">낚싯대 {rod}단</span>
+          {easyReel && (
+            <span className="l-tag" data-testid="fish-easy-on" title="설정 → 게임에서 끌 수 있어요. 품질은 크기로만, 대회 점수 ×0.8">
+              쉬운 손맛
+            </span>
+          )}
           {me?.tackle.map((t) => (
             <span className="l-tag" key={t.id} title={`${ITEM_BY_ID[t.id]?.name} · ${t.uses}번 남음`}>
               {ITEM_BY_ID[t.id]?.name} {t.uses}
@@ -491,6 +499,11 @@ export function FishingOverlay({
                   {result.cm}cm · {gramsText(result.grams ?? fishGrams(fish.id, result.cm ?? 0))} · {QUALITY_NAME[q]}
                 </b>
                 <span className="l-catch-tags">
+                  {result.easy && (
+                    <span className="l-catch-tag" data-kind="easy" data-testid="fish-easy" title="쉬운 손맛: 품질은 크기로만, 대회 점수 ×0.8">
+                      쉬운 손맛
+                    </span>
+                  )}
                   {result.perfect && <span className="l-catch-tag" data-kind="perfect">완벽하게 낚음</span>}
                   {result.seconds !== undefined && <span className="l-catch-tag">겨루기 {result.seconds}초</span>}
                   {result.coop ? <span className="l-catch-tag" data-kind="coop">함께 낚시 {result.coop}명</span> : null}

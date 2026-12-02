@@ -190,3 +190,116 @@ test('shore reach: every stand works, the slack is bounded, other areas never co
   assert.equal(castReachOk('offshore', 'harbor', { x: 50, y: 50 }), false);
   assert.equal(castReachOk('river', 'village', { x: NaN, y: 50 }), false);
 });
+
+// ------------------------------------------------------------ 쉬운 손맛
+import { lifeAction, lifeView } from '../app/lounge-life.ts';
+import { registerWallet, validateLedger } from '../app/lounge-economy.ts';
+import { EASY_BAR, EASY_LOSS_CUT, TICK_MS, botPlay, easySetup, replayTrace } from '../app/lounge-fish-minigame.ts';
+import { CUP_POINTS, EASY_CUP, catchQuality, cupScore, sizePct } from '../app/lounge-fish-engine.ts';
+const CUP_POINTS_OF = (f) => CUP_POINTS[rarityOf(f)];
+import { DEFAULT_SETTINGS, readSettings } from '../app/lounge-settings.ts';
+
+function lifeWorld() {
+  const m = { id: UID, actor: 0 };
+  const s = { life: ensureLifeMember(emptyLife(), m.id, m.actor), ledger: registerWallet(newLoungeLedger(), `wallet-${m.id}`), m };
+  s.act = (a, now) => {
+    const next = lifeAction(s.life, s.ledger, m, a, now);
+    s.life = next.life;
+    s.ledger = next.ledger;
+    validateLedger(s.ledger);
+    return next;
+  };
+  s.view = (now) => lifeView(s.life, m.id, m.actor, now).angling.me;
+  return s;
+}
+/** Cast (optionally easy) → hook (optionally overriding) → the reference player → land. */
+function fishEasy(s, at, castEasy, hookEasy) {
+  s.act({ kind: 'anglerCast', spot: 'pond', ...(castEasy !== undefined ? { easy: castEasy } : {}) }, at);
+  const cast = s.view(at).cast;
+  const hookAt = cast.biteAt + 120;
+  s.act({ kind: 'anglerHook', token: cast.token, ...(hookEasy !== undefined ? { easy: hookEasy } : {}) }, hookAt);
+  const fight = s.view(hookAt).fight;
+  const play = botPlay(fight.setup);
+  const landAt = hookAt + play.result.ticks * TICK_MS + 50;
+  s.act({ kind: 'anglerLand', token: fight.token, runs: play.runs }, landAt);
+  return { setup: fight.setup, play, last: s.view(landAt).last, landAt };
+}
+
+test('쉬운 손맛: wider zone and gentler loss in the stored setup; the server replay matches the client', () => {
+  // The same fight, normal and easy: only bar, loss and the flag change.
+  const base = { seed: 12345, behaviour: 'dart', difficulty: 70, bar: 3_100, gain: 42, loss: 53, treasure: null };
+  const easy = easySetup(base);
+  assert.equal(easy.bar, Math.round(3_100 * EASY_BAR));
+  assert.equal(easy.loss, Math.round(53 * (1 - EASY_LOSS_CUT)));
+  assert.equal(easy.easy, true);
+  assert.deepEqual({ ...easy, bar: base.bar, loss: base.loss, easy: undefined }, { ...base, easy: undefined });
+  // A replay of the easy fight's own runs gives the client's result again.
+  const play = botPlay(easy),
+    again = replayTrace(easy, play.runs);
+  assert.ok(again.ok);
+  assert.deepEqual(again.result, play.result);
+  // Through the engine: the flag rides the cast and the hook stores it.
+  const s = lifeWorld();
+  let t = NOON;
+  for (let i = 0; i < 6; i++, t += 10 * 60_000) {
+    const r = fishEasy(s, t, true);
+    assert.equal(r.setup.easy, true, 'the cast flag reaches the fight');
+    const local = replayTrace(r.setup, r.play.runs);
+    assert.ok(local.ok);
+    assert.equal(r.last.ok, local.result.caught, 'server result = client replay of the same runs');
+    if (r.last.ok) assert.equal(r.last.easy, true, 'the card says 쉬운 손맛');
+  }
+  // The hook's flag wins over the cast's (turned on or off in between).
+  t += 10 * 60_000;
+  assert.equal(fishEasy(s, t, true, false).setup.easy, undefined);
+  t += 10 * 60_000;
+  assert.equal(fishEasy(s, t, undefined, true).setup.easy, true);
+  t += 10 * 60_000;
+  const plain = fishEasy(s, t);
+  assert.equal(plain.setup.easy, undefined);
+  assert.equal(plain.last.easy, undefined);
+  // A stored easy fight survives a save read; a bad flag drops the fight.
+  s.act({ kind: 'anglerCast', spot: 'pond', easy: true }, t + 600_000);
+  const c = s.view(t + 600_000).cast;
+  s.act({ kind: 'anglerHook', token: c.token }, c.biteAt + 100);
+  const raw = structuredClone(s.life.angling);
+  assert.equal(readAngling(raw).angling.u[UID].fight.setup.easy, true);
+  raw.u[UID].fight.setup.easy = 'yes';
+  assert.equal(readAngling(raw).angling.u[UID].fight, undefined);
+});
+
+test('쉬운 손맛: quality by size only (금별 at most), cup ×0.8, village records still count', () => {
+  const f = FISH_BY_ID.crucian;
+  const small = f.cm[0],
+    mid = Math.ceil(f.cm[0] + (f.cm[1] - f.cm[0]) * 0.7),
+    top = f.cm[1];
+  // Perfect lifts a normal fight by one; easy does not.
+  assert.equal(catchQuality(f, small, true), 1);
+  assert.equal(catchQuality(f, small, true, true), 0);
+  assert.equal(catchQuality(f, mid, true, true), 1);
+  assert.equal(catchQuality(f, top, true, true), 2, '금별 by size');
+  assert.ok(sizePct(f, mid) >= 0.6);
+  assert.equal(EASY_CUP, 0.8);
+  for (const cm of [small, mid, top])
+    for (const perfect of [false, true])
+      assert.equal(cupScore(f, cm, perfect, true), Math.round(CUP_POINTS_OF(f) * (1 + sizePct(f, cm)) * (perfect ? 1.2 : 1) * EASY_CUP));
+  // Engine: an easy perfect catch keeps its size quality, scores ×0.8 and still sets the village record.
+  const s = lifeWorld();
+  let t = NOON,
+    got = null;
+  for (let i = 0; i < 20 && !got; i++, t += 10 * 60_000) {
+    const r = fishEasy(s, t, true);
+    if (r.last.ok && r.last.perfect) got = r;
+  }
+  assert.ok(got, 'a perfect easy catch');
+  const fish = FISH_BY_ID[got.last.fish];
+  assert.equal(got.last.quality, catchQuality(fish, got.last.cm, false), 'perfect does not raise quality');
+  const full = Math.round(cupScore(fish, got.last.cm, true));
+  assert.equal(got.last.cupScore, Math.round(CUP_POINTS_OF(fish) * (1 + sizePct(fish, got.last.cm)) * 1.2 * 0.8));
+  assert.ok(got.last.cupScore < full);
+  assert.equal(s.life.records[got.last.fish].cm >= got.last.cm, true, 'village record kept');
+  // The setting: off by default, read from storage.
+  assert.equal(DEFAULT_SETTINGS.easyReel, false);
+  assert.equal(readSettings(JSON.stringify({ easyReel: true })).easyReel, true);
+  assert.equal(readSettings(JSON.stringify({ easyReel: 'yes' })).easyReel, false);
+});

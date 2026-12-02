@@ -133,10 +133,11 @@ function Volume({
   );
 }
 
-type Tab = 'graphics' | 'display' | 'sound' | 'controls' | 'alerts';
+type Tab = 'graphics' | 'display' | 'game' | 'sound' | 'controls' | 'alerts';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'graphics', label: '그래픽' },
   { id: 'display', label: '화면' },
+  { id: 'game', label: '게임' },
   { id: 'sound', label: '소리' },
   { id: 'controls', label: '조작' },
   { id: 'alerts', label: '알림' },
@@ -410,6 +411,16 @@ export function SettingsModal({
                 onChange={(walkHints) => update({ walkHints })}
               />
               {moodShare}
+            </Section>
+          )}
+          {tab === 'game' && (
+            <Section>
+              <Toggle
+                label="쉬운 손맛"
+                hint="낚시 손맛 겨루기에서 초록 칸이 1.4배 커지고, 물고기가 칸 밖에 있을 때 게이지가 30% 덜 줄어요. 대신 품질은 크기로만 정해지고(금별까지), 주간 대회 점수는 ×0.8이에요. 마을 기록은 그대로 인정돼요."
+                checked={settings.easyReel}
+                onChange={(easyReel) => update({ easyReel })}
+              />
             </Section>
           )}
           {tab === 'sound' && (

@@ -44,7 +44,23 @@ export type FightSetup = {
    * a 멀미약.
    */
   sway?: number;
+  /**
+   * 쉬운 손맛 (FX1): the engine already widened `bar` (×EASY_BAR) and cut
+   * `loss` (×(1 − EASY_LOSS_CUT)) when it stored this setup, so a replay of the
+   * same runs gives the same result; the flag only marks the catch.
+   */
+  easy?: true;
 };
+/** 쉬운 손맛: catch zone ×1.4 and 30% less gauge lost outside it (design-fishing-expansion §6). */
+export const EASY_BAR = 1.4;
+export const EASY_LOSS_CUT = 0.3;
+/** A setup made easy: wider zone, gentler loss (integers, so both sides agree). */
+export const easySetup = (s: FightSetup): FightSetup => ({
+  ...s,
+  bar: Math.min(TRACK, Math.round(s.bar * EASY_BAR)),
+  loss: Math.max(1, Math.round(s.loss * (1 - EASY_LOSS_CUT))),
+  easy: true,
+});
 /** Ticks per swell (4 s). */
 export const SWAY_PERIOD = 160;
 /** The swell's offset at a tick: an integer triangle wave in [−amp, +amp]. */

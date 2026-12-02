@@ -56,6 +56,12 @@ export type LoungeSettings = {
   moodHud: boolean;
   /** The walking scenes' key strip (WalkHints). */
   walkHints: WalkHintMode;
+  /**
+   * 쉬운 손맛 (낚시 FX1): a wider catch zone (×1.4) and a gentler gauge (−30%)
+   * in the reel fight. The server applies it; quality stops at size (금별) and
+   * weekly cup points are ×0.8.
+   */
+  easyReel: boolean;
   /** Rebindable keys for the village and my room. */
   keys: Keybinds;
 };
@@ -83,6 +89,7 @@ export const DEFAULT_SETTINGS: LoungeSettings = Object.freeze({
   textScale: 100,
   moodHud: true,
   walkHints: 'auto',
+  easyReel: false,
   keys: DEFAULT_KEYBINDS,
 }) as LoungeSettings;
 
@@ -143,6 +150,7 @@ export function readSettings(raw: string | null | undefined): LoungeSettings {
     textScale: oneOf('textScale', TEXT_SCALES),
     moodHud: bool('moodHud'),
     walkHints: oneOf('walkHints', WALK_HINT_MODES),
+    easyReel: bool('easyReel'),
     keys: readKeybinds(value.keys),
   };
 }
