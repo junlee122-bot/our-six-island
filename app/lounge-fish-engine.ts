@@ -63,6 +63,8 @@ import { luckMods } from './lounge-food-data.ts';
 // 먼바다 낚싯배 (design-sea-fishing.md): the boat spot, dawn fish, swell and the catch log.
 import { DAWN_LEGEND, OFFSHORE_TREASURE, RAIN_BITE } from './lounge-voyage-data.ts';
 import { noteVoyageCatch, voyageAt, voyageSway } from './lounge-voyage.ts';
+// 수첩 확장 자리 (FX1): what may be written into seen (목격) and flot (표류물·유리병).
+import { DRIFT_BY_ID, FLOT_MAX, SEEN_MAX, SIGHT_BY_ID } from './lounge-fish-sights-data.ts';
 // 주민 동행: 하쿠·쓰레쉬 (희귀), 봇치 (입질 창), 미스 포츈 (보물 상자), 가붕 (릴 게이지).
 import { companionFishMods } from './lounge-companion-effects.ts';
 
@@ -192,6 +194,11 @@ export type AnglerLast = {
 export type SpeciesLog = { n: number; cm: number; g: number; q: Quality; first: number };
 export type CrabPot = { spot: Spot; at: number; bait: boolean };
 export type TackleSlot = { id: TackleId; uses: number };
+/**
+ * One 목격 or 표류물 entry (FX1 slots for FX3/FX7): how many times, when first
+ * and last, and where it was first met.
+ */
+export type SightLog = { n: number; first: number; last: number; spot?: Spot };
 export type AnglerUser = {
   cast?: AnglerCast;
   fight?: AnglerFight;
@@ -203,6 +210,10 @@ export type AnglerUser = {
   legends?: string[];
   /** Spots where I caught something (unlocks the book's time/season hints there). */
   spots?: Spot[];
+  /** 목격 기록 (고래·돌고래·거북 …; ids in lounge-fish-sights-data SIGHTINGS). */
+  seen?: Record<string, SightLog>;
+  /** 표류물·유리병 기록 (ids in lounge-fish-sights-data DRIFTS). */
+  flot?: Record<string, SightLog>;
 };
 export type CupCatch = { fish: string; cm: number; score: number };
 export type CupWeek = { week: number; e: Record<string, CupCatch[]> };
@@ -379,6 +390,26 @@ function readUser(v: unknown): AnglerUser | undefined {
   if (Array.isArray(x.spots)) {
     const spots = [...new Set(x.spots.filter(isSpot))];
     if (spots.length) out.spots = spots;
+  }
+  const seen = readSights(x.seen, SIGHT_BY_ID, SEEN_MAX);
+  if (seen) out.seen = seen;
+  const flot = readSights(x.flot, DRIFT_BY_ID, FLOT_MAX);
+  if (flot) out.flot = flot;
+  return Object.keys(out).length ? out : undefined;
+}
+/** 목격 / 표류물 lists: listed ids only, counts capped, at most `max` entries. */
+function readSights(v: unknown, known: Readonly<Record<string, unknown>>, max: number): Record<string, SightLog> | undefined {
+  const out: Record<string, SightLog> = {};
+  for (const [id, e] of Object.entries(obj(v))) {
+    if (Object.keys(out).length >= max) break;
+    const s = obj(e);
+    if (!own(known, id) || !nat(s.n) || s.n < 1 || !nat(s.first)) continue;
+    out[id] = {
+      n: Math.min(COUNT_MAX, s.n),
+      first: s.first,
+      last: nat(s.last) && s.last >= s.first ? s.last : s.first,
+      ...(isSpot(s.spot) ? { spot: s.spot } : {}),
+    };
   }
   return Object.keys(out).length ? out : undefined;
 }
@@ -657,6 +688,27 @@ function noteQuality(life: LifeState, uid: string, id: string, q: Quality) {
   else delete fq[id];
   if (!Object.keys(fq).length) delete u.fq;
 }
+
+/**
+ * Writes one 목격 / 표류물 sighting (FX1 slot; FX3 and FX7 call these). Unlisted
+ * ids are refused, and a new id past the cap is not added (a known one still
+ * counts). Returns whether it was the first time.
+ */
+function noteSight(life: LifeState, uid: string, key: 'seen' | 'flot', id: string, now: number, spot?: Spot): boolean {
+  const known = key === 'seen' ? SIGHT_BY_ID : DRIFT_BY_ID,
+    max = key === 'seen' ? SEEN_MAX : FLOT_MAX;
+  if (!own(known, id)) return false;
+  const u = userOf(life, uid),
+    list = (u[key] ??= {}),
+    prev = list[id];
+  if (!prev && Object.keys(list).length >= max) return false;
+  list[id] = prev
+    ? { ...prev, n: Math.min(COUNT_MAX, prev.n + 1), last: Math.max(prev.last, now) }
+    : { n: 1, first: now, last: now, ...(spot ? { spot } : {}) };
+  return !prev;
+}
+export const noteSeen = (life: LifeState, uid: string, id: string, now: number, spot?: Spot) => noteSight(life, uid, 'seen', id, now, spot);
+export const noteFlot = (life: LifeState, uid: string, id: string, now: number, spot?: Spot) => noteSight(life, uid, 'flot', id, now, spot);
 
 // ---------------------------------------------------------------- actions
 export function anglingAction(
@@ -1039,6 +1091,9 @@ export type AnglingView = {
     legends: string[];
     spots: Spot[];
     treasurePct: number;
+    /** 목격 / 표류물 (FX1 slots; the 수첩 tabs are empty until FX3/FX7 write them). */
+    seen: Record<string, SightLog>;
+    flot: Record<string, SightLog>;
   };
   /** Friends fishing at each spot right now (co-op markers). */
   anglers: Partial<Record<Spot, number[]>>;
@@ -1100,6 +1155,8 @@ export function anglingView(life: LifeState, uid: string, _actor: number, now: n
       legends: legendsOf(life, uid),
       spots: [...(u.spots ?? [])],
       treasurePct: treasureChance(level, tackle.some((t) => t.id === 'tackle-treasure'), 0),
+      seen: structuredClone(u.seen ?? {}),
+      flot: structuredClone(u.flot ?? {}),
     },
     anglers,
     cup: {

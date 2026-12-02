@@ -23,7 +23,7 @@ import { GameButton } from '../ui/GameButton';
 import { EmptyState } from '../ui/EmptyState';
 import './fishing-reel.css';
 
-type Tab = 'dex' | 'records' | 'cup' | 'gear';
+type Tab = 'dex' | 'records' | 'seen' | 'flot' | 'cup' | 'gear';
 const WHEN = { day: '낮', night: '밤', any: '하루 종일' } as const;
 const SKY = { rain: '비 오는 날', dry: '맑은 날', any: '날씨 상관없음' } as const;
 const dateText = (at: number) => {
@@ -52,7 +52,7 @@ export function FishingJournal({
   const life = view.life;
   const a = life?.angling;
   return (
-    <Modal title="낚시 수첩" onClose={onClose} wide className="l-life-modal l-fj-modal" keyHints={[{ keys: [{ label: '1~4' }], does: '쪽 넘기기' }]}>
+    <Modal title="낚시 수첩" onClose={onClose} wide className="l-life-modal l-fj-modal" keyHints={[{ keys: [{ label: '1~6' }], does: '쪽 넘기기' }]}>
       {!life || !a ? (
         <EmptyState glyph="fish" title="마을에 연결되면 볼 수 있어요" />
       ) : (
@@ -66,6 +66,8 @@ export function FishingJournal({
             items={[
               { id: 'dex', label: '도감', glyph: 'fish' },
               { id: 'records', label: '기록', glyph: 'award' },
+              { id: 'seen', label: '목격', glyph: 'eye' },
+              { id: 'flot', label: '표류물', glyph: 'wave' },
               { id: 'cup', label: '주간 대회', glyph: 'trophy' },
               { id: 'gear', label: '채비', glyph: 'hook' },
             ]}
@@ -73,12 +75,34 @@ export function FishingJournal({
           <div {...tabPanelProps('fj', tab)}>
             {tab === 'dex' && <DexPage view={view} a={a} spot={spot} />}
             {tab === 'records' && <RecordsPage view={view} a={a} />}
+            {tab === 'seen' && <SoonPage kind="seen" count={Object.keys(a.me.seen ?? {}).length} />}
+            {tab === 'flot' && <SoonPage kind="flot" count={Object.keys(a.me.flot ?? {}).length} />}
             {tab === 'cup' && <CupPage room={room} view={view} a={a} notify={notify} />}
             {tab === 'gear' && <GearPage room={room} view={view} a={a} notify={notify} />}
           </div>
         </div>
       )}
     </Modal>
+  );
+}
+
+/**
+ * 목격 / 표류물 (FX1): the pages exist and the data is saved
+ * (`angling.u[uid].seen` / `.flot`), but nothing fills them yet.
+ */
+function SoonPage({ kind, count }: { kind: 'seen' | 'flot'; count: number }) {
+  return (
+    <section className="l-fj-section" aria-label={kind === 'seen' ? '목격 기록' : '표류물 기록'} data-testid={`fj-${kind}`}>
+      <EmptyState
+        glyph={kind === 'seen' ? 'eye' : 'wave'}
+        title="곧 생겨요"
+        hint={
+          kind === 'seen'
+            ? `배 위에서 만난 고래·돌고래·바다거북을 여기에 적어 둘 거예요.${count ? ` 지금 ${count}종을 봤어요.` : ''}`
+            : `바다가 해변으로 밀어 보낸 표류물과 유리병 편지를 여기에 모을 거예요.${count ? ` 지금 ${count}가지를 찾았어요.` : ''}`
+        }
+      />
+    </section>
   );
 }
 

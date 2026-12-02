@@ -303,3 +303,46 @@ test('쉬운 손맛: quality by size only (금별 at most), cup ×0.8, village r
   assert.equal(readSettings(JSON.stringify({ easyReel: true })).easyReel, true);
   assert.equal(readSettings(JSON.stringify({ easyReel: 'yes' })).easyReel, false);
 });
+
+// ------------------------------------------------------------ 수첩 확장 자리: 목격 / 표류물
+import { noteFlot, noteSeen } from '../app/lounge-fish-engine.ts';
+import { DRIFTS, FLOT_MAX, SEEN_MAX, SIGHTINGS } from '../app/lounge-fish-sights-data.ts';
+
+test('수첩 목격 / 표류물: listed ids only, counts and caps, old saves read as before, view and tabs', () => {
+  assert.deepEqual(SIGHTINGS.map((s) => s.id), ['whale', 'dolphin', 'turtle']);
+  assert.ok(DRIFTS.some((d) => d.id === 'bottle'));
+  // Old saves (no seen / flot) keep reading the same.
+  const old = { u: { [UID]: { legends: ['goldcarp'], spots: ['pond'] } } };
+  assert.deepEqual(readAngling(old), { angling: { u: { [UID]: { legends: ['goldcarp'], spots: ['pond'] } } } });
+  // Writers: first time true, again false, unlisted refused.
+  const life = ensureLifeMember(emptyLife(), UID, 0);
+  assert.equal(noteSeen(life, UID, 'whale', 1_000, 'offshore'), true);
+  assert.equal(noteSeen(life, UID, 'whale', 5_000), false);
+  assert.equal(noteSeen(life, UID, 'kraken', 5_000), false);
+  assert.equal(noteFlot(life, UID, 'bottle', 2_000), true);
+  assert.deepEqual(life.angling.u[UID].seen, { whale: { n: 2, first: 1_000, last: 5_000, spot: 'offshore' } });
+  assert.deepEqual(life.angling.u[UID].flot, { bottle: { n: 1, first: 2_000, last: 2_000 } });
+  // A save read normalizes: bad entries out, counts capped, last never before first.
+  const raw = structuredClone(life.angling);
+  raw.u[UID].seen.dolphin = { n: 1e9, first: 10, last: 3 };
+  raw.u[UID].seen.kraken = { n: 1, first: 1 };
+  raw.u[UID].seen.turtle = { n: 0, first: 1 };
+  raw.u[UID].flot.bottle.spot = 'moon';
+  const read = readAngling(raw).angling.u[UID];
+  assert.deepEqual(Object.keys(read.seen).sort(), ['dolphin', 'whale']);
+  assert.deepEqual(read.seen.dolphin, { n: 99_999, first: 10, last: 10 });
+  assert.deepEqual(read.flot.bottle, { n: 1, first: 2_000, last: 2_000 });
+  // The cap holds on read (only listed ids exist today, so the cap is far above them).
+  assert.ok(SEEN_MAX >= 64 && FLOT_MAX >= 64);
+  assert.ok(SIGHTINGS.length <= SEEN_MAX && DRIFTS.length <= FLOT_MAX);
+  // The view carries both (empty when nothing is written yet).
+  const fresh = ensureLifeMember(emptyLife(), UID, 0);
+  const v = lifeView(fresh, UID, 0, NOON).angling.me;
+  assert.deepEqual([v.seen, v.flot], [{}, {}]);
+  assert.equal(lifeView(life, UID, 0, NOON).angling.me.seen.whale.n, 2);
+  // The 수첩 has both tabs, empty for now ("곧 생겨요").
+  const src = fs.readFileSync(new URL('../app/lounge/FishingJournal.tsx', import.meta.url), 'utf8');
+  assert.match(src, /id: 'seen', label: '목격'/);
+  assert.match(src, /id: 'flot', label: '표류물'/);
+  assert.match(src, /곧 생겨요/);
+});
