@@ -6,10 +6,10 @@
 // import lounge-items at runtime (types only).
 import type { DishDef, FishDef, ItemDef, RecipeDef } from './lounge-items.ts';
 import type { Season, Weather } from './lounge-calendar.ts';
-// 먼바다 낚싯배 (design-sea-fishing.md): the new sea and offshore species' profiles.
-import { SEA_PROFILE } from './lounge-fish-sea-data.ts';
-// 민물 어종 확장: profiles and dishes of the new freshwater fish.
-import { FRESH_DISHES, FRESH_PROFILE } from './lounge-fish-data-fresh.ts';
+// 민물 어종 확장: dishes of the new freshwater fish (listed with the seafood dishes).
+import { FRESH_DISHES } from './lounge-fish-data-fresh.ts';
+// 어종 묶음 (민물, 바다 and later data files): their fight profiles.
+import { PACK_PROFILE } from './lounge-fish-packs.ts';
 
 /** Action kinds of lounge-fish-engine (a leaf module, so lounge-life can spread them at load). */
 export const ANGLING_ACTION_KINDS = [
@@ -81,7 +81,6 @@ export type FishProfile = {
 };
 /** Every rod fish; missing ids fall back to profileOf's rarity default. */
 export const FISH_PROFILE: Readonly<Record<string, FishProfile>> = {
-  ...FRESH_PROFILE,
   crucian: { behaviour: 'calm', difficulty: 15 },
   carp: { behaviour: 'calm', difficulty: 30 },
   koi: { behaviour: 'float', difficulty: 60, hours: [9, 17] },
@@ -134,7 +133,7 @@ export const FISH_PROFILE: Readonly<Record<string, FishProfile>> = {
   blossomtrout: { behaviour: 'dart', difficulty: 80, hours: [6, 10], season: 'spring', legend: { level: 5, rod: 3 } },
   lakelord: { behaviour: 'sink', difficulty: 92, hours: [22, 3], season: 'summer', legend: { level: 7, rod: 3 } },
   icecod: { behaviour: 'mixed', difficulty: 88, hours: [5, 8], season: 'winter', legend: { level: 6, rod: 2 } },
-  ...SEA_PROFILE,
+  ...PACK_PROFILE,
 };
 /** The two legends from before the upgrade: once per friend, no extra gates. */
 export const LEGACY_LEGENDS = ['goldcarp', 'moonhairtail'] as const;

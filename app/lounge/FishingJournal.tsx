@@ -6,8 +6,9 @@ import { useState } from 'react';
 import type { CloudRoom, CloudRoomView } from '../lounge-cloud-room';
 import { FISH, FISH_BY_ID, ITEM_BY_ID, SPOT_INFO, type FishDef, type Spot } from '../lounge-items';
 import { BAITS, BEHAVIOUR_NAME, FISH_PROFILE, POT_FISH, TACKLES, type TackleId } from '../lounge-fish-data';
-import { FISH_GATE, gateText } from '../lounge-fish-data-fresh';
-import { gramsText, rarityOf, type AnglingView } from '../lounge-fish-engine';
+import { gateText } from '../lounge-fish-data-fresh';
+import { PACK_GATE as FISH_GATE } from '../lounge-fish-packs';
+import { CUP_POINTS, RARITY_NAME as RARITY, gramsText, rarityOf, type AnglingView } from '../lounge-fish-engine';
 import { SEASON_INFO } from '../lounge-calendar';
 import { ACTORS } from '../lounge-roster';
 import { formatBeom } from '../lounge-text';
@@ -23,7 +24,6 @@ import { EmptyState } from '../ui/EmptyState';
 import './fishing-reel.css';
 
 type Tab = 'dex' | 'records' | 'cup' | 'gear';
-const RARITY = { legend: '전설', rare: '드묾', uncommon: '보통', common: '흔함' } as const;
 const WHEN = { day: '낮', night: '밤', any: '하루 종일' } as const;
 const SKY = { rain: '비 오는 날', dry: '맑은 날', any: '날씨 상관없음' } as const;
 const dateText = (at: number) => {
@@ -245,7 +245,7 @@ function CupPage({ room, view, a, notify }: { room: CloudRoom; view: CloudRoomVi
     <section className="l-fj-section" aria-label="주간 낚시 대회">
       <h3>이번 주 낚시 대회</h3>
       <p>
-        낚은 물고기마다 점수(흔함 10 · 보통 20 · 드묾 40 · 전설 100, 클수록 최대 2배, 완벽하게 낚으면 ×1.2)를 받고, 친구마다 가장 높은 3마리를 더해요. {ends.getUTCMonth() + 1}월 {ends.getUTCDate()}일 0시에 마감해요. {a.cup.minPlayers}명 이상 참가하면 1~3위가 {a.cup.prizes.map((p) => formatBeom(p)).join(' / ')}을 받아요.
+        낚은 물고기마다 점수({(['common', 'uncommon', 'rare', 'legend'] as const).map((r) => `${RARITY[r]} ${CUP_POINTS[r]}`).join(' · ')}, 클수록 최대 2배, 완벽하게 낚으면 ×1.2)를 받고, 친구마다 가장 높은 3마리를 더해요. {ends.getUTCMonth() + 1}월 {ends.getUTCDate()}일 0시에 마감해요. {a.cup.minPlayers}명 이상 참가하면 1~3위가 {a.cup.prizes.map((p) => formatBeom(p)).join(' / ')}을 받아요.
       </p>
       {a.cup.standings.length ? (
         <ol className="l-fj-rows" data-testid="fj-cup">

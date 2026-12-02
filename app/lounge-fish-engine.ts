@@ -30,8 +30,8 @@ import {
   type FishProfile,
   type TackleId,
 } from './lounge-fish-data.ts';
-// 민물 어종 확장: rod/bait conditions and body builds of the new freshwater fish.
-import { FRESH_BUILD, fishGateOk } from './lounge-fish-data-fresh.ts';
+// 어종 묶음 (민물, 바다 and later data files): rod/bait conditions and body builds.
+import { PACK_BUILD, packGateOk as fishGateOk } from './lounge-fish-packs.ts';
 import { BAR_BASE, BAR_MAX, GAIN, MAX_TICKS, TICK_MS, baseLoss, replayTrace, type FightResult, type FightSetup } from './lounge-fish-minigame.ts';
 import { fishQualitySplit, type FishQ } from './lounge-fish-quality.ts';
 import { CROPS, CROP_INFO, LifeError, addCount, cropInSeason, type Crop, type LifeState, type Quality } from './lounge-life.ts';
@@ -61,7 +61,6 @@ import { moodBiteBoost } from './lounge-mood.ts';
 // 물고기의 행운: the 식사 칸 (×2 rare, window ×1.2) or 뱃사람 안주 in the 간식 칸 (×1.5, ×1.1).
 import { luckMods } from './lounge-food-data.ts';
 // 먼바다 낚싯배 (design-sea-fishing.md): the boat spot, dawn fish, swell and the catch log.
-import { SEA_BUILD } from './lounge-fish-sea-data.ts';
 import { DAWN_LEGEND, OFFSHORE_TREASURE, RAIN_BITE } from './lounge-voyage-data.ts';
 import { noteVoyageCatch, voyageAt, voyageSway } from './lounge-voyage.ts';
 // 주민 동행: 하쿠·쓰레쉬 (희귀), 봇치 (입질 창), 미스 포츈 (보물 상자), 가붕 (릴 게이지).
@@ -474,14 +473,19 @@ export function anglerCandidates(spot: Spot, ctx: AnglerContext): FishDef[] {
 }
 /** Rarity bucket (cup points, hook grace, UI). */
 export const rarityOf = (f: FishDef): FishRarity => (f.weight <= 1 ? 'legend' : f.weight < 10 ? 'rare' : f.weight < 20 ? 'uncommon' : 'common');
+/**
+ * Rarity names on every screen (FX1). 'uncommon' reads 가끔, never 보통:
+ * 보통 is the fish/crop quality below 은별 (lounge-life-ui QUALITY_LABEL).
+ */
+export const RARITY_NAME: Readonly<Record<FishRarity, string>> = { common: '흔함', uncommon: '가끔', rare: '드묾', legend: '전설' };
+export const rarityName = (f: FishDef) => RARITY_NAME[rarityOf(f)];
 /** Rough body build per fish look (g per cm³ ×1e-3): long fish are light for their length. */
 const BUILD: Readonly<Record<string, number>> = {
   eel: 0.35, snakehead: 0.7, loach: 0.45, hairtail: 0.28, conger: 0.35, moonhairtail: 0.28,
   flounder: 1.25, puffer: 1.3, goldfish: 1.3, bluegill: 1.35, filefish: 1.2,
   squid: 0.75, mitre: 0.75, octopus: 0.9, crayfish: 1.6, lakelord: 0.8, icecod: 0.9,
   daseulgi: 2.2, shrimp: 1.1, crab: 2.2, clam: 2.4, oyster: 2.2, conch: 2.4,
-  ...FRESH_BUILD,
-  ...SEA_BUILD,
+  ...PACK_BUILD,
 };
 /** Weight in grams of a fish of `cm` (records, cards). */
 export const fishGrams = (id: string, cm: number) => Math.max(1, Math.round(15.5 * (BUILD[id] ?? 1) * (cm / 10) ** 3));

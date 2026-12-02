@@ -8,11 +8,9 @@ import type { ItemCategory, Season, Weather } from './lounge-calendar.ts';
 import { ORE_ITEMS, REGION_ITEMS, RESEARCH_FLAGS } from './lounge-growth-data.ts';
 // 낚시 업그레이드: new species, crab-pot catches, bait/tackle, seafood dishes.
 import { EXTRA_FISH, FISHING_CRAFTS, FISHING_ITEM_PRICES, FISHING_TOOL_ITEMS, FISH_DISHES, POT_FISH } from './lounge-fish-data.ts';
-// 먼바다 낚싯배: 51 new sea species, seafood dishes, the boat spot and the 멀미약.
-import { SEA_DISHES, SEA_FISH } from './lounge-fish-sea-data.ts';
 import { VOYAGE_ITEM_PRICES, VOYAGE_TOOL_ITEMS } from './lounge-voyage-data.ts';
-// 민물 어종 확장: 30 freshwater species and two legends (lounge-fish-data-fresh.ts).
-import { FRESH_FISH } from './lounge-fish-data-fresh.ts';
+// 어종 묶음 (lounge-fish-packs.ts): 민물 어종 확장, 먼바다 바다 어종 and every later data file.
+import { PACK_DISHES, PACK_FISH } from './lounge-fish-packs.ts';
 import { FARM_ITEM_PRICES, FARM_TOOL_ITEMS, NEW_CROP_INFO } from './lounge-farm-data.ts';
 import { catalogEntry } from './lounge-bedroom-catalog.ts';
 
@@ -140,8 +138,8 @@ const BASE_FISH: readonly FishDef[] = [
   { id: 'bagrid', name: '동자개', emoji: '🐟', spots: ['bridge'], seasons: ['summer', 'autumn'], time: 'night', sky: 'rain', weight: 18, sell: 750, cm: [15, 30], windowMs: 900, note: '낚으면 "빠가빠가" 운다는 빠가사리.' },  // 낚시 업그레이드 (lounge-fish-data.ts).
   ...EXTRA_FISH,
   ...POT_FISH,
-  ...FRESH_FISH,
-  ...SEA_FISH,
+  // 민물 어종 확장, 먼바다 바다 어종 and later packs (register a new data file in lounge-fish-packs.ts).
+  ...PACK_FISH,
 ];
 /**
  * ② 항구 구역: the breakwater gets the sea and rock fish, the big pier the sea
@@ -346,7 +344,7 @@ function ITEM_BY_ID_RAW() {
   return rawItems;
 }
 /** Dishes sell for 25% over their ingredients (+100범), rounded to 10. */
-export const DISHES: readonly DishDef[] = [...RAW_DISHES, ...FISH_DISHES, ...SEA_DISHES].map((d): DishDef => ({
+export const DISHES: readonly DishDef[] = [...RAW_DISHES, ...FISH_DISHES, ...PACK_DISHES].map((d): DishDef => ({
   ...d,
   sell: d.lunch && d.id !== 'lunchbox' ? LUNCH_SELL : Math.round((d.needs.reduce((s, n) => s + valueOfNeed(n), 0) * 1.25 + 100) / 10) * 10,
 }));
