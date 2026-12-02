@@ -14,6 +14,15 @@ export type ChangeEntry = {
 
 export const CHANGELOG: readonly ChangeEntry[] = [
   {
+    id: '2026-12-02-fish-art',
+    date: '12월 2일',
+    title: '모든 물고기에 그림이 생겼어요',
+    items: [
+      '그림이 없던 물고기 106종을 같은 화풍으로 새로 그렸어요. 낚시 결과, 낚시 수첩, 가방과 박물관에서 141종 모두 그림으로 보여요.',
+      '전설 물고기는 금빛 테두리로 한눈에 알아볼 수 있어요.',
+    ],
+  },
+  {
     id: '2026-12-02-fx1',
     date: '12월 2일',
     title: '낚시 다듬기와 쉬운 손맛',
