@@ -11,7 +11,7 @@ import { CROP_INFO, ensureLifeMember, readLife } from '../app/lounge-life.ts';
 import { DEFAULT_BED, roomOfHouse, setActiveRoomShape } from '../app/lounge-bedroom-data.ts';
 import { canWalk, findWalkPath, roomAction, roomObstacles } from '../app/lounge-bedroom-navigation.ts';
 import { yuchanRoomSpotAt, yuchanRoomSpots } from '../app/lounge-yuchan-room.ts';
-import { soilAdvance } from '../app/lounge-farm-soil.ts';
+import { soilAdvance, soilWetBy } from '../app/lounge-farm-soil.ts';
 import { farmField, fieldTileCenter } from '../app/lounge-farm-layout.ts';
 
 const args = process.argv.slice(2), opt = (name, fallback) => { const i = args.indexOf('--' + name); return i < 0 ? fallback : args[i + 1]; };
@@ -164,7 +164,10 @@ async function run(actor, view) {
       await waitState(() => (state().bag[H.uid].seeds.legendarytomato ?? 0) === 1, 'a seed is actually bought');
       await menu('farm'); await page.getByTestId('plot-0').click(); await page.getByTestId('farm-seed-legendarytomato').click(); await page.getByTestId('farm-plant-selected').click();
       await waitState(() => state().farms[H.uid][0]?.crop === 'legendarytomato', 'the selected seed is planted');
-      await page.getByTestId('plot-0-water').click(); await waitState(() => H.world().life.farms[H.uid][0].wetUntil > Date.now(), 'watering changes canonical soil');
+      // The village weather is the real KST date's: after a rain day the soil stays wet
+      // until 06:00, so a fresh plot may already be watered by the rain.
+      if (soilWetBy(H.world().life.farms[H.uid][0], Date.now()) === 'rain') assert.match(await page.getByTestId('plot-0-water').innerText(), /비가 줬어요/);
+      else { await page.getByTestId('plot-0-water').click(); await waitState(() => H.world().life.farms[H.uid][0].wetUntil > Date.now(), 'watering changes canonical soil'); }
       await wait(() => ['growing', 'ready'].includes(document.querySelector('[data-testid=plot-0]')?.dataset.state)); await shot('tomato-growing');
       // Fixture-only elapsed growth, preserving live session clocks. Plant,
       // water, readiness projection and harvest all use the actual engine.
