@@ -23,7 +23,7 @@ import { GameButton } from '../ui/GameButton';
 import { EmptyState } from '../ui/EmptyState';
 import './fishing-reel.css';
 
-type Tab = 'dex' | 'records' | 'seen' | 'flot' | 'cup' | 'gear';
+type Tab = 'dex' | 'records' | 'cup' | 'gear' | 'seen' | 'flot';
 const WHEN = { day: '낮', night: '밤', any: '하루 종일' } as const;
 const SKY = { rain: '비 오는 날', dry: '맑은 날', any: '날씨 상관없음' } as const;
 const dateText = (at: number) => {
@@ -66,10 +66,10 @@ export function FishingJournal({
             items={[
               { id: 'dex', label: '도감', glyph: 'fish' },
               { id: 'records', label: '기록', glyph: 'award' },
-              { id: 'seen', label: '목격', glyph: 'eye' },
-              { id: 'flot', label: '표류물', glyph: 'wave' },
               { id: 'cup', label: '주간 대회', glyph: 'trophy' },
               { id: 'gear', label: '채비', glyph: 'hook' },
+              { id: 'seen', label: '목격', glyph: 'eye' },
+              { id: 'flot', label: '표류물', glyph: 'wave' },
             ]}
           />
           <div {...tabPanelProps('fj', tab)}>
