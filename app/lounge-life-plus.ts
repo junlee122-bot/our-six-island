@@ -243,8 +243,9 @@ export const BOND_MAX = 9_999;
 export const MEMORY_MAX = 60;
 export const NEWS_DAY_MAX = 40;
 export const DIGEST_LINES = 12;
+/** 도감 entries per friend across every kind (FX1: 400 → 800, room for new fish, bugs and finds). */
+export const DEX_MAX = 800;
 const CLAIMED_MAX = 24,
-  DEX_MAX = 400,
   DAILY_KEYS_MAX = 64,
   COUNT_MAX = 99_999,
   STAT_MAX = Number.MAX_SAFE_INTEGER;

@@ -117,6 +117,8 @@ export type VoyageState = { u?: Record<string, VoyageUser> };
 export type VoyageExt = { voyage?: VoyageState };
 
 // ---------------------------------------------------------------- reading
+/** Species kept in one trip's catch log (FX1: 80 → 120). */
+export const HAUL_MAX = 120;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const validTripId = (value: unknown): value is string => {
   if (typeof value !== 'string') return false;
@@ -134,7 +136,7 @@ function readTrip(v: unknown): VoyageTrip | undefined {
   if (nat(t.more) && t.more > 0) out.more = Math.min(GAME_HOUR_MS, t.more);
   if (nat(t.x) && t.x > 0) out.x = Math.min(t.x, GAME_HOUR_MS);
   const haul: Record<string, number> = {};
-  for (const [id, n] of Object.entries(obj(t.haul)).slice(0, 80)) if (Object.hasOwn(FISH_BY_ID, id) && nat(n) && n > 0) haul[id] = Math.min(9_999, n);
+  for (const [id, n] of Object.entries(obj(t.haul)).slice(0, HAUL_MAX)) if (Object.hasOwn(FISH_BY_ID, id) && nat(n) && n > 0) haul[id] = Math.min(9_999, n);
   if (Object.keys(haul).length) out.haul = haul;
   return out;
 }
@@ -237,6 +239,7 @@ export function noteVoyageCatch(life: LifeState, uid: string, fish: string, now:
   const t = voyageAt(life, uid, now);
   if (!t) return;
   const haul = (t.haul ??= {});
+  if (!Object.hasOwn(haul, fish) && Object.keys(haul).length >= HAUL_MAX) return;
   haul[fish] = Math.min(9_999, (haul[fish] ?? 0) + 1);
 }
 

@@ -106,6 +106,8 @@ const SEA_SPOTS: readonly Spot[] = ['sea', 'rocks', 'harbor', 'offshore'];
 /** Largest swell the reader accepts (lounge-voyage SWAY by weather stays below). */
 const SWAY_MAX = 1_500;
 const COUNT_MAX = 99_999;
+/** Legends one friend can keep (FX1: 16 → 32, room for the new waters' legends). */
+export const LEGENDS_MAX = 32;
 
 export const ANGLING_REJECT = {
   spot: '갈 수 없는 곳이에요.',
@@ -362,7 +364,7 @@ function readUser(v: unknown): AnglerUser | undefined {
     if (pots.length) out.pots = pots;
   }
   if (Array.isArray(x.legends)) {
-    const legends = [...new Set(x.legends.filter(isFish))].slice(0, 16);
+    const legends = [...new Set(x.legends.filter(isFish))].slice(0, LEGENDS_MAX);
     if (legends.length) out.legends = legends;
   }
   if (Array.isArray(x.spots)) {
@@ -827,7 +829,7 @@ export function anglingAction(
       if (!(u.spots ??= []).includes(fight!.spot)) u.spots.push(fight!.spot);
       if (fight!.spot === 'offshore') noteVoyageCatch(life, uid, f.id, now);
       if (legend) {
-        if (!(u.legends ??= []).includes(f.id)) u.legends.push(f.id);
+        if (!(u.legends ??= []).includes(f.id) && u.legends.length < LEGENDS_MAX) u.legends.push(f.id);
         const text = `${josaGa(nameOf(actor))} 전설의 ${josaUl(f.name)} 낚았어요!`;
         addMemory(life, now, 'legend', [actor], text);
         addNews(life, now, `legend:${f.id}:${actor}`, 'legend', text, [actor]);
