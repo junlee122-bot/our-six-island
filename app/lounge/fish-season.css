@@ -6,9 +6,9 @@
   margin: 0 0 10px;
   padding: 8px 12px;
   border: 1px solid var(--paper-300);
-  border-radius: var(--r-md, 10px);
-  background: color-mix(in srgb, #e4f1f6 70%, var(--paper-50));
-  color: #24485a;
+  border-radius: var(--r-m);
+  background: color-mix(in srgb, var(--pal-cyan-91) 70%, var(--paper-50));
+  color: var(--pal-cyan-30);
   font-size: 13px;
 }
 .l-fishfest-notice span {
@@ -27,10 +27,10 @@
   right: 12px;
   width: min(220px, calc(100vw - 24px));
   padding: 8px 10px;
-  border: 1px solid #9fbfcc;
-  border-radius: var(--r-md, 10px);
-  background: color-mix(in srgb, #eef7fa 94%, transparent);
-  color: #1f4456;
+  border: 1px solid var(--pal-cyan-85);
+  border-radius: var(--r-m);
+  background: color-mix(in srgb, var(--pal-cyan-91) 94%, transparent);
+  color: var(--pal-cyan-30);
   box-shadow: var(--lift-2), var(--lift-1);
   font-size: 12px;
 }
@@ -41,7 +41,7 @@
 }
 .l-fishfest-hud header small {
   margin-left: auto;
-  color: #2f5566;
+  color: var(--pal-cyan-39);
 }
 .l-fishfest-hud ol {
   margin: 6px 0 0;
@@ -58,14 +58,14 @@
 .l-fishfest-hud li span {
   width: 1.2em;
   text-align: right;
-  color: #2f5566;
+  color: var(--pal-cyan-39);
 }
 .l-fishfest-hud li b {
   margin-left: auto;
 }
 .l-fishfest-hud li[data-me] {
   font-weight: 700;
-  color: #0f5d7a;
+  color: var(--pal-cyan-39);
 }
 .l-fishfest-hud p {
   margin: 6px 0 0;
@@ -76,18 +76,18 @@
   font-size: 12px;
 }
 .l-tag.l-tag-event {
-  background: #e4f1f6;
-  color: #1f4456;
-  border-color: #9fbfcc;
+  background: var(--pal-cyan-91);
+  color: var(--pal-cyan-30);
+  border-color: var(--pal-cyan-85);
 }
 .l-fj-event {
   display: inline-block;
   margin-left: 4px;
   padding: 0 5px;
-  border-radius: 6px;
-  background: #e4f1f6;
-  color: #1f4456;
-  font-size: 10px;
+  border-radius: var(--r-s);
+  background: var(--pal-cyan-91);
+  color: var(--pal-cyan-30);
+  font-size: var(--fs-cap);
 }
 @media (max-width: 640px) {
   .l-fishfest-hud {
