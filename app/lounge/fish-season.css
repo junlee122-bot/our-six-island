@@ -1,0 +1,96 @@
+/* 낚시 FX5: fishing festival notice, live ranking, event tags (FishSeason.tsx). */
+.l-fishfest-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--paper-300);
+  border-radius: var(--r-md, 10px);
+  background: color-mix(in srgb, #e4f1f6 70%, var(--paper-50));
+  color: #24485a;
+  font-size: 13px;
+}
+.l-fishfest-notice span {
+  display: grid;
+  gap: 2px;
+}
+.l-fishfest-notice small {
+  font-size: var(--fs-cap);
+  opacity: 0.85;
+}
+.l-fishfest-hud {
+  position: fixed;
+  z-index: var(--z-hud, 30);
+  top: 136px;
+  right: 12px;
+  width: min(220px, calc(100vw - 24px));
+  padding: 8px 10px;
+  border: 1px solid #9fbfcc;
+  border-radius: var(--r-md, 10px);
+  background: color-mix(in srgb, #eef7fa 94%, transparent);
+  color: #1f4456;
+  box-shadow: var(--lift-2), var(--lift-1);
+  font-size: 12px;
+}
+.l-fishfest-hud header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.l-fishfest-hud header small {
+  margin-left: auto;
+  opacity: 0.8;
+}
+.l-fishfest-hud ol {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+.l-fishfest-hud li {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.l-fishfest-hud li span {
+  width: 1.2em;
+  text-align: right;
+  opacity: 0.7;
+}
+.l-fishfest-hud li b {
+  margin-left: auto;
+}
+.l-fishfest-hud li[data-me] {
+  font-weight: 700;
+  color: #0f5d7a;
+}
+.l-fishfest-hud p {
+  margin: 6px 0 0;
+}
+.l-fishfest-hud .l-secondary {
+  margin-top: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.l-tag.l-tag-event {
+  background: #e4f1f6;
+  color: #1f4456;
+  border-color: #9fbfcc;
+}
+.l-fj-event {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: #e4f1f6;
+  color: #1f4456;
+  font-size: 10px;
+}
+@media (max-width: 640px) {
+  .l-fishfest-hud {
+    top: auto;
+    bottom: 150px;
+  }
+}

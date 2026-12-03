@@ -332,7 +332,7 @@ test('빙어 축제 through the engine: smelt at the holes score; the end hands 
   assert.ok(s.view(winner, after).fishSeason.decos.includes('deco-ice-crown'));
   const page = s.life.memories.filter((m) => m.kind === 'festival');
   assert.equal(page.length, 1);
-  assert.deepEqual([...page[0].actors].sort(), ranks.map((r) => r.actor).sort());
+  assert.deepEqual([...page[0].actors].sort((x, y) => x - y), ranks.map((r) => r.actor).sort((x, y) => x - y));
   assert.equal(s.view(a, after).fishSeason.fest.phase, 'done');
   // Settling again does nothing.
   s.act(a, { kind: 'status', text: '또' }, after + 1000);

@@ -66,6 +66,7 @@ import { VillageLifeLayer } from './lounge-village-life-3d';
 import { VillageWatersLayer } from './lounge-village-waters';
 import { VillageValleyLayer } from './lounge-village-valley';
 import { VillageSeasonLayer } from './lounge-village-season-3d';
+import { VillageIceLayer } from './lounge-village-ice-3d';
 import { VillageBackdrop } from './lounge-village-backdrop';
 import { wetWord } from './lounge-life-ui';
 import { VillageKarchiveLayer } from './lounge-village-karchive';
@@ -368,6 +369,8 @@ type WorldState = {
   sun: THREE.DirectionalLight;
   life: VillageLifeLayer;
   season: VillageSeasonLayer;
+  /** 낚시 FX5: winter ice on the 호수·연못, ice holes, 어군 거품. */
+  ice: VillageIceLayer;
   /** kArchive civic set (greenhouse, museum, hall, stage, pier…). */
   karchive: VillageKarchiveLayer;
   /** VILL-2 fishing waters (falls, lake, rapids, beach, rocks, harbor). */
@@ -462,6 +465,7 @@ function getVillageWorld(): WorldState {
   const life = new VillageLifeLayer(root);
   life.setLampGlowMaterial(VILLAGE_LAMP_GLOW);
   const season = new VillageSeasonLayer(root);
+  const ice = new VillageIceLayer(root);
   const karchive = new VillageKarchiveLayer(root);
   const waters = new VillageWatersLayer(root);
   const valley = new VillageValleyLayer(root);
@@ -562,6 +566,7 @@ function getVillageWorld(): WorldState {
     sun,
     life,
     season,
+    ice,
     karchive,
     waters,
     valley,
@@ -1117,6 +1122,8 @@ export function Village3D(props: Props) {
             cake: life.birthday?.today.length ? { names: birthdayNames(life.birthday.today) } : null,
           })
         : false;
+      // 낚시 FX5: ice sheets and today's open holes.
+      if (world.ice.update(!!life?.fishSeason?.ice.frozen, (life?.fishSeason?.ice.holes ?? []).filter((h) => h.by !== undefined).map((h) => h.id))) needsRender = true;
       const civicChanged = world.karchive.update({
         season: life?.calendar?.season ?? null,
         flags: life?.flags ?? [],
@@ -2375,6 +2382,7 @@ export function Village3D(props: Props) {
         residentPositions = residentLayer.positions();
       }
       if (world.season.tick(now, dt, target)) needsRender = true;
+      if (world.ice.tick(now, Date.now() + (latest.current.clockOffset ?? 0))) needsRender = true;
       const shouldRender =
         needsRender ||
         anyWalking ||

@@ -139,6 +139,8 @@ import { CasinoLenderPanel } from './lounge/CasinoLenderPanel';
 import { NpcRelationsPanel } from './lounge/NpcRelationsPanel';
 import { NpcTalkDialog } from './lounge/NpcTalkDialog';
 import { CompanionHud } from './lounge/CompanionHud';
+import { FishFestHud } from './lounge/FishSeason';
+import { ICE_HOLE_BY_ID } from './lounge-fish-ice';
 import { NpcTalkVisits } from './lounge/NpcTalkVisits';
 import { CompanionTalk } from './lounge/CompanionTalk';
 import { migrateNpcTiesSeen } from './lounge/npc-ties-seen';
@@ -2732,6 +2734,10 @@ function AccountLounge({
                   />
                 </div>
                 <VillageHint paused={!!coach || !!modal} />
+                {/* 낚시 FX5: the fishing festival's live ranking. */}
+                {!modal && !coach && (
+                  <FishFestHud life={view.life} clockOffset={view.clockOffset} actor={view.life?.actors?.[view.self] ?? -1} onGo={() => walkTo(ICE_HOLE_BY_ID['lake-1'].stand)} />
+                )}
                 {!modal && !coach && !talk && !residentTalk && (
                   <FeteBanner
                     view={view}
