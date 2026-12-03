@@ -153,8 +153,9 @@ export const FISH: readonly FishDef[] = BASE_FISH.map((f) => {
   const add: Spot[] = [];
   if (f.spots.some((s) => s === 'sea' || s === 'rocks')) add.push('breakwater');
   if (f.spots.some((s) => s === 'sea' || s === 'harbor')) add.push('pier');
-  // FX5: the frozen 연못·호수's winter fish bite through the ice holes.
-  if (f.seasons.includes('winter') && f.spots.some((s) => s === 'pond' || s === 'lake') && !f.spots.includes('ice')) add.push('ice');
+  // FX5: the frozen 호수's winter fish bite through the ice holes (the 연못's own
+  // fish sleep till spring; the hole pool stays near the lake's income, §8).
+  if (f.seasons.includes('winter') && f.spots.includes('lake') && !f.spots.includes('ice')) add.push('ice');
   return add.length ? { ...f, spots: [...f.spots, ...add] } : f;
 });
 export type BugDef = {

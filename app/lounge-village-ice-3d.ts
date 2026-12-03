@@ -42,8 +42,9 @@ export class VillageIceLayer {
     this.root.name = 'village-ice';
     parent.add(this.root);
     for (const [w, y] of [
-      [VILLAGE_LAKE, 0.165],
-      [VILLAGE_POND, 0.185],
+      // Just above the lily pads (they sleep under the ice).
+      [VILLAGE_LAKE, 0.205],
+      [VILLAGE_POND, 0.205],
     ] as const) {
       const sheet = new THREE.Mesh(new THREE.CircleGeometry(w.radius - 0.02, 40), ICE);
       sheet.rotation.x = -Math.PI / 2;
@@ -58,7 +59,7 @@ export class VillageIceLayer {
       rimGeo = new THREE.RingGeometry(0.3, 0.46, 20),
       markGeo = new THREE.RingGeometry(0.27, 0.31, 20);
     for (const h of ICE_HOLES) {
-      const y = (h.water === 'lake' ? 0.165 : 0.185) + 0.006;
+      const y = 0.211;
       const open = new THREE.Group();
       const water = new THREE.Mesh(holeGeo, HOLE),
         rim = new THREE.Mesh(rimGeo, SNOW);

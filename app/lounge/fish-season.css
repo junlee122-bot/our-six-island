@@ -22,7 +22,8 @@
 .l-fishfest-hud {
   position: fixed;
   z-index: var(--z-hud, 30);
-  top: 136px;
+  /* Below the minimap's zoom and "내 위치" buttons on the right. */
+  top: 272px;
   right: 12px;
   width: min(220px, calc(100vw - 24px));
   padding: 8px 10px;
@@ -40,7 +41,7 @@
 }
 .l-fishfest-hud header small {
   margin-left: auto;
-  opacity: 0.8;
+  color: #2f5566;
 }
 .l-fishfest-hud ol {
   margin: 6px 0 0;
@@ -57,7 +58,7 @@
 .l-fishfest-hud li span {
   width: 1.2em;
   text-align: right;
-  opacity: 0.7;
+  color: #2f5566;
 }
 .l-fishfest-hud li b {
   margin-left: auto;

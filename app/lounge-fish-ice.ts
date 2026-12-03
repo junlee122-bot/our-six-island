@@ -40,13 +40,14 @@ function holeAt(id: string, name: string, water: IceWater, deg: number): IceHole
   return { id, name, water, point, stand };
 }
 /**
- * The holes: three on the lake's west shore by the 선착장 (8 friends fit at
+ * The holes: three on the lake's west shore beside the 선착장 (8 friends fit at
  * the 빙어 축제) and one on the pond's south edge, by its usual stand.
  */
 export const ICE_HOLES: readonly IceHole[] = [
-  holeAt('lake-1', '호수 얼음 구멍 1', 'lake', 165),
-  holeAt('lake-2', '호수 얼음 구멍 2', 'lake', 135),
-  holeAt('lake-3', '호수 얼음 구멍 3', 'lake', 200),
+  // Clear of the 선착장 deck (west, 180°) so every hole shows from above.
+  holeAt('lake-1', '호수 얼음 구멍 1', 'lake', 150),
+  holeAt('lake-2', '호수 얼음 구멍 2', 'lake', 120),
+  holeAt('lake-3', '호수 얼음 구멍 3', 'lake', 212),
   holeAt('pond', '연못 얼음 구멍', 'pond', 90),
 ];
 export const ICE_HOLE_BY_ID: Readonly<Record<string, IceHole>> = Object.fromEntries(ICE_HOLES.map((h) => [h.id, h]));
