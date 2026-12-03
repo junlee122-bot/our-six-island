@@ -75,7 +75,7 @@
   border-radius: 50%;
   color: var(--text-on-accent);
   background: var(--accent);
-  font-size: 10px;
+  font-size: 11px;
 }
 .ft-rank small {
   color: var(--text-soft);
@@ -205,4 +205,14 @@
   .ft-banner[data-kind='sea'] {
     animation: none;
   }
+}
+.ft-boss-info {
+  position: relative;
+  padding-left: 60px;
+  min-height: 52px;
+}
+.ft-boss-art {
+  position: absolute;
+  top: 0;
+  left: 0;
 }

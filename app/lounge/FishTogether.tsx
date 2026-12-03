@@ -4,7 +4,7 @@
 // 유리병 편지 panel, the 배 위 사건 banner and the 수첩 pages (목격, 표류물,
 // 함께 낚은 날). The server decides everything (lounge-fish-together.ts); these
 // only read `life.fishx` and send the actions.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CloudRoom, CloudRoomView } from '../lounge-cloud-room';
 import { FISH_BY_ID, SPOT_INFO, type Spot, type VillageSpot } from '../lounge-items';
 import type { AnglerLast, AnglingView } from '../lounge-fish-engine';
@@ -119,17 +119,15 @@ export function FishTogetherBar({ room, view, spot, notify }: { room: CloudRoom;
 }
 
 /** The result card of one boss fight (reason 'boss'). */
-export function FishBossResult({ view, result }: { view: CloudRoomView; result: Omit<AnglerLast, 'at'> }) {
+export function FishBossResult({ view, spot, result, children }: { view: CloudRoomView; spot: Spot; result: Omit<AnglerLast, 'at'>; children?: ReactNode }) {
   const fx = view.life?.fishx;
   const hit = fx?.boss.myLastHit;
   const boss = fx?.boss.current;
   const id = result.fish ?? boss?.fish ?? '';
   return (
     <div className={`l-catch${hit?.won ? ' is-ok' : ''}`} data-testid="fish-result" data-fish={id} data-boss="1">
-      <figure className="l-catch-art">
-        <FishArt id={id} size={96} />
-      </figure>
-      <div className="l-catch-info">
+      <div className="l-catch-info ft-boss-info">
+        <FishArt id={id} size={48} className="ft-boss-art" />
         <h3>{hit?.won ? `해냈어요! ${josa(fishName(id), '을/를')} 낚았어요` : result.ok ? '대물을 끌어당겼어요' : '대물이 줄을 끊고 달아났어요'}</h3>
         <p data-testid="boss-hit">
           {hit?.over
@@ -141,9 +139,10 @@ export function FishBossResult({ view, result }: { view: CloudRoomView; result: 
           {result.seconds !== undefined && <span className="l-catch-tag">겨루기 {result.seconds}초</span>}
           {result.easy && <span className="l-catch-tag">쉬운 손맛 · 받는 대물 크기 상한</span>}
         </span>
-        {boss && <BossMeter boss={boss} />}
-        {hit?.won && boss?.myCm ? <p className="l-angler-tip">함께한 친구 모두가 {fishName(id)}을 받았어요. 내 것은 {boss.myCm}cm · 가방과 추억 앨범을 확인해요.</p> : null}
+        {boss && (boss.status !== 'open' || boss.spot !== spot) && <BossMeter boss={boss} compact />}
+        {hit?.won && boss?.myCm ? <p className="l-angler-tip">함께한 친구 모두가 {josa(fishName(id), '을/를')} 받았어요. 내 것은 {boss.myCm}cm · 가방과 추억 앨범을 확인해요.</p> : null}
       </div>
+      {children}
     </div>
   );
 }

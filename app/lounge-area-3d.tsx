@@ -6,6 +6,7 @@
 // same region (and, in the mine, on the same floor) walk here too. The camera
 // follows me from above like the village's. E (the action key) uses what is
 // in reach: a node, a mine rock, the ladder, the lift, a gate or an exit.
+import { SeaEventPod } from './lounge-offshore-pod';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   LoaderCircle,
@@ -464,6 +465,8 @@ export function AreaScene({
     scene.add(lantern);
 
     const set = new RegionSet(area);
+    // FX3 배 위 사건: dolphins, a whale, a turtle or a school past the boat (lounge-offshore-pod.ts).
+    const seaPod = set.offshore ? new SeaEventPod(set.offshore.root) : null;
     set.onChange = () => {
       dirty = true;
     };
@@ -853,6 +856,8 @@ export function AreaScene({
         for (const r of DECK_RAILS) if (!rail || Math.hypot(l.point.x - r.x, l.point.z - r.z) < Math.hypot(l.point.x - rail.x, l.point.z - rail.z)) rail = r;
         set.offshore.setFishing(s.fishing, rail, t);
         set.offshore.jump(s.bigCatch, t);
+        const ev = s.life?.fishx?.seaEvent;
+        seaPod?.update(ev && Date.now() + s.clockOffset < ev.end && !reduced.matches ? ev.kind : null, t);
         // The sea moves all the time (low graphics: about 30 frames a second).
         if (quality.effects || t - lastRender > 33) dirty = true;
       }
@@ -991,6 +996,7 @@ export function AreaScene({
       residents?.dispose();
       residentsRef.current = [];
       disposePortalStone(portalStone);
+      seaPod?.dispose();
       set.dispose();
       ambience?.dispose();
       figureGeo.dispose();

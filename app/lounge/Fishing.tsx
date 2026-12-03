@@ -372,6 +372,23 @@ export function FishingOverlay({
   const { easyReel, keys } = getSettings();
   const actKey = keyLabel(keys.action);
   const fighting = phase === 'fight' && fight;
+  // The result card's buttons (also under a 협동 대물 hit, FX3).
+  const catchActions = (
+    <div className="l-catch-actions">
+      <button ref={actRef} type="button" className="l-leaf" onClick={() => act()} data-testid="fish-again" disabled={closing} autoFocus>
+        <Glyph name="hook" /> 다시 던지기 <kbd>{actKey}</kbd>
+      </button>
+      <button type="button" className="l-ink" onClick={() => setJournal(true)} disabled={closing}>
+        낚시 수첩 <kbd>J</kbd>
+      </button>
+      <button type="button" className="l-ink" onClick={() => setBottle(true)} disabled={closing} data-testid="bottle-open-result">
+        유리병{life?.fishx?.bottles.unread ? ` · 새 편지 ${life.fishx.bottles.unread}` : ''}
+      </button>
+      <button type="button" className="l-ink" onClick={requestClose} disabled={closing}>
+        그만하기 <kbd>Esc</kbd>
+      </button>
+    </div>
+  );
   return (
     <div
       ref={rootRef}
@@ -477,7 +494,9 @@ export function FishingOverlay({
       {fighting ? (
         <FishingReel setup={fight.setup} behaviourName={fight.behaviourName} difficulty={fight.setup.difficulty} onDone={(runs, r) => void land(runs, r)} />
       ) : phase === 'result' && result?.reason === 'boss' ? (
-        <FishBossResult view={view} result={result} />
+        <FishBossResult view={view} spot={spot} result={result}>
+          {catchActions}
+        </FishBossResult>
       ) : phase === 'result' && result ? (
         <div className={`l-catch${result.ok ? ' is-ok' : ''}`} data-testid="fish-result" data-fish={result.fish ?? ''}>
           {result.ok && fish ? (
@@ -590,17 +609,7 @@ export function FishingOverlay({
               </span>
             </div>
           )}
-          <div className="l-catch-actions">
-            <button ref={actRef} type="button" className="l-leaf" onClick={() => act()} data-testid="fish-again" disabled={closing} autoFocus>
-              <Glyph name="hook" /> 다시 던지기 <kbd>{actKey}</kbd>
-            </button>
-            <button type="button" className="l-ink" onClick={() => setJournal(true)} disabled={closing}>
-              낚시 수첩 <kbd>J</kbd>
-            </button>
-            <button type="button" className="l-ink" onClick={requestClose} disabled={closing}>
-              그만하기 <kbd>Esc</kbd>
-            </button>
-          </div>
+          {catchActions}
         </div>
       ) : (
         <button

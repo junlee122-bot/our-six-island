@@ -149,6 +149,8 @@ jobs:
         run: node --experimental-strip-types scripts/verify-community-orders-ui.mjs --pages /tmp/lender-pages --out /tmp/community-orders
       - name: Friend-hosted gatherings
         run: node --experimental-strip-types scripts/verify-friend-gatherings-ui.mjs --pages /tmp/lender-pages --out /tmp/friend-gatherings
+      - name: Fishing together (협동 대물, 유리병 편지)
+        run: node --experimental-strip-types scripts/verify-fishing-together-ui.mjs --pages /tmp/lender-pages --out /tmp/fishing-together
       - name: Keep casino lender evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -159,6 +161,7 @@ jobs:
             /tmp/tavern-cards
             /tmp/community-orders
             /tmp/friend-gatherings
+            /tmp/fishing-together
 
   village-life:
     # Real UI input against the isolated mock world: no production accounts,
