@@ -18,6 +18,7 @@ import {
 import { walkableNear } from './lounge-village-life.ts';
 import { KARCHIVE_STAGE } from './lounge-village-karchive-layout.ts';
 import { SPAWN_SPOTS, type Spot, type VillageSpot } from './lounge-items.ts';
+import { nearestIceHole } from './lounge-fish-ice.ts';
 
 const rectDistance = (p: VillagePoint, r: { x: number; z: number; width: number; depth: number }) =>
   Math.hypot(
@@ -94,6 +95,9 @@ export function bobberPoint(spot: Spot, p: VillagePoint): VillagePoint {
       return { x: p.x + 0.6, z: VILLAGE_BOUNDS.depth / 2 + 2.2 };
     case 'harbor':
       return { x: HARBOR_POINT.x + 0.9, z: HARBOR_POINT.z + 3.6 };
+    case 'ice':
+      // 낚시 FX5: straight down the hole I stand by.
+      return nearestIceHole(p).hole.point;
     case 'sea':
       return { x: PIER_POINT.x + 3.2, z: PIER_POINT.z + 0.2 };
     case 'bridge': {

@@ -125,6 +125,8 @@ import { anglingAction, anglingView, readAngling, type AnglingAction, type Angli
 // 먼바다 낚싯배 (design-sea-fishing.md): same cycle rule; the action kinds come from the leaf data module.
 import { VOYAGE_ACTION_KINDS, type VoyageAction } from './lounge-voyage-data.ts';
 import { readVoyage, voyageAction, voyageView, type VoyageExt, type VoyageView } from './lounge-voyage.ts';
+// 낚시 FX5: 얼음 구멍, 낚시 축제 (lounge-fish-season.ts).
+import { FISH_SEASON_ACTION_KINDS, fishSeasonAction, fishSeasonView, readFishSeason, settleFishSeason, type FishSeasonAction, type FishSeasonExt, type FishSeasonView } from './lounge-fish-season.ts';
 // 무드(기분): same cycle rule (functions only); the action kinds come from the leaf data module.
 import { MOOD_ACTION_KINDS } from './lounge-mood-data.ts';
 import {
@@ -609,6 +611,7 @@ export type LifeState = {
   VenueExt &
   MoodExt &
   AnglingExt &
+  FishSeasonExt &
   VoyageExt &
   FarmExt &
   FarmSitesExt &
@@ -660,6 +663,8 @@ export type LifeAction =
   | MoodAction
   /** 낚시 업그레이드: cast/hook/fight, tackle, crab pots, weekly cup (lounge-fish-engine.ts). */
   | AnglingAction
+  /** 낚시 FX5: 얼음 끌로 구멍 뚫기 (lounge-fish-season.ts). */
+  | FishSeasonAction
   /** 먼바다 낚싯배: board, come back, the dawn knock, 멀미약 (lounge-voyage.ts). */
   | VoyageAction
   /** 텃밭 확장: fixtures, machines, shipping bin, helping, 품평회 (lounge-farm.ts). */
@@ -698,6 +703,7 @@ export const LIFE_ACTION_KINDS = [
   ...VENUE_ACTION_KINDS,
   ...MOOD_ACTION_KINDS,
   ...ANGLING_ACTION_KINDS,
+  ...FISH_SEASON_ACTION_KINDS,
   ...VOYAGE_ACTION_KINDS,
   ...FARM_ACTION_KINDS,
   ...SITE_ACTION_KINDS,
@@ -1098,6 +1104,7 @@ export function readLife(value: unknown): LifeState {
     ...readVenues(v.venues),
     ...readMood(v.mood),
     ...readAngling(v.angling),
+    ...readFishSeason(v.fishSeason),
     ...readVoyage(v.voyage),
     ...readFarmExt(v),
     ...readFarmCommons(v.farm),
@@ -1301,6 +1308,8 @@ function lifeActionCore(
   noteActive(life, uid, now);
   // 성장: today's fields, rested/retro XP and finished 마을 개척 settle first.
   touchGrowth(life, uid, now);
+  // 낚시 FX5: a fishing festival that ended hands out its prizes.
+  settleFishSeason(life, now);
   // 텃밭 확장: crows, withering, my shipping bin and last week's 품평회.
   ledger = settleFarm(life, ledger, member, now);
   nextLedger = ledger;
@@ -1334,6 +1343,10 @@ function lifeActionCore(
   }
   if ((ANGLING_ACTION_KINDS as readonly string[]).includes(kind)) {
     const next = anglingAction(life, ledger, member, a as AnglingAction, now);
+    return afterCoreAction(next.life, next.ledger, member, now);
+  }
+  if ((FISH_SEASON_ACTION_KINDS as readonly string[]).includes(kind)) {
+    const next = fishSeasonAction(life, ledger, member, a as FishSeasonAction, now);
     return afterCoreAction(next.life, next.ledger, member, now);
   }
   if ((VOYAGE_ACTION_KINDS as readonly string[]).includes(kind)) {
@@ -1824,6 +1837,8 @@ export type LifeView = {
   mood?: MoodView;
   /** 낚시 업그레이드: my cast/fight, tackle, pots, log; the weekly cup (lounge-fish-engine.ts). */
   angling?: AnglingView;
+  /** 낚시 FX5: ice holes, the fishing festival card, my festival titles (lounge-fish-season.ts). */
+  fishSeason?: FishSeasonView;
   /** 먼바다 낚싯배: timetable, my trip, the dawn knock, 멀미약 (lounge-voyage.ts). */
   voyage?: VoyageView;
   /** 마을 확장 2단계: which districts are open and the goals behind the locked ones. */
@@ -1971,6 +1986,7 @@ export function lifeView(
     ...(UUID.test(uid) && actorValid(actor) ? { growth: growthView(life, uid, now) } : {}),
     venues: venuesView(life),
     ...(UUID.test(uid) && actorValid(actor) ? { angling: anglingView(life, uid, actor, now) } : {}),
+    ...(UUID.test(uid) && actorValid(actor) ? { fishSeason: fishSeasonView(life, uid, now) } : {}),
     ...(UUID.test(uid) && actorValid(actor) ? { voyage: voyageView(life, uid, now) } : {}),
     ...(UUID.test(uid) && actorValid(actor) ? { mood: moodView(life, uid, now) } : {}),
     districts: districtsView(life, actorValid(actor) ? actor : undefined, now),

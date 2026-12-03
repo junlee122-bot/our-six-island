@@ -8,6 +8,8 @@ import { FISH, FISH_BY_ID, DISHES } from '../app/lounge-items.ts';
 import { FISH_PROFILE } from '../app/lounge-fish-data.ts';
 import { FRESH_FISH, FISH_GATE, fishGateOk } from '../app/lounge-fish-data-fresh.ts';
 import { SEA_DISHES, SEA_FISH } from '../app/lounge-fish-sea-data.ts';
+import { ICE_FISH } from '../app/lounge-fish-data-ice.ts';
+import { EVENT_FISH, EVENT_GATE } from '../app/lounge-fish-data-event.ts';
 import { FISH_PACKS, PACK_FISH, PACK_GATE, packGateOk } from '../app/lounge-fish-packs.ts';
 import { RARITY_NAME, rarityName, rarityOf } from '../app/lounge-fish-engine.ts';
 import { QUALITY_LABEL } from '../app/lounge-life-ui.ts';
@@ -28,8 +30,8 @@ test('rarity names: 흔함 / 가끔 / 드묾 / 전설, never the quality word �
 
 // ------------------------------------------------------------ data registry
 test('fish packs: every registered data file reaches the catalogs, in order, ids unique', () => {
-  assert.deepEqual(FISH_PACKS.map((p) => p.id), ['fresh', 'sea']);
-  assert.deepEqual(PACK_FISH.map((f) => f.id), [...FRESH_FISH, ...SEA_FISH].map((f) => f.id));
+  assert.deepEqual(FISH_PACKS.map((p) => p.id), ['fresh', 'sea', 'ice', 'event']);
+  assert.deepEqual(PACK_FISH.map((f) => f.id), [...FRESH_FISH, ...SEA_FISH, ...ICE_FISH, ...EVENT_FISH].map((f) => f.id));
   const ids = FISH.map((f) => f.id);
   assert.equal(new Set(ids).size, ids.length, 'fish ids are unique');
   // Packs come after the older fish, in registry order.
@@ -41,8 +43,8 @@ test('fish packs: every registered data file reaches the catalogs, in order, ids
   }
   // The sea dishes are still the last dishes.
   assert.deepEqual(DISHES.slice(-SEA_DISHES.length).map((d) => d.id), SEA_DISHES.map((d) => d.id));
-  // Gates: the registry and the old freshwater helper agree.
-  assert.deepEqual(PACK_GATE, FISH_GATE);
+  // Gates: the registry and the old freshwater helper agree (FX5 adds the event gates).
+  assert.deepEqual(PACK_GATE, { ...FISH_GATE, ...EVENT_GATE });
   for (const id of [...Object.keys(FISH_GATE), 'crucian'])
     for (const rod of [undefined, 1, 2, 3, 5])
       for (const bait of [undefined, null, 'bait', 'bait-dough', 'bait-glow'])

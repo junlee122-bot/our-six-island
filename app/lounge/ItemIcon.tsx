@@ -536,6 +536,17 @@ const FISH_LOOK: Record<string, FishLook> = {
   goldtuna: { shape: 'fish', body: '#e6b93a', belly: '#fff3c4', mark: '#a8781a' },
   deeplantern: { shape: 'round', body: '#1f2a44', belly: '#3d4a6a', mark: '#ffe58a' },
   rainbowsunfish: { shape: 'round', body: '#b8a6e8', belly: '#f6e9ff', mark: '#6ac7d9' },
+  // 낚시 FX5 (drawn until their paintings land): 얼음 구멍 and 유성우 밤.
+  capelin: { shape: 'tiny', body: '#a9bcc6', mark: '#e8c96a' },
+  icecrucian: { shape: 'fish', body: '#9aa39a', belly: '#eef2f0', mark: '#ffffff' },
+  wintertrout: { shape: 'fish', body: '#5d6f7d', belly: '#e9ecef', mark: '#c86a7a' },
+  arcticchar: { shape: 'fish', body: '#6f7a63', belly: '#ef8a5a', mark: '#f6e7c8' },
+  burbot: { shape: 'long', body: '#6b5d43', belly: '#b9ab8a', mark: '#3c3424' },
+  icepike: { shape: 'long', body: '#6f8a5a', belly: '#e4e8c8', mark: '#d9e4a0' },
+  icekingsalmon: { shape: 'fish', body: '#b9cfe0', belly: '#ffffff', mark: '#7fb2d8' },
+  starminnow: { shape: 'tiny', body: '#3d4f7a', mark: '#ffe58a' },
+  starsaury: { shape: 'long', body: '#2e4470', belly: '#c9d6f0', mark: '#ffe58a' },
+  cometray: { shape: 'flat', body: '#2a2f5c', belly: '#6b74b8', mark: '#ffe9a8' },
 };
 function fishArt(id: string): ReactNode {
   const f = FISH_LOOK[id];

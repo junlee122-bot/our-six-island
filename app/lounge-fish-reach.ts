@@ -18,6 +18,7 @@ import { FISH_REACH, FISH_STAND, fishSpotDistances } from './lounge-village-spot
 import { VILLAGE_RAPIDS, VILLAGE_RIVER, villageFromNetwork, type VillagePoint } from './lounge-village-layout.ts';
 import { HARBOR_SPOTS } from './lounge-harbor-layout.ts';
 import { regionFromNetwork } from './lounge-areas.ts';
+import { nearestIceHole } from './lounge-fish-ice.ts';
 
 /** Extra world units on every reach for the movement delay. */
 export const CAST_SLACK = 2.5;
@@ -27,7 +28,7 @@ const HARBOR: readonly string[] = ['breakwater', 'pier'];
 
 /** Which area a spot is fished from (null: a spot this module does not place). */
 export function castArea(spot: Spot): 'village' | 'harbor' | 'offshore' | null {
-  if (VILLAGE.includes(spot)) return 'village';
+  if (VILLAGE.includes(spot) || spot === 'ice') return 'village';
   if (HARBOR.includes(spot)) return 'harbor';
   return spot === 'offshore' ? 'offshore' : null;
 }
@@ -69,6 +70,19 @@ export function castReachOk(spot: Spot, area: string, net: { x: number; y: numbe
   if (!where || area !== where) return false;
   if (where === 'offshore') return true;
   if (!Number.isFinite(net.x) || !Number.isFinite(net.y)) return false;
+  // FX5 얼음 구멍: beside one of the holes (which one is open is the fishing engine's check).
+  if (spot === 'ice') return nearestIceHole(villageFromNetwork(net)).distance <= CAST_SLACK;
   if (where === 'village') return villageCastDistance(spot as VillageSpot, villageFromNetwork(net)) <= CAST_SLACK;
   return harborCastDistance(spot, regionFromNetwork('harbor', net)) <= CAST_SLACK;
+}
+
+/**
+ * FX5: the ice hole a friend at network point `net` in `area` stands by
+ * (within ICE_REACH + CAST_SLACK), or null. The cloud engine stamps it on
+ * 얼음 구멍 casts and 구멍 뚫기 so the client never names the hole.
+ */
+export function iceHoleAt(area: string, net: { x: number; y: number }): string | null {
+  if (area !== 'village' || !Number.isFinite(net.x) || !Number.isFinite(net.y)) return null;
+  const near = nearestIceHole(villageFromNetwork(net));
+  return near.distance <= CAST_SLACK ? near.hole.id : null;
 }

@@ -67,6 +67,10 @@ import { noteVoyageCatch, voyageAt, voyageSway } from './lounge-voyage.ts';
 import { DRIFT_BY_ID, FLOT_MAX, SEEN_MAX, SIGHT_BY_ID } from './lounge-fish-sights-data.ts';
 // 주민 동행: 하쿠·쓰레쉬 (희귀), 봇치 (입질 창), 미스 포츈 (보물 상자), 가붕 (릴 게이지).
 import { companionFishMods } from './lounge-companion-effects.ts';
+// 낚시 FX5: 얼음 구멍·축제 (lounge-fish-season.ts) and 날씨 사건 (lounge-fish-events.ts).
+import { noteSeasonCatch, seasonCastCheck, seasonCastMods } from './lounge-fish-season.ts';
+import { fishEventsAt } from './lounge-fish-events.ts';
+import { packEvent } from './lounge-fish-packs.ts';
 
 // ---------------------------------------------------------------- constants
 /**
@@ -105,7 +109,7 @@ export const EASY_CUP = 0.8;
 export const CUP_PRIZES = [5_000, 3_000, 1_500] as const;
 export const CUP_MIN_PLAYERS = 3;
 export const CUP_HISTORY = 4;
-const FRESH_SPOTS: readonly Spot[] = ['river', 'pond', 'rapids', 'falls', 'lake', 'bridge'];
+const FRESH_SPOTS: readonly Spot[] = ['river', 'pond', 'rapids', 'falls', 'lake', 'bridge', 'ice'];
 const SEA_SPOTS: readonly Spot[] = ['sea', 'rocks', 'harbor', 'offshore'];
 /** Largest swell the reader accepts (lounge-voyage SWAY by weather stays below). */
 const SWAY_MAX = 1_500;
@@ -227,7 +231,7 @@ export type AnglingState = {
 };
 export type AnglingExt = { angling?: AnglingState };
 export type AnglingAction =
-  | { kind: 'anglerCast'; spot: Spot; bait?: BaitId | null; easy?: boolean }
+  | { kind: 'anglerCast'; spot: Spot; bait?: BaitId | null; easy?: boolean; /** FX5: the ice hole I stand by (set by the cloud engine). */ hole?: string }
   | { kind: 'anglerHook'; token: string; easy?: boolean }
   | { kind: 'anglerLand'; token: string; runs: number[] }
   | { kind: 'anglerCancel'; token: string }
@@ -480,18 +484,20 @@ export type AnglerContext = {
   dawn?: boolean;
   /** Bait on this cast (null: none); undefined skips bait conditions (spot card). */
   bait?: BaitId | null;
+  /** FX5: fishing events on now (유성우 밤 …); event fish bite only during theirs. */
+  events?: readonly string[];
 };
 /** Season, sky, day/night, game-clock hours and legend gates. */
 export function fishAvailable(f: FishDef, ctx: AnglerContext): boolean {
   const p = profileOf(f),
-    seasons = p.season ? [p.season] : f.seasons;
+    seasons = packEvent(f.id) ? [ctx.season] : p.season ? [p.season] : f.seasons;
   if (!seasons.includes(ctx.season) || !eligibleSky(f.sky, ctx.weather)) return false;
   if (!eligibleTime(f.time, isDaytime(ctx.now), isNighttime(ctx.now)) || !inHours(p.hours, gameHour(ctx.now))) return false;
   if (p.weather && !p.weather.includes(ctx.weather)) return false;
   if (p.dawn && !ctx.dawn) return false;
   if (p.need?.rod && (ctx.rod ?? 5) < p.need.rod) return false;
   if (p.need?.bait && ctx.bait !== undefined && ctx.bait !== p.need.bait) return false;
-  if (!fishGateOk(f.id, ctx.rod, ctx.bait)) return false;
+  if (!fishGateOk(f.id, ctx.rod, ctx.bait, ctx.events)) return false;
   if (isLegend(f)) {
     if (ctx.caught?.includes(f.id)) return false;
     if (p.legend && ((ctx.level ?? 10) < p.legend.level || (ctx.rod ?? 5) < p.legend.rod)) return false;
@@ -509,7 +515,7 @@ export function anglerCandidates(spot: Spot, ctx: AnglerContext): FishDef[] {
       const p = profileOf(f);
       return f.weight >= 10 && !current.includes(f) && f.seasons.length > 0 && !p.dawn && !p.need && !p.weather;
     })
-    .filter((f) => fishGateOk(f.id, ctx.rod, ctx.bait))
+    .filter((f) => fishGateOk(f.id, ctx.rod, ctx.bait, ctx.events))
     .sort((a, b) => b.weight - a.weight || a.id.localeCompare(b.id));
   return [...current, ...visitors.slice(0, 3 - current.length)];
 }
@@ -630,6 +636,7 @@ const contextOf = (life: LifeState, uid: string, now: number, spot?: Spot): Angl
   level: skillLevel(life, uid, 'fish'),
   rod: toolTier(life, uid, 'rod'),
   caught: legendsOf(life, uid),
+  events: fishEventsAt(now),
   ...(spot === 'offshore' && voyageAt(life, uid, now)?.dawn ? { dawn: true } : {}),
 });
 /** Other friends who cast at the same spot in the last 90 s (함께 낚시). */
@@ -725,6 +732,8 @@ export function anglingAction(
   switch (a.kind) {
     case 'anglerCast': {
       const spot = spotCheck(life, uid, a.spot, now);
+      seasonCastCheck(life, spot, a.hole, now);
+      const season = seasonCastMods(spot, now);
       const bait = a.bait === undefined || a.bait === null ? undefined : a.bait;
       if (bait !== undefined && (!isBait(bait) || invCount(life, uid, bait) < 1)) fail(ANGLING_REJECT.bait);
       const ctx: AnglerContext = { ...contextOf(life, uid, now, spot), bait: bait ?? null },
@@ -752,7 +761,8 @@ export function anglingAction(
         (sea ? 1 + mods.seaRare : 1) *
         // 재능 밤낚시: game 20:00–05:00.
         (gameHour(now) >= 20 || gameHour(now) < 5 ? 1 + mods.nightRare : 1) *
-        companionFishMods(life, uid, spot, now).rare;
+        companionFishMods(life, uid, spot, now).rare *
+        season.rare;
       const legendBoost = (1 + mods.legend) * (rod >= 5 ? 1.3 : 1) * (bait === 'bait-glow' && night ? 1.5 : 1) * (ctx.dawn ? DAWN_LEGEND : 1);
       const previous = u.last?.ok ? u.last.fish : undefined;
       const fish =
@@ -761,7 +771,7 @@ export function anglingAction(
           (f) => {
             const native = fishAvailable(f, ctx) ? 1 : 0.25,
               repeat = previous === f.id ? 0.4 : 1;
-            return (f.weight < 10 ? f.weight * rareBoost * (isLegend(f) ? legendBoost : 1) : Math.min(32, f.weight)) * native * repeat;
+            return (f.weight < 10 ? f.weight * rareBoost * (isLegend(f) ? legendBoost : 1) : Math.min(32, f.weight)) * native * repeat * season.weight(f.id);
           },
           `angle-fish:${token}`,
         ) ?? FISH_BY_ID.crucian;
@@ -774,7 +784,7 @@ export function anglingAction(
       if (mods.bigFish > 0) cm = Math.round(cm * (1 + mods.bigFish));
       // 먼바다: rain brings the bite sooner (입질 +15%).
       const rainy = spot === 'offshore' && (ctx.weather === 'rain' || ctx.weather === 'storm');
-      const wait = ((BITE_MIN_MS + (hash32(`angle-bite:${token}`) % BITE_SPREAD_MS)) * (bait === 'bait-dough' && fresh ? 0.5 : 1)) / (rainy ? RAIN_BITE : 1),
+      const wait = ((BITE_MIN_MS + (hash32(`angle-bite:${token}`) % BITE_SPREAD_MS)) * (bait === 'bait-dough' && fresh ? 0.5 : 1)) / (rainy ? RAIN_BITE : 1) / season.bite,
         biteAt = now + Math.round(wait),
         rodWindow = rod >= 4 ? 1.75 : ROD_WINDOW[Math.max(1, Math.min(3, rod)) as 1 | 2 | 3],
         windowMs = Math.round(fish.windowMs * rodWindow * luck.window * (1 + mods.biteWindow) * insp.window * companionFishMods(life, uid, spot, now, coop).window);
@@ -924,6 +934,7 @@ export function anglingAction(
         score = cupScore(f, cm, result.perfect, easy),
         mine = [...(cup.e[String(actor)] ?? []), { fish: f.id, cm, score }].sort((p, q) => q.score - p.score).slice(0, 3);
       cup.e[String(actor)] = mine;
+      noteSeasonCatch(life, actor, f.id, fight!.spot, cm, score, now);
       life.angling!.total = Math.min(Number.MAX_SAFE_INTEGER, (life.angling!.total ?? 0) + 1);
       // The legacy last catch too (mood notes, older views).
       x.last = { ok: true, fish: f.id, cm, at: now, ...(record ? { record: true } : {}), ...(personal ? { best: true } : {}) };

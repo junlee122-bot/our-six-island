@@ -1434,11 +1434,25 @@ function AccountLounge({
     else outdoorApi.toDistrict(area);
   };
   // The hub draws only its own spots' bobber (the harbor's belong to 항구 구역).
-  const hubFishing = useMemo(() => (fishing && (FISH_SPOTS as readonly string[]).includes(fishing.spot) ? fishing : null), [fishing]);
+  const hubFishing = useMemo(() => (fishing && ((FISH_SPOTS as readonly string[]).includes(fishing.spot) || fishing.spot === 'ice') ? fishing : null), [fishing]);
   const startFishing = (spot: Spot) => {
     if (fishing) return;
     setModal(null);
     setFishing({ spot, phase: 'casting' });
+  };
+  /** 낚시 FX5: cut the ice hole I stand by (the server picks it from my position). */
+  const drilling = useRef(false);
+  const drillIce = async () => {
+    if (drilling.current || fishing) return;
+    drilling.current = true;
+    try {
+      if (await room.life({ kind: 'iceDrill' })) {
+        notify('얼음 구멍을 뚫었어요! 오늘 하루 친구들도 여기서 낚을 수 있어요.');
+        lifeSfx('pickup');
+      }
+    } finally {
+      drilling.current = false;
+    }
   };
   const fishPhase = useCallback((phase: FishingPhase | null) => {
     setFishing((f) => (f && phase ? (f.phase === phase ? f : { ...f, phase }) : f));
@@ -2676,6 +2690,7 @@ function AccountLounge({
                       areaCounts={areaCounts}
                       onNear={preloadPlace}
                       onFish={startFishing}
+                      onIceDrill={() => void drillIce()}
                       onSpawn={(spot, mode, item) => void gather(spot, mode, item)}
                       onMuseum={() => openBook('museum', true)}
                       onBoard={() => setModal('board')}

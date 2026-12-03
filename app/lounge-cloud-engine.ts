@@ -70,7 +70,7 @@ import { isPortalArea, nearPortal, portalHint, portalNetwork, portalOpen } from 
 import { areaOpen } from './lounge-growth.ts';
 // 낚시 중 이동 잠금 (FX1): the legacy pending and the new cast/fight; where a line may be cast.
 import { fishingBusy } from './lounge-fish-engine.ts';
-import { CAST_REJECT, castReachOk } from './lounge-fish-reach.ts';
+import { CAST_REJECT, castReachOk, iceHoleAt } from './lounge-fish-reach.ts';
 import { SPOT_INFO, type Spot } from './lounge-items.ts';
 const isSpotId = (s: unknown): s is Spot => typeof s === 'string' && Object.hasOwn(SPOT_INFO, s);
 import { registerTalkBooks } from './lounge-npc-talk.ts';
@@ -596,7 +596,16 @@ export function cloudTransition(
               if (!lease || !player || player.area !== 'offshore') throw new CloudError('배 위에서만 먼바다 낚시를 할 수 있어요.', 409);
             } else if (isSpotId(spot)) {
               if (!lease || !player || !castReachOk(spot, player.area ?? 'village', player)) throw new CloudError(CAST_REJECT, 409);
+              // FX5: an 얼음 구멍 cast fishes the hole I stand by (never a client-named one).
+              if (spot === 'ice') (command.action as { hole?: string }).hole = iceHoleAt(player.area ?? 'village', player) ?? undefined;
             }
+          }
+          if ((command.action as { kind?: string }).kind === 'iceDrill') {
+            // FX5: cut the hole I stand by on the frozen 호수·연못.
+            const player = entry?.snapshot.players.find((p) => p.id === member.id);
+            const hole = lease && player ? iceHoleAt(player.area ?? 'village', player) : null;
+            if (!hole) throw new CloudError('얼음 구멍 자리 가까이 가서 뚫어 주세요.', 409);
+            (command.action as { hole?: string }).hole = hole;
           }
           if ((command.action as { kind?: string }).kind === 'cupClaim' && (readLife(g.life).flags ?? []).includes('district-harbor')) {
             // 주간 낚시 대회 is held at the harbor once it is open: prizes are handed out at 낚시조합.
