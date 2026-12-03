@@ -71,6 +71,8 @@ import { areaOpen } from './lounge-growth.ts';
 // 낚시 중 이동 잠금 (FX1): the legacy pending and the new cast/fight; where a line may be cast.
 import { fishingBusy } from './lounge-fish-engine.ts';
 import { CAST_REJECT, castReachOk } from './lounge-fish-reach.ts';
+// 함께 하는 낚시 (FX3): bottles are bought inside 등불 잡화점 and launched at the water.
+import { fishxActionPlace, isFishxAction } from './lounge-fish-together-data.ts';
 import { SPOT_INFO, type Spot } from './lounge-items.ts';
 const isSpotId = (s: unknown): s is Spot => typeof s === 'string' && Object.hasOwn(SPOT_INFO, s);
 import { registerTalkBooks } from './lounge-npc-talk.ts';
@@ -597,6 +599,13 @@ export function cloudTransition(
             } else if (isSpotId(spot)) {
               if (!lease || !player || !castReachOk(spot, player.area ?? 'village', player)) throw new CloudError(CAST_REJECT, 409);
             }
+          }
+          if (isFishxAction(command.action)) {
+            const place = fishxActionPlace(command.action);
+            const player = entry?.snapshot.players.find((p) => p.id === member.id);
+            if (place && 'area' in place && (!lease || !player || player.area !== place.area)) throw new CloudError('빈 유리병은 시장 거리 등불 잡화점 안에서 사 주세요.', 409);
+            if (place && 'spot' in place && isSpotId(place.spot) && (!lease || !player || !castReachOk(place.spot, player.area ?? 'village', player)))
+              throw new CloudError(place.spot === 'offshore' ? '배 위에서 띄워 주세요.' : CAST_REJECT, 409);
           }
           if ((command.action as { kind?: string }).kind === 'cupClaim' && (readLife(g.life).flags ?? []).includes('district-harbor')) {
             // 주간 낚시 대회 is held at the harbor once it is open: prizes are handed out at 낚시조합.

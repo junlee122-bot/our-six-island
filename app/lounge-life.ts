@@ -125,6 +125,9 @@ import { anglingAction, anglingView, readAngling, type AnglingAction, type Angli
 // 먼바다 낚싯배 (design-sea-fishing.md): same cycle rule; the action kinds come from the leaf data module.
 import { VOYAGE_ACTION_KINDS, type VoyageAction } from './lounge-voyage-data.ts';
 import { readVoyage, voyageAction, voyageView, type VoyageExt, type VoyageView } from './lounge-voyage.ts';
+// 함께 하는 낚시 (FX3): 유리병 편지, 배 위 목격, 협동 대물 and 모임 기록 views (lounge-fish-together.ts).
+import { fishxAction, fishxView, readFishx, type FishxExt, type FishxView } from './lounge-fish-together.ts';
+import { FISHX_ACTION_KINDS, type FishxAction } from './lounge-fish-together-data.ts';
 // 무드(기분): same cycle rule (functions only); the action kinds come from the leaf data module.
 import { MOOD_ACTION_KINDS } from './lounge-mood-data.ts';
 import {
@@ -610,6 +613,7 @@ export type LifeState = {
   MoodExt &
   AnglingExt &
   VoyageExt &
+  FishxExt &
   FarmExt &
   FarmSitesExt &
   MyDayExt &
@@ -662,6 +666,8 @@ export type LifeAction =
   | AnglingAction
   /** 먼바다 낚싯배: board, come back, the dawn knock, 멀미약 (lounge-voyage.ts). */
   | VoyageAction
+  /** 함께 하는 낚시 (FX3): bottles, 배 위 목격 (lounge-fish-together.ts). */
+  | FishxAction
   /** 텃밭 확장: fixtures, machines, shipping bin, helping, 품평회 (lounge-farm.ts). */
   | FarmAction
   /** 우리 농장 F3: facility sites (build, fund, demolish, greenhouses, orchard) and the 공동 밭. */
@@ -699,6 +705,7 @@ export const LIFE_ACTION_KINDS = [
   ...MOOD_ACTION_KINDS,
   ...ANGLING_ACTION_KINDS,
   ...VOYAGE_ACTION_KINDS,
+  ...FISHX_ACTION_KINDS,
   ...FARM_ACTION_KINDS,
   ...SITE_ACTION_KINDS,
   'endDay',
@@ -1099,6 +1106,7 @@ export function readLife(value: unknown): LifeState {
     ...readMood(v.mood),
     ...readAngling(v.angling),
     ...readVoyage(v.voyage),
+    ...readFishx(v.fishx),
     ...readFarmExt(v),
     ...readFarmCommons(v.farm),
     ...readMyDay(v.myday),
@@ -1338,6 +1346,10 @@ function lifeActionCore(
   }
   if ((VOYAGE_ACTION_KINDS as readonly string[]).includes(kind)) {
     const next = voyageAction(life, ledger, member, a as VoyageAction, now);
+    return afterCoreAction(next.life, next.ledger, member, now);
+  }
+  if ((FISHX_ACTION_KINDS as readonly string[]).includes(kind)) {
+    const next = fishxAction(life, ledger, member, a as FishxAction, now);
     return afterCoreAction(next.life, next.ledger, member, now);
   }
   if ((MOOD_ACTION_KINDS as readonly string[]).includes(kind)) {
@@ -1826,6 +1838,8 @@ export type LifeView = {
   angling?: AnglingView;
   /** 먼바다 낚싯배: timetable, my trip, the dawn knock, 멀미약 (lounge-voyage.ts). */
   voyage?: VoyageView;
+  /** 함께 하는 낚시 (FX3): 협동 대물, 유리병 편지, 배 위 사건, 모임 기록. */
+  fishx?: FishxView;
   /** 마을 확장 2단계: which districts are open and the goals behind the locked ones. */
   districts?: DistrictsView;
   /** 마을 확장 2단계: auction, shops, stalls, reading club, visited districts (lounge-town.ts). */
@@ -1972,6 +1986,7 @@ export function lifeView(
     venues: venuesView(life),
     ...(UUID.test(uid) && actorValid(actor) ? { angling: anglingView(life, uid, actor, now) } : {}),
     ...(UUID.test(uid) && actorValid(actor) ? { voyage: voyageView(life, uid, now) } : {}),
+    ...(UUID.test(uid) && actorValid(actor) ? { fishx: fishxView(life, uid, actor, now) } : {}),
     ...(UUID.test(uid) && actorValid(actor) ? { mood: moodView(life, uid, now) } : {}),
     districts: districtsView(life, actorValid(actor) ? actor : undefined, now),
     ...(UUID.test(uid) && actorValid(actor) ? { town: townView(life, uid, now), stage3: stage3View(life, uid, now) } : {}),

@@ -19,6 +19,8 @@ import type { BaitId, FishProfile } from './lounge-fish-data.ts';
 import { FISH_GATE, FRESH_BUILD, FRESH_FISH, FRESH_PROFILE } from './lounge-fish-data-fresh.ts';
 // 먼바다 낚싯배 · 바다 어종 대량 추가.
 import { SEA_BUILD, SEA_DISHES, SEA_FISH, SEA_PROFILE } from './lounge-fish-sea-data.ts';
+// FX3 협동 대물: eight boss fish (no spots: only a boss round hooks one).
+import { BOSS_BUILD, BOSS_FISH, BOSS_PROFILE } from './lounge-fish-boss-data.ts';
 
 /** Extra conditions on a fish: a minimum rod tier and/or one bait on the hook. */
 export type PackGate = { rod?: number; bait?: BaitId };
@@ -38,6 +40,7 @@ export type FishPack = {
 export const FISH_PACKS: readonly FishPack[] = [
   { id: 'fresh', fish: FRESH_FISH, profile: FRESH_PROFILE, build: FRESH_BUILD, gate: FISH_GATE },
   { id: 'sea', fish: SEA_FISH, profile: SEA_PROFILE, build: SEA_BUILD, dishes: SEA_DISHES },
+  { id: 'boss', fish: BOSS_FISH, profile: BOSS_PROFILE, build: BOSS_BUILD },
 ];
 
 export const PACK_FISH: readonly FishDef[] = FISH_PACKS.flatMap((p) => p.fish);

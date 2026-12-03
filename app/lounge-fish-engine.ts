@@ -65,6 +65,8 @@ import { DAWN_LEGEND, OFFSHORE_TREASURE, RAIN_BITE } from './lounge-voyage-data.
 import { noteVoyageCatch, voyageAt, voyageSway } from './lounge-voyage.ts';
 // 수첩 확장 자리 (FX1): what may be written into seen (목격) and flot (표류물·유리병).
 import { DRIFT_BY_ID, FLOT_MAX, SEEN_MAX, SIGHT_BY_ID } from './lounge-fish-sights-data.ts';
+// 함께 하는 낚시 (FX3): 협동 대물, 유리병 편지, 배 위 사건, 모임 기록.
+import { bossLand, fx3AfterCatch, fx3Cast, isBossFish } from './lounge-fish-together.ts';
 // 주민 동행: 하쿠·쓰레쉬 (희귀), 봇치 (입질 창), 미스 포츈 (보물 상자), 가붕 (릴 게이지).
 import { companionFishMods } from './lounge-companion-effects.ts';
 
@@ -187,7 +189,8 @@ export type AnglerLast = {
   parcel?: FishingParcel;
   seconds?: number;
   cupScore?: number;
-  reason?: 'early' | 'late' | 'escaped' | 'refused';
+  /** 'boss': a 협동 대물 fight (FX3): the hit is in fishx (lounge-fish-together.ts), no fish in the bag. */
+  reason?: 'early' | 'late' | 'escaped' | 'refused' | 'boss';
   /** Fought with 쉬운 손맛 (quality by size only, cup ×0.8). */
   easy?: boolean;
 };
@@ -339,7 +342,7 @@ function readLast(v: unknown): AnglerLast | undefined {
     if (parcel.kind === 'seed' && (CROPS as readonly string[]).includes(parcel.item)) out.parcel = { kind: 'seed', item: parcel.item as never, n: 1 };
     else if (parcel.kind === 'food' && isItemId(parcel.item)) out.parcel = { kind: 'food', item: parcel.item, n: 1 };
   }
-  if (l.reason === 'early' || l.reason === 'late' || l.reason === 'escaped' || l.reason === 'refused') out.reason = l.reason;
+  if (l.reason === 'early' || l.reason === 'late' || l.reason === 'escaped' || l.reason === 'refused' || l.reason === 'boss') out.reason = l.reason;
   return out;
 }
 function readUser(v: unknown): AnglerUser | undefined {
@@ -709,6 +712,27 @@ function noteSight(life: LifeState, uid: string, key: 'seen' | 'flot', id: strin
 }
 export const noteSeen = (life: LifeState, uid: string, id: string, now: number, spot?: Spot) => noteSight(life, uid, 'seen', id, now, spot);
 export const noteFlot = (life: LifeState, uid: string, id: string, now: number, spot?: Spot) => noteSight(life, uid, 'flot', id, now, spot);
+/**
+ * A fish handed over without a fight of its own (FX3 협동 대물: every fighter
+ * of a won round gets one): bag, quality, 도감, catch count and the 수첩 log.
+ * No village record, weekly cup or treasure.
+ */
+export function grantFishCatch(life: LifeState, uid: string, f: FishDef, cm: number, quality: Quality, now: number) {
+  addInv(life, uid, f.id, 1);
+  noteQuality(life, uid, f.id, quality);
+  bump(life, uid, 'fish', 1);
+  discover(life, uid, f.id);
+  const u = userOf(life, uid),
+    log = (u.log ??= {}),
+    prev = log[f.id];
+  log[f.id] = {
+    n: Math.min(COUNT_MAX, (prev?.n ?? 0) + 1),
+    cm: Math.max(prev?.cm ?? 0, cm),
+    g: Math.max(prev?.g ?? 0, fishGrams(f.id, cm)),
+    q: Math.max(prev?.q ?? 0, quality) as Quality,
+    first: prev?.first ?? now,
+  };
+}
 
 // ---------------------------------------------------------------- actions
 export function anglingAction(
@@ -741,7 +765,10 @@ export function anglingAction(
       const found = anglerCandidates(spot, ctx),
         list = found.length ? found : FISH.filter((f) => f.spots.includes(spot) && f.weight >= 10 && !profileOf(f).dawn && !profileOf(f).need);
       const lights = spot === 'sea' && night && hasFlag(life, 'lights');
+      // FX3: a 협동 대물 round at this water hooks the boss; a 배 위 사건 doubles rares.
+      const fx3 = fx3Cast(life, uid, spot, now);
       const rareBoost =
+        fx3.rare *
         luck.rare *
         (bait === 'bait' ? 2 : 1) *
         (bait === 'bait-shrimp' && sea ? 1.5 : 1) *
@@ -756,6 +783,7 @@ export function anglingAction(
       const legendBoost = (1 + mods.legend) * (rod >= 5 ? 1.3 : 1) * (bait === 'bait-glow' && night ? 1.5 : 1) * (ctx.dawn ? DAWN_LEGEND : 1);
       const previous = u.last?.ok ? u.last.fish : undefined;
       const fish =
+        fx3.boss ??
         pickWeighted(
           list,
           (f) => {
@@ -814,7 +842,7 @@ export function anglingAction(
         chance = treasureChance(level, tackle.includes('tackle-treasure'), c!.coop, c!.spot === 'offshore') * (1 + mods.treasure) * companion.treasure,
         sway = c!.spot === 'offshore' ? voyageSway(life, uid, now) : 0,
         treasure =
-          hash32(`fight-treasure:${c!.token}`) % 100 < chance
+          !isBossFish(c!.fish) && hash32(`fight-treasure:${c!.token}`) % 100 < chance
             ? { at: 40 + (hash32(`fight-at:${c!.token}`) % 160), pos: 1_000 + (hash32(`fight-pos:${c!.token}`) % 8_001) }
             : null;
       const normal: FightSetup = {
@@ -857,6 +885,11 @@ export function anglingAction(
         break;
       }
       const result: FightResult = check.result;
+      // FX3 협동 대물: the replayed fight is damage on the shared stamina, not a fish in the bag.
+      if (isBossFish(f.id)) {
+        u.last = bossLand(life, uid, actor, fight!, a.runs, result, grade, now);
+        break;
+      }
       const seconds = Math.round((result.ticks * TICK_MS) / 1000);
       if (!result.caught) {
         u.last = { ok: false, at: now, reason: 'escaped', seconds, ...grade, ...(fight!.setup.treasure ? { treasureLost: true } : {}), ...(fight!.setup.easy ? { easy: true } : {}) };
@@ -925,6 +958,8 @@ export function anglingAction(
         mine = [...(cup.e[String(actor)] ?? []), { fish: f.id, cm, score }].sort((p, q) => q.score - p.score).slice(0, 3);
       cup.e[String(actor)] = mine;
       life.angling!.total = Math.min(Number.MAX_SAFE_INTEGER, (life.angling!.total ?? 0) + 1);
+      // FX3: a drifting bottle now and then, and the 함께 낚시 모임 log.
+      fx3AfterCatch(life, uid, actor, fight!.spot, fight!.token, f.id, cm, now);
       // The legacy last catch too (mood notes, older views).
       x.last = { ok: true, fish: f.id, cm, at: now, ...(record ? { record: true } : {}), ...(personal ? { best: true } : {}) };
       u.last = {

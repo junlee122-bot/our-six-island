@@ -28,8 +28,10 @@ test('rarity names: 흔함 / 가끔 / 드묾 / 전설, never the quality word �
 
 // ------------------------------------------------------------ data registry
 test('fish packs: every registered data file reaches the catalogs, in order, ids unique', () => {
-  assert.deepEqual(FISH_PACKS.map((p) => p.id), ['fresh', 'sea']);
-  assert.deepEqual(PACK_FISH.map((f) => f.id), [...FRESH_FISH, ...SEA_FISH].map((f) => f.id));
+  // Later FX packs (boss, ice, …) register after these two.
+  assert.deepEqual(FISH_PACKS.map((p) => p.id).slice(0, 2), ['fresh', 'sea']);
+  assert.deepEqual(PACK_FISH.slice(0, FRESH_FISH.length + SEA_FISH.length).map((f) => f.id), [...FRESH_FISH, ...SEA_FISH].map((f) => f.id));
+  assert.deepEqual(PACK_FISH.map((f) => f.id), FISH_PACKS.flatMap((p) => p.fish.map((f) => f.id)));
   const ids = FISH.map((f) => f.id);
   assert.equal(new Set(ids).size, ids.length, 'fish ids are unique');
   // Packs come after the older fish, in registry order.
@@ -309,7 +311,8 @@ import { noteFlot, noteSeen } from '../app/lounge-fish-engine.ts';
 import { DRIFTS, FLOT_MAX, SEEN_MAX, SIGHTINGS } from '../app/lounge-fish-sights-data.ts';
 
 test('수첩 목격 / 표류물: listed ids only, counts and caps, old saves read as before, view and tabs', () => {
-  assert.deepEqual(SIGHTINGS.map((s) => s.id), ['whale', 'dolphin', 'turtle']);
+  // FX3 adds 'school' (배 위 어군) after the design's first three; later FX may add more.
+  assert.deepEqual(SIGHTINGS.map((s) => s.id).slice(0, 3), ['whale', 'dolphin', 'turtle']);
   assert.ok(DRIFTS.some((d) => d.id === 'bottle'));
   // Old saves (no seen / flot) keep reading the same.
   const old = { u: { [UID]: { legends: ['goldcarp'], spots: ['pond'] } } };

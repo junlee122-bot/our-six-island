@@ -6,10 +6,16 @@ import fs from 'node:fs';
 import { FISH } from '../app/lounge-items.ts';
 import { FISH_PAINTED, FISHING_FINDS_PAINTED } from '../app/lounge-assets.ts';
 
+/**
+ * New species waiting for their painting (the coordinator paints them in the
+ * same style and removes the id here). FX3: the eight 협동 대물.
+ */
+const FISH_ART_TODO = ['bosskoi', 'bosstrout', 'bossturtle', 'bossknifejaw', 'bossgizzard', 'bossmandarin', 'bosscod', 'bosscatfish'];
+
 const onDisk = (url) => fs.existsSync(new URL(`../public${url}`, import.meta.url));
 
 test('every fish species has a painted icon on disk', () => {
-  const missing = FISH.filter((f) => !FISH_PAINTED[f.id]).map((f) => f.id);
+  const missing = FISH.filter((f) => !FISH_PAINTED[f.id] && !FISH_ART_TODO.includes(f.id)).map((f) => f.id);
   assert.deepEqual(missing, []);
   for (const [id, url] of Object.entries({ ...FISH_PAINTED, ...FISHING_FINDS_PAINTED })) assert.ok(onDisk(url), `${id}: ${url}`);
 });
