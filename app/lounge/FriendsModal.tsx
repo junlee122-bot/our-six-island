@@ -19,6 +19,7 @@ import { Glyph } from '../ui/Glyph';
 import './friends.css';
 import './birthday.css';
 import { gatheringPlace } from '../lounge-gatherings-data';
+import { FishBossNotice } from './FishTogether';
 import { useServerClock } from './use-server-clock';
 
 const BdayBadge = () => (
@@ -177,6 +178,7 @@ export function FriendsModal({
               <p className="fr-note">{openGatherings.length ? `지금 열린 모임 ${running}개 · 예정 ${openGatherings.length - running}개` : '함께할 시간과 장소를 정해 보세요.'}</p>
             </div>
             <GameButton glyph="people" onClick={onGatherings} data-testid="friends-gatherings">모임 보기·열기</GameButton>
+            <FishBossNotice fx={view.life?.fishx} clockOffset={view.clockOffset} testid="friends-boss" />
           </section>}
           <section className="fr-section" aria-labelledby="l-online-title">
             <h3 id="l-online-title" className="fr-heading">

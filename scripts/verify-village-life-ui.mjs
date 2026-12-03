@@ -703,7 +703,7 @@ async function runView(mobile = false) {
     });
     await step('fishing-easy-journal', async () => {
       // 낚시 FX1: 설정 → 게임 → 쉬운 손맛 rides the real cast, the board says so, and the
-      // 수첩's 목격 / 표류물 pages are there and empty ("곧 생겨요").
+      // 수첩's 목격 / 표류물 pages are there (FX3 fills them; nothing seen yet).
       await village(); await closeDialogs();
       await focus(); await page.keyboard.press('Escape');
       await click('[data-testid=system-settings]');
@@ -726,10 +726,10 @@ async function runView(mobile = false) {
       await click('[data-testid=fish-journal-open]');
       await page.locator('dialog[open] [data-testid=fj-detail]').waitFor();
       await page.keyboard.press('Digit5');
-      await wait(() => document.querySelector('dialog[open] [data-testid=fj-seen]')?.textContent.includes('곧 생겨요'));
+      await wait(() => document.querySelector('dialog[open] [data-testid=fj-seen]')?.textContent.includes('아직 못 봤어요'));
       await shot('fishing-journal-seen');
       await page.keyboard.press('Digit6');
-      await wait(() => document.querySelector('dialog[open] [data-testid=fj-flot]')?.textContent.includes('곧 생겨요'));
+      await wait(() => document.querySelector('dialog[open] [data-testid=fj-flot]')?.textContent.includes('아직 못 건졌어요'));
       await page.keyboard.press('Escape');
       await wait(() => !document.querySelector('dialog[open] [data-testid=fj-flot]'));
       for (let i = 0; i < 3 && (await page.getByTestId('fishing').count()); i++) {

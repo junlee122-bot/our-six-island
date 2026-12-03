@@ -367,3 +367,55 @@ test('old saves read as empty; the reader drops junk and keeps the limits', () =
   assert.equal(a.seen.school.n, 1);
   assert.ok(FISH.filter((f) => f.id.startsWith('boss')).length === 8);
 });
+
+// ------------------------------------------------------------ cloud: where it happens
+import { cloudTransition, commandHash } from '../app/lounge-cloud-engine.ts';
+import { ACCOUNT_IDS } from '../app/lounge-accounts.ts';
+import { FISH_STAND } from '../app/lounge-village-spots.ts';
+import { villageToNetwork } from '../app/lounge-village-layout.ts';
+import { CAST_REJECT } from '../app/lounge-fish-reach.ts';
+
+function cloud(now0 = T0) {
+  const s = { w: { schema: 1, ledger: newLoungeLedger(), rooms: {}, receipts: {} }, now: now0 };
+  const p = { id: crypto.randomUUID(), actor: 0, username: ACCOUNT_IDS[0], connection: crypto.randomUUID(), sequence: 0, epoch: 0, code: '' };
+  s.p = p;
+  s.run = async (op, extra = {}) => {
+    const command = {
+      op,
+      connection: p.connection,
+      ...(p.code ? { code: p.code } : {}),
+      ...(!['read', 'wallet'].includes(op) ? { requestId: crypto.randomUUID(), sequence: ++p.sequence } : {}),
+      ...(['open', 'join'].includes(op) ? { epoch: p.epoch } : {}),
+      ...extra,
+    };
+    const r = cloudTransition(s.w, p, command, await commandHash(command), s.now);
+    s.w = r.state;
+    p.epoch = r.response.epoch;
+    if (r.response.code) p.code = r.response.code;
+    return r.response;
+  };
+  s.act = (action) => s.run('action', { action });
+  return s;
+}
+
+test('cloud: bottles are bought at 등불 잡화점 and launched at the water (like a cast)', async () => {
+  const s = cloud();
+  assert.equal((await s.run('open')).ok, true);
+  s.w.life.flags = [...(s.w.life.flags ?? []), 'district-market'];
+  const away = await s.act({ kind: 'bottleBuy' });
+  assert.equal(away.ok, false);
+  assert.match(away.error, /등불 잡화점/);
+  assert.equal((await s.act({ kind: 'area', area: 'market' })).ok, true, 'to 시장 거리');
+  const bought = await s.act({ kind: 'bottleBuy' });
+  assert.equal(bought.ok, true, bought.error);
+  assert.equal(s.w.life.fishx.u[s.p.id].empty, 1);
+  // Launch: not from the market; at the river stand it goes.
+  s.now += 10_000;
+  assert.equal((await s.act({ kind: 'bottleLaunch', spot: 'river', text: '안녕, 누구든' })).error, CAST_REJECT);
+  const river = FISH_STAND.river;
+  assert.equal((await s.act({ kind: 'area', area: 'village', ...villageToNetwork({ x: river.x, z: river.z }) })).ok, true);
+  s.now += 10_000;
+  const sent = await s.act({ kind: 'bottleLaunch', spot: 'river', text: '안녕, 누구든' });
+  assert.equal(sent.ok, true, sent.error);
+  assert.equal(s.w.life.fishx.sea.length, 1);
+});

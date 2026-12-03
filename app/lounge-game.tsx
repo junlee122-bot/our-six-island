@@ -86,7 +86,7 @@ import type { GrowthTab } from './lounge/GrowthPanel';
 import type { ReturnBoardDestination, ReturnBoardOpen } from './lounge-return-board';
 import { returnBoardNavigation } from './lounge-return-navigation';
 import type { GatheringPlaceId } from './lounge-gatherings-data';
-import { useGatheringGuide } from './lounge/use-gathering-guide';
+import { useGatheringGuide, type GuideTarget } from './lounge/use-gathering-guide';
 import { isPortalArea, portalAt, type PortalArea } from './lounge-portals';
 import { PortalPanel } from './lounge/PortalPanel';
 import type { SiteTarget } from './lounge/FarmSitePanel';
@@ -1023,7 +1023,7 @@ function AccountLounge({
     paused: !!modal || !!townPlace || !!siteTarget || !!residentTalk || !!sheet,
     notify,
   });
-  const guideGatheringPlace = (place: GatheringPlaceId) => {
+  const guideGatheringPlace = (place: GatheringPlaceId | GuideTarget) => {
     if (gatheringBlockedReason) { notify(gatheringBlockedReason, 'info'); return; }
     setModal(null);
     setTownPlace(null);
@@ -3519,7 +3519,7 @@ function AccountLounge({
         <MemoriesAlbum view={view} selfActor={save.actor} onClose={() => setModal(null)} />
       )}
       {modal === 'digest' && <DigestCard view={view} onClose={() => setModal(null)}>
-        <ReturnBoard life={view.life} actor={save.actor} clockOffset={view.clockOffset} onOpen={openReturnItem} onNavigate={settings.simpleGraphics ? undefined : guideReturnItem} onTargets={() => { setGrowthTab('targets'); setGrowthSkill(undefined); setModal('growth'); }} onOrders={() => setModal('communityOrders')} onGatherings={() => setModal('gatherings')} />
+        <ReturnBoard life={view.life} actor={save.actor} clockOffset={view.clockOffset} onOpen={openReturnItem} onNavigate={settings.simpleGraphics ? undefined : guideReturnItem} onTargets={() => { setGrowthTab('targets'); setGrowthSkill(undefined); setModal('growth'); }} onOrders={() => setModal('communityOrders')} onGatherings={() => setModal('gatherings')} onFishBoss={settings.simpleGraphics ? undefined : (fishSpot) => guideGatheringPlace({ fishSpot })} />
       </DigestCard>}
       {modal === 'lifeRequest' && requestFrom !== null && (
         <RequestCard room={room} view={view} notify={notify} from={requestFrom} onClose={() => setModal(null)} />

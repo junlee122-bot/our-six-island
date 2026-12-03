@@ -24,6 +24,7 @@ import { FishCatchModel } from './FishCatchModel';
 import { FishArt } from './FishArt';
 import { FishingReel } from './FishingReel';
 import { FishingJournal } from './FishingJournal';
+import { BottleFoundNote, BottlePanel, FishBossResult, FishTogetherBar } from './FishTogether';
 import { Glyph } from './field-glyphs';
 import { useNow } from './use-now';
 import type { Notify } from './Toast';
@@ -80,6 +81,7 @@ export function FishingOverlay({
   const [closing, setClosing] = useState(false);
   const [closeFailed, setCloseFailed] = useState(false);
   const [journal, setJournal] = useState(false);
+  const [bottle, setBottle] = useState(false);
   const [bait, setBait] = useState<BaitId | ''>(readBait);
   const [potBusy, setPotBusy] = useState(false);
   const [windowMs, setWindowMs] = useState(1000);
@@ -411,6 +413,7 @@ export function FishingOverlay({
           <kbd>Esc</kbd>
         </button>
       </header>
+      <FishTogetherBar room={room} view={view} spot={spot} notify={notify} />
       <div className="l-angler-now" aria-label="지금 여기서 무는 물고기">
         <span className="l-angler-now-label">
           지금 무는 물고기 <small>{found}/{living.length}종 찾음</small>
@@ -443,6 +446,10 @@ export function FishingOverlay({
           </label>
           <span className="l-gear-note">{bait && baits.includes(bait) ? ITEM_BY_ID[bait]?.note : '다음 던지기부터 적용돼요'}</span>
           <span className="l-gear-spacer" />
+          <button type="button" className="l-ink" onClick={() => setBottle(true)} data-testid="bottle-open">
+            유리병{life?.fishx?.bottles.empty ? ` ${life.fishx.bottles.empty}` : ''}
+            {life?.fishx?.bottles.unread ? ` · 새 편지 ${life.fishx.bottles.unread}` : ''}
+          </button>
           {pot ? (
             pot.ready ? (
               <button type="button" className="l-leaf" disabled={potBusy} onClick={() => void potAction('crabCollect', '통발을 거뒀어요.')} data-testid="pot-collect">
@@ -469,6 +476,8 @@ export function FishingOverlay({
       )}
       {fighting ? (
         <FishingReel setup={fight.setup} behaviourName={fight.behaviourName} difficulty={fight.setup.difficulty} onDone={(runs, r) => void land(runs, r)} />
+      ) : phase === 'result' && result?.reason === 'boss' ? (
+        <FishBossResult view={view} result={result} />
       ) : phase === 'result' && result ? (
         <div className={`l-catch${result.ok ? ' is-ok' : ''}`} data-testid="fish-result" data-fish={result.fish ?? ''}>
           {result.ok && fish ? (
@@ -557,6 +566,7 @@ export function FishingOverlay({
               </span>
             </div>
           )}
+          {result.ok && <BottleFoundNote view={view} />}
           {result.treasureLost && !result.treasure && <p className="l-angler-tip">보물 상자가 떠올랐지만 놓쳤어요. 초록 칸으로 상자를 덮고 있으면 열려요.</p>}
           {result.pressed && result.reactionMs !== undefined && result.grade && (
             <div className="l-catch-reaction" data-testid="fish-reaction" aria-label={`입질 반응 ${result.reactionMs}밀리초, ${result.grade}등급`}>
@@ -646,6 +656,7 @@ export function FishingOverlay({
               ? 'Esc를 누르면 물고기를 놓아 줘요.'
               : `찌 ${me?.tackleSlots ?? 0}칸 · 보물 상자 ${me?.treasurePct ?? 12}% · 성공 시 씨앗 12% / 먹거리 4% 추가 발견`}
       </p>
+      {bottle && <BottlePanel room={room} view={view} spot={spot} notify={notify} onClose={() => setBottle(false)} />}
       {journal && <FishingJournal room={room} view={view} notify={notify} spot={spot} onClose={() => setJournal(false)} />}
     </div>
   );

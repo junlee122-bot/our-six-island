@@ -16,6 +16,8 @@ import { useTalkBooks } from './npc-talk-books';
 import { useServerClock } from './use-server-clock';
 import './return-board.css';
 import { gatheringPlace } from '../lounge-gatherings-data';
+import type { VillageSpot } from '../lounge-items';
+import { FishBossNotice } from './FishTogether';
 
 const GLYPHS: Record<ReturnBoardItem['kind'], GlyphName> = {
   harvest: 'basket',
@@ -45,6 +47,8 @@ export type ReturnBoardProps = {
   onTargets?: () => void;
   onOrders?: () => void;
   onGatherings?: () => void;
+  /** FX3 협동 대물: walk to the boss round's water. */
+  onFishBoss?: (spot: VillageSpot) => void;
 };
 
 /** Personal tasks beside the welcome-back news; all actions stay in their original UI. */
@@ -57,6 +61,7 @@ export function ReturnBoard({
   onTargets,
   onOrders,
   onGatherings,
+  onFishBoss,
 }: ReturnBoardProps) {
   const titleId = useId();
   const [expanded, setExpanded] = useState(false);
@@ -121,6 +126,7 @@ export function ReturnBoard({
         {nextGathering ? `신청한 ‘${gatheringPlace(nextGathering.place)?.label}’ 모임이 ${nextGathering.startsAt <= now ? '열려 있어요.' : '예정돼 있어요.'}`
           : gatherings.length ? `지금 열린 모임 ${running}개, 예정 모임 ${gatherings.length - running}개가 있어요.` : '함께할 시간과 장소를 정해 보세요.'}
       </p>}
+      <FishBossNotice fx={life?.fishx} clockOffset={clockOffset} onGuide={onFishBoss} testid="return-board-boss" />
       {waiting.size > 0 ? (
         <output className="l-help-text">
           이어갈 이야기를 확인하고 있어요.

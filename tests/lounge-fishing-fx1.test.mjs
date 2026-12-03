@@ -343,9 +343,10 @@ test('수첩 목격 / 표류물: listed ids only, counts and caps, old saves rea
   const v = lifeView(fresh, UID, 0, NOON).angling.me;
   assert.deepEqual([v.seen, v.flot], [{}, {}]);
   assert.equal(lifeView(life, UID, 0, NOON).angling.me.seen.whale.n, 2);
-  // The 수첩 has both tabs, empty for now ("곧 생겨요").
+  // The 수첩 has both tabs (FX3 fills them: FishTogether.tsx SeenPage / FlotPage).
   const src = fs.readFileSync(new URL('../app/lounge/FishingJournal.tsx', import.meta.url), 'utf8');
   assert.match(src, /id: 'seen', label: '목격'/);
   assert.match(src, /id: 'flot', label: '표류물'/);
-  assert.match(src, /곧 생겨요/);
+  assert.match(src, /<SeenPage a=\{a\} \/>/);
+  assert.match(src, /<FlotPage a=\{a\} view=\{view\} \/>/);
 });

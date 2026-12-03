@@ -603,7 +603,7 @@ export function cloudTransition(
           if (isFishxAction(command.action)) {
             const place = fishxActionPlace(command.action);
             const player = entry?.snapshot.players.find((p) => p.id === member.id);
-            if (place && 'area' in place && (!lease || !player || player.area !== place.area)) throw new CloudError('빈 유리병은 시장 거리 등불 잡화점 안에서 사 주세요.', 409);
+            if (place && 'areas' in place && (!lease || !player || !place.areas.includes(player.area ?? 'village'))) throw new CloudError('빈 유리병은 시장 거리 등불 잡화점 안에서 사 주세요.', 409);
             if (place && 'spot' in place && isSpotId(place.spot) && (!lease || !player || !castReachOk(place.spot, player.area ?? 'village', player)))
               throw new CloudError(place.spot === 'offshore' ? '배 위에서 띄워 주세요.' : CAST_REJECT, 409);
           }

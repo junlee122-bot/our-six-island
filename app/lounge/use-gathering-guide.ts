@@ -2,6 +2,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { GatheringPlaceId } from '../lounge-gatherings-data';
 import { gatheringNavigation } from '../lounge-gatherings-navigation';
+// FX3 협동 대물: the same walk to a fishing water (lounge-fish-boss-navigation.ts).
+import { fishSpotNavigation } from '../lounge-fish-boss-navigation';
+import type { VillageSpot } from '../lounge-items';
+export type GuideTarget = GatheringPlaceId | { fishSpot: VillageSpot };
 import { INTERIOR_GO_EVENT } from '../lounge-interior-layout';
 import { boundAction, boundDirection } from '../lounge-scene-keys';
 import type { Notify } from './Toast';
@@ -15,8 +19,8 @@ export function useGatheringGuide({
   paused: boolean;
   notify: Notify;
 }) {
-  const [target, setTarget] = useState<{ place: GatheringPlaceId; until: number } | null>(null);
-  const start = useCallback((place: GatheringPlaceId) => {
+  const [target, setTarget] = useState<{ place: GuideTarget; until: number } | null>(null);
+  const start = useCallback((place: GuideTarget) => {
     if (blockedReason) { notify(blockedReason, 'info'); return; }
     setTarget({ place, until: Date.now() + 5 * 60_000 });
   }, [blockedReason, notify]);
@@ -27,7 +31,7 @@ export function useGatheringGuide({
     let attempts = 0;
     const step = () => {
       if (blockedReason || paused || Date.now() > target.until) { setTarget(null); return; }
-      const next = gatheringNavigation(target.place, area);
+      const next = typeof target.place === 'string' ? gatheringNavigation(target.place, area) : fishSpotNavigation(target.place.fishSpot, area);
       if (next.kind === 'unavailable') {
         notify(next.message, 'info'); setTarget(null); return;
       }

@@ -1,0 +1,208 @@
+/* 함께 하는 낚시 (FX3): 협동 대물 bar, 배 위 사건, 유리병 편지, 수첩 pages. */
+.ft-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-1) var(--sp-3) 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-m, 10px);
+  color: var(--text);
+  background: var(--surface-sunken);
+}
+.ft-banner[data-kind='boss'] {
+  border: 2px solid var(--accent);
+}
+.ft-banner[data-kind='sea'] {
+  flex-direction: column;
+  align-items: flex-start;
+  color: var(--text-on-accent);
+  background: var(--accent);
+  animation: ft-pulse 1.6s ease-in-out infinite;
+}
+.ft-banner[data-kind='hint'] {
+  padding-block: var(--sp-1);
+}
+.ft-banner small {
+  font-size: var(--fs-cap);
+}
+.ft-banner-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ft-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--sp-1);
+}
+.ft-meter-bar {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--paper-200, #eadfc6);
+}
+.ft-meter-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--danger, #c8553d);
+  transition: width 0.6s ease;
+}
+.ft-meter[data-status='won'] .ft-meter-bar span {
+  background: var(--highlight);
+}
+.ft-meter small {
+  font-size: var(--fs-cap);
+  color: var(--text-soft);
+}
+.ft-rank {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-cap);
+}
+.ft-rank b {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: var(--text-on-accent);
+  background: var(--accent);
+  font-size: 10px;
+}
+.ft-rank small {
+  color: var(--text-soft);
+}
+.ft-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-1) 0;
+  font-size: var(--fs-cap);
+}
+.ft-notice span {
+  flex: 1;
+  min-width: 12em;
+}
+.ft-notice[data-open] b {
+  color: var(--danger, #c8553d);
+}
+.ft-bottle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.ft-bottle p {
+  margin: 0;
+}
+.ft-bottle-write {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.ft-bottle-write textarea {
+  min-height: 5.5em;
+  padding: var(--sp-2);
+  border: 1px solid var(--line, #c9b78f);
+  border-radius: var(--r-s);
+  font: inherit;
+  resize: vertical;
+}
+.ft-bottle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.ft-letters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ft-letters li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-2);
+  border-radius: var(--r-s);
+  background: var(--surface-sunken);
+}
+.ft-letters q {
+  overflow-wrap: anywhere;
+}
+.ft-letters small {
+  color: var(--text-soft);
+  font-size: var(--fs-cap);
+}
+.ft-letters .l-ink {
+  align-self: flex-end;
+}
+.ft-shelf {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border-radius: var(--r-s);
+  background: var(--surface-sunken);
+}
+.ft-shelf span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.ft-shelf small {
+  color: var(--text-soft);
+  font-size: var(--fs-cap);
+}
+.ft-book {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14em), 1fr));
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ft-book li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-2);
+  border-radius: var(--r-s);
+  background: var(--surface-sunken);
+  opacity: 0.6;
+}
+.ft-book li[data-known] {
+  opacity: 1;
+}
+.ft-book small {
+  color: var(--text-soft);
+  font-size: var(--fs-cap);
+}
+.ft-records {
+  margin-top: var(--sp-3);
+}
+.ft-found {
+  color: var(--accent);
+  font-weight: var(--fw-bold);
+}
+@keyframes ft-pulse {
+  50% {
+    filter: brightness(1.15);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ft-banner[data-kind='sea'] {
+    animation: none;
+  }
+}

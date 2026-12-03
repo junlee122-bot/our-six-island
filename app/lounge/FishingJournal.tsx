@@ -21,6 +21,8 @@ import type { Notify } from './Toast';
 import { Tabs, tabPanelProps } from '../ui/Tabs';
 import { GameButton } from '../ui/GameButton';
 import { EmptyState } from '../ui/EmptyState';
+// FX3: 목격 / 표류물 pages and 함께 낚은 날 (FishTogether.tsx).
+import { FlotPage, SeenPage, TogetherRecords } from './FishTogether';
 import './fishing-reel.css';
 
 type Tab = 'dex' | 'records' | 'cup' | 'gear' | 'seen' | 'flot';
@@ -75,34 +77,14 @@ export function FishingJournal({
           <div {...tabPanelProps('fj', tab)}>
             {tab === 'dex' && <DexPage view={view} a={a} spot={spot} />}
             {tab === 'records' && <RecordsPage view={view} a={a} />}
-            {tab === 'seen' && <SoonPage kind="seen" count={Object.keys(a.me.seen ?? {}).length} />}
-            {tab === 'flot' && <SoonPage kind="flot" count={Object.keys(a.me.flot ?? {}).length} />}
+            {tab === 'seen' && <SeenPage a={a} />}
+            {tab === 'flot' && <FlotPage a={a} view={view} />}
             {tab === 'cup' && <CupPage room={room} view={view} a={a} notify={notify} />}
             {tab === 'gear' && <GearPage room={room} view={view} a={a} notify={notify} />}
           </div>
         </div>
       )}
     </Modal>
-  );
-}
-
-/**
- * 목격 / 표류물 (FX1): the pages exist and the data is saved
- * (`angling.u[uid].seen` / `.flot`), but nothing fills them yet.
- */
-function SoonPage({ kind, count }: { kind: 'seen' | 'flot'; count: number }) {
-  return (
-    <section className="l-fj-section" aria-label={kind === 'seen' ? '목격 기록' : '표류물 기록'} data-testid={`fj-${kind}`}>
-      <EmptyState
-        glyph={kind === 'seen' ? 'eye' : 'wave'}
-        title="곧 생겨요"
-        hint={
-          kind === 'seen'
-            ? `배 위에서 만난 고래·돌고래·바다거북을 여기에 적어 둘 거예요.${count ? ` 지금 ${count}종을 봤어요.` : ''}`
-            : `바다가 해변으로 밀어 보낸 표류물과 유리병 편지를 여기에 모을 거예요.${count ? ` 지금 ${count}가지를 찾았어요.` : ''}`
-        }
-      />
-    </section>
   );
 }
 
@@ -255,6 +237,7 @@ function RecordsPage({ view, a }: { view: CloudRoomView; a: AnglingView }) {
       ) : (
         <EmptyState glyph="fish" title="아직 마을 기록이 없어요" />
       )}
+      <TogetherRecords view={view} />
     </section>
   );
 }

@@ -14,9 +14,13 @@ export type FishxAction =
 export const FISHX_ACTION_KINDS = ['bottleBuy', 'bottleLaunch', 'bottleRead', 'fishSight'] as const;
 export const isFishxAction = (a: unknown): a is FishxAction =>
   !!a && typeof a === 'object' && (FISHX_ACTION_KINDS as readonly string[]).includes((a as { kind?: unknown }).kind as string);
-/** Where an FX3 action must happen (the cloud engine's check): a shop room, the water, or nowhere special. */
-export function fishxActionPlace(a: FishxAction): { area: string } | { spot: Spot } | null {
-  if (a.kind === 'bottleBuy') return { area: 'general' };
+/**
+ * Where an FX3 action must happen (the cloud engine's check): 등불 잡화점 (its
+ * room, or its counter on 시장 거리 like the other 잡화점 goods), the water, or
+ * nowhere special.
+ */
+export function fishxActionPlace(a: FishxAction): { areas: readonly string[] } | { spot: Spot } | null {
+  if (a.kind === 'bottleBuy') return { areas: ['general', 'market'] };
   if (a.kind === 'bottleLaunch') return { spot: a.spot };
   return null;
 }

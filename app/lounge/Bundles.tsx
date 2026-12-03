@@ -31,6 +31,8 @@ import './life-plus.css';
 import { CommunityOrdersBody } from './CommunityOrders';
 import { FriendGatheringsBody } from './FriendGatherings';
 import type { GatheringPlaceId } from '../lounge-gatherings-data';
+import type { GuideTarget } from './use-gathering-guide';
+import { FishBossNotice } from './FishTogether';
 
 const BEOM_STEPS = [1_000, 10_000, 50_000];
 /** 마을 공사 / 축제 기금 give steps. */
@@ -49,7 +51,7 @@ export function BundleBoard(props: {
   view: CloudRoomView;
   notify: Notify;
   onClose: () => void;
-  onGatheringNavigate?: (place: GatheringPlaceId) => void;
+  onGatheringNavigate?: (place: GatheringPlaceId | GuideTarget) => void;
 }) {
   const life = props.view.life;
   // Unseen 새 소식 open first; otherwise the first unfinished board.
@@ -96,7 +98,10 @@ export function BundleBoard(props: {
       ) : tab === 'orders' ? (
         <CommunityOrdersBody room={props.room} view={props.view} notify={props.notify} />
       ) : tab === 'gatherings' ? (
-        <FriendGatheringsBody room={props.room} view={props.view} notify={props.notify} onNavigate={props.onGatheringNavigate} />
+        <>
+          <FishBossNotice fx={life.fishx} clockOffset={props.view.clockOffset} onGuide={props.onGatheringNavigate ? (fishSpot) => props.onGatheringNavigate!({ fishSpot }) : undefined} testid="board-boss" />
+          <FriendGatheringsBody room={props.room} view={props.view} notify={props.notify} onNavigate={props.onGatheringNavigate} />
+        </>
       ) : tab === 'projects' ? (
         <ProjectPanel {...props} />
       ) : tab === 'festival' ? (
