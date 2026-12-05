@@ -39,6 +39,7 @@ import {
   BOSS_DMG_LAND,
   BOSS_DMG_PERFECT,
   BOSS_DMG_TICK,
+  BOSS_EASY_DMG,
   BOSS_EASY_SIZE,
   BOSS_FISH,
   BOSS_GUILD_PTS,
@@ -310,7 +311,7 @@ function settleBoss(life: LifeState, now: number) {
 /**
  * Damage of one replayed fight: ticks with the fish inside the zone, a bonus
  * for landing it and for a perfect fight (a fish that got away: 60% of its
- * ticks, no bonus), at most BOSS_HIT_MAX. Pure and
+ * ticks, no bonus), ×0.8 with 쉬운 손맛, at most BOSS_HIT_MAX. Pure and
  * deterministic: the same setup and runs the engine just replayed.
  */
 export function bossDamage(setup: FightSetup, runs: readonly number[], result: FightResult): number {
@@ -325,7 +326,7 @@ export function bossDamage(setup: FightSetup, runs: readonly number[], result: F
     hold = !hold;
   }
   const d = result.caught ? inside * BOSS_DMG_TICK + BOSS_DMG_LAND + (result.perfect ? BOSS_DMG_PERFECT : 0) : inside * BOSS_DMG_TICK * BOSS_DMG_ESCAPE;
-  return Math.max(0, Math.min(BOSS_HIT_MAX, Math.round(d)));
+  return Math.max(0, Math.min(BOSS_HIT_MAX, Math.round(d * (setup.easy ? BOSS_EASY_DMG : 1))));
 }
 
 // ---------------------------------------------------------------- hooks from the fishing engine

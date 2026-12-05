@@ -17,6 +17,8 @@ import {
   BOSS_OPEN_MS,
   BOSS_SCHEDULE,
   BOSS_GUILD_PTS,
+  BOSS_DMG_LAND,
+  BOSS_EASY_DMG,
 } from '../app/lounge-fish-boss-data.ts';
 import {
   BOTTLE_PRICE,
@@ -135,6 +137,14 @@ test('boss stamina: more friends need fewer hits each; one friend can still win'
 });
 
 // ------------------------------------------------------------ B1 fights
+test('boss damage: 쉬운 손맛 counts ×0.8 (its zone is 1.4× wider)', () => {
+  const slot = nextRound(), s = world(1);
+  const { setup } = bossFight(s, s.members[0], slot, slot.startsAt + 10_000).fight;
+  const landed = { caught: true, perfect: false, ticks: 0 };
+  assert.equal(bossDamage(setup, [], landed), BOSS_DMG_LAND);
+  assert.equal(bossDamage({ ...setup, easy: true }, [], landed), Math.round(BOSS_DMG_LAND * BOSS_EASY_DMG));
+});
+
 test('boss round: a cast at its water hooks the boss, the replayed fight becomes damage, hits are capped', () => {
   const slot = nextRound();
   const s = world(2);

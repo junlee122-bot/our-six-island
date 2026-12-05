@@ -85,6 +85,8 @@ export const BOSS_HIT_MAX = 2_000;
 /** Fishing XP for a boss fight (each hit, landed or not), and the reward size cap with 쉬운 손맛. */
 export const BOSS_XP = 40;
 export const BOSS_EASY_SIZE = 0.8;
+/** 쉬운 손맛 widens the zone 1.4×, so its damage counts ×0.8 (like the weekly cup score). */
+export const BOSS_EASY_DMG = 0.8;
 /** 조합 점수 for a won round (FX2 guildAward hooks in; recorded until then). */
 export const BOSS_GUILD_PTS = 30;
 /** Rounds kept for notices and the 수첩 (newest first). */
