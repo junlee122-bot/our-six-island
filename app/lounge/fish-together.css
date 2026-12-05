@@ -5,7 +5,7 @@
   gap: var(--sp-2);
   margin: var(--sp-1) var(--sp-3) 0;
   padding: var(--sp-2) var(--sp-3);
-  border-radius: var(--r-m, 10px);
+  border-radius: var(--r-m);
   color: var(--text);
   background: var(--surface-sunken);
 }
@@ -41,14 +41,14 @@
 .ft-meter-bar {
   height: 10px;
   overflow: hidden;
-  border-radius: 5px;
-  background: var(--paper-200, #eadfc6);
+  border-radius: var(--r-s);
+  background: var(--paper-200);
 }
 .ft-meter-bar span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--danger, #c8553d);
+  background: var(--danger);
   transition: width 0.6s ease;
 }
 .ft-meter[data-status='won'] .ft-meter-bar span {
@@ -75,7 +75,7 @@
   border-radius: 50%;
   color: var(--text-on-accent);
   background: var(--accent);
-  font-size: 11px;
+  font-size: 12px;
 }
 .ft-rank small {
   color: var(--text-soft);
@@ -93,7 +93,7 @@
   min-width: 12em;
 }
 .ft-notice[data-open] b {
-  color: var(--danger, #c8553d);
+  color: var(--danger);
 }
 .ft-bottle {
   display: flex;
@@ -111,7 +111,7 @@
 .ft-bottle-write textarea {
   min-height: 5.5em;
   padding: var(--sp-2);
-  border: 1px solid var(--line, #c9b78f);
+  border: 1px solid var(--line);
   border-radius: var(--r-s);
   font: inherit;
   resize: vertical;

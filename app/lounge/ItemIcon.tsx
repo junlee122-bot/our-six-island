@@ -536,6 +536,15 @@ const FISH_LOOK: Record<string, FishLook> = {
   goldtuna: { shape: 'fish', body: '#e6b93a', belly: '#fff3c4', mark: '#a8781a' },
   deeplantern: { shape: 'round', body: '#1f2a44', belly: '#3d4a6a', mark: '#ffe58a' },
   rainbowsunfish: { shape: 'round', body: '#b8a6e8', belly: '#f6e9ff', mark: '#6ac7d9' },
+  // 협동 대물 (FX3): drawn until the painted art arrives (FISH_ART_TODO).
+  bosskoi: { shape: 'fish', body: '#f3e6e2', belly: '#fff', mark: '#f08aa6' },
+  bosstrout: { shape: 'fish', body: '#7f9a8a', belly: '#f1e2d8', mark: '#d9534f' },
+  bossturtle: { shape: 'fish', body: '#4f5f46', belly: '#a6ae8a', mark: '#2f3a2a' },
+  bossknifejaw: { shape: 'fish', body: '#cfd3d6', belly: '#f1f3f4', mark: '#2a2f36' },
+  bossgizzard: { shape: 'fish', body: '#8fa8bf', belly: '#eef3f7', mark: '#3d5a78' },
+  bossmandarin: { shape: 'fish', body: '#b48d48', belly: '#ecd9a6', mark: '#4f3a1c' },
+  bosscod: { shape: 'fish', body: '#8a8676', belly: '#e9e4d4', mark: '#5a5648' },
+  bosscatfish: { shape: 'long', body: '#6a6a66', belly: '#c8c6bd', mark: '#f4f4f0' },
 };
 function fishArt(id: string): ReactNode {
   const f = FISH_LOOK[id];
