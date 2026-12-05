@@ -151,7 +151,8 @@ export function FishBossResult({ view, spot, result, children }: { view: CloudRo
 export function BottleFoundNote({ view }: { view: CloudRoomView }) {
   const b = view.life?.fishx?.bottles;
   const l = b?.got[0];
-  const now = (view.life?.serverNow ?? 0) || Date.now();
+  const clock = useNow(true, 5_000);
+  const now = (view.life?.serverNow ?? 0) || clock;
   if (!l || l.read || now - l.got > 20_000) return null;
   return (
     <p className="l-angler-tip ft-found" data-testid="bottle-found">
@@ -208,7 +209,8 @@ export function BottlePanel({ room, view, spot, notify, onClose }: { room: Cloud
   const [run, busy] = useLifeAction(room, notify);
   const [text, setText] = useState('');
   const [re, setRe] = useState<string | null>(null);
-  const now = (view.life?.serverNow ?? 0) || Date.now();
+  const clock = useNow(true, 5_000);
+  const now = (view.life?.serverNow ?? 0) || clock;
   const canLaunch = BOTTLE_SPOTS.includes(spot);
   // Letters count as read once the panel has been opened with them on it.
   const marked = useRef(new Set<string>());
@@ -334,7 +336,8 @@ export function SeenPage({ a }: { a: AnglingView }) {
 export function FlotPage({ a, view }: { a: AnglingView; view: CloudRoomView }) {
   const flot = a.me.flot ?? {};
   const got = view.life?.fishx?.bottles.got ?? [];
-  const now = (view.life?.serverNow ?? 0) || Date.now();
+  const clock = useNow(true, 5_000);
+  const now = (view.life?.serverNow ?? 0) || clock;
   return (
     <section className="l-fj-section" aria-label="표류물 기록" data-testid="fj-flot">
       <ul className="ft-book">
