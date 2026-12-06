@@ -123,6 +123,28 @@
         "before": 294.5
       },
       "prompts": "scripts/slice-fish-atlas.mjs lists the cells; each prompt began with the atlas-1 style text ('Match the exact painting style of the reference image') and named the species row by row."
+    },
+    {
+      "tool": "Higgsfield",
+      "model": "gpt_image_2_5",
+      "createdAt": "2026-12-06",
+      "params": {
+        "quality": "high",
+        "resolution": "2k",
+        "aspect_ratio": "1:1",
+        "use_unlim": false,
+        "count": 1,
+        "reference": "same style reference as 2026-12-02"
+      },
+      "atlases": [
+        {
+          "original": "_originals/fish-icons-atlas-5.png",
+          "jobId": "25648079-68bc-4b30-8be3-a21fd89050d4",
+          "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261206_003736_25648079-68bc-4b30-8be3-a21fd89050d4.png",
+          "cells": "FISH_ATLAS_IDS_5 in scripts/slice-fish-atlas.mjs"
+        }
+      ],
+      "note": "FX3 협동 대물 8, FX5 얼음·유성우 10, and 18 gear icons; transparent, sliced by outline."
     }
   ]
 }

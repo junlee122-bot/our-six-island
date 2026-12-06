@@ -21,9 +21,16 @@ import { FISH_GATE, FRESH_BUILD, FRESH_FISH, FRESH_PROFILE } from './lounge-fish
 import { SEA_BUILD, SEA_DISHES, SEA_FISH, SEA_PROFILE } from './lounge-fish-sea-data.ts';
 // FX3 협동 대물: eight boss fish (no spots: only a boss round hooks one).
 import { BOSS_BUILD, BOSS_FISH, BOSS_PROFILE } from './lounge-fish-boss-data.ts';
+// FX5: 얼음 구멍 (D1) and 유성우 밤 (D5) fish.
+import { ICE_BUILD, ICE_FISH, ICE_PROFILE } from './lounge-fish-data-ice.ts';
+import { EVENT_BUILD, EVENT_FISH, EVENT_GATE, EVENT_PROFILE, type FishEventId } from './lounge-fish-data-event.ts';
 
-/** Extra conditions on a fish: a minimum rod tier and/or one bait on the hook. */
-export type PackGate = { rod?: number; bait?: BaitId };
+/**
+ * Extra conditions on a fish: a minimum rod tier and/or one bait on the hook;
+ * `event`: bites only while that fishing event is on (FX5, lounge-fish-events.ts),
+ * in any season.
+ */
+export type PackGate = { rod?: number; bait?: BaitId; event?: FishEventId };
 export type FishPack = {
   /** Short id for tests and reports ('fresh', 'sea', 'ice', …). */
   id: string;
@@ -41,6 +48,8 @@ export const FISH_PACKS: readonly FishPack[] = [
   { id: 'fresh', fish: FRESH_FISH, profile: FRESH_PROFILE, build: FRESH_BUILD, gate: FISH_GATE },
   { id: 'sea', fish: SEA_FISH, profile: SEA_PROFILE, build: SEA_BUILD, dishes: SEA_DISHES },
   { id: 'boss', fish: BOSS_FISH, profile: BOSS_PROFILE, build: BOSS_BUILD },
+  { id: 'ice', fish: ICE_FISH, profile: ICE_PROFILE, build: ICE_BUILD },
+  { id: 'event', fish: EVENT_FISH, profile: EVENT_PROFILE, build: EVENT_BUILD, gate: EVENT_GATE },
 ];
 
 export const PACK_FISH: readonly FishDef[] = FISH_PACKS.flatMap((p) => p.fish);
@@ -52,12 +61,16 @@ export const PACK_DISHES: readonly DishDef[] = FISH_PACKS.flatMap((p) => p.dishe
 /**
  * Whether a fish's gate lets this cast through. `rod` undefined lets any rod
  * through; `bait` undefined skips the bait check (the spot card shows what
- * could bite), null means a cast with no bait.
+ * could bite), null means a cast with no bait. An event fish needs its event
+ * in `events` (none given: not on).
  */
-export function packGateOk(id: string, rod?: number, bait?: BaitId | null) {
+export function packGateOk(id: string, rod?: number, bait?: BaitId | null, events?: readonly string[]) {
   const g = Object.hasOwn(PACK_GATE, id) ? PACK_GATE[id] : undefined;
   if (!g) return true;
   if (g.rod && rod !== undefined && rod < g.rod) return false;
   if (g.bait && bait !== undefined && bait !== g.bait) return false;
+  if (g.event && !events?.includes(g.event)) return false;
   return true;
 }
+/** The event an event fish waits for (it then bites in any season). */
+export const packEvent = (id: string): FishEventId | undefined => (Object.hasOwn(PACK_GATE, id) ? PACK_GATE[id].event : undefined);

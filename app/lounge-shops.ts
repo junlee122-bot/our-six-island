@@ -35,6 +35,7 @@ import { CROP_SELL_REF, FERTILIZERS, ITEM_BY_ID, ITEM_PRICES, ROMANCE_ITEMS, SPI
 import { ORE_ITEMS } from './lounge-growth-data.ts';
 import { isGoodId } from './lounge-farm-data.ts';
 import { CRAB_POT, FISHING_ITEM_PRICES } from './lounge-fish-data.ts';
+import { ICE_CHISEL, ICE_CHISEL_PRICE } from './lounge-fish-data-ice.ts';
 import { hasExplorerPass } from './lounge-explorer-pass.ts';
 import { LUNCHES, LUNCH_PRICE } from './lounge-food-data.ts';
 import { CROP_INFO, LifeError, SHOP_BY_ID, type Crop, type LifeState } from './lounge-life.ts';
@@ -188,6 +189,8 @@ export function shopOffer(life: Pick<LifeState, 'flags'>, actor: number, shop: S
     const hit = peddlerStock(week).find((p) => p.item === item);
     return hit ? { price: hit.price, max: 1, once: true } : null;
   }
+  // 낚시 FX5: the 얼음 끌 is 오른's (village 대장간).
+  if (item === ICE_CHISEL) return shop === 'forge' ? { price: ICE_CHISEL_PRICE, max: 1 } : null;
   const price = Object.hasOwn(ITEM_PRICES, item) ? ITEM_PRICES[item] : 0;
   if (!price) return null;
   if ((ROMANCE_ITEMS as readonly string[]).includes(item)) return shop === 'general' ? { price, max: item === 'bouquet' ? 3 : 1 } : null;

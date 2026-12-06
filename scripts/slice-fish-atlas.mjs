@@ -46,12 +46,23 @@ export const FISH_ATLAS_IDS_4 = [
   ['anglerlamp', 'snailfish', 'hagfish', 'greateramberjack', 'sailfish', 'dawnbream'],
   ['morningstar', 'goldtuna', 'deeplantern', 'rainbowsunfish', 'bottle', 'driftcrate'],
 ];
+// 2026-12 FX3/FX5 fish (얼음·유성우·협동 대물) and fishing gear for the later phases.
+export const FISH_ATLAS_IDS_5 = [
+  ['capelin', 'icecrucian', 'wintertrout', 'arcticchar', 'burbot', 'icepike'],
+  ['icekingsalmon', 'starminnow', 'starsaury', 'cometray', 'bosskoi', 'bosstrout'],
+  ['bossturtle', 'bossknifejaw', 'bossgizzard', 'bossmandarin', 'bosscod', 'bosscatfish'],
+  ['icechisel', 'lure-spinner', 'lure-egi', 'lure-jig', 'lure-worm', 'float-calm'],
+  ['float-twin', 'bait-target', 'bait-roe', 'bottle-empty', 'gyotaku', 'aqua-small'],
+  ['aqua-mid', 'guild-flag', 'trophy-smelt', 'rod-charm', 'trophy-boss', 'star-lantern'],
+];
 const ATLASES = [
   { file: 'fish-icons-atlas.png', ids: FISH_ATLAS_IDS },
   // Delivered with a transparent background: no magenta key (it would eat pink fish).
   { file: 'fish-icons-atlas-2.png', ids: FISH_ATLAS_IDS_2, key: false },
   { file: 'fish-icons-atlas-3.png', ids: FISH_ATLAS_IDS_3, key: false },
   { file: 'fish-icons-atlas-4.png', ids: FISH_ATLAS_IDS_4, key: false },
+  // Glowing neighbours touch through their halos here: blobs are found on the solid body (strong).
+  { file: 'fish-icons-atlas-5.png', ids: FISH_ATLAS_IDS_5, key: false, strong: 96 },
 ];
 const SINGLES = [{ file: 'fish-icon-baekjoeo.png', id: 'baekjoeo' }];
 const SIZE = 128;
@@ -99,7 +110,13 @@ fs.mkdirSync(dir, { recursive: true });
  * its centre; specks under DUST pixels are dropped.
  */
 const DUST = 40;
-async function cells(buf) {
+/**
+ * With `strong`, blobs are found on pixels at least that opaque (a faint halo
+ * cannot glue two icons together); a fainter pixel joins the cell whose solid
+ * blobs' box (grown by HALO px) holds it, preferring the grid cell it is in.
+ */
+const HALO = 48;
+async function cells(buf, strong = 9) {
   const { data, info } = await sharp(buf).raw().toBuffer({ resolveWithObject: true });
   const W = info.width,
     H = info.height,
@@ -109,7 +126,7 @@ async function cells(buf) {
   const blobs = [];
   const stack = new Int32Array(W * H);
   for (let start = 0; start < W * H; start++) {
-    if (label[start] !== -1 || data[start * 4 + 3] <= 8) continue;
+    if (label[start] !== -1 || data[start * 4 + 3] < strong) continue;
     const id = blobs.length;
     let n = 0,
       sx = 0,
@@ -130,7 +147,7 @@ async function cells(buf) {
             ny = y + dy;
           if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
           const q = ny * W + nx;
-          if (label[q] === -1 && data[q * 4 + 3] > 8) {
+          if (label[q] === -1 && data[q * 4 + 3] >= strong) {
             label[q] = id;
             stack[top++] = q;
           }
@@ -139,17 +156,35 @@ async function cells(buf) {
     blobs.push({ n, cell: Math.min(5, Math.floor(sy / n / ch)) * 6 + Math.min(5, Math.floor(sx / n / cw)) });
   }
   const out = Array.from({ length: 36 }, () => Buffer.alloc(W * H * 4));
+  const box = Array.from({ length: 36 }, () => [Infinity, Infinity, -Infinity, -Infinity]);
   for (let p = 0; p < W * H; p++) {
     const b = label[p];
     if (b < 0 || blobs[b].n < DUST) continue;
     data.copy(out[blobs[b].cell], p * 4, p * 4, p * 4 + 4);
+    const x = p % W,
+      y = (p - x) / W,
+      r = box[blobs[b].cell];
+    r[0] = Math.min(r[0], x);
+    r[1] = Math.min(r[1], y);
+    r[2] = Math.max(r[2], x);
+    r[3] = Math.max(r[3], y);
   }
+  if (strong > 9)
+    for (let p = 0; p < W * H; p++) {
+      if (label[p] >= 0 || data[p * 4 + 3] <= 8) continue;
+      const x = p % W,
+        y = (p - x) / W,
+        home = Math.min(5, Math.floor(y / ch)) * 6 + Math.min(5, Math.floor(x / cw));
+      const inside = (c) => x >= box[c][0] - HALO && x <= box[c][2] + HALO && y >= box[c][1] - HALO && y <= box[c][3] + HALO;
+      const c = inside(home) ? home : box.findIndex((_, i) => inside(i));
+      if (c >= 0) data.copy(out[c], p * 4, p * 4, p * 4 + 4);
+    }
   return Promise.all(out.map((px) => sharp(px, { raw: { width: W, height: H, channels: 4 } }).png().toBuffer()));
 }
 for (const atlas of ATLASES) {
   const { buf, cw, ch } = await keyed(path.join(dir, '_originals', atlas.file), atlas.key !== false);
   // The first atlas keeps its grid cut (its icons are already in the game as they are).
-  const byBlob = atlas.key === false ? await cells(buf) : null;
+  const byBlob = atlas.key === false ? await cells(buf, atlas.strong) : null;
   for (let row = 0; row < 6; row++)
     for (let col = 0; col < 6; col++) {
       const id = atlas.ids[row][col];

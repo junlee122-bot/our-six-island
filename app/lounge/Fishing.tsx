@@ -10,6 +10,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { flushSync } from 'react-dom';
 import type { CloudRoom, CloudRoomView } from '../lounge-cloud-room';
 import { FISH, FISH_BY_ID, ITEM_BY_ID, SPOT_INFO, type Spot } from '../lounge-items';
+import { fishEventsAt } from '../lounge-fish-events';
+import { FishEventTags } from './FishSeason';
 import { REEL_REASON } from '../lounge-life-ui';
 import { sellQuote, itemName } from '../lounge-life-plus';
 import { RARITY_NAME, anglerCandidates, biteDelayMs, fishGrams, gramsText, rarityOf, type AnglerLast, type AnglingView } from '../lounge-fish-engine';
@@ -332,7 +334,7 @@ export function FishingOverlay({
   const now = useNow(true, 30_000) + view.clockOffset;
   const dex = life?.me.dex ?? [];
   const ctx = life?.calendar
-    ? { season: life.calendar.season, weather: life.weather?.today ?? 'sunny', now, level: me?.level, rod, caught: me?.legends }
+    ? { season: life.calendar.season, weather: life.weather?.today ?? 'sunny', now, level: me?.level, rod, caught: me?.legends, events: fishEventsAt(now) }
     : null;
   const biting = ctx ? [...anglerCandidates(spot, ctx)].sort((a, b) => b.weight - a.weight) : [];
   const living = FISH.filter((f) => f.spots.includes(spot));
@@ -417,6 +419,7 @@ export function FishingOverlay({
               {ITEM_BY_ID[t.id]?.name} {t.uses}
             </span>
           ))}
+          <FishEventTags life={life} spot={spot} clockOffset={view.clockOffset} />
           {friends.length > 0 && (
             <span className="l-tag" data-testid="fish-coop" title="같은 낚시터에서 낚는 친구가 있으면 크기·보물 확률이 올라요">
               함께 {friends.map((a) => ACTORS[a] ?? '친구').join('·')}

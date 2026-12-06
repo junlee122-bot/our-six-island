@@ -18,6 +18,7 @@ import './return-board.css';
 import { gatheringPlace } from '../lounge-gatherings-data';
 import type { VillageSpot } from '../lounge-items';
 import { FishBossNotice } from './FishTogether';
+import { FishFestNotice } from './FishSeason';
 
 const GLYPHS: Record<ReturnBoardItem['kind'], GlyphName> = {
   harvest: 'basket',
@@ -117,6 +118,8 @@ export function ReturnBoard({
         하고 싶은 일부터 골라 보세요. 수확과 수령, 대화가 끝나면 목록도
         바뀌어요.
       </p>
+      {/* 낚시 FX5: the fishing festival, a week ahead. */}
+      <FishFestNotice life={life} clockOffset={clockOffset} />
       {onOrders && orders && <p className="l-return-board-community" data-testid="return-board-community">
         <strong>친구들과 함께</strong>{' '}
         {claimable > 0 ? `받을 기념품이 ${claimable}개 있어요.` : currentOrder?.completedAt ? `‘${currentOrder.order.title}’ 주문을 함께 마쳤어요.` : currentOrder && now < orders.endsAt ? `‘${currentOrder.order.title}’ · ${finishedLines}/${currentOrder.lines.length}품목을 모았어요.` : '이번 주에 함께 준비할 주문을 골라 보세요.'}

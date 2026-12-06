@@ -21,6 +21,7 @@ import './birthday.css';
 import { gatheringPlace } from '../lounge-gatherings-data';
 import { FishBossNotice } from './FishTogether';
 import { useServerClock } from './use-server-clock';
+import { FishFestNotice } from './FishSeason';
 
 const BdayBadge = () => (
   <em className="l-bday-badge" data-testid="friends-bday">
@@ -172,6 +173,8 @@ export function FriendsModal({
             로그인한 친구는 모두 같은 마을에서 만나요. 게임은 회관과 카지노의
             테이블에 앉아서 시작해요.
           </p>
+          {/* 낚시 FX5: the fishing festival, a week ahead. */}
+          <FishFestNotice life={view.life} clockOffset={view.clockOffset} />
           {onGatherings && <section className="fr-section fr-meetings" aria-label="친구가 여는 모임">
             <div>
               <h3 className="fr-heading">친구가 여는 모임</h3>

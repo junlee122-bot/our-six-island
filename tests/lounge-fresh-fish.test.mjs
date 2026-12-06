@@ -44,7 +44,8 @@ test('new fish: 30 species and 2 legends, unique ids and names, freshwater spots
     assert.equal(ITEM_BY_ID[f.id].kind, 'fish');
     // Freshwater only: no sea, harbor, rocks or district spots (FISH adds none to these).
     assert.ok(f.spots.length > 0 && f.spots.every((s) => FRESH.includes(s)), `${f.id} spots`);
-    assert.deepEqual(FISH_BY_ID[f.id].spots, f.spots, `${f.id} stays out of the harbor district`);
+    // FX5: winter 연못·호수 fish also bite through the ice holes ('ice').
+    assert.deepEqual(FISH_BY_ID[f.id].spots.filter((s) => s !== 'ice'), f.spots, `${f.id} stays out of the harbor district`);
     for (const s of f.spots) assert.ok(FISH_SPOTS.includes(s));
     assert.ok(f.seasons.every((s) => SEASONS.includes(s)));
     assert.ok(['day', 'night', 'any'].includes(f.time) && ['rain', 'dry', 'any'].includes(f.sky));

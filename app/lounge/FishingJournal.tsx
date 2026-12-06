@@ -7,7 +7,8 @@ import type { CloudRoom, CloudRoomView } from '../lounge-cloud-room';
 import { FISH, FISH_BY_ID, ITEM_BY_ID, SPOT_INFO, type FishDef, type Spot } from '../lounge-items';
 import { BAITS, BEHAVIOUR_NAME, FISH_PROFILE, POT_FISH, TACKLES, type TackleId } from '../lounge-fish-data';
 import { gateText } from '../lounge-fish-data-fresh';
-import { PACK_GATE as FISH_GATE } from '../lounge-fish-packs';
+import { PACK_GATE as FISH_GATE, packEvent } from '../lounge-fish-packs';
+import { FISH_EVENT_NAME } from '../lounge-fish-data-event';
 import { CUP_POINTS, RARITY_NAME as RARITY, gramsText, rarityOf, type AnglingView } from '../lounge-fish-engine';
 import { SEASON_INFO } from '../lounge-calendar';
 import { ACTORS } from '../lounge-roster';
@@ -24,6 +25,7 @@ import { EmptyState } from '../ui/EmptyState';
 // FX3: 목격 / 표류물 pages and 함께 낚은 날 (FishTogether.tsx).
 import { FlotPage, SeenPage, TogetherRecords } from './FishTogether';
 import './fishing-reel.css';
+import './fish-season.css';
 
 type Tab = 'dex' | 'records' | 'cup' | 'gear' | 'seen' | 'flot';
 const WHEN = { day: '낮', night: '밤', any: '하루 종일' } as const;
@@ -141,7 +143,9 @@ function DexPage({ view, a, spot }: { view: CloudRoomView; a: AnglingView; spot?
             {FISH_GATE[picked] && (
               <>
                 <dt>조건</dt>
-                <dd>{gateText(FISH_GATE[picked])}</dd>
+                <dd data-testid={packEvent(picked) ? 'fj-event' : undefined}>
+                  {packEvent(picked) ? `사건 한정 · ${FISH_EVENT_NAME[packEvent(picked)!]}에만 나와요 (한 달에 한 번, 밤)` : gateText(FISH_GATE[picked])}
+                </dd>
               </>
             )}
             <dt>크기</dt>
@@ -162,7 +166,10 @@ function DexPage({ view, a, spot }: { view: CloudRoomView; a: AnglingView; spot?
             <li key={x.id} className="l-fj-cell" data-unknown={!k || undefined} data-rarity={rarityOf(x)}>
               <button type="button" aria-pressed={picked === x.id} onClick={() => setPicked(x.id)} aria-label={k ? x.name : `못 만난 물고기 (${RARITY[rarityOf(x)]})`}>
                 <FishArt id={x.id} size={48} unknown={!k} />
-                <span>{k ? x.name : '?'}</span>
+                <span>
+                  {k ? x.name : '?'}
+                  {packEvent(x.id) && <em className="l-fj-event" title={`사건 한정 · ${FISH_EVENT_NAME[packEvent(x.id)!]}`}>사건</em>}
+                </span>
               </button>
             </li>
           );

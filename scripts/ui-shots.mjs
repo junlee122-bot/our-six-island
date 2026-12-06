@@ -8,6 +8,7 @@
 //   npm run ui:shots -- --low-graphics             # software GPU: low quality, 30 FPS
 //   npm run ui:shots -- --fishing-fight            # also the reel fight (needs a fast mock round trip)
 //   npm run ui:shots -- --stage3                   # also ④ 목장·과수원 and ⑤ 산기슭 마을 (opened in the mock world)
+//   npm run ui:shots -- --at 2026-12-26T12:05:00Z    # pin the clock (season, weather, 빙어 축제, 유성우 밤)
 //   npm run ui:shots -- --furniture-room --views fhd   # only a furnished room (painted furniture next to 3D pieces) and its catalog
 //
 // For each key screen at 1920×1080 (fhd), 1440×900 (d) and 1280×720 (s) it saves
@@ -56,6 +57,35 @@ const lowGraphics = flag('low-graphics');
 // --write-baseline <file>: keep only the per-screen counts (the CI baseline).
 const writeBaseline = opt('write-baseline', '');
 fs.mkdirSync(out, { recursive: true });
+// --at <ISO time>: run the mock server and every page from that moment (both
+// clocks keep ticking), so a run does not depend on the real day's season,
+// weather or fishing events. Without it the shots use the real clock.
+const atIso = opt('at', '');
+let clockOffset = 0;
+if (atIso) {
+  const at = Date.parse(atIso);
+  assert.ok(Number.isFinite(at), '--at needs an ISO time, e.g. 2026-12-26T12:05:00Z');
+  const realNow = Date.now;
+  clockOffset = at - realNow();
+  Date.now = () => realNow() + clockOffset;
+}
+/** Shift a browser context's clock by the same offset (before any page loads). */
+async function pinPageClock(ctx) {
+  if (!clockOffset) return;
+  await ctx.addInitScript((off) => {
+    const Real = Date;
+    class Pinned extends Real {
+      constructor(...a) {
+        if (a.length) super(...a);
+        else super(Real.now() + off);
+      }
+      static now() {
+        return Real.now() + off;
+      }
+    }
+    globalThis.Date = Pinned;
+  }, clockOffset);
+}
 
 let pages = opt('pages', '');
 if (!pages) {
@@ -128,6 +158,7 @@ async function runView(browser, base, view, report) {
   // The mock server's clock can run ahead (the lighthouse lamp room is shot at game night).
   let skew = 0;
   const H = await setup({ browser, base, view, seedLife, serverSkew: () => skew });
+  await pinPageClock(H.ctx);
   const { page, js, sleep, until } = H;
   const res = (report.views[view] = { screens: {}, notes: [] });
   if (lowGraphics) {
@@ -879,6 +910,7 @@ async function furnitureRoomView(browser, base, view, report) {
     for (const [, , ref] of FURNISHED) if (ref !== 'bed') x.furn[ref] = (x.furn[ref] ?? 0) + 1;
   };
   const H = await setup({ browser, base, view, seedLife: seed, seedSave: save });
+  await pinPageClock(H.ctx);
   const { page, js, sleep, until } = H;
   const res = (report.views[view] = { screens: {}, notes: [] });
   const snap = async (name) => {
@@ -921,7 +953,7 @@ async function furnitureRoomView(browser, base, view, report) {
 // ---- run --------------------------------------------------------------------
 const server = await serve(pages);
 const browser = await launchBrowser();
-const report = { label, date: new Date().toISOString(), commit: '', views: {} };
+const report = { label, date: new Date().toISOString(), ...(atIso ? { clockAt: atIso } : {}), commit: '', views: {} };
 try {
   report.commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root }).toString().trim();
 } catch {}

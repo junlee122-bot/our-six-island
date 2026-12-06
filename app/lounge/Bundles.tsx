@@ -33,6 +33,7 @@ import { FriendGatheringsBody } from './FriendGatherings';
 import type { GatheringPlaceId } from '../lounge-gatherings-data';
 import type { GuideTarget } from './use-gathering-guide';
 import { FishBossNotice } from './FishTogether';
+import { FishFestNotice } from './FishSeason';
 
 const BEOM_STEPS = [1_000, 10_000, 50_000];
 /** 마을 공사 / 축제 기금 give steps. */
@@ -91,6 +92,8 @@ export function BundleBoard(props: {
           <Compass size={15} /> 마을 개척
         </button>
       </div>
+      {/* 낚시 FX5: the fishing festival, a week ahead. */}
+      <FishFestNotice life={life} clockOffset={props.view.clockOffset} />
       {tab === 'news' ? (
         <WhatsNew />
       ) : tab === 'bundles' ? (

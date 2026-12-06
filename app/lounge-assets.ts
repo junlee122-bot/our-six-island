@@ -506,10 +506,51 @@ export const FISH_PAINTED: Readonly<Record<string, string>> = {
   deeplantern: '/assets/lounge/fishing/deeplantern.webp',
   rainbowsunfish: '/assets/lounge/fishing/rainbowsunfish.webp',
   baekjoeo: '/assets/lounge/fishing/baekjoeo.webp',
+  // 2026-12 FX3/FX5: 얼음 구멍, 유성우 밤, 협동 대물 (atlas 5).
+  capelin: '/assets/lounge/fishing/capelin.webp',
+  icecrucian: '/assets/lounge/fishing/icecrucian.webp',
+  wintertrout: '/assets/lounge/fishing/wintertrout.webp',
+  arcticchar: '/assets/lounge/fishing/arcticchar.webp',
+  burbot: '/assets/lounge/fishing/burbot.webp',
+  icepike: '/assets/lounge/fishing/icepike.webp',
+  icekingsalmon: '/assets/lounge/fishing/icekingsalmon.webp',
+  starminnow: '/assets/lounge/fishing/starminnow.webp',
+  starsaury: '/assets/lounge/fishing/starsaury.webp',
+  cometray: '/assets/lounge/fishing/cometray.webp',
+  bosskoi: '/assets/lounge/fishing/bosskoi.webp',
+  bosstrout: '/assets/lounge/fishing/bosstrout.webp',
+  bossturtle: '/assets/lounge/fishing/bossturtle.webp',
+  bossknifejaw: '/assets/lounge/fishing/bossknifejaw.webp',
+  bossgizzard: '/assets/lounge/fishing/bossgizzard.webp',
+  bossmandarin: '/assets/lounge/fishing/bossmandarin.webp',
+  bosscod: '/assets/lounge/fishing/bosscod.webp',
+  bosscatfish: '/assets/lounge/fishing/bosscatfish.webp',
 };
 
 /** Painted fishing finds that are not fish (유리병 편지, 표류물 상자), for the FX3/FX7 phases. */
 export const FISHING_FINDS_PAINTED: Readonly<Record<string, string>> = {
   bottle: '/assets/lounge/fishing/bottle.webp',
   driftcrate: '/assets/lounge/fishing/driftcrate.webp',
+};
+
+/** Painted fishing gear and keepsakes for the coming phases (atlas 5): lures, floats, bait, 어탁, 수족관, 조합 깃발, 트로피. */
+export const FISHING_GEAR_PAINTED: Readonly<Record<string, string>> = {
+  'icechisel': '/assets/lounge/fishing/icechisel.webp',
+  'lure-spinner': '/assets/lounge/fishing/lure-spinner.webp',
+  'lure-egi': '/assets/lounge/fishing/lure-egi.webp',
+  'lure-jig': '/assets/lounge/fishing/lure-jig.webp',
+  'lure-worm': '/assets/lounge/fishing/lure-worm.webp',
+  'float-calm': '/assets/lounge/fishing/float-calm.webp',
+  'float-twin': '/assets/lounge/fishing/float-twin.webp',
+  'bait-target': '/assets/lounge/fishing/bait-target.webp',
+  'bait-roe': '/assets/lounge/fishing/bait-roe.webp',
+  'bottle-empty': '/assets/lounge/fishing/bottle-empty.webp',
+  'gyotaku': '/assets/lounge/fishing/gyotaku.webp',
+  'aqua-small': '/assets/lounge/fishing/aqua-small.webp',
+  'aqua-mid': '/assets/lounge/fishing/aqua-mid.webp',
+  'guild-flag': '/assets/lounge/fishing/guild-flag.webp',
+  'trophy-smelt': '/assets/lounge/fishing/trophy-smelt.webp',
+  'rod-charm': '/assets/lounge/fishing/rod-charm.webp',
+  'trophy-boss': '/assets/lounge/fishing/trophy-boss.webp',
+  'star-lantern': '/assets/lounge/fishing/star-lantern.webp',
 };

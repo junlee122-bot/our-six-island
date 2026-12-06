@@ -28,7 +28,8 @@ import { ResearchBoard } from './GrowthResearch';
 import { TOOL_GLYPH } from './growth-glyphs';
 import './farm-fish.css';
 import './growth.css';
-import { ShopSell } from './ShopGoods';
+import { ShopBuy, ShopSell } from './ShopGoods';
+import { ICE_CHISEL } from '../lounge-fish-data-ice';
 
 function untilText(ms: number) {
   const m = Math.max(1, Math.ceil(ms / 60_000));
@@ -392,6 +393,10 @@ export function ForgePanel({
         <section className="l-forge-sell" aria-label="광석·보석 팔기">
           <h3 className="l-town-head">광석 · 보석 팔기</h3>
           <ShopSell room={room} view={view} notify={notify} at="forge" />
+        </section>
+        {/* 낚시 FX5: the 얼음 끌 for the frozen 호수·연못. */}
+        <section className="l-forge-sell" aria-label="겨울 낚시 도구" data-testid="forge-ice">
+          <ShopBuy room={room} view={view} notify={notify} at="forge" items={[ICE_CHISEL]} title="겨울 낚시 도구" hint="겨울에 언 호수·연못에 낚시 구멍을 뚫어요. 한 번 사면 계속 써요." />
         </section>
       </Modal>
       {confirm && confirm.next && (

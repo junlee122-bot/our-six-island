@@ -11,6 +11,7 @@ import { EXTRA_FISH, FISHING_CRAFTS, FISHING_ITEM_PRICES, FISHING_TOOL_ITEMS, FI
 import { VOYAGE_ITEM_PRICES, VOYAGE_TOOL_ITEMS } from './lounge-voyage-data.ts';
 // 어종 묶음 (lounge-fish-packs.ts): 민물 어종 확장, 먼바다 바다 어종 and every later data file.
 import { PACK_DISHES, PACK_FISH } from './lounge-fish-packs.ts';
+import { ICE_TOOL_ITEMS } from './lounge-fish-data-ice.ts';
 import { FARM_ITEM_PRICES, FARM_TOOL_ITEMS, NEW_CROP_INFO } from './lounge-farm-data.ts';
 import { catalogEntry } from './lounge-bedroom-catalog.ts';
 
@@ -22,7 +23,7 @@ export type VillageSpot = 'river' | 'pond' | 'sea' | 'rapids' | 'falls' | 'lake'
  * 선착장, and 'offshore' (먼바다, only from the boat while a voyage is on; it is
  * in no spot list so nothing offers it ashore).
  */
-export type Spot = VillageSpot | 'breakwater' | 'pier' | 'offshore';
+export type Spot = VillageSpot | 'breakwater' | 'pier' | 'offshore' | 'ice';
 export const FISH_SPOTS: readonly VillageSpot[] = ['river', 'pond', 'sea', 'rapids', 'falls', 'lake', 'rocks', 'harbor', 'bridge'];
 /** Spots in the harbor district (lounge-harbor-layout.ts HARBOR_SPOTS); open with its village flag. */
 export const HARBOR_FISH_SPOTS: readonly Spot[] = ['breakwater', 'pier'];
@@ -51,6 +52,8 @@ export const SPOT_INFO: Record<Spot, SpotInfo> = {
   breakwater: { name: '방파제', flag: 'district-harbor', note: '등대 아래 돌 방파제. 바다와 갯바위 물고기가 낮밤 없이 와요.' },
   pier: { name: '큰 선착장', flag: 'district-harbor', note: '항구의 긴 나무 선착장. 바다 물고기와 밤 항구 물고기가 모여요.' },
   offshore: { name: '먼바다', flag: 'district-harbor', note: '샹크스의 낚싯배를 타고 나간 먼바다. 큼직한 대물이 뱃전 아래를 지나가요.' },
+  // FX5 얼음낚시: only while the 호수·연못 are frozen, through a hole cut with the 얼음 끌 (lounge-fish-ice.ts).
+  ice: { name: '얼음 구멍', note: '꽁꽁 언 호수·연못에 뚫은 낚시 구멍. 얼음 아래 찬물 물고기가 올라와요.' },
 };
 type When = 'day' | 'night' | 'any';
 type Sky = 'rain' | 'dry' | 'any';
@@ -150,6 +153,9 @@ export const FISH: readonly FishDef[] = BASE_FISH.map((f) => {
   const add: Spot[] = [];
   if (f.spots.some((s) => s === 'sea' || s === 'rocks')) add.push('breakwater');
   if (f.spots.some((s) => s === 'sea' || s === 'harbor')) add.push('pier');
+  // FX5: the frozen 호수's winter fish bite through the ice holes (the 연못's own
+  // fish sleep till spring; the hole pool stays near the lake's income, §8).
+  if (f.seasons.includes('winter') && f.spots.includes('lake') && !f.spots.includes('ice')) add.push('ice');
   return add.length ? { ...f, spots: [...f.spots, ...add] } : f;
 });
 export type BugDef = {
@@ -372,6 +378,7 @@ const tools: ItemDef[] = [
   { id: 'bait', name: '미끼', emoji: '🪱', cat: 'tool', kind: 'tool', sell: 0, note: '다음 낚시 한 번: 희귀 확률 2배' },
   { id: 'bouquet', name: '꽃다발', emoji: '', cat: 'tool', kind: 'tool', sell: 0, note: '8하트 주민에게 건네면 연인이 될 수 있어요' },
   { id: 'pledge-ring', name: '청혼 반지', emoji: '', cat: 'tool', kind: 'tool', sell: 0, note: '10하트 연인에게 청혼해요' },  ...FISHING_TOOL_ITEMS,
+  ...ICE_TOOL_ITEMS,
   ...VOYAGE_TOOL_ITEMS,
   // 텃밭 확장: fixtures, machines and the new soil items (lounge-farm-data.ts).
   ...FARM_TOOL_ITEMS.map((t): ItemDef => ({ id: t.id, name: t.name, emoji: '', cat: 'tool', kind: 'tool', sell: 0, note: t.note })),

@@ -50,6 +50,7 @@ import { NPCS, type NpcId } from './lounge-npc-data.ts';
 import { josa } from './lounge-text.ts';
 import { BIRTHDAY_CAKE_POINT } from './lounge-birthday.ts';
 import { portalAt } from './lounge-portals.ts';
+import { ICE_REACH, nearestIceHole } from './lounge-fish-ice.ts';
 
 /** How close to the plaza cake the action button offers it (world units). */
 export const CAKE_REACH = 1.4;
@@ -65,6 +66,8 @@ export type VillageSpot =
   | { kind: 'mailbox' }
   // Life expansion (LIFE-B).
   | { kind: 'fish'; spot: Spot }
+  /** 낚시 FX5: cut the ice hole I stand by (the server picks it from my position). */
+  | { kind: 'iceDrill' }
   | { kind: 'spawn'; spot: string; item: string; mode: 'forage' | 'bug' }
   | { kind: 'museum' }
   | { kind: 'board' }
@@ -176,9 +179,19 @@ export function villageAction(
       });
     }
   const fishing = nearestFishSpot(point, FISH_REACH);
+  // 낚시 FX5: in winter the 연못·호수 are frozen and the ice holes take over
+  // (pushed first: on a tie with the frozen water the hole wins).
+  const ice = life?.fishSeason?.ice;
+  const hole = ice?.frozen ? nearestIceHole(point) : null;
+  if (ice && hole && hole.distance <= 0) {
+    const open = ice.holes.some((h) => h.id === hole.hole.id && h.by !== undefined);
+    labels.set(open ? 'fish:ice' : 'iceDrill', open ? { label: '얼음 구멍 낚시' } : ice.chisel ? { label: '얼음 끌로 구멍 뚫기' } : { label: '얼음 끌이 필요해요 · 마을 대장간', disabled: true });
+    candidates.push({ kind: 'fish', distance: 0, reach: ICE_REACH, target: { type: 'spot', spot: open ? { kind: 'fish', spot: 'ice' } : { kind: 'iceDrill' } } });
+  } else if (ice?.frozen && (fishing?.spot === 'pond' || fishing?.spot === 'lake'))
+    labels.set('fish:' + fishing.spot, { label: '꽁꽁 얼었어요 · 얼음 구멍 쪽으로', disabled: true });
   if (fishing) {
     const block = spotBlock(fishing.spot, life?.flags ?? [], life?.me.fishing?.rod ?? 1, now);
-    if (block)
+    if (block && !labels.has('fish:' + fishing.spot))
       labels.set('fish:' + fishing.spot, {
         label: block === 'rod' ? '낚싯대 2단계가 필요해요' : block === 'night' ? '해가 지면 열려요' : '데크 수리가 필요해요',
         disabled: true,

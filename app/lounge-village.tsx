@@ -66,6 +66,7 @@ import { VillageLifeLayer } from './lounge-village-life-3d';
 import { VillageWatersLayer } from './lounge-village-waters';
 import { VillageValleyLayer } from './lounge-village-valley';
 import { VillageSeasonLayer } from './lounge-village-season-3d';
+import { VillageIceLayer } from './lounge-village-ice-3d';
 import { VillageBackdrop } from './lounge-village-backdrop';
 import { wetWord } from './lounge-life-ui';
 import { VillageKarchiveLayer } from './lounge-village-karchive';
@@ -288,6 +289,8 @@ type Props = {
   // Life expansion (LIFE-B).
   /** 낚시하기 at the river, the pond or the sea pier. */
   onFish?: (spot: Spot) => void;
+  /** 낚시 FX5: 얼음 끌로 구멍 뚫기 on the frozen 호수·연못. */
+  onIceDrill?: () => void;
   /** 줍기 / 잡기 at today's forage or bug spawn. */
   onSpawn?: (spot: string, mode: 'forage' | 'bug', item: string) => void;
   onMuseum?: () => void;
@@ -366,6 +369,8 @@ type WorldState = {
   sun: THREE.DirectionalLight;
   life: VillageLifeLayer;
   season: VillageSeasonLayer;
+  /** 낚시 FX5: winter ice on the 호수·연못, ice holes, 어군 거품. */
+  ice: VillageIceLayer;
   /** kArchive civic set (greenhouse, museum, hall, stage, pier…). */
   karchive: VillageKarchiveLayer;
   /** VILL-2 fishing waters (falls, lake, rapids, beach, rocks, harbor). */
@@ -460,6 +465,7 @@ function getVillageWorld(): WorldState {
   const life = new VillageLifeLayer(root);
   life.setLampGlowMaterial(VILLAGE_LAMP_GLOW);
   const season = new VillageSeasonLayer(root);
+  const ice = new VillageIceLayer(root);
   const karchive = new VillageKarchiveLayer(root);
   const waters = new VillageWatersLayer(root);
   const valley = new VillageValleyLayer(root);
@@ -560,6 +566,7 @@ function getVillageWorld(): WorldState {
     sun,
     life,
     season,
+    ice,
     karchive,
     waters,
     valley,
@@ -1038,6 +1045,7 @@ export function Village3D(props: Props) {
       if (target.kind === 'resident') return current.onResident?.(target.npc);
       if (action.disabled) return;
       if (target.kind === 'fish') current.onFish?.(target.spot);
+      else if (target.kind === 'iceDrill') current.onIceDrill?.();
       else if (target.kind === 'spawn') current.onSpawn?.(target.spot, target.mode, target.item);
       else if (target.kind === 'museum') current.onMuseum?.();
       else if (target.kind === 'board') current.onBoard?.();
@@ -1114,6 +1122,8 @@ export function Village3D(props: Props) {
             cake: life.birthday?.today.length ? { names: birthdayNames(life.birthday.today) } : null,
           })
         : false;
+      // 낚시 FX5: ice sheets and today's open holes.
+      if (world.ice.update(!!life?.fishSeason?.ice.frozen, (life?.fishSeason?.ice.holes ?? []).filter((h) => h.by !== undefined).map((h) => h.id))) needsRender = true;
       const civicChanged = world.karchive.update({
         season: life?.calendar?.season ?? null,
         flags: life?.flags ?? [],
@@ -2372,6 +2382,7 @@ export function Village3D(props: Props) {
         residentPositions = residentLayer.positions();
       }
       if (world.season.tick(now, dt, target)) needsRender = true;
+      if (world.ice.tick(now, Date.now() + (latest.current.clockOffset ?? 0))) needsRender = true;
       const shouldRender =
         needsRender ||
         anyWalking ||
@@ -3798,6 +3809,15 @@ function SpotPrompt({
       </div>
     );
   }
+  if (spot.kind === 'iceDrill')
+    return (
+      <div className="hv-fish-prompt" data-spot="ice-drill">
+        <strong>
+          <Glyph name="hook" size={15} /> 꽁꽁 언 물
+        </strong>
+        <small>{life?.fishSeason?.ice.chisel ? `얼음 끌로 낚시 구멍을 뚫어요 · 오늘 하루 친구들도 함께 써요${key}` : '얼음 끌이 있어야 구멍을 뚫어요 · 마을 대장간에서 팔아요'}</small>
+      </div>
+    );
   if (spot.kind === 'cake') {
     const today = life?.birthday?.today ?? [];
     return (
