@@ -12,6 +12,7 @@ import { VOYAGE_ITEM_PRICES, VOYAGE_TOOL_ITEMS } from './lounge-voyage-data.ts';
 // 어종 묶음 (lounge-fish-packs.ts): 민물 어종 확장, 먼바다 바다 어종 and every later data file.
 import { PACK_DISHES, PACK_FISH } from './lounge-fish-packs.ts';
 import { ICE_TOOL_ITEMS } from './lounge-fish-data-ice.ts';
+import { AQUA_FURNITURE } from './lounge-fish-aqua-data.ts';
 import { FARM_ITEM_PRICES, FARM_TOOL_ITEMS, NEW_CROP_INFO } from './lounge-farm-data.ts';
 import { catalogEntry } from './lounge-bedroom-catalog.ts';
 
@@ -600,6 +601,8 @@ export const FURNITURE: readonly FurnitureDef[] = [
   { ref: 'furn-festival-drum', name: '축제 북', price: 0, unsold: true },
   { ref: 'furn-festival-kite', name: '축제 방패연', price: 0, unsold: true },
   { ref: 'furn-festival-fan', name: '축제 부채', price: 0, unsold: true },
+  // 보여 주는 수집 (FX4): 작은 어항·중간 수족관 (기본 가구 shelf), 어탁·대물 트로피 (rewards).
+  ...AQUA_FURNITURE,
   // 기본 가구 (always on the shelf; names from the room catalog).
   ...Object.entries(BASIC_FURNITURE_PRICES).map(([ref, price]): FurnitureDef => ({
     ref,

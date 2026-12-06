@@ -2,6 +2,7 @@
 // browser and the hohyeon-api Edge function: no asset, DOM or three.js imports).
 // Sizes are in walk-room world units at scale 1. The character is ~1.8 tall
 // (chibi proportions), so furniture is drawn about 1.2× real size.
+import { AQUA_CATALOG_ROWS } from './lounge-fish-aqua-data.ts';
 
 /**
  * 새 방 (rooms v2, 2026-10-02): every friend's room has the same shape, seen
@@ -282,6 +283,8 @@ export const ROOM_CATALOG: readonly CatalogEntry[] = [
       ['furn-festival-drum', '축제 북', 'rare', 'floor', 0.9, 0.9, 1.04],
       ['furn-festival-kite', '축제 방패연', 'rare', 'small', 0.8, 0.3, 0.93],
       ['furn-festival-fan', '축제 부채', 'rare', 'small', 0.9, 0.3, 0.71],
+      // 보여 주는 수집 (FX4): 작은 어항, 중간 수족관, 어탁, 대물 트로피.
+      ...AQUA_CATALOG_ROWS,
     ] as const
   ).map(([ref, name, category, mount, w, d, h, top]: readonly [string, string, RoomCategory, RoomMount, number, number, number, number?]) =>
     e(ref, 'prop', name, category, mount, w, d, h, { unlock: ref, premium: true, ...(top ? { top } : {}) }),

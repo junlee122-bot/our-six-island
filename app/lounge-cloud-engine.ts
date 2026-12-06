@@ -73,6 +73,8 @@ import { fishingBusy } from './lounge-fish-engine.ts';
 import { CAST_REJECT, castReachOk, iceHoleAt } from './lounge-fish-reach.ts';
 // 함께 하는 낚시 (FX3): bottles are bought inside 등불 잡화점 and launched at the water.
 import { fishxActionPlace, isFishxAction } from './lounge-fish-together-data.ts';
+// 보여 주는 수집 (FX4): the aquarium is tended in my own room.
+import { AQUA_PLACE_REJECT, isAquaAction } from './lounge-fish-aqua-data.ts';
 import { SPOT_INFO, type Spot } from './lounge-items.ts';
 const isSpotId = (s: unknown): s is Spot => typeof s === 'string' && Object.hasOwn(SPOT_INFO, s);
 import { registerTalkBooks } from './lounge-npc-talk.ts';
@@ -676,6 +678,10 @@ export function cloudTransition(
             const dish = act.kind === 'eat' && typeof act.item === 'string' && Object.hasOwn(DISH_BY_ID, act.item) ? DISH_BY_ID[act.item] : undefined;
             if (dish && !dish.lunch && area !== 'home')
               throw new CloudError('집밥은 방에서 먹어요. 밖에서는 도시락을 먹을 수 있어요.', 409);
+          }
+          if (isAquaAction(command.action)) {
+            const player = entry?.snapshot.players.find((p) => p.id === member.id);
+            if (!lease || !player || player.area !== 'home' || (player.home ?? member.actor) !== member.actor) throw new CloudError(AQUA_PLACE_REJECT, 409);
           }
           if ((command.action as { kind?: string }).kind === 'endDay') {
             // 하루 마감: at my bed, in my own room (the server says where I stand).

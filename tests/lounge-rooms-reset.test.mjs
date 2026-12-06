@@ -14,6 +14,7 @@ import { freshLounge } from '../app/lounge-look.ts';
 import { THEME_STYLES, THEME_STYLE_PRICE, BASIC_FURNITURE_PRICES, FURNITURE_BY_REF } from '../app/lounge-items.ts';
 import { hubCounterDoor } from '../app/lounge-hub-counters.ts';
 import { villageToNetwork } from '../app/lounge-village-layout.ts';
+import { AQUA_FURNITURE } from '../app/lounge-fish-aqua-data.ts';
 
 const uuid = () => crypto.randomUUID();
 const T0 = Date.UTC(2026, 9, 2, 3, 0, 0); // 2026-10-02 12:00 KST
@@ -263,7 +264,8 @@ test('모델하우스 벽지·바닥 and 기본 가구 are bought through the le
   assert.equal(THEME_STYLES.length, 8);
   // 기본 가구 is always on the shelf (every day, never rotated away).
   const shelf = ok.response.life.shop.basic;
-  assert.equal(shelf.length, Object.keys(BASIC_FURNITURE_PRICES).length);
+  // FX4: 작은 어항·중간 수족관 are on the shelf too.
+  assert.equal(shelf.length, Object.keys(BASIC_FURNITURE_PRICES).length + AQUA_FURNITURE.filter((f) => f.basic).length);
   for (const item of shelf) assert.equal(FURNITURE_BY_REF[item.ref].basic, true);
   assert.ok(!ok.response.life.shop.items.some((i) => FURNITURE_BY_REF[i.ref].basic), 'not in the daily rotation');
   await atCounter(h, a, 'furniture');

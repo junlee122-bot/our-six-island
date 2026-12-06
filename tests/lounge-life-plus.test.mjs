@@ -78,6 +78,7 @@ import { catalogEntry, ROOM_CATALOG } from '../app/lounge-bedroom-catalog.ts';
 import { defaultBedroom, lockedRoomItems } from '../app/lounge-bedroom-data.ts';
 import { ROOMS_RESET_ID } from '../app/lounge-rooms-reset.ts';
 import { freshLounge } from '../app/lounge-look.ts';
+import { AQUA_FURNITURE } from '../app/lounge-fish-aqua-data.ts';
 import { cloudTransition, commandHash } from '../app/lounge-cloud-engine.ts';
 import { tillField } from './farm-test-help.mjs';
 import { nextWetEnd } from '../app/lounge-farm-soil.ts';
@@ -451,7 +452,8 @@ test('room save validator: every piece only up to owned copies; one bed is free'
   // 새 방 (2026-10-02): nothing is free any more (the 47 old room pieces are
   // 기본 가구 at 나무결 가구점); the 5 shop trophies stay unlocks.
   assert.equal(ROOM_CATALOG.filter((e) => !e.unlock).length, 0);
-  assert.equal(FURNITURE.filter((f) => f.basic).length, 47);
+  // FX4: 작은 어항·중간 수족관 joined the 기본 가구 shelf.
+  assert.equal(FURNITURE.filter((f) => f.basic).length, 47 + AQUA_FURNITURE.filter((f) => f.basic).length);
   assert.equal(ROOM_CATALOG.filter((e) => e.unlock && !e.premium).length, 5);
   const s = world(1),
     [m] = s.members;

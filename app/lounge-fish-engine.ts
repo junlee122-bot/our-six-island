@@ -67,6 +67,8 @@ import { noteVoyageCatch, voyageAt, voyageSway } from './lounge-voyage.ts';
 import { DRIFT_BY_ID, FLOT_MAX, SEEN_MAX, SIGHT_BY_ID } from './lounge-fish-sights-data.ts';
 // 함께 하는 낚시 (FX3): 협동 대물, 유리병 편지, 배 위 사건, 모임 기록.
 import { bossLand, fx3AfterCatch, fx3Cast, isBossFish } from './lounge-fish-together.ts';
+// 보여 주는 수집 (FX4): sizes for the 수족관, 어탁 and 대물 트로피.
+import { fx4AfterCatch, fx4Granted } from './lounge-fish-aqua.ts';
 // 주민 동행: 하쿠·쓰레쉬 (희귀), 봇치 (입질 창), 미스 포츈 (보물 상자), 가붕 (릴 게이지).
 import { companionFishMods } from './lounge-companion-effects.ts';
 // 낚시 FX5: 얼음 구멍·축제 (lounge-fish-season.ts) and 날씨 사건 (lounge-fish-events.ts).
@@ -739,6 +741,7 @@ export function grantFishCatch(life: LifeState, uid: string, f: FishDef, cm: num
     q: Math.max(prev?.q ?? 0, quality) as Quality,
     first: prev?.first ?? now,
   };
+  fx4Granted(life, uid, f.id, cm, quality, isBossFish(f.id), now);
 }
 
 // ---------------------------------------------------------------- actions
@@ -971,6 +974,7 @@ export function anglingAction(
       life.angling!.total = Math.min(Number.MAX_SAFE_INTEGER, (life.angling!.total ?? 0) + 1);
       // FX3: a drifting bottle now and then, and the 함께 낚시 모임 log.
       fx3AfterCatch(life, uid, actor, fight!.spot, fight!.token, f.id, cm, now);
+      fx4AfterCatch(life, uid, actor, f.id, cm, quality, record, legend, now);
       // The legacy last catch too (mood notes, older views).
       x.last = { ok: true, fish: f.id, cm, at: now, ...(record ? { record: true } : {}), ...(personal ? { best: true } : {}) };
       u.last = {
