@@ -65,7 +65,8 @@ export type LighthouseStoryEntry = {
   kind: 'letter' | 'event';
   title: string;
   lines: readonly string[];
-  needs?: { flags?: readonly string[]; fromDay?: number };
+  /** `toDay`: the last KST day it shows (낚시 FX2: a one-day line). */
+  needs?: { flags?: readonly string[]; fromDay?: number; toDay?: number };
 };
 /** Entries the endgame will fill (none yet). */
 export const LIGHTHOUSE_STORY: readonly LighthouseStoryEntry[] = [];
@@ -75,7 +76,7 @@ export function lighthouseStory(
   entries: readonly LighthouseStoryEntry[] = LIGHTHOUSE_STORY,
 ): LighthouseStoryEntry[] {
   const flags = new Set(ctx.flags ?? []);
-  return entries.filter((e) => (e.needs?.fromDay ?? -Infinity) <= ctx.day && (e.needs?.flags ?? []).every((f) => flags.has(f)));
+  return entries.filter((e) => (e.needs?.fromDay ?? -Infinity) <= ctx.day && ctx.day <= (e.needs?.toDay ?? Infinity) && (e.needs?.flags ?? []).every((f) => flags.has(f)));
 }
 
 // ---------------------------------------------------------------- the logbook

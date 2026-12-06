@@ -129,6 +129,9 @@ import { readVoyage, voyageAction, voyageView, type VoyageExt, type VoyageView }
 import { fishxAction, fishxView, readFishx, type FishxExt, type FishxView } from './lounge-fish-together.ts';
 import { FISHX_ACTION_KINDS, type FishxAction } from './lounge-fish-together-data.ts';
 // 낚시 FX5: 얼음 구멍, 낚시 축제 (lounge-fish-season.ts).
+// 낚시 FX2: 낚시조합 등급·의뢰·가붕 입문·낚시 업적 (lounge-fish-guild.ts).
+import { fishGuildAction, fishGuildView, noteGuildBottleReply, readFishGuild, settleGuild, type FishGuildExt, type FishGuildView } from './lounge-fish-guild.ts';
+import { FISH_GUILD_ACTION_KINDS, type FishGuildAction } from './lounge-fish-guild-data.ts';
 import { FISH_SEASON_ACTION_KINDS, fishSeasonAction, fishSeasonView, readFishSeason, settleFishSeason, type FishSeasonAction, type FishSeasonExt, type FishSeasonView } from './lounge-fish-season.ts';
 // 무드(기분): same cycle rule (functions only); the action kinds come from the leaf data module.
 import { MOOD_ACTION_KINDS } from './lounge-mood-data.ts';
@@ -617,6 +620,7 @@ export type LifeState = {
   FishSeasonExt &
   VoyageExt &
   FishxExt &
+  FishGuildExt &
   FarmExt &
   FarmSitesExt &
   MyDayExt &
@@ -673,6 +677,8 @@ export type LifeAction =
   | VoyageAction
   /** 함께 하는 낚시 (FX3): bottles, 배 위 목격 (lounge-fish-together.ts). */
   | FishxAction
+  /** 낚시 FX2: 낚시조합 의뢰 받기·보고 (lounge-fish-guild.ts). */
+  | FishGuildAction
   /** 텃밭 확장: fixtures, machines, shipping bin, helping, 품평회 (lounge-farm.ts). */
   | FarmAction
   /** 우리 농장 F3: facility sites (build, fund, demolish, greenhouses, orchard) and the 공동 밭. */
@@ -712,6 +718,7 @@ export const LIFE_ACTION_KINDS = [
   ...FISH_SEASON_ACTION_KINDS,
   ...VOYAGE_ACTION_KINDS,
   ...FISHX_ACTION_KINDS,
+  ...FISH_GUILD_ACTION_KINDS,
   ...FARM_ACTION_KINDS,
   ...SITE_ACTION_KINDS,
   'endDay',
@@ -1114,6 +1121,7 @@ export function readLife(value: unknown): LifeState {
     ...readFishSeason(v.fishSeason),
     ...readVoyage(v.voyage),
     ...readFishx(v.fishx),
+    ...readFishGuild(v.fishGuild),
     ...readFarmExt(v),
     ...readFarmCommons(v.farm),
     ...readMyDay(v.myday),
@@ -1318,6 +1326,8 @@ function lifeActionCore(
   touchGrowth(life, uid, now);
   // 낚시 FX5: a fishing festival that ended hands out its prizes.
   settleFishSeason(life, now);
+  // 낚시 FX2: 협동 대물 points, 가붕's lessons, 수첩 completions, achievements, rank prizes.
+  ledger = settleGuild(life, ledger, member, now);
   // 텃밭 확장: crows, withering, my shipping bin and last week's 품평회.
   ledger = settleFarm(life, ledger, member, now);
   nextLedger = ledger;
@@ -1363,6 +1373,12 @@ function lifeActionCore(
   }
   if ((FISHX_ACTION_KINDS as readonly string[]).includes(kind)) {
     const next = fishxAction(life, ledger, member, a as FishxAction, now);
+    // 낚시 FX2: 병 편지 답장 (업적).
+    if (kind === 'bottleLaunch' && (a as { re?: unknown }).re !== undefined) noteGuildBottleReply(next.life, uid);
+    return afterCoreAction(next.life, next.ledger, member, now);
+  }
+  if ((FISH_GUILD_ACTION_KINDS as readonly string[]).includes(kind)) {
+    const next = fishGuildAction(life, ledger, member, a as FishGuildAction, now);
     return afterCoreAction(next.life, next.ledger, member, now);
   }
   if ((MOOD_ACTION_KINDS as readonly string[]).includes(kind)) {
@@ -1855,6 +1871,8 @@ export type LifeView = {
   voyage?: VoyageView;
   /** 함께 하는 낚시 (FX3): 협동 대물, 유리병 편지, 배 위 사건, 모임 기록. */
   fishx?: FishxView;
+  /** 낚시 FX2: 낚시조합 등급·오늘의 의뢰·가붕 입문·낚시 업적·수첩 완성. */
+  fishGuild?: FishGuildView;
   /** 마을 확장 2단계: which districts are open and the goals behind the locked ones. */
   districts?: DistrictsView;
   /** 마을 확장 2단계: auction, shops, stalls, reading club, visited districts (lounge-town.ts). */
@@ -2003,6 +2021,7 @@ export function lifeView(
     ...(UUID.test(uid) && actorValid(actor) ? { fishSeason: fishSeasonView(life, uid, now) } : {}),
     ...(UUID.test(uid) && actorValid(actor) ? { voyage: voyageView(life, uid, now) } : {}),
     ...(UUID.test(uid) && actorValid(actor) ? { fishx: fishxView(life, uid, actor, now) } : {}),
+    ...(UUID.test(uid) && actorValid(actor) ? { fishGuild: fishGuildView(life, uid, actor, now) } : {}),
     ...(UUID.test(uid) && actorValid(actor) ? { mood: moodView(life, uid, now) } : {}),
     districts: districtsView(life, actorValid(actor) ? actor : undefined, now),
     ...(UUID.test(uid) && actorValid(actor) ? { town: townView(life, uid, now), stage3: stage3View(life, uid, now) } : {}),

@@ -282,6 +282,8 @@ export const ROOM_CATALOG: readonly CatalogEntry[] = [
       ['furn-festival-drum', '축제 북', 'rare', 'floor', 0.9, 0.9, 1.04],
       ['furn-festival-kite', '축제 방패연', 'rare', 'small', 0.8, 0.3, 0.93],
       ['furn-festival-fan', '축제 부채', 'rare', 'small', 0.9, 0.3, 0.71],
+      // 낚시 FX2: 낚시조합 선임 등급 보상 (art: FISHING_GEAR_PAINTED['guild-flag']).
+      ['furn-guild-flag', '낚시조합 깃발', 'rare', 'floor', 0.9, 0.4, 0.9],
     ] as const
   ).map(([ref, name, category, mount, w, d, h, top]: readonly [string, string, RoomCategory, RoomMount, number, number, number, number?]) =>
     e(ref, 'prop', name, category, mount, w, d, h, { unlock: ref, premium: true, ...(top ? { top } : {}) }),

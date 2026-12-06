@@ -13,6 +13,8 @@
 // height w × aspect (rugs: w × d from above).
 import { catalogEntry } from './lounge-bedroom-catalog.ts';
 import { LOUNGE_ASSETS } from './lounge-assets.ts';
+// 낚시 FX2: 낚시조합 깃발 (painted in the fishing atlas).
+import { GUILD_FURNITURE_ART } from './lounge-fish-guild-data.ts';
 
 const W = 200;
 const OUT = '#5a4636';
@@ -219,6 +221,7 @@ export const FURNITURE_ART: Record<string, string> = {
     }),
   ),
   ...Object.fromEntries(PAINTED_FURNITURE.map((ref) => [ref, painted(ref)])),
+  ...GUILD_FURNITURE_ART,
 };
 /** Small square previews (room editor list, item icons): the painted pieces' thumbnails, else the art. */
 export const FURNITURE_THUMBS: Record<string, string> = {

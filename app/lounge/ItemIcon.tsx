@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { FURNITURE_THUMBS } from '../lounge-furniture-art';
 import { THUMBNAILS } from '../lounge-bedroom-art';
 import { FURNITURE_BY_REF } from '../lounge-items';
+import { GUILD_ITEM_ART } from '../lounge-fish-guild-data';
 import type { Quality } from '../lounge-life';
 
 const INK = '#3d2f25';
@@ -1632,7 +1633,8 @@ export function ItemIcon({
   className?: string;
 }) {
   // 'furn-*': drawn art; 기본 가구 (새 방): the room catalog thumbnail.
-  const furn = id.startsWith('furn-') ? FURNITURE_THUMBS[id] : FURNITURE_BY_REF[id]?.basic ? THUMBNAILS[id] : undefined;
+  // 낚시 FX2: painted guild items (조합 표적 미끼) use the same <img> path.
+  const furn = id.startsWith('furn-') ? FURNITURE_THUMBS[id] : FURNITURE_BY_REF[id]?.basic ? THUMBNAILS[id] : GUILD_ITEM_ART[id];
   return (
     <span className={`l-item-icon ${className}`} style={{ width: size, height: size }} title={title} aria-hidden={title ? undefined : true}>
       {furn ? (
