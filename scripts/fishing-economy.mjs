@@ -24,7 +24,7 @@ function findTime(season, hour) {
   throw new Error('no time');
 }
 
-function hourOfFishing({ spot, season, hour, rod = 1, level = 0, bait, bot = { react: 7, look: 3 }, gear = {} }) {
+function hourOfFishing({ spot, season, hour, rod = 1, level = 0, bait, bot = { react: 7, look: 3 }, gear = {}, place }) {
   let ledger = registerWallet(newLoungeLedger(), `wallet-${UID}`);
   let life = ensureLifeMember(emptyLife(), UID, 0);
   life.flags = ['bridge', 'lights'];
@@ -52,6 +52,8 @@ function hourOfFishing({ spot, season, hour, rod = 1, level = 0, bait, bot = { r
       lures++;
     }
     if (gear.target && !(life.fishGear?.u?.[UID]?.t?.[gear.target] > 0)) life.fishGear.u[UID] = { ...life.fishGear.u[UID], t: { [gear.target]: 30 }, arm: gear.target };
+    // FX7: puts me where the new waters are (aboard the 여섯섬 ferry, on a lake floor).
+    place?.(life, at);
     try {
       act({ kind: 'anglerCast', spot, ...(bait ? { bait } : {}) }, at);
     } catch (e) {
@@ -126,11 +128,43 @@ const rows = [
   ['밤 항구 · 가을 22시 · 3단 · Lv6', { spot: 'harbor', season: 'autumn', hour: 22, rod: 3, level: 6 }],
   ['바다 데크 · 겨울 낮 · 4단 · Lv10 · 잘하는 친구', { spot: 'sea', season: 'winter', hour: 12, rod: 4, level: 10, bot: { react: 3, look: 6 } }],
 ];
+// 낚시 FX7 새 물 (design-fishing-expansion §5, §8): the same hour at the new
+// waters, against the 바다 데크 row above (the same rod and friend). The ferry
+// trip is 30 minutes and costs ISLE_FARE once a day; the hour rate is what counts.
+const aboard = (life, at) => {
+  life.flags = [...new Set([...(life.flags ?? []), 'ferry', 'lift'])];
+  const u = ((life.fishWaters ??= {}).u ??= {});
+  if (!u[UID]?.isle || at >= u[UID].isle.dep + 30 * 60_000) u[UID] = { isle: { dep: at, fare: 0 } };
+};
+const onFloor = (floor) => (life) => {
+  life.flags = [...new Set([...(life.flags ?? []), 'lift'])];
+  life.growth.u[UID].mine = { at: floor, deep: 20 };
+};
+/** [name, the new water, the 바다 데크 hour it is measured against (same season, rod and friend)]. */
+const pro = { level: 10, bot: { react: 3, look: 6 } };
+const fx7Rows = [
+  ['여섯섬 바다 · 겨울 낮 · 4단', { spot: 'tropic', season: 'winter', hour: 12, rod: 4, ...pro, place: aboard }, { spot: 'sea', season: 'winter', hour: 12, rod: 4, ...pro }],
+  ['여섯섬 바다 · 여름 낮 · 4단', { spot: 'tropic', season: 'summer', hour: 12, rod: 4, ...pro, place: aboard }, { spot: 'sea', season: 'summer', hour: 12, rod: 4, ...pro }],
+  ['여섯섬 바다 · 여름 낮 · 5단', { spot: 'tropic', season: 'summer', hour: 12, rod: 5, ...pro, place: aboard }, { spot: 'sea', season: 'summer', hour: 12, rod: 5, ...pro }],
+  ['지하호수 13층 · 겨울 · 4단', { spot: 'cave', season: 'winter', hour: 12, rod: 4, ...pro, place: onFloor(13) }, { spot: 'sea', season: 'winter', hour: 12, rod: 4, ...pro }],
+  ['지하호수 18층 · 겨울 · 4단', { spot: 'cave', season: 'winter', hour: 12, rod: 4, ...pro, place: onFloor(18) }, { spot: 'sea', season: 'winter', hour: 12, rod: 4, ...pro }],
+];
 console.log('낚시 1시간 (첫 판매, 하루 수요 곡선 적용 · 물고기는 같은 어종 4마리까지 제값, 시장 포화·하루 한도 없음)');
 for (const [name, opts] of rows) {
   const r = hourOfFishing(opts);
   console.log(`  ${name.padEnd(34)} 시도 ${String(r.tries).padStart(3)} · 낚음 ${String(r.caught).padStart(3)} · 판매 ${r.earned.toLocaleString('en-US').padStart(7)}범 · 미끼 뺀 ${r.net.toLocaleString('en-US').padStart(7)}범`);
 }
+console.log('');
+console.log('낚시 FX7 새 물 (같은 한 시간, 같은 계절·낚싯대·친구의 바다 데크 대비 · ±15% 안이어야 함)');
+let fx7Worst = 0;
+for (const [name, opts, base] of fx7Rows) {
+  const r = hourOfFishing(opts),
+    deck = hourOfFishing(base).earned,
+    d = (r.earned / deck - 1) * 100;
+  fx7Worst = Math.max(fx7Worst, Math.abs(d));
+  console.log(`  ${name.padEnd(24)} 시도 ${String(r.tries).padStart(3)} · 판매 ${r.earned.toLocaleString('en-US').padStart(7)}범 · 바다 데크 ${deck.toLocaleString('en-US').padStart(7)}범 · ${d >= 0 ? '+' : ''}${d.toFixed(1)}%`);
+}
+console.log(`  가장 큰 차이 ${fx7Worst.toFixed(1)}% (${fx7Worst <= 15 ? '±15% 안' : '±15% 밖!'}) · 여섯섬 배는 하루 한 번 30분, 뱃삯 20,000범`);
 // 낚시 FX8 (design-fishing-expansion §6, §8): the same hour with each new piece
 // of gear. Lures are charged at their shop price per 30 casts; 표적 미끼 is
 // not costed (it is made from a fish or 어란 the player already has). The design
