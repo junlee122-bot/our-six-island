@@ -3240,7 +3240,7 @@ function AccountLounge({
       {outdoorApi.outdoor?.area === 'offshore' && tab === 'village' && !inGame && (
         <VoyageHud view={view} onLeave={() => void room.life({ kind: 'voyageLeave' })} />
       )}
-      {outdoorApi.outdoor?.area === 'offshore' && tab === 'village' && !inGame && <IsleHud room={room} view={view} />}
+      {outdoorApi.outdoor?.area === 'offshore' && tab === 'village' && !inGame && !fishing && <IsleHud room={room} view={view} />}
       {voyageFlow.sailing && <SailOut back={voyageFlow.sailing === 'back'} />}
       {voyageOpen && !modal && <VoyageBoard room={room} view={view} notify={notify} onClose={() => setVoyageOpen(false)} />}
       {logbookDay !== null && !modal && isLighthouseArea(tab) && (
