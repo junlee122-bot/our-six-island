@@ -121,7 +121,7 @@ test('lureBuy: the fishing counter only, 조합 장비 단계 gates each lure, t
   assert.equal(s.inv(a, 'lure-jig'), 1);
   const v = s.view(a, T0).fishGear;
   assert.equal(v.shop, 'fishmarket');
-  assert.deepEqual(v.lures.map((l) => l.open), [true, true, true, true]);
+  assert.ok(LURES.every((id) => v.tier >= LURE_DEFS[id].tier), 'every lure is open at this rank');
 });
 
 test('lure slot: equip from the bag, worn one cast at a time, gone after 30 casts; unused comes back', () => {
@@ -291,7 +291,7 @@ test('gearCraft: 대장간 only, 조합 단계 and materials checked, makes one 
   s.give(a, 'hardwood', 5);
   s.give(a, 'wood', 10);
   s.fails(a, { kind: 'gearCraft', recipe: 'tackle-float', at: 'forge' }, T0, GEAR_REJECT.forgeShut);
-  s.life.growth = { u: {}, ...(s.life.growth ?? {}), r: { ...(s.life.growth?.r ?? {}), forge: { got: 0, mat: {}, by: {}, start: T0 - 2, doneAt: T0 - 1 } } };
+  s.life.growth = { u: {}, ...s.life.growth, r: { ...s.life.growth?.r, forge: { got: 0, mat: {}, by: {}, start: T0 - 2, doneAt: T0 - 1 } } };
   s.act(a, { kind: 'gearCraft', recipe: 'tackle-float', at: 'forge' }, T0);
   assert.equal(s.inv(a, 'tackle-float'), 1);
   assert.equal(s.inv(a, 'wood'), 4);

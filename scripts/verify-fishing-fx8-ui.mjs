@@ -43,7 +43,7 @@ function seedLife(life, uid) {
   life.fishGuild = { u: { [uid]: { pts: 1_000, rank: 3, d: ['deco-guild-charm'] } } };
   ((life.ext ??= {})[uid] ??= {}).inv = { bait: 3, 'lure-worm': 1, [BAG_FISH]: 2, hardwood: 2, shell: 4, copper: 4 };
   life.growth ??= { u: {} };
-  life.growth.r = { ...(life.growth.r ?? {}), forge: { got: 0, mat: {}, by: {}, start: now - 3 * 86_400_000, doneAt: now - 86_400_000 } };
+  life.growth.r = { ...life.growth.r, forge: { got: 0, mat: {}, by: {}, start: now - 3 * 86_400_000, doneAt: now - 86_400_000 } };
   const back = readLife(life);
   assert.equal(back.fishGuild?.u?.[uid]?.d?.[0], 'deco-guild-charm', 'the guild deco survives canonical restoration');
   assert.equal(back.ext?.[uid]?.inv?.['lure-worm'], 1, 'the lure survives canonical restoration');

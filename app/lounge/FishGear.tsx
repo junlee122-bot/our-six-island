@@ -10,8 +10,11 @@ import type { LifeView } from '../lounge-life';
 import { FISH_BY_ID, ITEM_BY_ID } from '../lounge-items';
 import { GUILD_RANK_NAMES } from '../lounge-fish-guild-data';
 import {
+  GEAR_RECIPES,
   LURE_BUY_MAX,
   LURE_DEFS,
+  LURE_USES,
+  LURES,
   ROD_CHARM_ART,
   ROD_DECO_LOOK,
   ROD_DEFAULT_LOOK,
@@ -66,7 +69,7 @@ export function FishGearSlots({ room, view, notify }: Base) {
           {lures.map((id) => (
             <option key={id} value={id}>
               {LURE_DEFS[id].name}
-              {g.lure?.id === id ? ` (${g.lure.uses}/${g.lureUses}번)` : ` (가방 ${inv[id] ?? 0})`}
+              {g.lure?.id === id ? ` (${g.lure.uses}/${LURE_USES}번)` : ` (가방 ${inv[id] ?? 0})`}
             </option>
           ))}
         </select>
@@ -121,13 +124,13 @@ export function FishGearPanel({ room, view, notify, onClose }: Base & { onClose:
               <ItemIcon id={g.lure.id} size={32} />
               <span>
                 <span>
-                  <b>{LURE_DEFS[g.lure.id].name}</b> · {g.lure.uses}/{g.lureUses}번 남음
+                  <b>{LURE_DEFS[g.lure.id].name}</b> · {g.lure.uses}/{LURE_USES}번 남음
                 </span>
                 <small>{LURE_DEFS[g.lure.id].note}</small>
               </span>
             </p>
           ) : (
-            <p className="fgear-note">루어는 미끼와 따로 다는 칸이에요. 던질 때마다 한 번씩 닳고, {g.lureUses}번 쓰면 끝나요.</p>
+            <p className="fgear-note">루어는 미끼와 따로 다는 칸이에요. 던질 때마다 한 번씩 닳고, {LURE_USES}번 쓰면 끝나요.</p>
           )}
         </section>
         <section aria-label="표적 미끼 만들기" data-testid="gear-target-make">
@@ -242,9 +245,9 @@ export function LureShop({ room, view, notify, at }: Base & { at: string }) {
   return (
     <section aria-label="루어" data-testid="lure-shop">
       <h3 className="l-town-head">낚시조합 루어</h3>
-      <p className="l-town-sub">미끼와 따로 다는 루어예요. 닳기 전까지 {g.lureUses}번 던져요. 조합 등급이 오르면 더 열려요.</p>
+      <p className="l-town-sub">미끼와 따로 다는 루어예요. 닳기 전까지 {LURE_USES}번 던져요. 조합 등급이 오르면 더 열려요.</p>
       <ul className="l-town-list">
-        {g.lures.map((l) => {
+        {LURES.map((id) => ({ ...LURE_DEFS[id], open: g.tier >= LURE_DEFS[id].tier })).map((l) => {
           const k = Math.min(LURE_BUY_MAX, n[l.id] ?? 1);
           return (
             <li key={l.id} className="l-town-row" data-testid={`lure-buy-${l.id}`} data-open={l.open || undefined}>
@@ -297,7 +300,7 @@ export function GearForge({ room, view, notify }: Base) {
       <h3 className="l-town-head">찌 만들기</h3>
       <p className="l-town-sub">재료를 가져오면 찌를 만들어 줘요. 고요 찌와 쌍둥이 찌는 낚시조합 등급이 필요해요.</p>
       <ul className="l-town-list">
-        {g.recipes.map((r) => {
+        {GEAR_RECIPES.map((x) => ({ ...x, open: g.tier >= x.tier })).map((r) => {
           const enough = r.needs.every((x) => (inv[x.item] ?? 0) >= x.n);
           return (
             <li key={r.id} className="l-town-row" data-testid={`gear-craft-${r.id}`} data-open={r.open || undefined}>

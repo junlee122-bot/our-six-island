@@ -56,12 +56,12 @@
   align-items: center;
   gap: 4px;
   padding: 2px var(--sp-2);
-  border-radius: 999px;
+  border-radius: var(--r-round);
   background: var(--surface-sunk, var(--surface-raised));
   font-size: var(--fs-body-s);
 }
 .fgear-chips li[data-armed] {
-  box-shadow: 0 0 0 2px var(--accent, #2f7dd1);
+  box-shadow: var(--edge-highlight);
   font-weight: var(--fw-bold);
 }
 .fgear-list {
@@ -95,7 +95,7 @@
   cursor: pointer;
 }
 .fgear-decos button[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px var(--accent, #2f7dd1);
+  box-shadow: var(--edge-highlight);
   font-weight: var(--fw-bold);
 }
 .fgear-swatch {

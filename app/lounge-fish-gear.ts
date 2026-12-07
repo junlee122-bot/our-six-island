@@ -33,11 +33,9 @@ import {
   CALM_CUT,
   EGI_FISH,
   EGI_WEIGHT,
-  GEAR_RECIPES,
   GEAR_RECIPE_BY_ID,
   JIG_CM,
   JIG_WEIGHT,
-  LURES,
   LURE_BUY_MAX,
   LURE_DEFS,
   LURE_USES,
@@ -339,15 +337,13 @@ export function fishGearAction(
 // ---------------------------------------------------------------- view
 export type FishGearView = {
   lure: { id: LureId; uses: number } | null;
-  lureUses: number;
   targets: { fish: string; n: number }[];
   armed: string | null;
   deco: string | null;
   decos: string[];
+  /** 조합 장비 단계 (guildGearTier): a lure or recipe is open when its tier is at most this. The catalog itself is static (LURE_DEFS, GEAR_RECIPES). */
   tier: number;
   shop: ShopId;
-  lures: { id: LureId; price: number; tier: number; open: boolean }[];
-  recipes: { id: string; makes: string; name: string; needs: GearNeed[]; tier: number; open: boolean }[];
   /** When a 쌍둥이 찌 last gave a second fish (0: never). */
   twinAt: number;
   /** Every friend's chosen 꾸미기 (actor → deco), for the rods in the village scene. */
@@ -363,15 +359,12 @@ export function fishGearView(life: LifeState, uid: string, actor: number, now: n
   }
   return {
     lure: g?.l ? { ...g.l } : null,
-    lureUses: LURE_USES,
     targets: Object.entries(g?.t ?? {}).map(([fish, n]) => ({ fish, n })),
     armed: g?.arm ?? null,
     deco: g?.deco ?? null,
     decos: ownedDecos(life, uid),
     tier,
     shop: fishShopFor(life, actor, now),
-    lures: LURES.map((id) => ({ id, price: LURE_DEFS[id].price, tier: LURE_DEFS[id].tier, open: tier >= LURE_DEFS[id].tier })),
-    recipes: GEAR_RECIPES.map((r) => ({ id: r.id, makes: r.makes, name: r.name, needs: r.needs.map((n) => ({ ...n })), tier: r.tier, open: tier >= r.tier })),
     twinAt: g?.tw ?? 0,
     rods,
   };
