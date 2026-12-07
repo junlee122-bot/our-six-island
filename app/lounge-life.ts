@@ -137,6 +137,9 @@ import { fishGuildAction, fishGuildView, guildAquariumBonus, noteGuildBottleRepl
 // FX4 수족관 칸 + FX2 조합 등급 보너스 (both modules load here, so neither imports the other).
 registerGuildAquariumBonus(guildAquariumBonus);
 import { FISH_GUILD_ACTION_KINDS, type FishGuildAction } from './lounge-fish-guild-data.ts';
+// 낚시 FX8: 루어·표적 미끼·대장간 찌·낚싯대 꾸미기 (lounge-fish-gear.ts).
+import { fishGearAction, fishGearView, readFishGear, type FishGearExt, type FishGearView } from './lounge-fish-gear.ts';
+import { FISH_GEAR_ACTION_KINDS, type FishGearAction } from './lounge-fish-gear-data.ts';
 import { FISH_SEASON_ACTION_KINDS, fishSeasonAction, fishSeasonView, readFishSeason, settleFishSeason, type FishSeasonAction, type FishSeasonExt, type FishSeasonView } from './lounge-fish-season.ts';
 // 무드(기분): same cycle rule (functions only); the action kinds come from the leaf data module.
 import { MOOD_ACTION_KINDS } from './lounge-mood-data.ts';
@@ -627,6 +630,7 @@ export type LifeState = {
   FishxExt &
   AquaExt &
   FishGuildExt &
+  FishGearExt &
   FarmExt &
   FarmSitesExt &
   MyDayExt &
@@ -687,6 +691,8 @@ export type LifeAction =
   | AquaAction
   /** 낚시 FX2: 낚시조합 의뢰 받기·보고 (lounge-fish-guild.ts). */
   | FishGuildAction
+  /** 낚시 FX8: 루어·표적 미끼·찌 제작·낚싯대 꾸미기 (lounge-fish-gear.ts). */
+  | FishGearAction
   /** 텃밭 확장: fixtures, machines, shipping bin, helping, 품평회 (lounge-farm.ts). */
   | FarmAction
   /** 우리 농장 F3: facility sites (build, fund, demolish, greenhouses, orchard) and the 공동 밭. */
@@ -728,6 +734,7 @@ export const LIFE_ACTION_KINDS = [
   ...FISHX_ACTION_KINDS,
   ...AQUA_ACTION_KINDS,
   ...FISH_GUILD_ACTION_KINDS,
+  ...FISH_GEAR_ACTION_KINDS,
   ...FARM_ACTION_KINDS,
   ...SITE_ACTION_KINDS,
   'endDay',
@@ -1132,6 +1139,7 @@ export function readLife(value: unknown): LifeState {
     ...readFishx(v.fishx),
     ...readAqua(v.aqua),
     ...readFishGuild(v.fishGuild),
+    ...readFishGear(v.fishGear),
     ...readFarmExt(v),
     ...readFarmCommons(v.farm),
     ...readMyDay(v.myday),
@@ -1389,6 +1397,10 @@ function lifeActionCore(
   }
   if ((FISH_GUILD_ACTION_KINDS as readonly string[]).includes(kind)) {
     const next = fishGuildAction(life, ledger, member, a as FishGuildAction, now);
+    return afterCoreAction(next.life, next.ledger, member, now);
+  }
+  if ((FISH_GEAR_ACTION_KINDS as readonly string[]).includes(kind)) {
+    const next = fishGearAction(life, ledger, member, a as FishGearAction, now);
     return afterCoreAction(next.life, next.ledger, member, now);
   }
   if ((AQUA_ACTION_KINDS as readonly string[]).includes(kind)) return afterCoreAction(aquaAction(life, member, a as AquaAction, now), ledger, member, now);
@@ -1886,6 +1898,8 @@ export type LifeView = {
   aqua?: AquaView;
   /** 낚시 FX2: 낚시조합 등급·오늘의 의뢰·가붕 입문·낚시 업적·수첩 완성. */
   fishGuild?: FishGuildView;
+  /** 낚시 FX8: 루어 칸, 표적 미끼, 대장간 찌, 낚싯대 꾸미기. */
+  fishGear?: FishGearView;
   /** 마을 확장 2단계: which districts are open and the goals behind the locked ones. */
   districts?: DistrictsView;
   /** 마을 확장 2단계: auction, shops, stalls, reading club, visited districts (lounge-town.ts). */
@@ -2036,6 +2050,7 @@ export function lifeView(
     ...(UUID.test(uid) && actorValid(actor) ? { fishx: fishxView(life, uid, actor, now) } : {}),
     ...(UUID.test(uid) && actorValid(actor) ? { aqua: aquaView(life, uid) } : {}),
     ...(UUID.test(uid) && actorValid(actor) ? { fishGuild: fishGuildView(life, uid, actor, now) } : {}),
+    ...(UUID.test(uid) && actorValid(actor) ? { fishGear: fishGearView(life, uid, actor, now) } : {}),
     ...(UUID.test(uid) && actorValid(actor) ? { mood: moodView(life, uid, now) } : {}),
     districts: districtsView(life, actorValid(actor) ? actor : undefined, now),
     ...(UUID.test(uid) && actorValid(actor) ? { town: townView(life, uid, now), stage3: stage3View(life, uid, now) } : {}),

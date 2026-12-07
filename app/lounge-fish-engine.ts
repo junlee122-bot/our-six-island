@@ -73,6 +73,8 @@ import { fx4AfterCatch, fx4Granted } from './lounge-fish-aqua.ts';
 import { companionFishMods } from './lounge-companion-effects.ts';
 // 낚시 FX5: 얼음 구멍·축제 (lounge-fish-season.ts) and 날씨 사건 (lounge-fish-events.ts).
 import { noteSeasonCatch, seasonCastCheck, seasonCastMods } from './lounge-fish-season.ts';
+// 낚시 FX8: 루어·종별 표적 미끼 (cast), 스피너·고요 찌 (hook), 쌍둥이 찌 (land).
+import { fx8Cast, fx8Hook, fx8Land } from './lounge-fish-gear.ts';
 import { fishEventsAt } from './lounge-fish-events.ts';
 import { packEvent } from './lounge-fish-packs.ts';
 // 낚시 FX2: 조합 의뢰·점수·가붕 입문 (lounge-fish-guild.ts).
@@ -285,6 +287,7 @@ function readSetup(v: unknown): FightSetup | undefined {
     loss: s.loss as number,
     treasure: t ? { at: t.at as number, pos: t.pos as number } : null,
     ...(s.sway ? { sway: s.sway as number } : {}),
+    ...(nat(s.calm) && s.calm > 0 && s.calm <= 90 ? { calm: s.calm } : {}),
     ...(s.easy === true ? { easy: true as const } : {}),
   };
 }
@@ -783,6 +786,7 @@ export function anglingAction(
       const fx3 = fx3Cast(life, uid, spot, now);
       // FX2: 조합 표적 미끼 (my open requests' fish ×3); notes bait use for 가붕's lesson.
       const fx2 = fx2Cast(life, uid, bait, now);
+      const fx8 = fx8Cast(life, uid, spot, bait, token);
       const rareBoost =
         fx3.rare *
         luck.rare *
@@ -806,7 +810,7 @@ export function anglingAction(
           (f) => {
             const native = fishAvailable(f, ctx) ? 1 : 0.25,
               repeat = previous === f.id ? 0.4 : 1;
-            return (f.weight < 10 ? f.weight * rareBoost * (isLegend(f) ? legendBoost : 1) : Math.min(32, f.weight)) * native * repeat * season.weight(f.id) * fx2(f.id);
+            return (f.weight < 10 ? f.weight * rareBoost * (isLegend(f) ? legendBoost : 1) : Math.min(32, f.weight)) * native * repeat * season.weight(f.id) * fx2(f.id) * fx8(f);
           },
           `angle-fish:${token}`,
         ) ?? FISH_BY_ID.crucian;
@@ -862,7 +866,7 @@ export function anglingAction(
           !isBossFish(c!.fish) && hash32(`fight-treasure:${c!.token}`) % 100 < chance
             ? { at: 40 + (hash32(`fight-at:${c!.token}`) % 160), pos: 1_000 + (hash32(`fight-pos:${c!.token}`) % 8_001) }
             : null;
-      const normal: FightSetup = {
+      const normal: FightSetup = fx8Hook(life, uid, c!.token, tackle, {
         seed,
         behaviour: p.behaviour,
         difficulty: p.difficulty,
@@ -871,7 +875,7 @@ export function anglingAction(
         loss,
         treasure,
         ...(sway ? { sway } : {}),
-      };
+      });
       // 쉬운 손맛 (FX1): the hook's flag wins, else the cast's; stored in the setup so the replay agrees.
       const easy = typeof a.easy === 'boolean' ? a.easy : c!.easy === true;
       const setup = easy ? easySetup(normal) : normal;
@@ -981,6 +985,7 @@ export function anglingAction(
       fx4AfterCatch(life, uid, actor, f.id, cm, quality, record, legend, now);
       // FX2: 조합 점수 (new species, the week's first cup catch) and request matches.
       fx2AfterCatch(life, uid, f, cm, quality, result.perfect, !prev, fight!.castAt, now);
+      fx8Land(life, uid, fight!.token, f.id, now);
       // The legacy last catch too (mood notes, older views).
       x.last = { ok: true, fish: f.id, cm, at: now, ...(record ? { record: true } : {}), ...(personal ? { best: true } : {}) };
       u.last = {
