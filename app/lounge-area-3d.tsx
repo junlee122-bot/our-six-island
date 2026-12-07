@@ -335,9 +335,9 @@ export function AreaScene({
       for (const r of DECK_RAILS) {
         const d = Math.hypot(p.x - r.x, p.z - r.z);
         if (d <= RAIL_REACH) found.push({ d, a: isleDeck(s.life, Date.now() + s.clockOffset) ? { kind: 'fish', spot: 'tropic', label: '뱃전에서 여섯섬 바다 낚시' } : { kind: 'fish', spot: 'offshore', label: r.label } });
+      }
     // 낚시 FX7: the 지하호수 on its floors, the harbor's 표류물.
     found.push(...fx7Reach(s.area, p, s.life, s.floor?.floor));
-      }
     if (isDistrictArea(s.area)) {
       const now = Date.now() + s.clockOffset;
       const weekday = new Date(now + 9 * 3_600_000).getUTCDay();
