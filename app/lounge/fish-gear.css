@@ -104,3 +104,16 @@
 .fgear-twin {
   font-weight: var(--fw-bold);
 }
+/* Fish and item icons keep the size FishArt/ItemIcon give them (another sheet's .l-fish-art box must not spill over the 꾸미기 buttons). */
+.fgear .l-fish-art,
+.fgear .l-item-icon {
+  flex: none;
+  overflow: hidden;
+}
+.fgear .l-fish-art img,
+.fgear .l-item-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}

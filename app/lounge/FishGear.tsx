@@ -120,7 +120,9 @@ export function FishGearPanel({ room, view, notify, onClose }: Base & { onClose:
             <p className="fgear-line">
               <ItemIcon id={g.lure.id} size={32} />
               <span>
-                <b>{LURE_DEFS[g.lure.id].name}</b> · {g.lure.uses}/{g.lureUses}번 남음
+                <span>
+                  <b>{LURE_DEFS[g.lure.id].name}</b> · {g.lure.uses}/{g.lureUses}번 남음
+                </span>
                 <small>{LURE_DEFS[g.lure.id].note}</small>
               </span>
             </p>
