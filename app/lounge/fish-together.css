@@ -88,9 +88,13 @@
   margin: var(--sp-1) 0;
   font-size: var(--fs-cap);
 }
-.ft-notice span {
+.ft-notice > span:not(.l-fish-art) {
   flex: 1;
   min-width: 12em;
+}
+/* The fish icon keeps its 24px box (the text span above grows instead). */
+.ft-notice > .l-fish-art {
+  flex: none;
 }
 .ft-notice[data-open] b {
   color: var(--danger);

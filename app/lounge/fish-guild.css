@@ -225,17 +225,18 @@
 }
 .fg-notice {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2);
-  margin: 0;
+  margin: var(--sp-1) 0;
+  font-size: var(--fs-cap);
 }
 .fg-notice > span {
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  min-width: 0;
+  min-width: 12em;
 }
 .fg-notice small {
+  display: block;
   color: var(--text-soft);
   font-size: var(--fs-cap);
 }

@@ -310,15 +310,15 @@ export function GuildTodayNotice({ life, onOpen }: { life: LifeView | null | und
         : `${reqs.filter((r) => !r.done).map((r) => r.text).join(' · ')}${taken ? ` · 받은 의뢰 ${taken}건` : ''}`;
   return (
     <p className="fg-notice" data-testid="return-board-guild" data-met={met || undefined}>
-      <Glyph name="clipboard" size={15} />
+      <Glyph name="clipboard" size={18} />
       <span>
         <b>오늘의 조합 의뢰</b> · {g.rankName} {g.pts.toLocaleString()}점
         <small>{line}</small>
       </span>
       {onOpen && (
-        <button type="button" className="l-secondary" onClick={onOpen} data-testid="return-board-guild-open">
+        <GameButton size="s" glyph="board" onClick={onOpen} data-testid="return-board-guild-open">
           게시판 보기
-        </button>
+        </GameButton>
       )}
     </p>
   );
