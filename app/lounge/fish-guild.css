@@ -43,11 +43,14 @@
   color: var(--accent);
 }
 .fg-ladder {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 2px;
 }
-.fg-ladder span {
+.fg-ladder li {
   padding: 2px 0;
   border-radius: var(--r-s);
   color: var(--text-soft);
@@ -55,7 +58,7 @@
   font-size: var(--fs-cap);
   text-align: center;
 }
-.fg-ladder span[data-on] {
+.fg-ladder li[data-on] {
   color: var(--text-on-accent);
   background: var(--accent);
 }

@@ -2383,6 +2383,9 @@ function AccountLounge({
   // floor stays for 간단 그래픽 and when WebGL is not available).
   const interior3d = !!interior && visiting === null && !settings.simpleGraphics && !interiorFlat;
   // 허풍 주점's props follow its finished upgrades (venueLook).
+  // 낚시 FX2: 가붕's 수료 lines for the 등대 일지 (one per friend who finished).
+  const guildLog = view.life?.fishGuild?.logbook;
+  const guildStory = useMemo(() => guildLogbookStory({ logbook: guildLog ?? [] }), [guildLog]);
   const tavernProps = useMemo(() => venueLook(venuesFromView(view.life?.venues), 'tavern').props, [view.life?.venues]);
   // 간단 그래픽: the flat floor of the interior I am in (hall when elsewhere).
   const flatArea: InteriorArea = interior ?? 'lounge';
@@ -3236,7 +3239,7 @@ function AccountLounge({
           catches={view.life?.angling?.cup.standings}
           sailing={view.life?.voyage?.sailing}
           flags={view.life?.flags}
-          story={guildLogbookStory(view.life?.fishGuild)}
+          story={guildStory}
           onClose={() => setLogbookDay(null)}
         />
       )}

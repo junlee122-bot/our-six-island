@@ -73,13 +73,13 @@ function RankCard({ g }: { g: Guild }) {
         <b>조합 점수 {g.pts.toLocaleString()}</b>
         {g.pending > 0 && <small className="fg-pending">협동 대물 +{g.pending}점 (다음 행동 때 더해져요)</small>}
       </div>
-      <div className="fg-ladder" role="img" aria-label={`등급 ${g.rank + 1}/5`}>
+      <ol className="fg-ladder" aria-label={`등급 ${g.rank + 1}/5`}>
         {GUILD_RANK_NAMES.map((n, i) => (
-          <span key={n} data-on={i <= g.rank || undefined}>
+          <li key={n} data-on={i <= g.rank || undefined} aria-current={i === g.rank ? 'step' : undefined}>
             {n}
-          </span>
+          </li>
         ))}
-      </div>
+      </ol>
       {g.next ? (
         <>
           <div className="fg-bar" aria-hidden="true">

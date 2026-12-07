@@ -23,9 +23,7 @@ export function LighthouseLogbook({
   story?: readonly LighthouseStoryEntry[];
   onClose: () => void;
 }) {
-  const storyKey = (story ?? []).map((e) => e.id).join(',');
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- `story` is rebuilt every render; its ids are the identity.
-  const pages = useMemo(() => logbookPages({ today, catches, sailing, flags, story: [...LIGHTHOUSE_STORY, ...(story ?? [])] }), [today, catches, sailing, flags, storyKey]);
+  const pages = useMemo(() => logbookPages({ today, catches, sailing, flags, story: [...LIGHTHOUSE_STORY, ...(story ?? [])] }), [today, catches, sailing, flags, story]);
   const [at, setAt] = useState(0);
   const page = pages[Math.min(at, pages.length - 1)];
   return (
