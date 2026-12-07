@@ -7,8 +7,8 @@ import type { FishDef } from './lounge-items.ts';
 import type { FishProfile } from './lounge-fish-data.ts';
 
 /** Fishing events (lounge-fish-events.ts) a fish can be gated on. */
-export type FishEventId = 'meteor';
-export const FISH_EVENT_NAME: Readonly<Record<FishEventId, string>> = { meteor: '유성우 밤' };
+export type FishEventId = 'meteor' | /** FX6: the night after a storm (lounge-fish-data-legend.ts). */ 'afterstorm';
+export const FISH_EVENT_NAME: Readonly<Record<FishEventId, string>> = { meteor: '유성우 밤', afterstorm: '태풍이 지난 밤' };
 
 /**
  * Event fish. They keep `seasons: []` (like the new-flow legends) so the legacy

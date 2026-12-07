@@ -13,6 +13,7 @@ import { gameHour } from './lounge-calendar.ts';
 import { LifeError, type LifeState } from './lounge-life.ts';
 import { itemCount, takeItem } from './lounge-life-plus.ts';
 import { isNpcId, type NpcId } from './lounge-npc-data.ts';
+import { legendRumorTags } from './lounge-fish-legend.ts';
 import { newNpcRelation, npcAddPoints, npcLevelPresents, type NpcRelation } from './lounge-romance.ts';
 import {
   STORY_TIER_POINTS,
@@ -62,7 +63,7 @@ export function serverTalkFacts(life: LifeState, uid: string, npc: NpcId, relati
       bdaySoon: birthdaySoon(actor, day),
       outing: !!life.companions?.[uid]?.met?.includes(npc),
       dates: relation.dates ?? 0,
-    }),
+    }).concat(legendRumorTags(life, uid)),
   };
 }
 

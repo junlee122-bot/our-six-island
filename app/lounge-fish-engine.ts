@@ -32,7 +32,7 @@ import {
 } from './lounge-fish-data.ts';
 // 어종 묶음 (민물, 바다 and later data files): rod/bait conditions and body builds.
 import { PACK_BUILD, packGateOk as fishGateOk } from './lounge-fish-packs.ts';
-import { BAR_BASE, BAR_MAX, GAIN, MAX_TICKS, TICK_MS, baseLoss, easySetup, replayTrace, type FightResult, type FightSetup } from './lounge-fish-minigame.ts';
+import { BAR_BASE, BAR_MAX, GAIN, MAX_TICKS, TICK_MS, baseLoss, easySetup, readPhase2, replayTrace, type FightResult, type FightSetup } from './lounge-fish-minigame.ts';
 import { fishQualitySplit, type FishQ } from './lounge-fish-quality.ts';
 import { CROPS, CROP_INFO, LifeError, addCount, cropInSeason, type Crop, type LifeState, type Quality } from './lounge-life.ts';
 import {
@@ -74,6 +74,8 @@ import { companionFishMods } from './lounge-companion-effects.ts';
 // 낚시 FX5: 얼음 구멍·축제 (lounge-fish-season.ts) and 날씨 사건 (lounge-fish-events.ts).
 import { noteSeasonCatch, seasonCastCheck, seasonCastMods } from './lounge-fish-season.ts';
 import { fishEventsAt } from './lounge-fish-events.ts';
+// 낚시 FX6: 전설 사냥 (소문 → 흔적 → 결전).
+import { fx6Cast, fx6Escaped, fx6Setup, fx6Sign } from './lounge-fish-legend.ts';
 import { packEvent } from './lounge-fish-packs.ts';
 // 낚시 FX2: 조합 의뢰·점수·가붕 입문 (lounge-fish-guild.ts).
 import { fx2AfterCatch, fx2Cast } from './lounge-fish-guild.ts';
@@ -163,6 +165,8 @@ export type AnglerCast = {
   coop: number;
   /** 쉬운 손맛 asked for at the cast (the hook may still turn it on or off). */
   easy?: true;
+  /** FX6 전설 흔적: this bite is a legend's sign, not a fish (lounge-fish-legend.ts). Hidden from the view. */
+  sign?: true;
 };
 export type AnglerFight = {
   token: string;
@@ -201,6 +205,10 @@ export type AnglerLast = {
   reason?: 'early' | 'late' | 'escaped' | 'refused' | 'boss';
   /** Fought with 쉬운 손맛 (quality by size only, cup ×0.8). */
   easy?: boolean;
+  /** FX6: the legend whose 흔적 this bite was (no fish, never a failure). */
+  sign?: string;
+  /** FX6: the legend whose 결전 got away (next try: the next game day). */
+  duel?: string;
 };
 export type SpeciesLog = { n: number; cm: number; g: number; q: Quality; first: number };
 export type CrabPot = { spot: Spot; at: number; bait: boolean };
@@ -273,7 +281,8 @@ function readSetup(v: unknown): FightSetup | undefined {
     ![s.difficulty, s.bar, s.gain, s.loss].every((n) => nat(n) && n <= 10_000) ||
     (t && (!nat(t.at) || !nat(t.pos) || t.at > MAX_TICKS || t.pos > 10_000)) ||
     (s.sway !== undefined && (!nat(s.sway) || s.sway > SWAY_MAX)) ||
-    (s.easy !== undefined && s.easy !== true)
+    (s.easy !== undefined && s.easy !== true) ||
+    (s.phase2 !== undefined && !readPhase2(s.phase2))
   )
     return;
   return {
@@ -286,6 +295,7 @@ function readSetup(v: unknown): FightSetup | undefined {
     treasure: t ? { at: t.at as number, pos: t.pos as number } : null,
     ...(s.sway ? { sway: s.sway as number } : {}),
     ...(s.easy === true ? { easy: true as const } : {}),
+    ...(s.phase2 !== undefined ? { phase2: readPhase2(s.phase2)! } : {}),
   };
 }
 function readCast(v: unknown): AnglerCast | undefined {
@@ -304,6 +314,7 @@ function readCast(v: unknown): AnglerCast | undefined {
     ...(isBait(c.bait) ? { bait: c.bait } : {}),
     coop: nat(c.coop) ? Math.min(COOP_MAX, c.coop) : 0,
     ...(c.easy === true ? { easy: true as const } : {}),
+    ...(c.sign === true ? { sign: true as const } : {}),
   };
 }
 function readFight(v: unknown): AnglerFight | undefined {
@@ -350,6 +361,8 @@ function readLast(v: unknown): AnglerLast | undefined {
     if (parcel.kind === 'seed' && (CROPS as readonly string[]).includes(parcel.item)) out.parcel = { kind: 'seed', item: parcel.item as never, n: 1 };
     else if (parcel.kind === 'food' && isItemId(parcel.item)) out.parcel = { kind: 'food', item: parcel.item, n: 1 };
   }
+  if (isFish(l.sign)) out.sign = l.sign;
+  if (isFish(l.duel)) out.duel = l.duel;
   if (l.reason === 'early' || l.reason === 'late' || l.reason === 'escaped' || l.reason === 'refused' || l.reason === 'boss') out.reason = l.reason;
   return out;
 }
@@ -783,6 +796,8 @@ export function anglingAction(
       const fx3 = fx3Cast(life, uid, spot, now);
       // FX2: 조합 표적 미끼 (my open requests' fish ×3); notes bait use for 가붕's lesson.
       const fx2 = fx2Cast(life, uid, bait, now);
+      // FX6: a legend's 흔적 bite, and legends only in their 결전 (lounge-fish-legend.ts).
+      const fx6 = fx6Cast(life, uid, spot, ctx, bait, now);
       const rareBoost =
         fx3.rare *
         luck.rare *
@@ -801,12 +816,13 @@ export function anglingAction(
       const previous = u.last?.ok ? u.last.fish : undefined;
       const fish =
         fx3.boss ??
+        fx6.sign ??
         pickWeighted(
           list,
           (f) => {
             const native = fishAvailable(f, ctx) ? 1 : 0.25,
               repeat = previous === f.id ? 0.4 : 1;
-            return (f.weight < 10 ? f.weight * rareBoost * (isLegend(f) ? legendBoost : 1) : Math.min(32, f.weight)) * native * repeat * season.weight(f.id) * fx2(f.id);
+            return (f.weight < 10 ? f.weight * rareBoost * (isLegend(f) ? legendBoost : 1) : Math.min(32, f.weight)) * native * repeat * season.weight(f.id) * fx2(f.id) * fx6.w(f.id);
           },
           `angle-fish:${token}`,
         ) ?? FISH_BY_ID.crucian;
@@ -824,7 +840,7 @@ export function anglingAction(
         rodWindow = rod >= 4 ? 1.75 : ROD_WINDOW[Math.max(1, Math.min(3, rod)) as 1 | 2 | 3],
         windowMs = Math.round(fish.windowMs * rodWindow * luck.window * (1 + mods.biteWindow) * insp.window * companionFishMods(life, uid, spot, now, coop).window);
       delete u.fight;
-      u.cast = { token, spot, castAt: now, biteAt, windowMs, expiresAt: biteAt + windowMs + hookSlackMs(fish), fish: fish.id, cm, ...(bait ? { bait } : {}), coop, ...(a.easy === true ? { easy: true as const } : {}) };
+      u.cast = { token, spot, castAt: now, biteAt, windowMs, expiresAt: biteAt + windowMs + hookSlackMs(fish), fish: fish.id, cm, ...(bait ? { bait } : {}), coop, ...(a.easy === true ? { easy: true as const } : {}), ...(fx6.sign && !fx3.boss ? { sign: true as const } : {}) };
       break;
     }
     case 'anglerHook': {
@@ -832,6 +848,11 @@ export function anglingAction(
       if (!c || typeof a.token !== 'string' || a.token !== c.token || now > c.expiresAt + 60_000) fail(ANGLING_REJECT.token);
       delete u.cast;
       const reactionMs = Math.max(0, Math.round(now - c!.biteAt));
+      // FX6 전설 흔적: early, late or on time, the sign is seen.
+      if (c!.sign) {
+        u.last = fx6Sign(life, uid, c!.fish, now);
+        break;
+      }
       if (now < c!.biteAt - REEL_EARLY_MS) {
         u.last = { ok: false, at: now, reason: 'early' };
         gainXp(life, uid, 'fish', XP.fishMiss, now);
@@ -874,7 +895,8 @@ export function anglingAction(
       };
       // 쉬운 손맛 (FX1): the hook's flag wins, else the cast's; stored in the setup so the replay agrees.
       const easy = typeof a.easy === 'boolean' ? a.easy : c!.easy === true;
-      const setup = easy ? easySetup(normal) : normal;
+      // FX6 전설 결전: the day's try and the two-phase turn (kept in the setup, so the replay agrees).
+      const setup = fx6Setup(life, uid, c!.fish, easy ? easySetup(normal) : normal, now);
       // Tackle wears one use per hooked fish.
       if (u.tackle) {
         u.tackle = u.tackle.map((t) => ({ ...t, uses: t.uses - 1 })).filter((t) => t.uses > 0);
@@ -909,7 +931,7 @@ export function anglingAction(
       }
       const seconds = Math.round((result.ticks * TICK_MS) / 1000);
       if (!result.caught) {
-        u.last = { ok: false, at: now, reason: 'escaped', seconds, ...grade, ...(fight!.setup.treasure ? { treasureLost: true } : {}), ...(fight!.setup.easy ? { easy: true } : {}) };
+        u.last = { ok: false, at: now, reason: 'escaped', seconds, ...grade, ...(fight!.setup.treasure ? { treasureLost: true } : {}), ...(fight!.setup.easy ? { easy: true } : {}), ...fx6Escaped(fight!) };
         gainXp(life, uid, 'fish', XP.fishMiss, now);
         break;
       }

@@ -88,7 +88,7 @@ export function talkSceneOf(view: CloudRoomView, npc: NpcId, now: number, myName
       bdaySoon: birthdaySoon(actor, day),
       outing: !!life?.companion?.me.met.includes(npc),
       dates: row?.dates ?? 0,
-    }),
+    }).concat(life?.fishLegend?.rumorTags ?? []),
   };
   const vars = {
     me: myName,

@@ -8,6 +8,8 @@ import { ACTOR_COUNT, ACTOR_IDS, isActor, isActorKey } from './lounge-roster.ts'
 // Cycle-safe: lounge-life.ts imports this module and this module imports it
 // back, so neither may use the other's bindings at the top level.
 import { myDay } from './lounge-myday.ts';
+// 낚시 FX6: a resident's rumor talk records the legend's 소문.
+import { noteLegendRumor } from './lounge-fish-legend.ts';
 import { readCraftTargets, type CraftTarget } from './lounge-craft-tracker.ts';
 import { cleanText, clipText } from './text-clean.ts';
 import { readNpcRelations, npcRelationsView, npcGuestOf, npcSocialAction, npcSpouses, type NpcId, type NpcRelations, type NpcRelationView, type NpcGuest, type NpcSocialAction } from './lounge-romance.ts';
@@ -1552,6 +1554,7 @@ export function plusAction(
     }
     case 'npcChat': {
       npcTalkAction(life, uid, a, now);
+      noteLegendRumor(life, uid, a, now);
       break;
     }
     case 'birthdayCheer': {

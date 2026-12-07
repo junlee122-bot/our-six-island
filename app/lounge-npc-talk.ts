@@ -15,6 +15,8 @@
 import { FRIEND_PROFILES, hash32, type Season, type TimeOfDay, type Weather } from './lounge-calendar.ts';
 import { NPC_TALK_POINTS, type NpcId, type NpcLove } from './lounge-npc-data.ts';
 import type { NpcRecentKind } from './lounge-npc-extra-types.ts';
+// 낚시 FX6: legend rumors join their tellers' memory callbacks (pure data).
+import { withLegendRumors } from './lounge-fish-legend-data.ts';
 import type { ChapterNeed, NpcChapter, NpcTalkBook, NpcTalkEntry, OneOrMore, TalkCond, TalkFace, TalkReply, TalkTier } from './npc-talk/types.ts';
 
 export type { ChapterNeed, NpcChapter, NpcTalkBook, NpcTalkEntry, TalkCond, TalkFace, TalkReply, TalkTier };
@@ -36,7 +38,7 @@ export const VIRTUAL_MEMORIES = ['@taste', '@bday-soon', '@outing', '@date'] as 
 const BOOKS: Partial<Record<NpcId, NpcTalkBook>> = {};
 /** Makes these books readable by npcTalkBook (the server: all of them, at start). */
 export function registerTalkBooks(books: Partial<Record<NpcId, NpcTalkBook>>) {
-  Object.assign(BOOKS, books);
+  Object.assign(BOOKS, withLegendRumors(books));
 }
 /** A resident's book, once registered (on the client: once loaded). */
 export const npcTalkBook = (npc: NpcId): NpcTalkBook | undefined => BOOKS[npc];

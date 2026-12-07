@@ -78,10 +78,15 @@ export function nextMeteorDay(day: number): number {
 
 /** Fishing events on at `now` (fish gates read these; lounge-fish-packs packGateOk). */
 export function fishEventsAt(now: number): FishEventId[] {
-  return meteorNight(now) ? ['meteor'] : [];
+  const on: FishEventId[] = meteorNight(now) ? ['meteor'] : [];
+  // FX6: 태풍 돛새치 comes up the night after a storm (lounge-fish-data-legend.ts).
+  if (afterStormNight(now)) on.push('afterstorm');
+  return on;
 }
 
 // ---------------------------------------------------------------- 폭풍 다음 날
 /** FX7's 표류물: the day after a storm (KST day numbers). */
 export const afterStormDay = (day: number) => weatherOf(day - 1) === 'storm';
 export const afterStorm = (now: number) => afterStormDay(kstDay(now));
+/** FX6: game night on the day after a storm. */
+export const afterStormNight = (now: number) => afterStorm(now) && isNighttime(now);

@@ -50,7 +50,15 @@ export type FightSetup = {
    * same runs gives the same result; the flag only marks the catch.
    */
   easy?: true;
+  /**
+   * 전설 결전 (FX6, lounge-fish-legend.ts): when the gauge first reaches `at`
+   * the legend turns: the gauge falls back to `drop`, the fish swims as
+   * `behaviour` at `difficulty` from then on, and it bolts (`surge`). Absent
+   * for every other fight, which then plays exactly as before.
+   */
+  phase2?: FightPhase2;
 };
+export type FightPhase2 = { at: number; drop: number; behaviour: Behaviour; difficulty: number; surge: number };
 /** 쉬운 손맛: catch zone ×1.4 and 30% less gauge lost outside it (design-fishing-expansion §6). */
 export const EASY_BAR = 1.4;
 export const EASY_LOSS_CUT = 0.3;
@@ -91,6 +99,10 @@ export type FightState = {
   treasureProgress: number;
   perfect: boolean;
   done: null | 'caught' | 'escaped';
+  /** 1, or 2 once a legend duel turned (FightSetup.phase2). */
+  phase: 1 | 2;
+  /** The tick the duel turned (0: not yet). */
+  turnedAt: number;
 };
 
 const clamp = (n: number, lo: number, hi: number) => (n < lo ? lo : n > hi ? hi : n);
@@ -136,6 +148,8 @@ export class FightSim {
       treasureProgress: 0,
       perfect: true,
       done: null,
+      phase: 1,
+      turnedAt: 0,
     };
   }
   get bar() {
@@ -152,7 +166,9 @@ export class FightSim {
   }
   step(hold: boolean): FightState {
     const s = this.state,
-      { difficulty: d, behaviour } = this.setup;
+      p2 = s.phase === 2 ? this.setup.phase2 : undefined,
+      d = p2 ? p2.difficulty : this.setup.difficulty,
+      behaviour = p2 ? p2.behaviour : this.setup.behaviour;
     if (s.done) return s;
     s.tick += 1;
     // Fish: now and then a new target; it chases it with limited acceleration.
@@ -204,6 +220,15 @@ export class FightSim {
         ? Math.min(FULL, s.treasureProgress + TREASURE_GAIN)
         : Math.max(0, s.treasureProgress - TREASURE_LOSS);
       if (s.treasureProgress >= FULL) s.treasure = 'got';
+    }
+    // 전설 결전: the turn (before the catch check, so phase one never lands the fish).
+    const turn = this.setup.phase2;
+    if (turn && s.phase === 1 && s.progress >= turn.at) {
+      s.phase = 2;
+      s.turnedAt = s.tick;
+      s.progress = Math.min(s.progress, turn.drop);
+      s.fishV = s.fishY > div(TRACK, 2) ? -turn.surge : turn.surge;
+      s.target = s.fishY > div(TRACK, 2) ? this.rand(2_001) : TRACK - this.rand(2_001);
     }
     if (s.progress >= FULL) s.done = 'caught';
     else if (s.progress <= 0 || s.tick >= MAX_TICKS) s.done = 'escaped';
@@ -302,4 +327,14 @@ export function botPlay(setup: FightSetup, { react = 3, look = 6 } = {}): { runs
     rec.push(hold);
   }
   return { runs: rec.toRuns(), result: sim.result() };
+}
+
+/** A stored 전설 결전 turn, checked (undefined: none or malformed). */
+export function readPhase2(v: unknown): FightPhase2 | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return;
+  const o = v as Record<string, unknown>;
+  const n = (x: unknown, hi: number) => typeof x === 'number' && Number.isSafeInteger(x) && x >= 0 && x <= hi;
+  if (!n(o.at, FULL) || !n(o.drop, FULL) || !n(o.difficulty, 100) || !n(o.surge, 1_000)) return;
+  if (!['calm', 'dart', 'sink', 'float', 'mixed'].includes(o.behaviour as string)) return;
+  return { at: o.at as number, drop: o.drop as number, behaviour: o.behaviour as Behaviour, difficulty: o.difficulty as number, surge: o.surge as number };
 }
