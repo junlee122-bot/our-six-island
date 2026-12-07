@@ -27,6 +27,7 @@ import { FishArt } from './FishArt';
 import { FishingReel } from './FishingReel';
 import { FishingJournal } from './FishingJournal';
 import { BottleFoundNote, BottlePanel, FishBossResult, FishTogetherBar } from './FishTogether';
+import { FishGearSlots, TwinCatchNote } from './FishGear';
 import { Glyph } from './field-glyphs';
 import { useNow } from './use-now';
 import type { Notify } from './Toast';
@@ -465,6 +466,7 @@ export function FishingOverlay({
             </select>
           </label>
           <span className="l-gear-note">{bait && baits.includes(bait) ? ITEM_BY_ID[bait]?.note : '다음 던지기부터 적용돼요'}</span>
+          <FishGearSlots room={room} view={view} notify={notify} />
           <span className="l-gear-spacer" />
           <button type="button" className="l-ink" onClick={() => setBottle(true)} data-testid="bottle-open">
             유리병{life?.fishx?.bottles.empty ? ` ${life.fishx.bottles.empty}` : ''}
@@ -589,6 +591,7 @@ export function FishingOverlay({
             </div>
           )}
           {result.ok && <BottleFoundNote view={view} />}
+          {result.ok && <TwinCatchNote view={view} />}
           {result.treasureLost && !result.treasure && <p className="l-angler-tip">보물 상자가 떠올랐지만 놓쳤어요. 초록 칸으로 상자를 덮고 있으면 열려요.</p>}
           {result.pressed && result.reactionMs !== undefined && result.grade && (
             <div className="l-catch-reaction" data-testid="fish-reaction" aria-label={`입질 반응 ${result.reactionMs}밀리초, ${result.grade}등급`}>
