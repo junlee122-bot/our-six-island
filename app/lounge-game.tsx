@@ -246,6 +246,7 @@ const loadCounter = () => import('./lounge/ShopCounter');
 const RealtyCounter = lazyRetry(() => loadCounter().then((m) => ({ default: m.RealtyCounter })));
 const FurnitureCounter = lazyRetry(() => loadCounter().then((m) => ({ default: m.FurnitureCounter })));
 const TavernUpgrades = lazyRetry(() => loadCounter().then((m) => ({ default: m.TavernUpgrades })));
+const TakuNotices = lazyRetry(() => import('./lounge/Aquarium').then((m) => ({ default: m.TakuNotices })));
 const GrowthNotices = lazyRetry(() => import('./lounge/GrowthNotices').then((m) => ({ default: m.GrowthNotices })));
 // 무드 (U): the HUD chip rides in the header; the panel loads when opened.
 import { MoodHud, MoodNotices, MoodShareToggle } from './lounge/MoodHud';
@@ -2588,6 +2589,11 @@ function AccountLounge({
       )}
       {view.life?.mood && (
         <MoodNotices life={view.life} uid={view.self} notify={notify} paused={inGame || !!fishing} onOpen={() => setModal('mood')} />
+      )}
+      {view.life?.aqua && (
+        <Suspense fallback={null}>
+          <TakuNotices taku={view.life.aqua.me.taku} notify={notify} />
+        </Suspense>
       )}
       {view.life?.growth && (
         <Suspense fallback={null}>

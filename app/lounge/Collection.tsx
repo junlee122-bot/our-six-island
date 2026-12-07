@@ -18,9 +18,10 @@ import { Modal } from './Modal';
 import type { Notify } from './Toast';
 import { ItemIcon } from './ItemIcon';
 import { useLifeAction } from './LifePanels';
+import { AquaHall } from './AquaHall';
 import './life-plus.css';
 
-export type BookTab = DexTab | 'museum' | 'achievements';
+export type BookTab = DexTab | 'museum' | 'aquarium' | 'achievements';
 const nameOf = (id: string) => (CROP_INFO[id as Crop]?.name ?? ITEM_BY_ID[id]?.name ?? id);
 const dateText = (at: number) => {
   const d = new Date(at + 9 * 3_600_000);
@@ -81,6 +82,8 @@ export function CollectionBook({
   const tabs: [BookTab, string][] = [
     ...DEX_TABS.map(([id, label]) => [id, label] as [BookTab, string]),
     ['museum', '박물관'],
+    // 보여 주는 수집 (FX4): donated fish swim in the big tank.
+    ['aquarium', '수족관관'],
     ['achievements', '업적'],
   ];
   // Empty page hint: the three commonest things on this page not found yet.
@@ -160,7 +163,7 @@ export function CollectionBook({
             data-testid={`book-tab-${id}`}
           >
             {label}
-            {id !== 'museum' && id !== 'achievements' && (
+            {id !== 'museum' && id !== 'aquarium' && id !== 'achievements' && (
               <small>
                 {DEX_TABS.find(([t]) => t === id)![2].filter((x) => dex.has(x)).length}/{DEX_TABS.find(([t]) => t === id)![2].length}
               </small>
@@ -168,7 +171,9 @@ export function CollectionBook({
           </button>
         ))}
       </div>
-      {tab === 'achievements' ? (
+      {tab === 'aquarium' ? (
+        <AquaHall museum={museum} dex={dex} />
+      ) : tab === 'achievements' ? (
         <ul className="l-achievements" data-testid="achievements">
           {achievementRows(life.me).map((a) => (
             <li key={a.id} data-done={a.done || undefined}>

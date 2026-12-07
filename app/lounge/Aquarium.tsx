@@ -247,3 +247,24 @@ export function TakuModal({ t, onClose }: { t: TakuView; onClose: () => void }) 
     </Modal>
   );
 }
+
+/**
+ * A new 어탁 / 대물 트로피 (or a bigger re-carving) since the last view: one
+ * toast. The first view after loading only sets the baseline.
+ */
+export function TakuNotices({ taku, notify }: { taku: readonly TakuView[] | undefined; notify: Notify }) {
+  const seen = useRef<Map<string, number> | null>(null);
+  useEffect(() => {
+    const list = taku ?? [];
+    const prev = seen.current;
+    seen.current = new Map(list.map((t) => [t.kind + t.fish, t.cm]));
+    if (!prev) return;
+    for (const t of list) {
+      const was = prev.get(t.kind + t.fish);
+      const what = t.kind === 'boss' ? '대물 트로피' : '어탁';
+      if (was === undefined) notify(`${josa(what, '을/를')} 받았어요! ${nameOf(t.fish)} ${t.cm}cm. 내 방 꾸미기에서 벽에 걸 수 있어요.`, 'success');
+      else if (t.cm > was) notify(`${nameOf(t.fish)} ${josa(what, '을/를')} 더 큰 ${t.cm}cm 기록으로 다시 새겼어요.`, 'success');
+    }
+  }, [taku, notify]);
+  return null;
+}

@@ -23,17 +23,17 @@ test('the actual owner-room wrapper keeps the bound starter after theft and mask
   const stubKey = '__yuchanBedroomWrapperTest';
   globalThis[stubKey] = {
     Bedroom3D: (props) => { rendered = props; return null; },
-    MessageCircle: () => null, OwnerGuestbook: () => null, preloadRoomAssets() {},
+    MessageCircle: () => null, OwnerGuestbook: () => null, preloadRoomAssets() {}, AquaPanel: () => null, TakuModal: () => null,
   };
   const wrapperUrl = new URL('../app/lounge-bedroom.tsx', import.meta.url);
   const require = createRequire(import.meta.url);
-  const stubUrl = 'data:text/javascript;base64,' + Buffer.from(`export const {Bedroom3D,MessageCircle,OwnerGuestbook,preloadRoomAssets}=globalThis.${stubKey};`).toString('base64');
+  const stubUrl = 'data:text/javascript;base64,' + Buffer.from(`export const {Bedroom3D,MessageCircle,OwnerGuestbook,preloadRoomAssets,AquaPanel,TakuModal}=globalThis.${stubKey};`).toString('base64');
   try {
     const { outputText } = ts.transpileModule(await readFile(wrapperUrl, 'utf8'), { compilerOptions: {
       target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX,
     } });
     const source = outputText.replace(/from\s+(['"])([^'"]+)\1/g, (_all, _quote, specifier) => {
-      const stubbed = ['./lounge-bedroom-3d', './ui/icons', './lounge/FriendVisit', './lounge-bedroom-scene'].includes(specifier);
+      const stubbed = ['./lounge-bedroom-3d', './ui/icons', './lounge/FriendVisit', './lounge-bedroom-scene', './lounge/Aquarium'].includes(specifier);
       const resolved = stubbed ? stubUrl : specifier.startsWith('.') ? new URL(specifier + '.ts', wrapperUrl).href : pathToFileURL(require.resolve(specifier)).href;
       return `from ${JSON.stringify(resolved)}`;
     });

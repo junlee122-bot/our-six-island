@@ -73,14 +73,16 @@ export const AQUA_REGIONS: readonly AquaRegion[] = ['fresh', 'sea', 'offshore', 
 const SEA: readonly Spot[] = ['sea', 'rocks', 'harbor', 'breakwater', 'pier'];
 const EVENT_IDS = new Set([...EVENT_FISH, ...BOSS_FISH].map((f) => f.id));
 const POT_SEA_IDS = new Set<string>(POT_SEA);
-/** Where a fish belongs in the hall: 사건 (유성우·협동 대물) first, then 얼음, 먼바다, 바다, else 민물. */
+/** Where a fish belongs in the hall: 사건 (유성우·협동 대물), then its shore water (바다 / 민물), else 먼바다 or 얼음 only. */
 export function fishRegion(id: string): AquaRegion {
   const f = FISH_BY_ID[id];
   if (EVENT_IDS.has(id)) return 'event';
   if (!f) return 'fresh';
-  if (f.spots.includes('ice')) return 'ice';
-  if (f.spots.includes('offshore')) return 'offshore';
-  if (f.spots.some((s) => SEA.includes(s)) || POT_SEA_IDS.has(id)) return 'sea';
+  // A fish of the ordinary waters stays there even when it also bites through the ice or out at sea.
+  const shore = f.spots.filter((s) => s !== 'ice' && s !== 'offshore');
+  if (!shore.length && f.spots.includes('offshore')) return 'offshore';
+  if (!shore.length && f.spots.includes('ice')) return 'ice';
+  if (shore.some((s) => SEA.includes(s)) || POT_SEA_IDS.has(id)) return 'sea';
   return 'fresh';
 }
 export type AquaSeason = 'spring' | 'summer' | 'autumn' | 'winter';
