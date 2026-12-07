@@ -165,7 +165,9 @@ async function run(view) {
       await areaIs('harbor');
       await wait(() => !document.querySelector('[data-testid=scene-fade].is-active'));
       await walk({ x: DRIFT.x - 0.6, z: DRIFT.z - 0.4 });
-      await wait(() => document.querySelector('[data-testid=action-button]')?.textContent.includes('표류물 줍기'), null, 30_000);
+      const diag = await page.evaluate(() => [...document.querySelectorAll('[data-testid=action-button]')].map((e) => e.textContent));
+      console.log('action buttons', JSON.stringify(diag), JSON.stringify(H.world().life?.fishWaters ?? null).slice(0, 200));
+      await wait(() => [...document.querySelectorAll('[data-testid=action-button]')].some((e) => e.textContent.includes('표류물 줍기')), null, 30_000);
       await shot('harbor-drift');
       await pressE();
       await waitState(() => waters()?.drift?.got?.includes(DRIFT.id), 'the server picked the drift I stood by');
