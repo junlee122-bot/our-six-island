@@ -1,0 +1,241 @@
+/* 낚시조합 (FX2): guild board, rank ladder, requests, 가붕's lessons, 수첩 조합 page. */
+.fg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.fg small {
+  color: var(--text-soft);
+  font-size: var(--fs-cap);
+}
+.fg-rank,
+.fg-reqs,
+.fg-mentor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-m);
+  background: var(--surface-sunken);
+}
+.fg-rank-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.fg-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-s);
+  color: var(--text-on-accent);
+  background: var(--accent);
+  font-weight: var(--fw-bold);
+}
+.fg-badge[data-rank='4'] {
+  color: var(--text);
+  background: var(--highlight);
+}
+.fg-pending {
+  color: var(--accent);
+}
+.fg-ladder {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+}
+.fg-ladder span {
+  padding: 2px 0;
+  border-radius: var(--r-s);
+  color: var(--text-soft);
+  background: var(--paper-200);
+  font-size: var(--fs-cap);
+  text-align: center;
+}
+.fg-ladder span[data-on] {
+  color: var(--text-on-accent);
+  background: var(--accent);
+}
+.fg-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--r-s);
+  background: var(--paper-200);
+}
+.fg-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--highlight);
+  transition: width 0.6s ease;
+}
+.fg-next {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.fg-next > span,
+.fg-req-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.fg-reqs header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fg-reqs ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fg-req {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border-radius: var(--r-s);
+  background: var(--surface);
+}
+.fg-req[data-state='met'] {
+  outline: 2px solid var(--accent);
+}
+.fg-req[data-state='done'] {
+  opacity: 0.6;
+}
+.fg-req-new {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-s);
+  background: var(--paper-200);
+}
+.fg-req .fg-bait {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: var(--sp-1);
+  color: var(--accent);
+}
+.fg-hint {
+  color: var(--accent);
+}
+.fg-note {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: var(--fs-cap);
+}
+.fg-mentor {
+  flex-direction: row;
+  align-items: flex-start;
+}
+.fg-mentor > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.fg-mentor-face {
+  flex: none;
+  width: 56px;
+  height: 56px;
+}
+.fg-say {
+  margin: 0;
+}
+.fg-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fg-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-s);
+  color: var(--text-soft);
+  background: var(--paper-200);
+  font-size: var(--fs-cap);
+}
+.fg-steps li[data-done] {
+  color: var(--text);
+  background: var(--highlight);
+}
+.fg-steps li[data-now] {
+  outline: 2px solid var(--accent);
+}
+.fg-mentor-done {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: 0;
+  color: var(--text-soft);
+  font-size: var(--fs-cap);
+}
+.fg-h {
+  margin: var(--sp-3) 0 var(--sp-1);
+}
+.fg-ach,
+.fg-comp {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13em), 1fr));
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fg-ach li,
+.fg-comp li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-2);
+  border-radius: var(--r-s);
+  background: var(--surface-sunken);
+  opacity: 0.75;
+}
+.fg-ach li[data-done],
+.fg-comp li[data-done] {
+  outline: 2px solid var(--highlight);
+  opacity: 1;
+}
+.fg-ach small,
+.fg-comp small {
+  color: var(--text-soft);
+  font-size: var(--fs-cap);
+}
+.fg-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+}
+.fg-notice > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.fg-notice small {
+  color: var(--text-soft);
+  font-size: var(--fs-cap);
+}
+.fg-notice[data-met] small {
+  color: var(--accent);
+}
