@@ -26,6 +26,8 @@ import { FishCatchModel } from './FishCatchModel';
 import { FishArt } from './FishArt';
 import { FishingReel } from './FishingReel';
 import { FishingJournal } from './FishingJournal';
+// FX6 전설 사냥: the 흔적 bite and a 결전 that got away.
+import { LegendResultNote } from './FishLegend';
 import { BottleFoundNote, BottlePanel, FishBossResult, FishTogetherBar } from './FishTogether';
 import { Glyph } from './field-glyphs';
 import { useNow } from './use-now';
@@ -562,6 +564,8 @@ export function FishingOverlay({
                 </dl>
               </div>
             </>
+          ) : result.sign ? (
+            <LegendResultNote sign={result.sign} />
           ) : (
             <p className="l-catch-miss">
               <strong>앗, 놓쳤어요</strong>
@@ -579,6 +583,7 @@ export function FishingOverlay({
               </small>
             </p>
           )}
+          {!result.ok && result.duel && <LegendResultNote duel={result.duel} />}
           {result.treasure && (
             <div className="l-catch-parcel" data-testid="fish-treasure">
               <ItemIcon id={result.treasure.kind === 'seed' ? `seed-${result.treasure.item}` : result.treasure.item} size={34} />

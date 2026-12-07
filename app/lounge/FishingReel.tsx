@@ -12,6 +12,7 @@ import { KeyHintBar } from '../ui/KeyHint';
 import { Glyph } from '../ui/Glyph';
 import { lifeSfx } from '../lounge-audio-life';
 import './fishing-reel.css';
+import './fish-legend.css';
 
 /** Ticks simulated per animation frame at most (a stalled tab never fast-forwards the fight). */
 const MAX_STEPS_PER_FRAME = 6;
@@ -34,6 +35,7 @@ export function FishingReel({
   const input = useRef(fishingInput());
   const [status, setStatus] = useState('물고기가 걸렸어요. 초록 칸 안에 물고기를 잡아 두세요.');
   const [pressed, setPressed] = useState(false);
+  const [duelPhase, setDuelPhase] = useState<1 | 2>(1);
   const done = useRef(onDone);
   useLayoutEffect(() => {
     done.current = onDone;
@@ -49,6 +51,7 @@ export function FishingReel({
       acc = 0,
       spoke = 0,
       chest = sim.state.treasure,
+      phase = sim.state.phase,
       finished = false;
     const paint = () => {
       if (!el || !tr) return;
@@ -75,6 +78,15 @@ export function FishingReel({
       }
       if (steps === MAX_STEPS_PER_FRAME) acc = 0;
       const s = sim.state;
+      // 전설 결전 (FX6): the turn — banner, shake and a splash.
+      if (s.phase !== phase) {
+        phase = s.phase;
+        if (el) el.dataset.phase = String(phase);
+        lifeSfx('splash');
+        setStatus('전설이 몸을 뒤집었어요! 2단계: 움직임이 바뀌어요.');
+        setDuelPhase(2);
+        spoke = t;
+      }
       if (s.treasure !== chest) {
         if (s.treasure === 'active') lifeSfx('sparkle');
         if (s.treasure === 'got') lifeSfx('pickup');
@@ -147,7 +159,7 @@ export function FishingReel({
 
   const level = difficulty >= 80 ? '아주 어려움' : difficulty >= 60 ? '어려움' : difficulty >= 35 ? '보통' : '쉬움';
   return (
-    <div ref={root} className="l-reel" data-testid="fish-reel" data-pressed={pressed || undefined}>
+    <div ref={root} className="l-reel" data-testid="fish-reel" data-pressed={pressed || undefined} data-duel={setup.phase2 ? true : undefined} data-phase={setup.phase2 ? '1' : undefined}>
       <button
         type="button"
         className="l-reel-hold"
@@ -181,6 +193,11 @@ export function FishingReel({
         </span>
       </button>
       <div className="l-reel-side">
+        {setup.phase2 && (
+          <p className="l-reel-phase" data-testid="reel-duel">
+            전설 결전 · {duelPhase === 2 ? '2단계: 몸부림' : '1단계'}
+          </p>
+        )}
         <p className="l-reel-kind">
           <strong>{behaviourName}</strong>
           <small>{level}</small>

@@ -557,6 +557,8 @@ const FISH_LOOK: Record<string, FishLook> = {
   starminnow: { shape: 'tiny', body: '#3d4f7a', mark: '#ffe58a' },
   starsaury: { shape: 'long', body: '#2e4470', belly: '#c9d6f0', mark: '#ffe58a' },
   cometray: { shape: 'flat', body: '#2a2f5c', belly: '#6b74b8', mark: '#ffe9a8' },
+  // 낚시 FX6: 태풍 돛새치 (drawn until its painting lands).
+  stormsail: { shape: 'long', body: '#2f4a6e', belly: '#d6e2ee', mark: '#7fd0ff' },
 };
 function fishArt(id: string): ReactNode {
   const f = FISH_LOOK[id];

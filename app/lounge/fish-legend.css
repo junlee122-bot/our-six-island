@@ -1,0 +1,165 @@
+/* 전설 사냥 (낚시 FX6): 수첩 전설 쪽, 흔적·결전 알림, 손맛 2단계 연출. */
+.fl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.fl small {
+  color: var(--text-soft);
+  font-size: var(--fs-cap);
+}
+.fl-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+.fl-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fl-row {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: var(--sp-2);
+  align-items: start;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-m);
+  background: var(--surface-sunken);
+}
+.fl-row[data-stage='done'] {
+  box-shadow: inset 0 0 0 2px var(--highlight);
+}
+.fl-row[data-locked] {
+  opacity: 0.72;
+}
+.fl-art {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+}
+.fl-art:not([data-known]) svg {
+  filter: brightness(0) opacity(0.35);
+}
+.fl-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.fl-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.fl-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-cap);
+}
+.fl-steps li {
+  padding: 1px var(--sp-2);
+  border-radius: var(--r-s);
+  color: var(--text-soft);
+  background: var(--surface);
+}
+.fl-steps li[data-on] {
+  color: var(--text-on-accent);
+  background: var(--accent);
+}
+.fl-steps li[data-now] {
+  font-weight: var(--fw-bold);
+  box-shadow: 0 0 0 2px var(--highlight);
+}
+.fl-clue {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.fl-tag {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: var(--r-s);
+  color: var(--text-on-accent);
+  background: var(--accent);
+  font-size: var(--fs-cap);
+  font-weight: var(--fw-bold);
+}
+.fl-tag[data-kind='sign'] {
+  color: var(--text);
+  background: var(--highlight);
+}
+.fl-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-m);
+  background: var(--surface-sunken);
+}
+.fl-note strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fl-note p {
+  margin: 0;
+}
+.fl-note small {
+  color: var(--text-soft);
+  font-size: var(--fs-cap);
+}
+.fl-note[data-kind='sign'] {
+  box-shadow: inset 0 0 0 2px var(--highlight);
+}
+
+/* 결전: a gold frame from the start, then the turn — a shake, a flash and the banner. */
+.l-reel[data-duel] .l-reel-track {
+  box-shadow: 0 0 0 2px var(--highlight);
+}
+.l-reel-phase {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-s);
+  color: var(--text);
+  background: var(--highlight);
+  font-size: var(--fs-cap);
+  font-weight: var(--fw-bold);
+}
+.l-reel[data-phase='2'] .l-reel-phase {
+  color: var(--text-on-accent);
+  background: var(--danger);
+}
+.l-reel[data-phase='2'] .l-reel-track {
+  box-shadow: 0 0 0 3px var(--danger);
+  animation: fl-turn 0.6s ease-out 1;
+}
+.l-reel[data-phase='2'] .l-reel-water {
+  filter: hue-rotate(-25deg) saturate(1.4) brightness(0.85);
+}
+@keyframes fl-turn {
+  0% { transform: translateX(0); filter: brightness(1.8); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+  100% { transform: translateX(0); filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .l-reel[data-phase='2'] .l-reel-track {
+    animation: none;
+  }
+}
