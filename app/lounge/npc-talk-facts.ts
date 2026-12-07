@@ -13,6 +13,8 @@ import { pickName } from '../lounge-friend-tastes';
 import { NPCS, type NpcId } from '../lounge-npc-data';
 import { npcRecentKinds } from '../lounge-npc-recent';
 import { npcSocialOf, npcSulkingWith } from '../lounge-npc-social';
+// 낚시 FX6: the rumor talks my 조합 rank opens (same rule as the server).
+import { legendViewRumorTags } from '../lounge-fish-legend-data';
 import { birthdaySoon, chaptersDone, fillTalk, npcTalkBook, talkDays, virtualMemories, type NpcTalkEntry, type TalkFacts } from '../lounge-npc-talk';
 
 /** 금별 harvested today: stats.gold now against this device's count at the start of the KST day. */
@@ -88,7 +90,7 @@ export function talkSceneOf(view: CloudRoomView, npc: NpcId, now: number, myName
       bdaySoon: birthdaySoon(actor, day),
       outing: !!life?.companion?.me.met.includes(npc),
       dates: row?.dates ?? 0,
-    }).concat(life?.fishLegend?.rumorTags ?? []),
+    }).concat(legendViewRumorTags(life?.fishLegend)),
   };
   const vars = {
     me: myName,

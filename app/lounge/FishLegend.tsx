@@ -8,7 +8,7 @@ import type { LifeView } from '../lounge-life';
 import { josa } from '../lounge-text';
 import { FISH_BY_ID, ITEM_BY_ID } from '../lounge-items';
 import { LEGEND_STAGE_NAME, type LegendStage } from '../lounge-fish-legend';
-import { LEGEND_STORY_BY_FISH } from '../lounge-fish-legend-data';
+import { LEGEND_STORY_BY_FISH, legendViewLocked } from '../lounge-fish-legend-data';
 import { NPCS } from '../lounge-npc-data';
 import { GUILD_RANK_NAMES } from '../lounge-fish-guild-data';
 import { EmptyState } from '../ui/EmptyState';
@@ -26,7 +26,7 @@ function nextLine(stage: LegendStage, locked: boolean, tier: number, tellers: st
   if (locked) return `낚시조합 ${TIER_RANK[tier] ?? '장인'} 등급이 되면 소문을 들을 수 있어요.`;
   if (stage === 'rumor') return `${tellers.join('·')}에게 말을 걸어 보세요. 언젠가 이야기를 꺼낼 거예요.`;
   if (stage === 'trace') return '소문의 장소와 때에 낚싯대를 던지면 특별한 입질이 와요.';
-  return triedToday ? '오늘 결전은 끝났어요. 다음 게임일(실제 1시간 뒤)에 다시 도전해요.' : '같은 장소와 때에 다시 던지면 전설이 물어요. 결전은 게임 하루에 한 번이에요.';
+  return triedToday ? '오늘 결전은 끝났어요. 다음 게임일(늦어도 실제 1시간 안)에 다시 도전해요.' : '같은 장소와 때에 다시 던지면 전설이 물어요. 결전은 게임 하루에 한 번이에요.';
 }
 
 export function LegendBookPage({ view }: { view: CloudRoomView }) {
@@ -45,27 +45,30 @@ export function LegendBookPage({ view }: { view: CloudRoomView }) {
         {g.rows.map((r) => {
           const f = FISH_BY_ID[r.fish],
             story = LEGEND_STORY_BY_FISH[r.fish];
-          const known = r.stage !== 'rumor';
+          const stage = r.stage ?? 'rumor',
+            locked = legendViewLocked(g, r),
+            tier = story?.tier ?? 3;
+          const known = stage !== 'rumor';
           const tellers = (story?.npcs ?? []).map((n) => NPCS[n].name);
           const baitName = story ? (ITEM_BY_ID[story.bait]?.name ?? story.bait) : undefined;
           return (
-            <li key={r.fish} className="fl-row" data-stage={r.stage} data-locked={r.locked || undefined} data-testid={`legend-${r.fish}`}>
+            <li key={r.fish} className="fl-row" data-stage={stage} data-locked={locked || undefined} data-testid={`legend-${r.fish}`}>
               <span className="fl-art" data-known={known || undefined}>
-                <FishArt id={r.fish} size={48} unknown={r.stage !== 'done'} />
+                <FishArt id={r.fish} size={48} unknown={stage !== 'done'} />
               </span>
               <div className="fl-body">
                 <b className="fl-name">
                   {known ? (f?.name ?? r.fish) : '이름 모를 전설'}
-                  {r.locked && <Glyph name="lock" size={13} />}
+                  {locked && <Glyph name="lock" size={13} />}
                 </b>
-                <ol className="fl-steps" aria-label={`단계: ${LEGEND_STAGE_NAME[r.stage]}`}>
+                <ol className="fl-steps" aria-label={`단계: ${LEGEND_STAGE_NAME[stage]}`}>
                   {STAGES.map((s, i) => (
-                    <li key={s} data-on={STAGES.indexOf(r.stage) >= i || undefined} data-now={r.stage === s || undefined}>
+                    <li key={s} data-on={STAGES.indexOf(stage) >= i || undefined} data-now={stage === s || undefined}>
                       {LEGEND_STAGE_NAME[s]}
                     </li>
                   ))}
                 </ol>
-                {r.heard && story && (
+                {known && story && (
                   <p className="fl-clue" data-testid="legend-clue">
                     <span className="fl-tag">소문</span> {story.clue}
                     {r.toldBy && <small> · {NPCS[r.toldBy]?.name}에게 들음</small>}
@@ -77,7 +80,7 @@ export function LegendBookPage({ view }: { view: CloudRoomView }) {
                     {baitName && <small> · 맞는 미끼: {baitName}</small>}
                   </p>
                 )}
-                <small className="fl-next">{nextLine(r.stage, !!r.locked, r.tier, tellers, r.triedToday)}</small>
+                <small className="fl-next">{nextLine(stage, locked, tier, tellers, r.triedToday)}</small>
               </div>
             </li>
           );
@@ -107,7 +110,7 @@ export function LegendResultNote({ sign, duel }: { sign?: string; duel?: string 
     return (
       <div className="fl-note" data-kind="duel" data-testid="legend-duel-note">
         <strong>{josa(FISH_BY_ID[duel]?.name ?? '전설', '이/가')} 깊은 물로 사라졌어요.</strong>
-        <small>실패가 아니에요. 다음 게임일(실제 1시간 뒤)에 같은 곳에서 다시 결전할 수 있어요.</small>
+        <small>실패가 아니에요. 다음 게임일(늦어도 실제 1시간 안)에 같은 곳에서 다시 결전할 수 있어요.</small>
       </div>
     );
   }

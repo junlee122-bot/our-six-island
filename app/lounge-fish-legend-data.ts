@@ -350,3 +350,12 @@ export function withLegendRumors<B extends { npc: NpcId; callbacks: readonly Npc
   }
   return out;
 }
+
+// ---------------------------------------------------------------- the 수첩 view (client)
+/** lounge-fish-legend.ts FishLegendView, as the page reads it (flags only). */
+type LegendViewLike = { tier: number; rows: readonly { fish: string; stage?: string }[] };
+/** Above my rank and not heard yet. */
+export const legendViewLocked = (v: LegendViewLike, r: { fish: string; stage?: string }) => !r.stage && (LEGEND_STORY_BY_FISH[r.fish]?.tier ?? 9) > v.tier;
+/** The same '@rumor-<fish>' memories the server opens (legendRumorTags), from the view. */
+export const legendViewRumorTags = (v: LegendViewLike | undefined): string[] =>
+  v ? v.rows.filter((r) => !r.stage && !legendViewLocked(v, r)).map((r) => `@rumor-${r.fish}`) : [];

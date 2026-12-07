@@ -135,16 +135,13 @@ export const fx6Escaped = (fight: { fish: string; setup: FightSetup }): { duel?:
 // ---------------------------------------------------------------- view (수첩)
 /**
  * One legend in my 수첩. Flags only (the year-end view has a byte budget): the
- * page reads the words (clue, sign, bait, tellers) from LEGEND_STORY_BY_FISH.
+ * page reads the words (clue, sign, bait, tellers) and the tier from
+ * LEGEND_STORY_BY_FISH, and works the rest out with the helpers below.
  */
 export type LegendViewRow = {
   fish: string;
-  stage: LegendStage;
-  /** guildRumorTier needed; `locked` while my rank is below it. */
-  tier: number;
-  locked?: true;
-  /** The rumor is known (heard, or the legend was caught before FX6): show the clue. */
-  heard?: true;
+  /** Absent: 소문 (not heard yet). */
+  stage?: Exclude<LegendStage, 'rumor'>;
   /** Who told it. */
   toldBy?: NpcId;
   /** The 흔적 was seen: show the sign and the bait it points to. */
@@ -152,22 +149,18 @@ export type LegendViewRow = {
   /** The 결전 was tried this game day (next try: the next game day). */
   triedToday?: true;
 };
-export type FishLegendView = { tier: number; rows: LegendViewRow[]; rumorTags: string[] };
+/** `tier`: my guildRumorTier. */
+export type FishLegendView = { tier: number; rows: LegendViewRow[] };
 export function fishLegendView(life: LifeState, uid: string, now: number): FishLegendView {
-  const tier = guildRumorTier(life, uid),
-    day = gameDay(now);
+  const day = gameDay(now);
   return {
-    tier,
-    rumorTags: legendRumorTags(life, uid),
+    tier: guildRumorTier(life, uid),
     rows: LEGEND_STORIES.map((s) => {
       const stage = legendStage(life, uid, s.fish),
         row = peek(life, uid, s.fish);
       return {
         fish: s.fish,
-        stage,
-        tier: s.tier,
-        ...(s.tier > tier && stage === 'rumor' ? { locked: true as const } : {}),
-        ...(stage !== 'rumor' ? { heard: true as const } : {}),
+        ...(stage !== 'rumor' ? { stage } : {}),
         ...(row?.n ? { toldBy: row.n } : {}),
         ...(stage === 'duel' || (stage === 'done' && row?.t !== undefined) ? { seen: true as const } : {}),
         ...(stage === 'duel' && row?.d === day ? { triedToday: true as const } : {}),

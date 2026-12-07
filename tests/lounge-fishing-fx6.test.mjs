@@ -10,7 +10,7 @@ import { FISH_PROFILE } from '../app/lounge-fish-data.ts';
 import { packEvent } from '../app/lounge-fish-packs.ts';
 import { LEGEND_EVENT_FISH } from '../app/lounge-fish-data-legend.ts';
 import { afterStormNight, fishEventsAt } from '../app/lounge-fish-events.ts';
-import { LEGEND_BAIT_BOOST, LEGEND_DUEL_BOOST, LEGEND_STORIES, LEGEND_STORY_BY_FISH, LEGEND_TURN_AT, LEGEND_TURN_DROP, withLegendRumors } from '../app/lounge-fish-legend-data.ts';
+import { LEGEND_BAIT_BOOST, LEGEND_DUEL_BOOST, LEGEND_STORIES, LEGEND_STORY_BY_FISH, LEGEND_TURN_AT, LEGEND_TURN_DROP, legendViewLocked, legendViewRumorTags, withLegendRumors } from '../app/lounge-fish-legend-data.ts';
 import { fishLegendView, fx6Cast, fx6Setup, legendRumorTags, legendStage, readFishLegend } from '../app/lounge-fish-legend.ts';
 import { GUILD_RANK_PTS, GUILD_RUMOR_TIER } from '../app/lounge-fish-guild-data.ts';
 import { guildRumorTier } from '../app/lounge-fish-guild.ts';
@@ -113,14 +113,17 @@ test('소문: only my 조합 rank opens it; the teller records it; others and re
   assert.equal(v.tier, 1);
   const gold = v.rows.find((r) => r.fish === 'goldcarp');
   assert.equal(gold.stage, 'trace');
-  assert.equal(gold.heard, true);
   assert.equal(gold.toldBy, 'haku');
   assert.equal(gold.seen, undefined);
-  assert.equal(v.rows.find((r) => r.fish === 'lakelord').locked, true);
-  assert.equal(v.rows.find((r) => r.fish === 'lakelord').heard, undefined);
-  assert.equal(v.rows.find((r) => r.fish === 'moonhairtail').locked, undefined, 'tier 1 is open for a 선임');
+  const lake = v.rows.find((r) => r.fish === 'lakelord');
+  assert.equal(lake.stage, undefined, '소문 is the default');
+  assert.equal(legendViewLocked(v, lake), true);
+  assert.equal(legendViewLocked(v, v.rows.find((r) => r.fish === 'moonhairtail')), false, 'tier 1 is open for a 선임');
+  // The page derives the same rumor talks the server opens.
+  assert.deepEqual(legendViewRumorTags(v), legendRumorTags(s.life, UID));
+  assert.deepEqual(legendViewRumorTags(undefined), []);
   // Flags only: the words stay in the shared data module (the view has a byte budget).
-  assert.ok(JSON.stringify(v).length < 1_200, `legend view ${JSON.stringify(v).length} bytes`);
+  assert.ok(JSON.stringify(v).length < 600, `legend view ${JSON.stringify(v).length} bytes`);
   // 장인 opens everything still unheard.
   s.rank(4);
   assert.equal(legendRumorTags(s.life, UID).length, LEGEND_STORIES.length - 1);
@@ -295,7 +298,6 @@ test('saves: junk dropped, old saves read as before, a legend caught before FX6 
   assert.equal(legendStage(old.life, UID, 'lakelord'), 'done');
   const row = fishLegendView(old.life, UID, T0).rows.find((r) => r.fish === 'lakelord');
   assert.equal(row.stage, 'done');
-  assert.equal(row.heard, true);
   assert.equal(row.seen, undefined);
 });
 
