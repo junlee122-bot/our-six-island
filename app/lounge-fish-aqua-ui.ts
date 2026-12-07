@@ -49,7 +49,7 @@ const hash = (s: string) => {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
 };
-/** One fish's swim: band (0..1 of the water height), lap seconds, start offset, size share and whether it starts leftward. */
+/** One fish's swim: band (0..1 of the water height), lap seconds, start offset, size (share of the water height) and bob seconds. */
 export type SwimPath = { y: number; dur: number; delay: number; size: number; left: boolean; bob: number };
 export function swimPath(id: string, cm: number, i: number, n: number): SwimPath {
   const h = hash(id);
@@ -60,7 +60,7 @@ export function swimPath(id: string, cm: number, i: number, n: number): SwimPath
     y: Math.min(0.8, Math.max(0.15, band + (((h >>> 4) % 21) - 10) / 100)),
     dur: Math.round(9 + big * 8 + ((h >>> 9) % 7)),
     delay: -((h >>> 13) % 17),
-    size: 0.2 + big * 0.18,
+    size: 0.3 + big * 0.2,
     left: (h & 1) === 1,
     bob: 2 + ((h >>> 17) % 3),
   };

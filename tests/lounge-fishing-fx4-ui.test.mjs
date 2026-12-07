@@ -65,7 +65,7 @@ test('swim paths are stable per fish and stay inside the water', () => {
   for (let i = 0; i < 12; i++) {
     const p = swimPath(`t-${i}`, i * 40, i, 12);
     assert.ok(p.y >= 0.15 && p.y <= 0.8, `y ${p.y}`);
-    assert.ok(p.size > 0 && p.size < 0.5);
+    assert.ok(p.size >= 0.3 && p.size <= 0.5);
     assert.ok(p.dur >= 9 && p.delay <= 0);
   }
 });

@@ -8,10 +8,18 @@
 .aq-fish {
   position: absolute;
   top: var(--aq-y);
+  right: 0;
   left: 0;
-  width: var(--aq-size);
-  aspect-ratio: 1;
+  height: var(--aq-size);
   translate: 0 -50%;
+}
+/* Across the full row and back (left 0 → 100% minus its own width). */
+.aq-fish-mover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  aspect-ratio: 1;
   animation: aq-lap var(--aq-dur) linear var(--aq-delay) infinite;
 }
 .aq-fish img,
@@ -29,21 +37,24 @@
   background: var(--gold-400);
   scale: 0.5 0.3;
 }
-.aq-swim[data-paused] .aq-fish,
+.aq-swim[data-paused] .aq-fish-mover,
 .aq-swim[data-paused] .aq-fish img,
 .aq-swim[data-paused] .aq-fish-dot {
   animation-play-state: paused;
 }
-/* Across and back: the painted fish face left, so they flip on the way right. */
+/* The painted fish face left, so they flip on the way right. */
 @keyframes aq-lap {
   0% {
     left: 0;
+    transform: translateX(0);
   }
   50% {
-    left: calc(100% - var(--aq-size));
+    left: 100%;
+    transform: translateX(-100%);
   }
   100% {
     left: 0;
+    transform: translateX(0);
   }
 }
 @keyframes aq-turn {
@@ -63,7 +74,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .aq-fish,
+  .aq-fish-mover,
   .aq-fish img {
     animation-duration: 0s;
     animation-iteration-count: 1;
@@ -161,7 +172,8 @@
 }
 .aq-q {
   margin-left: var(--sp-1);
-  color: var(--gold-700);
+  color: var(--text);
+  font-weight: 700;
   font-size: var(--fs-cap);
   font-style: normal;
 }

@@ -152,8 +152,8 @@ async function run(view) {
       return {
         count: fish.length,
         paused: el.hasAttribute('data-paused'),
-        running: fish.filter((f) => getComputedStyle(f).animationPlayState === 'running').length,
-        lefts: fish.map((f) => f.getBoundingClientRect().left),
+        running: fish.filter((f) => getComputedStyle(f.querySelector('.aq-fish-mover')).animationPlayState === 'running').length,
+        lefts: fish.map((f) => f.querySelector('.aq-fish-mover').getBoundingClientRect().left),
         visible: getComputedStyle(el.closest('.aq-room-window') ?? el).visibility !== 'hidden',
       };
     }, sel);
@@ -162,10 +162,8 @@ async function run(view) {
     await wait(() => !!document.querySelector('.l-world-header'), null, 90_000);
     await closeDialogs();
     await step('room-aquarium-swims', async () => {
-      if (!(await page.getByTestId('bedroom-3d').count())) {
-        await page.locator('.l-world-menu-button').click();
-        await page.getByTestId('menu-home').click();
-      }
+      // A returning friend wakes up in their own room.
+      await page.getByTestId('bedroom-3d').waitFor({ state: 'attached', timeout: 90_000 });
       await roomReady();
       // Large tank first (12 slots): both fish swim there; the small bowl is empty.
       await wait(() => [...document.querySelectorAll('[data-testid=aqua-room-window]')].filter((w) => w.style.visibility !== 'hidden').length === 2, null, 60_000);
@@ -249,11 +247,8 @@ async function run(view) {
     });
     await step('museum-aquarium-hall', async () => {
       await closeDialogs();
-      await page.keyboard.press('KeyK');
-      if (!(await page.getByTestId('book-tab-aquarium').count())) {
-        await page.locator('.l-world-menu-button').click();
-        await page.getByTestId('menu-book').click();
-      }
+      await page.locator('.l-world-menu-button').click();
+      await page.getByTestId('menu-book').click();
       await page.getByTestId('book-tab-aquarium').click();
       await page.getByTestId('aqua-hall').waitFor();
       assert.equal((await swimState('[data-testid=aqua-hall] [data-testid=aqua-swim]')).count, 3);

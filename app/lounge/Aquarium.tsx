@@ -4,7 +4,7 @@
 // 친구 방: 구경만) and the 어탁 / 대물 트로피 card. Rules: lounge-fish-aqua.ts.
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { FISH_PAINTED } from '../lounge-assets';
-import { FISH_BY_ID, ITEM_BY_ID } from '../lounge-items';
+import { FISH_BY_ID, FURNITURE_BY_REF } from '../lounge-items';
 import { ACTORS } from '../lounge-roster';
 import { josa } from '../lounge-text';
 import type { CloudRoom } from '../lounge-cloud-room';
@@ -64,13 +64,15 @@ export function AquaSwim({ fish, paused, label }: { fish: readonly { id: string;
           '--aq-bob': `${p.bob}s`,
         } as CSSProperties;
         return (
-          <span key={f.id} className="aq-fish" data-left={p.left || undefined} style={style} data-fish={f.fish}>
-            {src ? (
-              // oxlint-disable-next-line nextjs/no-img-element -- Painted fish sprite.
-              <img src={src} alt="" draggable={false} />
-            ) : (
-              <span className="aq-fish-dot" />
-            )}
+          <span key={f.id} className="aq-fish" style={style} data-fish={f.fish}>
+            <span className="aq-fish-mover">
+              {src ? (
+                // oxlint-disable-next-line nextjs/no-img-element -- Painted fish sprite.
+                <img src={src} alt="" draggable={false} />
+              ) : (
+                <span className="aq-fish-dot" />
+              )}
+            </span>
           </span>
         );
       })}
@@ -187,7 +189,7 @@ export function AquaPanel({
         )}
         {own && (
           <p className="l-help-text">
-            {AQUA_REFS.map((r) => `${ITEM_BY_ID[r]?.name ?? r} ${AQUA_SLOTS[r]}칸${aqua?.owned[r] ? ` ×${aqua.owned[r]}` : ''}`).join(' · ')}. 넣은 물고기는 가방에서 빠져서 팔거나 선물할 수 없어요.
+            {AQUA_REFS.map((r) => `${FURNITURE_BY_REF[r]?.name ?? r} ${AQUA_SLOTS[r]}칸${aqua?.owned[r] ? ` ×${aqua.owned[r]}` : ''}`).join(' · ')}. 넣은 물고기는 가방에서 빠져서 팔거나 선물할 수 없어요.
           </p>
         )}
         <section aria-label="수족관 물고기">
