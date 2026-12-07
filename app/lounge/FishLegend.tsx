@@ -9,6 +9,7 @@ import { josa } from '../lounge-text';
 import { FISH_BY_ID, ITEM_BY_ID } from '../lounge-items';
 import { LEGEND_STAGE_NAME, type LegendStage } from '../lounge-fish-legend';
 import { LEGEND_STORY_BY_FISH } from '../lounge-fish-legend-data';
+import { NPCS } from '../lounge-npc-data';
 import { GUILD_RANK_NAMES } from '../lounge-fish-guild-data';
 import { EmptyState } from '../ui/EmptyState';
 import { Glyph } from '../ui/Glyph';
@@ -42,8 +43,11 @@ export function LegendBookPage({ view }: { view: CloudRoomView }) {
       </p>
       <ul className="fl-list">
         {g.rows.map((r) => {
-          const f = FISH_BY_ID[r.fish];
+          const f = FISH_BY_ID[r.fish],
+            story = LEGEND_STORY_BY_FISH[r.fish];
           const known = r.stage !== 'rumor';
+          const tellers = (story?.npcs ?? []).map((n) => NPCS[n].name);
+          const baitName = story ? (ITEM_BY_ID[story.bait]?.name ?? story.bait) : undefined;
           return (
             <li key={r.fish} className="fl-row" data-stage={r.stage} data-locked={r.locked || undefined} data-testid={`legend-${r.fish}`}>
               <span className="fl-art" data-known={known || undefined}>
@@ -61,19 +65,19 @@ export function LegendBookPage({ view }: { view: CloudRoomView }) {
                     </li>
                   ))}
                 </ol>
-                {r.clue && (
+                {r.heard && story && (
                   <p className="fl-clue" data-testid="legend-clue">
-                    <span className="fl-tag">소문</span> {r.clue}
-                    {r.toldBy && <small> · {r.toldBy}에게 들음</small>}
+                    <span className="fl-tag">소문</span> {story.clue}
+                    {r.toldBy && <small> · {NPCS[r.toldBy]?.name}에게 들음</small>}
                   </p>
                 )}
-                {r.sign && (
+                {r.seen && story && (
                   <p className="fl-clue" data-testid="legend-sign">
-                    <span className="fl-tag" data-kind="sign">흔적</span> {r.sign}
-                    {r.baitName && <small> · 맞는 미끼: {r.baitName}</small>}
+                    <span className="fl-tag" data-kind="sign">흔적</span> {story.sign}
+                    {baitName && <small> · 맞는 미끼: {baitName}</small>}
                   </p>
                 )}
-                <small className="fl-next">{nextLine(r.stage, r.locked, r.tier, r.tellers, r.triedToday)}</small>
+                <small className="fl-next">{nextLine(r.stage, !!r.locked, r.tier, tellers, r.triedToday)}</small>
               </div>
             </li>
           );

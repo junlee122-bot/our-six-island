@@ -33,10 +33,14 @@
   background: var(--surface-sunken);
 }
 .fl-row[data-stage='done'] {
-  box-shadow: inset 0 0 0 2px var(--highlight);
+  box-shadow: var(--edge-highlight);
 }
 .fl-row[data-locked] {
-  opacity: 0.72;
+  /* Locked: a dashed edge, not a fade (faded text fails the contrast check). */
+  border: 1px dashed var(--line-strong);
+}
+.fl-row[data-locked] .fl-art {
+  opacity: 0.6;
 }
 .fl-art {
   display: grid;
@@ -79,7 +83,7 @@
 }
 .fl-steps li[data-now] {
   font-weight: var(--fw-bold);
-  box-shadow: 0 0 0 2px var(--highlight);
+  box-shadow: var(--ring-highlight);
 }
 .fl-clue {
   margin: 0;
@@ -120,12 +124,12 @@
   font-size: var(--fs-cap);
 }
 .fl-note[data-kind='sign'] {
-  box-shadow: inset 0 0 0 2px var(--highlight);
+  box-shadow: var(--edge-highlight);
 }
 
 /* 결전: a gold frame from the start, then the turn — a shake, a flash and the banner. */
 .l-reel[data-duel] .l-reel-track {
-  box-shadow: 0 0 0 2px var(--highlight);
+  box-shadow: var(--ring-highlight);
 }
 .l-reel-phase {
   display: inline-flex;
@@ -144,7 +148,7 @@
   background: var(--danger);
 }
 .l-reel[data-phase='2'] .l-reel-track {
-  box-shadow: 0 0 0 3px var(--danger);
+  outline: 3px solid var(--danger);
   animation: fl-turn 0.6s ease-out 1;
 }
 .l-reel[data-phase='2'] .l-reel-water {

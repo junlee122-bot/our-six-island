@@ -18,8 +18,8 @@
 // Saved: life.fishLegend.u[uid][fish] = { r: rumor at, n: who told it,
 // t: 흔적 at, d: game day of the last 결전 try }.
 import type { LifeState } from './lounge-life.ts';
-import { FISH_BY_ID, ITEM_BY_ID, type FishDef, type Spot } from './lounge-items.ts';
-import { NPCS, isNpcId, type NpcId } from './lounge-npc-data.ts';
+import { FISH_BY_ID, type FishDef, type Spot } from './lounge-items.ts';
+import { isNpcId, type NpcId } from './lounge-npc-data.ts';
 import { gameDay } from './lounge-calendar.ts';
 import { fishAvailable, isLegend, type AnglerContext } from './lounge-fish-engine.ts';
 import { guildRumorTier } from './lounge-fish-guild.ts';
@@ -133,23 +133,24 @@ export function fx6Setup(life: LifeState, uid: string, fish: string, setup: Figh
 export const fx6Escaped = (fight: { fish: string; setup: FightSetup }): { duel?: string } => (fight.setup.phase2 ? { duel: fight.fish } : {});
 
 // ---------------------------------------------------------------- view (수첩)
+/**
+ * One legend in my 수첩. Flags only (the year-end view has a byte budget): the
+ * page reads the words (clue, sign, bait, tellers) from LEGEND_STORY_BY_FISH.
+ */
 export type LegendViewRow = {
   fish: string;
   stage: LegendStage;
   /** guildRumorTier needed; `locked` while my rank is below it. */
   tier: number;
-  locked: boolean;
-  /** Who can tell the rumor (names). */
-  tellers: string[];
-  /** Set once heard: the rumor line and who told it. */
-  clue?: string;
-  toldBy?: string;
-  /** Set once the 흔적 is seen: what it showed and the bait it points to. */
-  sign?: string;
-  bait?: string;
-  baitName?: string;
+  locked?: true;
+  /** The rumor is known (heard, or the legend was caught before FX6): show the clue. */
+  heard?: true;
+  /** Who told it. */
+  toldBy?: NpcId;
+  /** The 흔적 was seen: show the sign and the bait it points to. */
+  seen?: true;
   /** The 결전 was tried this game day (next try: the next game day). */
-  triedToday?: boolean;
+  triedToday?: true;
 };
 export type FishLegendView = { tier: number; rows: LegendViewRow[]; rumorTags: string[] };
 export function fishLegendView(life: LifeState, uid: string, now: number): FishLegendView {
@@ -160,18 +161,16 @@ export function fishLegendView(life: LifeState, uid: string, now: number): FishL
     rumorTags: legendRumorTags(life, uid),
     rows: LEGEND_STORIES.map((s) => {
       const stage = legendStage(life, uid, s.fish),
-        row = peek(life, uid, s.fish),
-        heard = stage !== 'rumor' && (row?.r !== undefined || stage === 'done');
+        row = peek(life, uid, s.fish);
       return {
         fish: s.fish,
         stage,
         tier: s.tier,
-        locked: s.tier > tier && stage === 'rumor',
-        tellers: s.npcs.map((n) => NPCS[n].name),
-        ...(heard ? { clue: s.clue } : {}),
-        ...(row?.n ? { toldBy: NPCS[row.n].name } : {}),
-        ...(stage === 'duel' || (stage === 'done' && row?.t !== undefined) ? { sign: s.sign, bait: s.bait, baitName: ITEM_BY_ID[s.bait]?.name ?? s.bait } : {}),
-        ...(stage === 'duel' && row?.d === day ? { triedToday: true } : {}),
+        ...(s.tier > tier && stage === 'rumor' ? { locked: true as const } : {}),
+        ...(stage !== 'rumor' ? { heard: true as const } : {}),
+        ...(row?.n ? { toldBy: row.n } : {}),
+        ...(stage === 'duel' || (stage === 'done' && row?.t !== undefined) ? { seen: true as const } : {}),
+        ...(stage === 'duel' && row?.d === day ? { triedToday: true as const } : {}),
       };
     }),
   };
