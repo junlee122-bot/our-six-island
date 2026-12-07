@@ -17,6 +17,8 @@ import { rememberLook } from './friend-looks';
 import { Guestbook } from './LifePanels';
 import type { Notify } from './Toast';
 import { useNow } from './use-now';
+import { AquaPanel, TakuModal } from './Aquarium';
+import type { TakuView } from '../lounge-fish-aqua';
 import './life.css';
 
 const loadBedroom3D = () => import('../lounge-bedroom-3d');
@@ -130,6 +132,10 @@ export function FriendVisitScreen({
   // first; otherwise Esc opens the Esc menu like everywhere else (its
   // 마을로 나가기 leaves), so one Esc never walks me out of the room.
   const [bookOpen, setBookOpen] = useState(false);
+  // 보여 주는 수집 (FX4): their aquarium list and 어탁 (구경만).
+  const [aquaOpen, setAquaOpen] = useState(false);
+  const [taku, setTaku] = useState<TakuView | null>(null);
+  const aqua = view.life?.aqua;
   const bookRef = useRef(bookOpen);
   useLayoutEffect(() => {
     bookRef.current = bookOpen;
@@ -226,8 +232,13 @@ export function FriendVisitScreen({
               presence={roomPresence(room, view)}
               guest={view.life?.npcGuests?.[String(owner)]}
               clockOffset={view.clockOffset}
+              aqua={aqua ? (aqua.rooms[String(owner)] ?? { tank: [], taku: [] }) : undefined}
+              onAquarium={() => setAquaOpen(true)}
+              onTaku={setTaku}
             />
           </Suspense>
+          {aquaOpen && <AquaPanel aqua={aqua} owner={owner} own={false} notify={notify} onClose={() => setAquaOpen(false)} />}
+          {taku && <TakuModal t={taku} onClose={() => setTaku(null)} />}
           {/* Who is here and the owner's line: small chips under the room's
               name chip, like my room's visitors chip. */}
           <div className="b3-visit-chips">

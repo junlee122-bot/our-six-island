@@ -681,6 +681,11 @@ export function createBedroomScene(
     },
     setSelection,
     pick,
+    /** World-space box of an item's painted card (FX4: the aquarium window, the 어탁 print); null until loaded. */
+    itemArtBox(id: string) {
+      const art = nodes.get(id)?.group.getObjectByName('art');
+      return art ? new THREE.Box3().setFromObject(art) : null;
+    },
     /** World-space top centre of an item (for labels). */
     itemTop(id: string) {
       const node = nodes.get(id);

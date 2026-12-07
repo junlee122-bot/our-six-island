@@ -1,0 +1,246 @@
+/* 보여 주는 수집 (FX4): swimming fish, the aquarium panel, 어탁 plates. */
+.aq-swim {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.aq-fish {
+  position: absolute;
+  top: var(--aq-y);
+  left: 0;
+  width: var(--aq-size);
+  aspect-ratio: 1;
+  translate: 0 -50%;
+  animation: aq-lap var(--aq-dur) linear var(--aq-delay) infinite;
+}
+.aq-fish img,
+.aq-fish-dot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation:
+    aq-turn var(--aq-dur) steps(1, end) var(--aq-delay) infinite,
+    aq-bob var(--aq-bob) ease-in-out infinite alternate;
+}
+.aq-fish-dot {
+  border-radius: 50%;
+  background: var(--gold-400);
+  scale: 0.5 0.3;
+}
+.aq-swim[data-paused] .aq-fish,
+.aq-swim[data-paused] .aq-fish img,
+.aq-swim[data-paused] .aq-fish-dot {
+  animation-play-state: paused;
+}
+/* Across and back: the painted fish face left, so they flip on the way right. */
+@keyframes aq-lap {
+  0% {
+    left: 0;
+  }
+  50% {
+    left: calc(100% - var(--aq-size));
+  }
+  100% {
+    left: 0;
+  }
+}
+@keyframes aq-turn {
+  0% {
+    scale: -1 1;
+  }
+  50% {
+    scale: 1 1;
+  }
+}
+@keyframes aq-bob {
+  from {
+    translate: 0 -6%;
+  }
+  to {
+    translate: 0 6%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aq-fish,
+  .aq-fish img {
+    animation-duration: 0s;
+    animation-iteration-count: 1;
+  }
+}
+
+/* The windows over the room's aquariums and wall pieces (lounge-bedroom-3d). */
+.aq-room-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: var(--z-base);
+}
+.aq-room-window {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-s);
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.aq-room-window:focus-visible {
+  box-shadow: var(--ring-focus);
+}
+.aq-room-print {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: var(--paper-200);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.aq-room-print img {
+  width: 92%;
+  height: 92%;
+  object-fit: contain;
+  filter: grayscale(1) contrast(1.6) brightness(0.55);
+  mix-blend-mode: multiply;
+}
+.aq-room-print[data-kind='boss'] {
+  background: transparent;
+}
+.aq-room-print[data-kind='boss'] img {
+  filter: none;
+  mix-blend-mode: normal;
+}
+
+/* Panel */
+.aq-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.aq-panel h3 {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-body);
+}
+.aq-tank-big {
+  position: relative;
+  height: 160px;
+  border: 3px solid var(--wood-500);
+  border-radius: var(--r-m);
+  background: linear-gradient(var(--pal-cyan-85), var(--water-600));
+}
+.aq-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.aq-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-m);
+  background: var(--surface-sunken);
+}
+.aq-list-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.aq-list-text small {
+  color: var(--text-soft);
+  font-size: var(--fs-cap);
+}
+.aq-q {
+  margin-left: var(--sp-1);
+  color: var(--gold-700);
+  font-size: var(--fs-cap);
+  font-style: normal;
+}
+.aq-taku-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.aq-taku {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-2);
+  border: 2px solid var(--wood-500);
+  border-radius: var(--r-s);
+  background: var(--paper-100);
+  color: var(--ink-900);
+}
+.aq-taku[data-kind='boss'] {
+  border-color: var(--gold-700);
+}
+.aq-taku-print {
+  display: flex;
+  padding: var(--sp-1);
+  background: var(--paper-200);
+}
+.aq-taku[data-kind='gyotaku'] .aq-taku-print img {
+  filter: grayscale(1) contrast(1.6) brightness(0.55);
+  mix-blend-mode: multiply;
+}
+.aq-taku figcaption {
+  display: flex;
+  flex-direction: column;
+}
+.aq-taku small {
+  color: var(--ink-700);
+  font-size: var(--fs-cap);
+}
+
+/* Museum 수족관관 */
+.aq-hall {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.aq-hall-tank {
+  position: relative;
+  height: 220px;
+  border: 4px solid var(--wood-700);
+  border-radius: var(--r-m);
+  background: linear-gradient(var(--pal-cyan-91), var(--pal-cyan-39));
+}
+.aq-hall-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.aq-hall-rows li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-2);
+  border-radius: var(--r-m);
+  background: var(--surface-sunken);
+}
+.aq-hall-rows li[data-done] {
+  outline: 2px solid var(--leaf-600);
+}
+.aq-hall-rows progress {
+  width: 100%;
+}
+.aq-hall-rows small {
+  color: var(--text-soft);
+  font-size: var(--fs-cap);
+}

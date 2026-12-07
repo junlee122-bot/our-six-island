@@ -2,7 +2,7 @@
 // '내 방': one room system. The 3D room is walked in and decorated directly
 // (꾸미기 모드); there is no separate 2D decorating canvas any more. Friends
 // who walk in appear live, and the room has its own chat and stickers.
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { MessageCircle } from './ui/icons';
 import type { LoungeSave } from './lounge-look';
 import type { RoomAccess } from './lounge-bedroom-data';
@@ -12,6 +12,9 @@ import { OwnerGuestbook } from './lounge/FriendVisit';
 import { preloadRoomAssets } from './lounge-bedroom-scene';
 import { defaultBedroom } from './lounge-bedroom-data';
 import { maskFurnitureSave } from './lounge-furniture-protection';
+import { AquaPanel, TakuModal } from './lounge/Aquarium';
+import { aquaPlacedSlots } from './lounge-fish-aqua-ui';
+import type { TakuView } from './lounge-fish-aqua';
 
 /** Called when I walk up to my door: the room's models start loading. */
 export function preloadBedroom(save: LoungeSave) {
@@ -46,6 +49,10 @@ export function BedroomEditor(props: {
   const save = useMemo(() => maskFurnitureSave(props.save, policy), [props.save, policy]);
   // The room grows with 집 확장 (범마을 부동산).
   const house = props.view?.life?.me.house ?? 0;
+  // 보여 주는 수집 (FX4): my aquarium list and the 어탁 card.
+  const aqua = props.view?.life?.aqua;
+  const [aquaOpen, setAquaOpen] = useState(false);
+  const [taku, setTaku] = useState<TakuView | null>(null);
   return (
     <div className="b3-bedroom-experience">
       <Bedroom3D
@@ -67,7 +74,21 @@ export function BedroomEditor(props: {
         onNpcTalk={props.onNpcTalk}
         spawn={props.spawn}
         onNearDoor={props.onNearDoor}
+        aqua={aqua?.me}
+        onAquarium={() => setAquaOpen(true)}
+        onTaku={setTaku}
       />
+      {aquaOpen && (
+        <AquaPanel
+          aqua={aqua}
+          own
+          room={props.room}
+          notify={props.notice}
+          onClose={() => setAquaOpen(false)}
+          placedSlots={aquaPlacedSlots((props.save.bedroom ?? defaultBedroom(props.save.actor)).items)}
+        />
+      )}
+      {taku && <TakuModal t={taku} onClose={() => setTaku(null)} />}
       {(props.onChat || props.stickers || (props.room && props.view)) && (
         <div className="b3-owner-bar">
           {props.onChat && (

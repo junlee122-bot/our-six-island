@@ -98,6 +98,13 @@ import { doorClock } from './lounge-map-doors';
 import { createBedroomNpc } from './lounge-bedroom-npc';
 import { advanceWalkRoute, walkFrameSeconds } from './lounge-walk-route';
 import { NPCS, type NpcGuest } from './lounge-romance';
+// 보여 주는 수집 (FX4): fish swimming in the room's aquariums, 어탁 prints on the wall.
+import type { AquaRoomView, TakuView } from './lounge-fish-aqua';
+import { AQUA_WINDOW, TAKU_WINDOW } from './lounge-fish-aqua-art';
+import { aquaFishPerItem, takuPerItem } from './lounge-fish-aqua-ui';
+import { FISH_BY_ID } from './lounge-items';
+import { FISH_PAINTED } from './lounge-assets';
+import { AquaSwim } from './lounge/Aquarium';
 
 type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -179,6 +186,9 @@ export function Bedroom3D({
   house = 0,
   shape: fixedShape,
   title,
+  aqua,
+  onAquarium,
+  onTaku,
 }: {
   save: LoungeSave;
   /** Owner only: saves room edits (꾸미기 모드 is unavailable without it). */
@@ -214,6 +224,12 @@ export function Bedroom3D({
   shape?: RoomShape;
   /** Heading shown instead of the room's theme name (모델하우스 관람). */
   title?: string;
+  /** FX4: the room owner's tank and 어탁 (fish swim in the placed aquariums). */
+  aqua?: AquaRoomView;
+  /** FX4: an aquarium in the room was clicked (open the tank list). */
+  onAquarium?: () => void;
+  /** FX4: an 어탁 / 대물 트로피 on the wall was clicked. */
+  onTaku?: (t: TakuView) => void;
 }) {
   const shape = useMemo(() => fixedShape ?? roomOfHouse(house), [fixedShape, house]);
   // The pure editing and walking helpers read the active room shape.
@@ -223,6 +239,7 @@ export function Bedroom3D({
   });
   const hostRef = useRef<HTMLDivElement>(null);
   const labelsRef = useRef(new Map<string, HTMLDivElement>());
+  const aquaRefs = useRef(new Map<string, HTMLElement>());
   const directions = useRef(new Set<Direction>());
   const shiftHeld = useRef(false);
   const roomActor = visit ? visit.owner : save.actor;
@@ -360,6 +377,8 @@ export function Bedroom3D({
     const shown = draft ? withItem(room, draft) : room;
     return roomConflicts(shown);
   }, [room, draft]);
+  const aquaFishMap = useMemo(() => aquaFishPerItem(room.items, aqua?.tank ?? []), [room.items, aqua?.tank]);
+  const takuMap = useMemo(() => takuPerItem(room.items, aqua?.taku ?? []), [room.items, aqua?.taku]);
   const selected = selectedId
     ? (draft?.id === selectedId ? draft : room.items.find((i) => i.id === selectedId)) ?? null
     : null;
@@ -992,6 +1011,37 @@ export function Bedroom3D({
       place('self', me.pos);
       place('invited-npc', guestSpotRef.current);
       for (const [id, f] of others) place(id, f.pos);
+      // FX4: aquarium windows and 어탁 prints follow their painted cards.
+      for (const [id, el] of aquaRefs.current) {
+        const box = studio.itemArtBox(id);
+        const win = (el.dataset.win ?? '').split(',').map(Number);
+        if (!box || win.length !== 4) {
+          el.style.visibility = 'hidden';
+          continue;
+        }
+        let x0 = Infinity,
+          x1 = -Infinity,
+          y0 = Infinity,
+          y1 = -Infinity;
+        for (const cx of [box.min.x, box.max.x])
+          for (const cy of [box.min.y, box.max.y])
+            for (const cz of [box.min.z, box.max.z]) {
+              label.set(cx, cy, cz).project(camera);
+              const sx = ((label.x + 1) / 2) * w,
+                sy = ((1 - label.y) / 2) * h;
+              x0 = Math.min(x0, sx);
+              x1 = Math.max(x1, sx);
+              y0 = Math.min(y0, sy);
+              y1 = Math.max(y1, sy);
+            }
+        const cw = x1 - x0,
+          ch = y1 - y0;
+        el.style.visibility = '';
+        el.style.left = `${x0 + win[0] * cw}px`;
+        el.style.top = `${y0 + win[2] * ch}px`;
+        el.style.width = `${(win[1] - win[0]) * cw}px`;
+        el.style.height = `${(win[3] - win[2]) * ch}px`;
+      }
     };
     let lastTick = 0;
     const animate = (t: number) => {
@@ -1281,6 +1331,56 @@ export function Bedroom3D({
           data-load-state={state}
           data-room-actor={roomActor}
         >
+          {aqua && !editing && (
+            <div className="aq-room-layer" data-testid="aqua-room-layer">
+              {room.items.map((it) => {
+                const win = AQUA_WINDOW[it.ref] ?? TAKU_WINDOW[it.ref];
+                if (!win) return null;
+                const keep = (el: HTMLElement | null) => {
+                  if (el) aquaRefs.current.set(it.id, el);
+                  else aquaRefs.current.delete(it.id);
+                };
+                if (AQUA_WINDOW[it.ref]) {
+                  const fish = aquaFishMap.get(it.id) ?? [];
+                  return (
+                    <button
+                      key={it.id}
+                      type="button"
+                      ref={keep}
+                      className="aq-room-window"
+                      data-win={win.join(',')}
+                      data-testid="aqua-room-window"
+                      style={{ visibility: 'hidden' }}
+                      onClick={onAquarium}
+                      aria-label={`수족관 · ${fish.length}마리 헤엄치는 중 · 목록 보기`}
+                    >
+                      <AquaSwim fish={fish} />
+                    </button>
+                  );
+                }
+                const t = takuMap.get(it.id);
+                if (!t) return null;
+                const src = FISH_PAINTED[t.fish];
+                return (
+                  <button
+                    key={it.id}
+                    type="button"
+                    ref={keep}
+                    className="aq-room-print"
+                    data-kind={t.kind}
+                    data-win={win.join(',')}
+                    data-testid={`aqua-room-taku-${t.fish}`}
+                    style={{ visibility: 'hidden' }}
+                    onClick={() => onTaku?.(t)}
+                    aria-label={`${t.kind === 'boss' ? '대물 트로피' : '어탁'} · ${FISH_BY_ID[t.fish]?.name ?? t.fish} ${t.cm}cm`}
+                  >
+                    {/* oxlint-disable-next-line nextjs/no-img-element -- Ink print of the painted fish. */}
+                    {t.kind === 'gyotaku' && src && <img src={src} alt="" draggable={false} />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <div className="b3-labels" aria-hidden="true">
             <div
               className="b3-label b3-label-self"
