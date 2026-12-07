@@ -95,6 +95,7 @@ export const GEAR_REJECT = {
   noTarget: '그 물고기의 표적 미끼가 없어요.',
   recipe: '만들 수 없는 찌예요.',
   forge: '찌는 대장간에서 만들어요.',
+  forgeShut: '대장간이 다시 열리면 찌를 만들 수 있어요.',
   tier: '낚시조합 등급이 더 높아야 만들 수 있어요.',
   stuff: '재료가 모자라요.',
   deco: '아직 받지 못한 꾸미기예요.',
@@ -310,6 +311,9 @@ export function fishGearAction(
       const r = typeof a.recipe === 'string' && Object.hasOwn(GEAR_RECIPE_BY_ID, a.recipe) ? GEAR_RECIPE_BY_ID[a.recipe] : undefined;
       if (!r) fail(GEAR_REJECT.recipe);
       if (a.at !== 'forge') fail(GEAR_REJECT.forge);
+      // The same test as lounge-growth researchDone('forge'): 대장간 재건 is finished.
+      const rebuilt = (life as LifeState & { growth?: { r?: Record<string, { doneAt?: number }> } }).growth?.r?.forge?.doneAt;
+      if (!rebuilt || rebuilt > now) fail(GEAR_REJECT.forgeShut);
       if (guildGearTier(life, uid) < r!.tier) fail(GEAR_REJECT.tier);
       if (!r!.needs.every((n) => has(life, uid, n))) fail(GEAR_REJECT.stuff);
       for (const n of r!.needs) addInv(life, uid, n.item, -n.n);

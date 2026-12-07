@@ -290,6 +290,8 @@ test('gearCraft: 대장간 only, 조합 단계 and materials checked, makes one 
   s.give(a, 'shell', 20);
   s.give(a, 'hardwood', 5);
   s.give(a, 'wood', 10);
+  s.fails(a, { kind: 'gearCraft', recipe: 'tackle-float', at: 'forge' }, T0, GEAR_REJECT.forgeShut);
+  s.life.growth = { u: {}, ...(s.life.growth ?? {}), r: { ...(s.life.growth?.r ?? {}), forge: { got: 0, mat: {}, by: {}, start: T0 - 2, doneAt: T0 - 1 } } };
   s.act(a, { kind: 'gearCraft', recipe: 'tackle-float', at: 'forge' }, T0);
   assert.equal(s.inv(a, 'tackle-float'), 1);
   assert.equal(s.inv(a, 'wood'), 4);
