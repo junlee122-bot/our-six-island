@@ -75,6 +75,8 @@ import { companionFishMods } from './lounge-companion-effects.ts';
 import { noteSeasonCatch, seasonCastCheck, seasonCastMods } from './lounge-fish-season.ts';
 import { fishEventsAt } from './lounge-fish-events.ts';
 import { packEvent } from './lounge-fish-packs.ts';
+// 낚시 FX2: 조합 의뢰·점수·가붕 입문 (lounge-fish-guild.ts).
+import { fx2AfterCatch, fx2Cast } from './lounge-fish-guild.ts';
 
 // ---------------------------------------------------------------- constants
 /**
@@ -779,6 +781,8 @@ export function anglingAction(
       const lights = spot === 'sea' && night && hasFlag(life, 'lights');
       // FX3: a 협동 대물 round at this water hooks the boss; a 배 위 사건 doubles rares.
       const fx3 = fx3Cast(life, uid, spot, now);
+      // FX2: 조합 표적 미끼 (my open requests' fish ×3); notes bait use for 가붕's lesson.
+      const fx2 = fx2Cast(life, uid, bait, now);
       const rareBoost =
         fx3.rare *
         luck.rare *
@@ -802,7 +806,7 @@ export function anglingAction(
           (f) => {
             const native = fishAvailable(f, ctx) ? 1 : 0.25,
               repeat = previous === f.id ? 0.4 : 1;
-            return (f.weight < 10 ? f.weight * rareBoost * (isLegend(f) ? legendBoost : 1) : Math.min(32, f.weight)) * native * repeat * season.weight(f.id);
+            return (f.weight < 10 ? f.weight * rareBoost * (isLegend(f) ? legendBoost : 1) : Math.min(32, f.weight)) * native * repeat * season.weight(f.id) * fx2(f.id);
           },
           `angle-fish:${token}`,
         ) ?? FISH_BY_ID.crucian;
@@ -975,6 +979,8 @@ export function anglingAction(
       // FX3: a drifting bottle now and then, and the 함께 낚시 모임 log.
       fx3AfterCatch(life, uid, actor, fight!.spot, fight!.token, f.id, cm, now);
       fx4AfterCatch(life, uid, actor, f.id, cm, quality, record, legend, now);
+      // FX2: 조합 점수 (new species, the week's first cup catch) and request matches.
+      fx2AfterCatch(life, uid, f, cm, quality, result.perfect, !prev, fight!.castAt, now);
       // The legacy last catch too (mood notes, older views).
       x.last = { ok: true, fish: f.id, cm, at: now, ...(record ? { record: true } : {}), ...(personal ? { best: true } : {}) };
       u.last = {
@@ -1037,7 +1043,7 @@ export function anglingAction(
         if (invCount(life, uid, CRAB_POT) < 1) fail(ANGLING_REJECT.potNone);
         if (pots.length >= potMax(skillLevel(life, uid, 'fish'))) fail(ANGLING_REJECT.potMax);
       }
-      const bait = ([...BAITS].sort((p, q) => BAIT_ORDER[p] - BAIT_ORDER[q]) as BaitId[]).find((b) => invCount(life, uid, b) > 0);
+      const bait = ([...BAITS].sort((p, q) => BAIT_ORDER[p] - BAIT_ORDER[q]) as BaitId[]).find((b) => b !== 'bait-target' && invCount(life, uid, b) > 0);
       if (!bait) fail(ANGLING_REJECT.potBait);
       addInv(life, uid, bait!, -1);
       if (pot) {
@@ -1096,7 +1102,7 @@ export function anglingAction(
   if (!Object.keys(u).length) delete life.angling?.u?.[uid];
   return { life, ledger: next };
 }
-const BAIT_ORDER: Record<BaitId, number> = { 'bait-dough': 0, bait: 1, 'bait-shrimp': 2, 'bait-glow': 3 };
+const BAIT_ORDER: Record<BaitId, number> = { 'bait-dough': 0, bait: 1, 'bait-shrimp': 2, 'bait-glow': 3, 'bait-target': 4 };
 const potPool = (spot: Spot): readonly string[] => (SEA_SPOTS.includes(spot) ? POT_SEA : POT_FRESH);
 /** What a ready pot holds (deterministic per pot and baiting). */
 export function crabCatch(uid: string, pot: CrabPot): string {

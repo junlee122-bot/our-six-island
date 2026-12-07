@@ -19,6 +19,7 @@ import { gatheringPlace } from '../lounge-gatherings-data';
 import type { VillageSpot } from '../lounge-items';
 import { FishBossNotice } from './FishTogether';
 import { FishFestNotice } from './FishSeason';
+import { GuildTodayNotice } from './FishGuild';
 
 const GLYPHS: Record<ReturnBoardItem['kind'], GlyphName> = {
   harvest: 'basket',
@@ -50,6 +51,8 @@ export type ReturnBoardProps = {
   onGatherings?: () => void;
   /** FX3 협동 대물: walk to the boss round's water. */
   onFishBoss?: (spot: VillageSpot) => void;
+  /** 낚시 FX2: open the 낚시조합 게시판 (today's requests). */
+  onFishGuild?: () => void;
 };
 
 /** Personal tasks beside the welcome-back news; all actions stay in their original UI. */
@@ -63,6 +66,7 @@ export function ReturnBoard({
   onOrders,
   onGatherings,
   onFishBoss,
+  onFishGuild,
 }: ReturnBoardProps) {
   const titleId = useId();
   const [expanded, setExpanded] = useState(false);
@@ -130,6 +134,8 @@ export function ReturnBoard({
           : gatherings.length ? `지금 열린 모임 ${running}개, 예정 모임 ${gatherings.length - running}개가 있어요.` : '함께할 시간과 장소를 정해 보세요.'}
       </p>}
       <FishBossNotice fx={life?.fishx} clockOffset={clockOffset} onGuide={onFishBoss} testid="return-board-boss" />
+      {/* 낚시 FX2: today's guild requests. */}
+      <GuildTodayNotice life={life} onOpen={onFishGuild} />
       {waiting.size > 0 ? (
         <output className="l-help-text">
           이어갈 이야기를 확인하고 있어요.

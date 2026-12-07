@@ -140,6 +140,9 @@ import { NpcRelationsPanel } from './lounge/NpcRelationsPanel';
 import { NpcTalkDialog } from './lounge/NpcTalkDialog';
 import { CompanionHud } from './lounge/CompanionHud';
 import { FishFestHud } from './lounge/FishSeason';
+// 낚시 FX2: 낚시조합 게시판 window and 가붕 수료 lines in the 등대 일지.
+import { GuildBoardModal } from './lounge/FishGuild';
+import { guildLogbookStory } from './lounge-fish-guild';
 import { ICE_HOLE_BY_ID } from './lounge-fish-ice';
 import { NpcTalkVisits } from './lounge/NpcTalkVisits';
 import { CompanionTalk } from './lounge/CompanionTalk';
@@ -421,6 +424,8 @@ type ModalName =
   | 'board'
   | 'communityOrders'
   | 'gatherings'
+  // 낚시 FX2: 낚시조합 게시판 (lounge/FishGuild.tsx).
+  | 'fishGuild'
   | 'portal'
   | 'bonds'
   | 'memories'
@@ -2379,6 +2384,9 @@ function AccountLounge({
   // floor stays for 간단 그래픽 and when WebGL is not available).
   const interior3d = !!interior && visiting === null && !settings.simpleGraphics && !interiorFlat;
   // 허풍 주점's props follow its finished upgrades (venueLook).
+  // 낚시 FX2: 가붕's 수료 lines for the 등대 일지 (one per friend who finished).
+  const guildLog = view.life?.fishGuild?.logbook;
+  const guildStory = useMemo(() => guildLogbookStory({ logbook: guildLog ?? [] }), [guildLog]);
   const tavernProps = useMemo(() => venueLook(venuesFromView(view.life?.venues), 'tavern').props, [view.life?.venues]);
   // 간단 그래픽: the flat floor of the interior I am in (hall when elsewhere).
   const flatArea: InteriorArea = interior ?? 'lounge';
@@ -3106,6 +3114,7 @@ function AccountLounge({
                 { id: 'board', label: '마을 게시판', glyph: 'board', kbd: keyLabel(settings.keys.board), badge: newsUnseen, onClick: () => walkTo(BOARD_FRONT) },
                 { id: 'communityOrders', label: '친구 공동 주문서', glyph: 'checklist', onClick: () => setModal('communityOrders') },
                 { id: 'gatherings', label: '친구가 여는 모임', glyph: 'people', onClick: () => setModal('gatherings') },
+                { id: 'fishGuild', label: '낚시조합 의뢰', glyph: 'clipboard', onClick: () => setModal('fishGuild') },
                 { id: 'growth', label: '성장 수첩', glyph: 'spark', kbd: keyLabel(settings.keys.growth), onClick: () => setModal('growth') },
                 { id: 'mood', label: '기분', glyph: 'sticker', kbd: keyLabel(settings.keys.mood), onClick: () => setModal('mood') },
                 { id: 'digest', label: '어제 마을 소식', glyph: 'news', onClick: () => setModal('digest') },
@@ -3236,6 +3245,7 @@ function AccountLounge({
           catches={view.life?.angling?.cup.standings}
           sailing={view.life?.voyage?.sailing}
           flags={view.life?.flags}
+          story={guildStory}
           onClose={() => setLogbookDay(null)}
         />
       )}
@@ -3520,6 +3530,7 @@ function AccountLounge({
         <BundleBoard room={room} view={view} notify={notify} onClose={() => setModal(null)} onGatheringNavigate={settings.simpleGraphics ? undefined : guideGatheringPlace} />
       )}
       {modal === 'communityOrders' && <CommunityOrdersPanel room={room} view={view} notify={notify} onClose={() => setModal(null)} />}
+      {modal === 'fishGuild' && <GuildBoardModal room={room} view={view} notify={notify} onClose={() => setModal(null)} />}
       {modal === 'gatherings' && <FriendGatheringsPanel room={room} view={view} notify={notify} onClose={() => setModal(null)} onNavigate={settings.simpleGraphics ? undefined : guideGatheringPlace} />}
       {modal === 'portal' && isPortalArea(outdoorApi.outdoor?.area ?? 'village') && <PortalPanel
         area={(outdoorApi.outdoor?.area ?? 'village') as PortalArea}
@@ -3546,7 +3557,7 @@ function AccountLounge({
         <MemoriesAlbum view={view} selfActor={save.actor} onClose={() => setModal(null)} />
       )}
       {modal === 'digest' && <DigestCard view={view} onClose={() => setModal(null)}>
-        <ReturnBoard life={view.life} actor={save.actor} clockOffset={view.clockOffset} onOpen={openReturnItem} onNavigate={settings.simpleGraphics ? undefined : guideReturnItem} onTargets={() => { setGrowthTab('targets'); setGrowthSkill(undefined); setModal('growth'); }} onOrders={() => setModal('communityOrders')} onGatherings={() => setModal('gatherings')} onFishBoss={settings.simpleGraphics ? undefined : (fishSpot) => guideGatheringPlace({ fishSpot })} />
+        <ReturnBoard life={view.life} actor={save.actor} clockOffset={view.clockOffset} onOpen={openReturnItem} onNavigate={settings.simpleGraphics ? undefined : guideReturnItem} onTargets={() => { setGrowthTab('targets'); setGrowthSkill(undefined); setModal('growth'); }} onOrders={() => setModal('communityOrders')} onGatherings={() => setModal('gatherings')} onFishBoss={settings.simpleGraphics ? undefined : (fishSpot) => guideGatheringPlace({ fishSpot })} onFishGuild={() => setModal('fishGuild')} />
       </DigestCard>}
       {modal === 'lifeRequest' && requestFrom !== null && (
         <RequestCard room={room} view={view} notify={notify} from={requestFrom} onClose={() => setModal(null)} />

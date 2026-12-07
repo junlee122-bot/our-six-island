@@ -13,6 +13,8 @@ import { VOYAGE_ITEM_PRICES, VOYAGE_TOOL_ITEMS } from './lounge-voyage-data.ts';
 import { PACK_DISHES, PACK_FISH } from './lounge-fish-packs.ts';
 import { ICE_TOOL_ITEMS } from './lounge-fish-data-ice.ts';
 import { AQUA_FURNITURE } from './lounge-fish-aqua-data.ts';
+// 낚시 FX2: 조합 표적 미끼 (lounge-fish-guild-data.ts).
+import { GUILD_ITEMS } from './lounge-fish-guild-data.ts';
 import { FARM_ITEM_PRICES, FARM_TOOL_ITEMS, NEW_CROP_INFO } from './lounge-farm-data.ts';
 import { catalogEntry } from './lounge-bedroom-catalog.ts';
 
@@ -380,6 +382,7 @@ const tools: ItemDef[] = [
   { id: 'bouquet', name: '꽃다발', emoji: '', cat: 'tool', kind: 'tool', sell: 0, note: '8하트 주민에게 건네면 연인이 될 수 있어요' },
   { id: 'pledge-ring', name: '청혼 반지', emoji: '', cat: 'tool', kind: 'tool', sell: 0, note: '10하트 연인에게 청혼해요' },  ...FISHING_TOOL_ITEMS,
   ...ICE_TOOL_ITEMS,
+  ...GUILD_ITEMS,
   ...VOYAGE_TOOL_ITEMS,
   // 텃밭 확장: fixtures, machines and the new soil items (lounge-farm-data.ts).
   ...FARM_TOOL_ITEMS.map((t): ItemDef => ({ id: t.id, name: t.name, emoji: '', cat: 'tool', kind: 'tool', sell: 0, note: t.note })),
@@ -603,6 +606,8 @@ export const FURNITURE: readonly FurnitureDef[] = [
   { ref: 'furn-festival-fan', name: '축제 부채', price: 0, unsold: true },
   // 보여 주는 수집 (FX4): 작은 어항·중간 수족관 (기본 가구 shelf), 어탁·대물 트로피 (rewards).
   ...AQUA_FURNITURE,
+  // 낚시 FX2: 낚시조합 선임 등급 보상.
+  { ref: 'furn-guild-flag', name: '낚시조합 깃발', price: 0, unsold: true },
   // 기본 가구 (always on the shelf; names from the room catalog).
   ...Object.entries(BASIC_FURNITURE_PRICES).map(([ref, price]): FurnitureDef => ({
     ref,

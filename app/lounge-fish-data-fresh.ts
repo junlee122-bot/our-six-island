@@ -122,7 +122,7 @@ export function fishGateOk(id: string, rod?: number, bait?: BaitId | null) {
   if (g.bait && bait !== undefined && bait !== g.bait) return false;
   return true;
 }
-const BAIT_NAME: Record<BaitId, string> = { bait: '미끼를', 'bait-dough': '떡밥을', 'bait-shrimp': '새우 미끼를', 'bait-glow': '반딧불 미끼를' };
+const BAIT_NAME: Record<BaitId, string> = { bait: '미끼를', 'bait-dough': '떡밥을', 'bait-shrimp': '새우 미끼를', 'bait-glow': '반딧불 미끼를', 'bait-target': '조합 표적 미끼를' };
 /** One line for the fishing book. */
 export function gateText(g: FishGate) {
   return [g.rod ? `낚싯대 ${g.rod}단 이상` : '', g.bait ? `${BAIT_NAME[g.bait]} 달아야 물어요` : ''].filter(Boolean).join(' · ');

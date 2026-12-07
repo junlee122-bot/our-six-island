@@ -3,7 +3,7 @@
 // day of the village's sea notes, and the calm caption of 바다 바라보기.
 import { useMemo, useState } from 'react';
 import { Modal } from './Modal';
-import { logbookPages, type LogbookCatches } from '../lounge-lighthouse';
+import { LIGHTHOUSE_STORY, logbookPages, type LighthouseStoryEntry, type LogbookCatches } from '../lounge-lighthouse';
 import './lighthouse.css';
 
 export function LighthouseLogbook({
@@ -11,6 +11,7 @@ export function LighthouseLogbook({
   catches,
   sailing,
   flags,
+  story,
   onClose,
 }: {
   /** Today's KST day. */
@@ -18,9 +19,11 @@ export function LighthouseLogbook({
   catches?: LogbookCatches;
   sailing?: readonly number[];
   flags?: readonly string[];
+  /** Extra story lines (낚시 FX2: 가붕's 낚시 입문 수료), beside the built-in ones. */
+  story?: readonly LighthouseStoryEntry[];
   onClose: () => void;
 }) {
-  const pages = useMemo(() => logbookPages({ today, catches, sailing, flags }), [today, catches, sailing, flags]);
+  const pages = useMemo(() => logbookPages({ today, catches, sailing, flags, story: [...LIGHTHOUSE_STORY, ...(story ?? [])] }), [today, catches, sailing, flags, story]);
   const [at, setAt] = useState(0);
   const page = pages[Math.min(at, pages.length - 1)];
   return (

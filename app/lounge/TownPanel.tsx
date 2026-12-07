@@ -11,6 +11,8 @@
 // numbers from the view and sends the choice.
 // FX3 유리병 편지: 빈 유리병 (500범) on the 잡화점 shelf.
 import { BottleShelf } from './FishTogether';
+// 낚시 FX2: 낚시조합 게시판 (의뢰 3건 · 등급 · 가붕 입문); before the harbor opens it hangs in 등불 잡화점.
+import { GuildBoard } from './FishGuild';
 import { useState } from 'react';
 import type { CloudRoom, CloudRoomView } from '../lounge-cloud-room';
 import { CROP_INFO, type Crop, type LifeAction } from '../lounge-life';
@@ -53,7 +55,7 @@ const SOIL = ['fertilizer', 'fertilizer-deluxe', 'speed-gro', 'retaining'];
 const LOVE: readonly string[] = ROMANCE_ITEMS;
 const TACKLE = [...Object.keys(ITEM_PRICES).filter((id) => !SOIL.includes(id) && !LOVE.includes(id)), 'rod'];
 const PEDDLER_ITEMS = [...SPICES_IDS, ...PEDDLER_POOL.map((p) => p.item)];
-type Page = 'buy' | 'sell' | 'more';
+type Page = 'buy' | 'sell' | 'more' | 'guild' | 'cup';
 /** Where a friend can be found by the signpost (areas with a gate to walk to). */
 export type TravelArea = 'village' | DistrictId;
 
@@ -64,7 +66,7 @@ const KEEPER: Record<Exclude<TownPlace, 'signpost' | 'tavern'>, { npc: NpcId; ti
   newspaper: { npc: 'janna', title: '범마을 신문사', line: '속보입니다! 어제 마을 소식, 여기 다 모았어요.' },
   police: { npc: 'volibas', title: '범마을 파출소', line: '이 마을의 평화는 이 볼리바스가 지킨다! 신고는 여기다.' },
   fishmarket: { npc: 'lux', title: '범마을 어시장', line: '물고기 사요! 새벽 여섯 시엔 경매가 열려요!' },
-  guild: { npc: 'lux', title: '낚시조합', line: '이번 주 대회 순위예요! 상품은 여기서 드려요!' },
+  guild: { npc: 'lux', title: '낚시조합', line: '오늘 의뢰 붙었어요! 대회 상품도 여기서 드려요!' },
   library: { npc: 'beatrice', title: '언덕 도서관', line: '조용히 하는 거야. 독서 모임은 수요일 저녁인 거야.' },
   stalls: { npc: 'makima', title: '장날 좌판', line: '오늘의 물건이에요. 마음에 들면 계약해요.' },
   harborStall: { npc: 'makima', title: '마키마의 항구 좌판', line: '바다 냄새가 나네요. 오늘은 여기서 계약해요.' },
@@ -189,7 +191,9 @@ export function TownPanel({ room, view, notify, place, onClose, onTravel, onOpen
           { id: 'buy', label: '사기' },
           { id: 'sell', label: '팔기' },
           { id: 'more', label: '밭 설비 도면' },
+          ...(life.fishGuild && !life.fishGuild.board.harbor ? [{ id: 'guild' as Page, label: '조합 의뢰' }] : []),
         ], {
+          guild: () => <GuildBoard {...base} at="general" />,
           buy: () => (
             <>
               {life.shops && (
@@ -369,6 +373,7 @@ export function TownPanel({ room, view, notify, place, onClose, onTravel, onOpen
         });
       }
       case 'guild': {
+        const cupPage = () => {
         const cup = life.angling?.cup;
         const meActor = me?.actor;
         if (!cup) return <EmptyState glyph="trophy" title="대회 기록을 불러오는 중이에요" />;
@@ -399,6 +404,14 @@ export function TownPanel({ room, view, notify, place, onClose, onTravel, onOpen
             )}
           </>
         );
+        };
+        return tabs('guild', [
+          { id: 'guild', label: '오늘의 의뢰' },
+          { id: 'cup', label: '주간 대회' },
+        ], {
+          guild: () => <GuildBoard {...base} at="harbor" />,
+          cup: cupPage,
+        });
       }
       case 'library': {
         const c = town.club;

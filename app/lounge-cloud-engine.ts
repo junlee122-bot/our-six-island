@@ -75,6 +75,7 @@ import { CAST_REJECT, castReachOk, iceHoleAt } from './lounge-fish-reach.ts';
 import { fishxActionPlace, isFishxAction } from './lounge-fish-together-data.ts';
 // 보여 주는 수집 (FX4): the aquarium is tended in my own room.
 import { AQUA_PLACE_REJECT, isAquaAction } from './lounge-fish-aqua-data.ts';
+import { fishGuildActionAreas, isFishGuildAction } from './lounge-fish-guild-data.ts';
 import { SPOT_INFO, type Spot } from './lounge-items.ts';
 const isSpotId = (s: unknown): s is Spot => typeof s === 'string' && Object.hasOwn(SPOT_INFO, s);
 import { registerTalkBooks } from './lounge-npc-talk.ts';
@@ -610,6 +611,13 @@ export function cloudTransition(
             if (place && 'areas' in place && (!lease || !player || !place.areas.includes(player.area ?? 'village'))) throw new CloudError('빈 유리병은 시장 거리 등불 잡화점 안에서 사 주세요.', 409);
             if (place && 'spot' in place && isSpotId(place.spot) && (!lease || !player || !castReachOk(place.spot, player.area ?? 'village', player)))
               throw new CloudError(place.spot === 'offshore' ? '배 위에서 띄워 주세요.' : CAST_REJECT, 409);
+          }
+          if (isFishGuildAction(command.action)) {
+            // 낚시 FX2: a request is reported at the board (항구 낚시조합, or 등불 잡화점 before the harbor opens).
+            const areas = fishGuildActionAreas(command.action, (readLife(g.life).flags ?? []).includes('district-harbor'));
+            const player = entry?.snapshot.players.find((p) => p.id === member.id);
+            if (areas && (!lease || !player || !areas.includes(player.area ?? 'village')))
+              throw new CloudError(areas.includes('harbor') ? '의뢰 보고는 항구 낚시조합 게시판에서 해요.' : '의뢰 보고는 등불 잡화점 게시판에서 해요.', 409);
           }
           if ((command.action as { kind?: string }).kind === 'iceDrill') {
             // FX5: cut the hole I stand by on the frozen 호수·연못.

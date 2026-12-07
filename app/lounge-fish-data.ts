@@ -146,8 +146,9 @@ export function inHours(hours: readonly [number, number] | undefined, hour: numb
 }
 
 // ---------------------------------------------------------------- bait and tackle
-export type BaitId = 'bait' | 'bait-dough' | 'bait-shrimp' | 'bait-glow';
-export const BAITS: readonly BaitId[] = ['bait', 'bait-dough', 'bait-shrimp', 'bait-glow'];
+// 'bait-target': 조합 표적 미끼 (낚시 FX2, lounge-fish-guild.ts): open requests' fish ×3.
+export type BaitId = 'bait' | 'bait-dough' | 'bait-shrimp' | 'bait-glow' | 'bait-target';
+export const BAITS: readonly BaitId[] = ['bait', 'bait-dough', 'bait-shrimp', 'bait-glow', 'bait-target'];
 export type TackleId = 'tackle-float' | 'tackle-trap' | 'tackle-treasure';
 export const TACKLES: readonly TackleId[] = ['tackle-float', 'tackle-trap', 'tackle-treasure'];
 /** Uses before a tackle wears out. */

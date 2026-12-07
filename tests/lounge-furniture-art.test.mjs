@@ -15,6 +15,7 @@ import { luxuryStock, shopStock } from '../app/lounge-life-plus.ts';
 import { readBedroom, readBedroomStrict } from '../app/lounge-bedroom-data.ts';
 import { whereFrom } from '../app/lounge-life-ui.ts';
 import { AQUA_FURNITURE_ART } from '../app/lounge-fish-aqua-art.ts';
+import { GUILD_FURNITURE_ART } from '../app/lounge-fish-guild-data.ts';
 
 const PUBLIC = new URL('../public', import.meta.url);
 const file = (url) => new URL('.' + url, PUBLIC + '/');
@@ -50,9 +51,15 @@ test('every furn-* piece has room art and a thumbnail; painted ones are files on
     assert.ok(fs.existsSync(file(FURNITURE_THUMBS[ref])), ref + ' thumb');
   }
   // Pieces without a painting are the 16 craftable ones (drawn SVG); FX4's use the 낚시 keepsake paintings.
+  // 낚시 FX2: reward pieces painted in the fishing atlas (FISHING_GEAR_PAINTED).
+  for (const [ref, url] of Object.entries(GUILD_FURNITURE_ART)) {
+    assert.equal(FURNITURE_ART[ref], url);
+    assert.match(url, /^\/assets\/lounge\/fishing\/[a-z0-9-]+\.webp$/);
+    assert.ok(fs.existsSync(file(url)), ref);
+  }
   for (const ref of refs)
     if (AQUA_FURNITURE_ART[ref]) assert.ok(fs.existsSync(file(AQUA_FURNITURE_ART[ref])), ref);
-    else if (!PAINTED_FURNITURE.includes(ref)) {
+    else if (!PAINTED_FURNITURE.includes(ref) && !Object.hasOwn(GUILD_FURNITURE_ART, ref)) {
       assert.ok(FURNITURE_BY_REF[ref].craft, `${ref} has no painting`);
       assert.match(FURNITURE_ART[ref], /^data:image\/svg\+xml/);
     }
