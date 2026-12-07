@@ -242,3 +242,10 @@
 .fg-notice[data-met] small {
   color: var(--accent);
 }
+.fg-req > .l-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
