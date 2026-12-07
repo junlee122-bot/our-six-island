@@ -371,7 +371,8 @@ export function useOutdoor({
             steady={!!voyage?.pillUntil}
             bigCatch={bigCatch}
             harborBoat={harborBoat}
-            life={outdoor.area === 'farm' ? view.life : null}
+            // 낚시 FX7 also reads it at the harbor (표류물), on the deck (여섯섬) and in the mine (지하호수).
+            life={outdoor.area === 'farm' || outdoor.area === 'harbor' || outdoor.area === 'offshore' || outdoor.area === 'mine' ? view.life : null}
             farmTool={outdoor.area === 'farm' ? farmTool : undefined}
             onMove={(x, y) => {
               if (room.snapshot().status === 'connected') void room.action({ kind: 'move', x, y });
