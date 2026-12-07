@@ -18,7 +18,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { launchBrowser, login, serve, setup, VIEWS } from './ui-harness.mjs';
 import { measureInPage } from './ui-measure.mjs';
-import { readLife } from '../app/lounge-life.ts';
+import { lifeView, readLife } from '../app/lounge-life.ts';
 import { HARBOR_VOYAGE } from '../app/lounge-harbor-layout.ts';
 import { DECK_RAILS } from '../app/lounge-voyage-data.ts';
 import { DRIFT_POINTS } from '../app/lounge-fish-data-drift.ts';
@@ -166,7 +166,8 @@ async function run(view) {
       await wait(() => !document.querySelector('[data-testid=scene-fade].is-active'));
       await walk({ x: DRIFT.x - 0.6, z: DRIFT.z - 0.4 });
       const diag = await page.evaluate(() => [...document.querySelectorAll('[data-testid=action-button]')].map((e) => e.textContent));
-      console.log('action buttons', JSON.stringify(diag), JSON.stringify(H.world().life?.fishWaters ?? null).slice(0, 200));
+      const ds = await page.evaluate(() => ({ ...document.querySelector('[data-testid=area-3d]')?.dataset }));
+      console.log('action buttons', JSON.stringify(diag), JSON.stringify(lifeView(readLife(H.world().life), H.uid, actor, Date.now()).fishWaters?.drift), JSON.stringify(ds));
       await wait(() => [...document.querySelectorAll('[data-testid=action-button]')].some((e) => e.textContent.includes('표류물 줍기')), null, 30_000);
       await shot('harbor-drift');
       await pressE();
