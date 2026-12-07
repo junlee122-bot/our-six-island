@@ -30,6 +30,8 @@ import { gameHourOf } from '../lounge-voyage-data';
 import { FISH_BY_ID } from '../lounge-items';
 import { Modal } from './Modal';
 import type { Notify } from './Toast';
+// 낚시 FX7: what a picked 표류물 was and gave.
+import { driftToast } from './FishWaters';
 
 const loadAreaScene = () => import('../lounge-area-3d');
 const AreaScene = lazy(() => loadAreaScene().then((m) => ({ default: m.AreaScene })));
@@ -82,7 +84,7 @@ export function useOutdoor({
   /** A district counter (E at a shop door, a board or a stall); `enter`: walk into the shop's room. */
   onCounter?: (place: DistrictCounter, enter?: EnterArea) => void;
   /** The harbor's fishing and crab-pot spots. */
-  onFish?: (spot: 'breakwater' | 'pier' | 'offshore') => void;
+  onFish?: (spot: 'breakwater' | 'pier' | 'offshore' | 'tropic' | 'cave') => void;
   /** 친구에게 가기. */
   onSignpost?: () => void;
   /** 우리 농장: my field, a friend's field, a house door, the bin, the mailbox, the board. */
@@ -275,6 +277,16 @@ export function useOutdoor({
       case 'fish':
         onFish?.(a.spot);
         return;
+      case 'drift': {
+        // 낚시 FX7: the server picks the drift I stand by (never the client's point).
+        const kind = room.snapshot().life?.fishWaters?.drift.points.find((p) => p.id === a.point)?.kind;
+        void act({ kind: 'driftPick' }).then((ok) => {
+          if (!ok) return;
+          notify(driftToast(kind ?? ''));
+          lifeSfx('pickup');
+        });
+        return;
+      }
       case 'signpost':
         onSignpost?.();
         return;

@@ -24,6 +24,7 @@ import { GameButton } from '../ui/GameButton';
 import { EmptyState } from '../ui/EmptyState';
 // FX3: 목격 / 표류물 pages and 함께 낚은 날 (FishTogether.tsx).
 import { FlotPage, SeenPage, TogetherRecords } from './FishTogether';
+import { WatersPage } from './FishWaters';
 // FX2: 낚시조합 쪽 (등급 · 의뢰 · 업적 · 수첩 완성).
 import { GuildBookPage } from './FishGuild';
 // FX6: 전설 사냥 쪽 (소문 · 흔적 · 결전 · 완료).
@@ -31,7 +32,7 @@ import { LegendBookPage } from './FishLegend';
 import './fishing-reel.css';
 import './fish-season.css';
 
-type Tab = 'dex' | 'records' | 'cup' | 'gear' | 'seen' | 'flot' | 'guild' | 'legend';
+type Tab = 'dex' | 'records' | 'cup' | 'gear' | 'seen' | 'flot' | 'guild' | 'legend' | 'waters';
 const WHEN = { day: '낮', night: '밤', any: '하루 종일' } as const;
 const SKY = { rain: '비 오는 날', dry: '맑은 날', any: '날씨 상관없음' } as const;
 const dateText = (at: number) => {
@@ -60,7 +61,7 @@ export function FishingJournal({
   const life = view.life;
   const a = life?.angling;
   return (
-    <Modal title="낚시 수첩" onClose={onClose} wide className="l-life-modal l-fj-modal" keyHints={[{ keys: [{ label: '1~8' }], does: '쪽 넘기기' }]}>
+    <Modal title="낚시 수첩" onClose={onClose} wide className="l-life-modal l-fj-modal" keyHints={[{ keys: [{ label: '1~9' }], does: '쪽 넘기기' }]}>
       {!life || !a ? (
         <EmptyState glyph="fish" title="마을에 연결되면 볼 수 있어요" />
       ) : (
@@ -80,6 +81,8 @@ export function FishingJournal({
               { id: 'flot', label: '표류물', glyph: 'wave' },
               { id: 'guild', label: life.fishGuild ? `조합 · ${life.fishGuild.rankName}` : '조합', glyph: 'clipboard' },
               { id: 'legend', label: '전설', glyph: 'star' },
+              // 낚시 FX7: 여섯섬 바다 · 지하호수 · 표류물.
+              { id: 'waters', label: '새 물', glyph: 'compass' },
             ]}
           />
           <div {...tabPanelProps('fj', tab)}>
@@ -90,6 +93,7 @@ export function FishingJournal({
             {tab === 'cup' && <CupPage room={room} view={view} a={a} notify={notify} />}
             {tab === 'guild' && <GuildBookPage room={room} view={view} notify={notify} />}
             {tab === 'legend' && <LegendBookPage view={view} />}
+            {tab === 'waters' && <WatersPage view={view} />}
             {tab === 'gear' && <GearPage room={room} view={view} a={a} notify={notify} />}
           </div>
         </div>
