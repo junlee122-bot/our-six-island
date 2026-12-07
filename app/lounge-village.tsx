@@ -87,6 +87,8 @@ import { REGIONS, VILLAGE_GATE } from './lounge-areas';
 import { LOCKED_NOTICE_MS, arrivalFacing, arrivalPoint, doorClock, routeGoesThrough, walksInto, type Doorway } from './lounge-map-doors';
 import { prefetchDistrict } from './lounge-district-models';
 import { weatherOf } from './lounge-calendar';
+// 낚시 FX8: the rod and its 꾸미기 in the hand of whoever is fishing.
+import { fishingActors, makeRodHold, setRodHold, type RodHold } from './lounge-fish-rod-3d';
 import './lounge-npc-figures.css';
 import { venuesFromView } from './lounge-venue-data';
 import { NODE_INFO, type NodeKind } from './lounge-growth-data';
@@ -957,6 +959,7 @@ export function Village3D(props: Props) {
       tag: HTMLElement | null;
       bubble: HTMLElement;
       bubbleText: string;
+      rod?: RodHold;
     };
     const figures = new Map<string, Figure>();
     // Residents walking about the hub (lounge-npc-schedule.ts) with this screen's idle behaviour.
@@ -2177,6 +2180,7 @@ export function Village3D(props: Props) {
           }
       }
       let anyWalking = walking;
+      const fishers = fishingActors(current.life?.angling?.anglers);
       for (const p of residents) {
         let figure = figures.get(p.id);
         if (!figure) {
@@ -2291,6 +2295,11 @@ export function Village3D(props: Props) {
             ) * 0.53
           : 0;
         figure.group.position.set(figure.point.x, elevation, figure.point.z);
+        {
+          const rodOn = own ? !!current.fishing : !p.id.startsWith('friend-') && fishers.has(p.actor);
+          if (rodOn && !figure.rod) figure.group.add((figure.rod = makeRodHold()).group);
+          if (figure.rod && setRodHold(figure.rod, rodOn, current.life?.fishGear?.rods?.[p.actor], figure.facing)) needsRender = true;
+        }
         // Redraw on the gait clock while moving (draw() skips unchanged
         // poses), and a few times a second at rest for idle breathing.
         if (sprites && (figure.walking || now - figure.drawn > 140)) {

@@ -15,6 +15,8 @@ import { ICE_TOOL_ITEMS } from './lounge-fish-data-ice.ts';
 import { AQUA_FURNITURE } from './lounge-fish-aqua-data.ts';
 // 낚시 FX2: 조합 표적 미끼 (lounge-fish-guild-data.ts).
 import { GUILD_ITEMS } from './lounge-fish-guild-data.ts';
+// 낚시 FX8: 루어 4종, 고요 찌·쌍둥이 찌 (lounge-fish-gear-data.ts).
+import { GEAR_ITEMS } from './lounge-fish-gear-data.ts';
 import { FARM_ITEM_PRICES, FARM_TOOL_ITEMS, NEW_CROP_INFO } from './lounge-farm-data.ts';
 import { catalogEntry } from './lounge-bedroom-catalog.ts';
 
@@ -383,6 +385,7 @@ const tools: ItemDef[] = [
   { id: 'pledge-ring', name: '청혼 반지', emoji: '', cat: 'tool', kind: 'tool', sell: 0, note: '10하트 연인에게 청혼해요' },  ...FISHING_TOOL_ITEMS,
   ...ICE_TOOL_ITEMS,
   ...GUILD_ITEMS,
+  ...GEAR_ITEMS,
   ...VOYAGE_TOOL_ITEMS,
   // 텃밭 확장: fixtures, machines and the new soil items (lounge-farm-data.ts).
   ...FARM_TOOL_ITEMS.map((t): ItemDef => ({ id: t.id, name: t.name, emoji: '', cat: 'tool', kind: 'tool', sell: 0, note: t.note })),

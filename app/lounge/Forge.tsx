@@ -30,6 +30,7 @@ import './farm-fish.css';
 import './growth.css';
 import { ShopBuy, ShopSell } from './ShopGoods';
 import { ICE_CHISEL } from '../lounge-fish-data-ice';
+import { GearForge } from './FishGear';
 
 function untilText(ms: number) {
   const m = Math.max(1, Math.ceil(ms / 60_000));
@@ -397,6 +398,10 @@ export function ForgePanel({
         {/* 낚시 FX5: the 얼음 끌 for the frozen 호수·연못. */}
         <section className="l-forge-sell" aria-label="겨울 낚시 도구" data-testid="forge-ice">
           <ShopBuy room={room} view={view} notify={notify} at="forge" items={[ICE_CHISEL]} title="겨울 낚시 도구" hint="겨울에 언 호수·연못에 낚시 구멍을 뚫어요. 한 번 사면 계속 써요." />
+        </section>
+        {/* 낚시 FX8: 찌 만들기 (고요 찌·쌍둥이 찌는 조합 등급). */}
+        <section className="l-forge-sell" aria-label="찌 만들기">
+          <GearForge room={room} view={view} notify={notify} />
         </section>
       </Modal>
       {confirm && confirm.next && (

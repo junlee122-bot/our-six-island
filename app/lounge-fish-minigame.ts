@@ -44,6 +44,8 @@ export type FightSetup = {
    * a 멀미약.
    */
   sway?: number;
+  /** 고요 찌 (FX8): the fish's wobble is this many percent smaller (absent: 0). */
+  calm?: number;
   /**
    * 쉬운 손맛 (FX1): the engine already widened `bar` (×EASY_BAR) and cut
    * `loss` (×(1 − EASY_LOSS_CUT)) when it stored this setup, so a replay of the
@@ -187,7 +189,7 @@ export class FightSim {
     }
     const desired = clamp(div(s.target - s.fishY, 4), -maxSpeed, maxSpeed);
     // A little wobble that grows with difficulty (fish never sit still).
-    const wobble = div(d, 8);
+    const wobble = this.setup.calm ? div(d * (100 - this.setup.calm), 800) : div(d, 8);
     s.fishV += clamp(desired - s.fishV, -accel, accel) + (wobble ? this.rand(wobble * 2 + 1) - wobble : 0);
     s.fishV = clamp(s.fishV, -(maxSpeed + 60), maxSpeed + 60);
     s.fishY += s.fishV;

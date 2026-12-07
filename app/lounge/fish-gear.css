@@ -1,0 +1,119 @@
+/* 장비 깊이 (낚시 FX8): 장비 panel, 표적 미끼 chips, 낚싯대 꾸미기 swatches. */
+.fgear {
+  display: grid;
+  gap: var(--sp-3);
+}
+.fgear section {
+  display: grid;
+  gap: var(--sp-2);
+}
+.fgear h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: 0;
+  font-size: var(--fs-body);
+}
+.fgear-note {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: var(--fs-body-s);
+}
+.fgear-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+}
+.fgear-line span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.fgear-line small {
+  color: var(--text-soft);
+}
+.fgear-line select {
+  min-height: 36px;
+  margin-left: var(--sp-1);
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-raised);
+  border-radius: var(--r-s);
+}
+.fgear-chips,
+.fgear-list,
+.fgear-decos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fgear-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-round);
+  background: var(--surface-sunk, var(--surface-raised));
+  font-size: var(--fs-body-s);
+}
+.fgear-chips li[data-armed] {
+  box-shadow: var(--edge-highlight);
+  font-weight: var(--fw-bold);
+}
+.fgear-list {
+  display: grid;
+}
+.fgear-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 40px;
+}
+.fgear-list li span {
+  flex: 1;
+  min-width: 0;
+}
+.fgear-list li small {
+  color: var(--text-soft);
+}
+.fgear-decos button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: 40px;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-s);
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-raised);
+  box-shadow: var(--edge-line);
+  cursor: pointer;
+}
+.fgear-decos button[aria-pressed='true'] {
+  box-shadow: var(--edge-highlight);
+  font-weight: var(--fw-bold);
+}
+.fgear-swatch {
+  flex: none;
+}
+.fgear-twin {
+  font-weight: var(--fw-bold);
+}
+/* Fish and item icons keep the size FishArt/ItemIcon give them (another sheet's .l-fish-art box must not spill over the 꾸미기 buttons). */
+.fgear .l-fish-art,
+.fgear .l-item-icon {
+  flex: none;
+  overflow: hidden;
+}
+.fgear .l-fish-art img,
+.fgear .l-item-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}

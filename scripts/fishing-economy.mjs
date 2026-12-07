@@ -8,6 +8,7 @@ import { emptyLife, ensureLifeMember, lifeAction, lifeView, CROP_INFO, CROPS } f
 import { newLoungeLedger, registerWallet, validateLedger, kstDay } from '../app/lounge-economy.ts';
 import { seasonOf, weatherOf, gameHour, GAME_HOUR_MS } from '../app/lounge-calendar.ts';
 import { botPlay, TICK_MS } from '../app/lounge-fish-minigame.ts';
+import { LURE_DEFS } from '../app/lounge-fish-gear-data.ts';
 
 const HOUR = 3_600_000;
 const UID = '11111111-1111-4111-8111-111111111111';
@@ -23,23 +24,42 @@ function findTime(season, hour) {
   throw new Error('no time');
 }
 
-function hourOfFishing({ spot, season, hour, rod = 1, level = 0, bait, bot = { react: 7, look: 3 } }) {
+function hourOfFishing({ spot, season, hour, rod = 1, level = 0, bait, bot = { react: 7, look: 3 }, gear = {} }) {
   let ledger = registerWallet(newLoungeLedger(), `wallet-${UID}`);
   let life = ensureLifeMember(emptyLife(), UID, 0);
   life.flags = ['bridge', 'lights'];
   life.growth = { u: { [UID]: { xp: { fish: [0, 60, 160, 320, 560, 900, 1400, 2100, 3100, 4500][Math.max(0, level - 1)] ?? 0 }, tools: { rod } } } };
   if (bait) ((life.ext ??= {})[UID] ??= {}).inv = { [bait]: 999 };
+  // 낚시 FX8 gear: a lure (re-armed when worn out), a 찌 in slot 0, armed 표적 미끼.
+  const inv0 = ((life.ext ??= {})[UID] ??= {}).inv ??= {};
+  if (gear.lure) inv0[gear.lure] = 99;
+  if (gear.tackle) inv0[gear.tackle] = 1;
+  if (gear.target) life.fishGear = { u: { [UID]: { t: { [gear.target]: 30 }, arm: gear.target } } };
   const act = (a, at) => {
     const next = lifeAction(life, ledger, M, a, at);
     life = next.life;
     ledger = next.ledger;
   };
   const start = findTime(season, hour);
+  if (gear.tackle) act({ kind: 'anglerTackle', slot: 0, item: gear.tackle }, start - 1);
   let at = start,
     tries = 0,
-    caught = 0;
+    caught = 0,
+    lures = 0;
   while (at < start + HOUR) {
-    act({ kind: 'anglerCast', spot, ...(bait ? { bait } : {}) }, at);
+    if (gear.lure && !life.fishGear?.u?.[UID]?.l) {
+      act({ kind: 'lureSet', item: gear.lure }, at);
+      lures++;
+    }
+    if (gear.target && !(life.fishGear?.u?.[UID]?.t?.[gear.target] > 0)) life.fishGear.u[UID] = { ...life.fishGear.u[UID], t: { [gear.target]: 30 }, arm: gear.target };
+    try {
+      act({ kind: 'anglerCast', spot, ...(bait ? { bait } : {}) }, at);
+    } catch (e) {
+      // 밤 항구 closes at game dawn: wait for it to open again (the hour still counts).
+      if (e?.status !== 409) throw e;
+      at += GAME_HOUR_MS / 4;
+      continue;
+    }
     const cast = lifeView(life, UID, 0, at).angling.me.cast;
     const hookAt = cast.biteAt + 400;
     act({ kind: 'anglerHook', token: cast.token }, hookAt);
@@ -56,7 +76,7 @@ function hourOfFishing({ spot, season, hour, rod = 1, level = 0, bait, bot = { r
   const before = ledger.accounts[`wallet-${UID}`];
   let baitCost = 0;
   for (const [id, n] of Object.entries(inv)) {
-    if (id.startsWith('bait')) continue;
+    if (id.startsWith('bait') || id.startsWith('lure-') || id.startsWith('tackle-')) continue;
     try {
       act({ kind: 'sellItem', item: id, n }, at);
     } catch {
@@ -66,7 +86,7 @@ function hourOfFishing({ spot, season, hour, rod = 1, level = 0, bait, bot = { r
   if (bait) baitCost = (999 - (lifeView(life, UID, 0, at).me.inv[bait] ?? 0)) * (bait === 'bait-shrimp' ? 80 : bait === 'bait-dough' ? 40 : 150);
   validateLedger(ledger);
   const earned = ledger.accounts[`wallet-${UID}`] - before;
-  return { tries, caught, earned, net: earned - baitCost };
+  return { tries, caught, earned, net: earned - baitCost - lures * (gear.lure ? LURE_DEFS[gear.lure].price : 0) };
 }
 
 /** The pre-upgrade flow (cast → reel on the bite, no fight) for comparison. */
@@ -111,6 +131,35 @@ for (const [name, opts] of rows) {
   const r = hourOfFishing(opts);
   console.log(`  ${name.padEnd(34)} 시도 ${String(r.tries).padStart(3)} · 낚음 ${String(r.caught).padStart(3)} · 판매 ${r.earned.toLocaleString('en-US').padStart(7)}범 · 미끼 뺀 ${r.net.toLocaleString('en-US').padStart(7)}범`);
 }
+// 낚시 FX8 (design-fishing-expansion §6, §8): the same hour with each new piece
+// of gear. Lures are charged at their shop price per 30 casts; 표적 미끼 is
+// not costed (it is made from a fish or 어란 the player already has). The design
+// keeps the catch income (판매) within ±15% of the hour without gear; 미끼 뺀
+// also takes off what the worn-out lures cost.
+console.log('\n낚시 FX8 장비 (같은 한 시간, 장비 없는 값 대비 · 판매 변화가 ±15% 안이어야 함)');
+const fx8Rows = [
+  ['강 · 여름 · 웜', { spot: 'river', season: 'summer', hour: 12 }, { lure: 'lure-worm' }],
+  ['강 · 봄 · 스피너', { spot: 'river', season: 'spring', hour: 12 }, { lure: 'lure-spinner' }],
+  ['갯바위 · 가을 · 3단 · Lv6 · 에기', { spot: 'rocks', season: 'autumn', hour: 12, rod: 3, level: 6 }, { lure: 'lure-egi' }],
+  ['밤 항구 · 3단 · Lv6 · 고요 찌', { spot: 'harbor', season: 'autumn', hour: 22, rod: 3, level: 6 }, { tackle: 'tackle-calm' }],
+  ['밤 항구 · 3단 · Lv6 · 쌍둥이 찌', { spot: 'harbor', season: 'autumn', hour: 22, rod: 3, level: 6 }, { tackle: 'tackle-twin' }],
+  ['연못 · 표적 미끼(잉어)', { spot: 'pond', season: 'summer', hour: 12 }, { target: 'carp' }],
+];
+const fx8Worst = [];
+const pctOf = (a, b) => (b ? ((a - b) / b) * 100 : 0);
+const signed = (x) => `${x >= 0 ? '+' : ''}${x.toFixed(1)}%`;
+for (const [name, opts, gear] of fx8Rows) {
+  const base = hourOfFishing(opts),
+    withGear = hourOfFishing({ ...opts, gear });
+  const gross = pctOf(withGear.earned, base.earned);
+  fx8Worst.push(Math.abs(gross));
+  console.log(
+    `  ${name.padEnd(28)} 판매 ${base.earned.toLocaleString('en-US').padStart(7)} → ${withGear.earned.toLocaleString('en-US').padStart(7)}범 ${signed(gross).padStart(7)} · 미끼 뺀 ${signed(pctOf(withGear.net, base.net)).padStart(7)}`,
+  );
+}
+const worst = Math.max(...fx8Worst);
+console.log(`  판매 변화 가장 큰 것 ${worst.toFixed(1)}% ${worst <= 15 ? '(±15% 안)' : '(±15% 넘음!)'}`);
+if (worst > 15) process.exitCode = 1;
 const legacy = hourOfLegacy({ spot: 'river', season: 'spring', hour: 12 });
 console.log(`  (업그레이드 전) 강 · 봄 낮 · 1단               시도 ${legacy.tries} · 판매 ${legacy.earned.toLocaleString('en-US')}범`);
 console.log('\n농사 (12칸, 씨앗값 뺀 이익, 수확 품질·계절 가산 없음)');
