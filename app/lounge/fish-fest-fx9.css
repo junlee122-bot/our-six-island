@@ -1,0 +1,41 @@
+/* 낚시 FX9: the host's line and the 함께 굽기 panel (FishFestFx9.tsx). */
+.l-fishfest-say {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  border-radius: var(--r-s);
+  background: color-mix(in srgb, var(--paper-50) 70%, transparent);
+  color: var(--pal-cyan-30);
+  font-size: var(--fs-cap);
+  line-height: 1.4;
+}
+.l-fishfest-say svg {
+  flex: none;
+  margin-top: 2px;
+}
+.l-fishfest-grill {
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  border: 1px dashed var(--pal-cyan-85);
+  border-radius: var(--r-s);
+}
+.l-fishfest-grill p {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 4px;
+}
+.l-fishfest-grill p small {
+  margin-left: auto;
+  color: var(--pal-cyan-39);
+}
+.l-fishfest-grill .l-fishfest-grill-done {
+  font-weight: 700;
+}
+.l-fishfest-grill .l-secondary {
+  width: 100%;
+  padding: 4px 8px;
+  font-size: 12px;
+}
