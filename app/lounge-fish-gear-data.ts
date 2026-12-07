@@ -14,10 +14,10 @@ export const isLure = (s: unknown): s is LureId => typeof s === 'string' && (LUR
 export const LURE_USES = 30;
 export type LureDef = { id: LureId; name: string; note: string; price: number; /** 조합 장비 판매 단계 (guildGearTier) that opens it */ tier: number };
 export const LURE_DEFS: Readonly<Record<LureId, LureDef>> = {
-  'lure-spinner': { id: 'lure-spinner', name: '스피너', note: '쏜살같이 움직이는 물고기의 손맛이 쉬워져요', price: 3_000, tier: 1 },
-  'lure-worm': { id: 'lure-worm', name: '웜', note: '배스·쏘가리류가 두 배 잘 물어요', price: 3_000, tier: 1 },
-  'lure-egi': { id: 'lure-egi', name: '에기', note: '오징어·한치·주꾸미·꼴뚜기가 두 배 잘 물어요', price: 4_000, tier: 2 },
-  'lure-jig': { id: 'lure-jig', name: '지그', note: '먼바다 대형어가 더 잘 물어요', price: 6_000, tier: 3 },
+  'lure-spinner': { id: 'lure-spinner', name: '스피너', note: '쏜살같이 움직이는 물고기의 손맛이 쉬워져요', price: 1_500, tier: 1 },
+  'lure-worm': { id: 'lure-worm', name: '웜', note: '배스·쏘가리류가 두 배 잘 물어요', price: 1_500, tier: 1 },
+  'lure-egi': { id: 'lure-egi', name: '에기', note: '오징어·한치·주꾸미·꼴뚜기가 두 배 잘 물어요', price: 2_000, tier: 2 },
+  'lure-jig': { id: 'lure-jig', name: '지그', note: '먼바다 대형어가 더 잘 물어요', price: 3_000, tier: 3 },
 };
 /** 에기: 두족류 ×2. */
 export const EGI_FISH: readonly string[] = ['squid', 'mitre', 'webfoot', 'beka'];
