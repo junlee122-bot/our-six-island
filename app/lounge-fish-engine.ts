@@ -78,6 +78,8 @@ import { fx8Cast, fx8Hook, fx8Land } from './lounge-fish-gear.ts';
 import { fishEventsAt } from './lounge-fish-events.ts';
 // 낚시 FX6: 전설 사냥 (소문 → 흔적 → 결전).
 import { fx6Cast, fx6Escaped, fx6Setup, fx6Sign } from './lounge-fish-legend.ts';
+// FX7: 여섯섬 바다 from the ferry, 지하호수 on its floors (lounge-fish-waters.ts).
+import { fx7Cast, watersCastCheck } from './lounge-fish-waters.ts';
 import { packEvent } from './lounge-fish-packs.ts';
 // 낚시 FX2: 조합 의뢰·점수·가붕 입문 (lounge-fish-guild.ts).
 import { fx2AfterCatch, fx2Cast } from './lounge-fish-guild.ts';
@@ -119,8 +121,8 @@ export const EASY_CUP = 0.8;
 export const CUP_PRIZES = [5_000, 3_000, 1_500] as const;
 export const CUP_MIN_PLAYERS = 3;
 export const CUP_HISTORY = 4;
-const FRESH_SPOTS: readonly Spot[] = ['river', 'pond', 'rapids', 'falls', 'lake', 'bridge', 'ice'];
-const SEA_SPOTS: readonly Spot[] = ['sea', 'rocks', 'harbor', 'offshore'];
+const FRESH_SPOTS: readonly Spot[] = ['river', 'pond', 'rapids', 'falls', 'lake', 'bridge', 'ice', 'cave'];
+const SEA_SPOTS: readonly Spot[] = ['sea', 'rocks', 'harbor', 'offshore', 'tropic'];
 /** Largest swell the reader accepts (lounge-voyage SWAY by weather stays below). */
 const SWAY_MAX = 1_500;
 const COUNT_MAX = 99_999;
@@ -685,6 +687,7 @@ function spotCheck(life: LifeState, uid: string, spot: unknown, now: number, clo
   if (block === 'night' && clock) fail(ANGLING_REJECT.spotNight);
   // 먼바다: only from a boat that has left and not yet come back.
   if (spot === 'offshore' && !voyageAt(life, uid, now)) fail(ANGLING_REJECT.spotBoat);
+  watersCastCheck(life, uid, spot as Spot, now);
   return spot as Spot;
 }
 /** Rolls the cup week over (archives the finished week with its top three). */
@@ -802,6 +805,7 @@ export function anglingAction(
       // FX6: a legend's 흔적 bite, and legends only in their 결전 (lounge-fish-legend.ts).
       const fx6 = fx6Cast(life, uid, spot, ctx, bait, now);
       const fx8 = fx8Cast(life, uid, spot, bait, token);
+      const fx7 = fx7Cast(life, uid, spot);
       const rareBoost =
         fx3.rare *
         luck.rare *
@@ -820,13 +824,13 @@ export function anglingAction(
       const previous = u.last?.ok ? u.last.fish : undefined;
       const fish =
         fx3.boss ??
-        fx6.sign ??
+        fx7.sign(fx6.sign) ??
         pickWeighted(
           list,
           (f) => {
             const native = fishAvailable(f, ctx) ? 1 : 0.25,
               repeat = previous === f.id ? 0.4 : 1;
-            return (f.weight < 10 ? f.weight * rareBoost * (isLegend(f) ? legendBoost : 1) : Math.min(32, f.weight)) * native * repeat * season.weight(f.id) * fx2(f.id) * fx6.w(f.id) * fx8(f);
+            return (f.weight < 10 ? f.weight * rareBoost * (isLegend(f) ? legendBoost : 1) : Math.min(32, f.weight)) * native * repeat * season.weight(f.id) * fx2(f.id) * fx6.w(f.id) * fx8(f) * fx7.w(f.id);
           },
           `angle-fish:${token}`,
         ) ?? FISH_BY_ID.crucian;
@@ -1061,7 +1065,7 @@ export function anglingAction(
       break;
     }
     case 'crabSet': {
-      if (a.spot === 'offshore') fail(ANGLING_REJECT.potBoat);
+      if (a.spot === 'offshore' || a.spot === 'tropic' || a.spot === 'cave') fail(ANGLING_REJECT.potBoat);
       const spot = spotCheck(life, uid, a.spot, now, false);
       const pots = (u.pots ??= []),
         pot = pots.find((p) => p.spot === spot);

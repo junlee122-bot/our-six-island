@@ -7,7 +7,8 @@
 // Later sessions (FX3 배 위 어군·돌고래, 유리병 편지; FX7 D3 표류물) add their
 // ids here and write with lounge-fish-engine.ts noteSeen / noteFlot. The reader
 // drops ids that are not listed, so add an id before writing it.
-// Pure data, no imports.
+// Pure data (FX7's 표류물 come from their own pure data file).
+import { FX7_DRIFTS } from './lounge-fish-data-drift.ts';
 
 export type SightDef = { id: string; name: string; note: string };
 export type DriftDef = { id: string; name: string; note: string };
@@ -21,7 +22,7 @@ export const SIGHTINGS: readonly SightDef[] = [
   { id: 'school', name: '은빛 어군', note: '배 밑을 지나가는 수천 마리의 반짝임.' },
 ];
 /** 표류물·유리병: things the sea brings ashore (FX3 유리병 편지, FX7 태풍 다음 날 해변). */
-export const DRIFTS: readonly DriftDef[] = [{ id: 'bottle', name: '유리병 편지', note: '누군가 띄워 보낸 편지가 든 병.' }];
+export const DRIFTS: readonly DriftDef[] = [{ id: 'bottle', name: '유리병 편지', note: '누군가 띄워 보낸 편지가 든 병.' }, ...FX7_DRIFTS];
 
 export const SIGHT_BY_ID: Readonly<Record<string, SightDef>> = Object.fromEntries(SIGHTINGS.map((s) => [s.id, s]));
 export const DRIFT_BY_ID: Readonly<Record<string, DriftDef>> = Object.fromEntries(DRIFTS.map((d) => [d.id, d]));

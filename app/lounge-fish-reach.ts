@@ -19,6 +19,9 @@ import { VILLAGE_RAPIDS, VILLAGE_RIVER, villageFromNetwork, type VillagePoint } 
 import { HARBOR_SPOTS } from './lounge-harbor-layout.ts';
 import { regionFromNetwork } from './lounge-areas.ts';
 import { nearestIceHole } from './lounge-fish-ice.ts';
+// FX7: the 지하호수 stand (the floor is the fishing engine's check) and the harbor drift points.
+import { caveLakeDistance } from './lounge-fish-data-cave.ts';
+import { DRIFT_POINTS, DRIFT_REACH } from './lounge-fish-data-drift.ts';
 
 /** Extra world units on every reach for the movement delay. */
 export const CAST_SLACK = 2.5;
@@ -27,10 +30,12 @@ const VILLAGE: readonly string[] = ['river', 'pond', 'sea', 'rapids', 'falls', '
 const HARBOR: readonly string[] = ['breakwater', 'pier'];
 
 /** Which area a spot is fished from (null: a spot this module does not place). */
-export function castArea(spot: Spot): 'village' | 'harbor' | 'offshore' | null {
+export function castArea(spot: Spot): 'village' | 'harbor' | 'offshore' | 'mine' | null {
   if (VILLAGE.includes(spot) || spot === 'ice') return 'village';
   if (HARBOR.includes(spot)) return 'harbor';
-  return spot === 'offshore' ? 'offshore' : null;
+  // FX7: 여섯섬 바다 is fished from the ferry's deck (the 먼바다 deck scene), the 지하호수 in the mine.
+  if (spot === 'cave') return 'mine';
+  return spot === 'offshore' || spot === 'tropic' ? 'offshore' : null;
 }
 
 /**
@@ -72,6 +77,7 @@ export function castReachOk(spot: Spot, area: string, net: { x: number; y: numbe
   if (!Number.isFinite(net.x) || !Number.isFinite(net.y)) return false;
   // FX5 얼음 구멍: beside one of the holes (which one is open is the fishing engine's check).
   if (spot === 'ice') return nearestIceHole(villageFromNetwork(net)).distance <= CAST_SLACK;
+  if (where === 'mine') return caveLakeDistance(regionFromNetwork('mine', net)) <= CAST_SLACK;
   if (where === 'village') return villageCastDistance(spot as VillageSpot, villageFromNetwork(net)) <= CAST_SLACK;
   return harborCastDistance(spot, regionFromNetwork('harbor', net)) <= CAST_SLACK;
 }
@@ -85,4 +91,20 @@ export function iceHoleAt(area: string, net: { x: number; y: number }): string |
   if (area !== 'village' || !Number.isFinite(net.x) || !Number.isFinite(net.y)) return null;
   const near = nearestIceHole(villageFromNetwork(net));
   return near.distance <= CAST_SLACK ? near.hole.id : null;
+}
+
+/**
+ * FX7: the drift point a friend at network point `net` in `area` stands by
+ * (within DRIFT_REACH + CAST_SLACK), or null. The cloud engine stamps it on
+ * 표류물 줍기 so the client never names the point.
+ */
+export function driftPointAt(area: string, net: { x: number; y: number }): string | null {
+  if (area !== 'harbor' || !Number.isFinite(net.x) || !Number.isFinite(net.y)) return null;
+  const p = regionFromNetwork('harbor', net);
+  let best: { id: string; d: number } | null = null;
+  for (const d of DRIFT_POINTS) {
+    const dist = Math.hypot(p.x - d.x, p.z - d.z);
+    if (dist <= DRIFT_REACH + CAST_SLACK && (!best || dist < best.d)) best = { id: d.id, d: dist };
+  }
+  return best?.id ?? null;
 }

@@ -578,7 +578,7 @@ export const RESEARCH: readonly ResearchDef[] = [
   { id: 'ranch', code: 'V5', name: '목장 울타리', flag: 'ranch', requires: ['orchardHill'], beom: 600_000, mats: { wood: 300, stone: 150, iron: 30 }, opens: '우리 농장 축사·닭장 · 사일로 건초 · 매일 거름', preview: '우리 농장 동쪽 부지에 친구들이 함께 짓는 축사와 닭장. 내 동물을 닐라 목장에서 데려와 키우고, 풀은 건초로, 거름은 비료로.', live: true },
   { id: 'weather', code: 'V8', name: '기상 관측소', flag: 'weather', requires: ['lift'], beom: 500_000, mats: { copper: 40, iron: 40 }, opens: '내일 날씨 예보 · 스프링클러 레시피', preview: '뒷산 능선의 작은 풍향계 관측소.', live: false },
   { id: 'onsen', code: 'V6', name: '온천 발굴', flag: 'onsen', requires: ['lift'], beom: 900_000, mats: { iron: 60, gold: 20, stone: 300 }, opens: '온천 마을 · 노곤노곤 버프', preview: '뒷산 동쪽 능선의 김 오르는 노천탕과 족욕.', live: false },
-  { id: 'ferry', code: 'V7', name: '여섯섬 항로', flag: 'ferry', requires: ['ranch'], requiresFlag: 'dock', beom: 1_200_000, mats: { wood: 400, iron: 80, gold: 30 }, opens: '여섯섬 · 배 · 낚싯대 4·5단계', preview: '밤 항구에서 배를 타고 가는 야자수와 현무암 섬.', live: false },
+  { id: 'ferry', code: 'V7', name: '여섯섬 항로', flag: 'ferry', requires: ['ranch'], requiresFlag: 'dock', beom: 1_200_000, mats: { wood: 400, iron: 80, gold: 30 }, opens: '여섯섬 항로 배 · 여섯섬 바다 낚시 · 낚싯대 4·5단계', preview: '항구 큰 선착장에서 배를 타고 가는 야자수와 현무암 섬. 산호초 바다의 열대 물고기.', live: true },
   { id: 'deep', code: 'V9', name: '깊은 굴', flag: 'deep', requires: ['onsen'], beom: 1_500_000, mats: { gold: 40, gem: 10 }, opens: '광산 21~30층 · 별빛 광석', preview: '수정이 자라는 가장 깊은 굴.', live: false },
 ];
 export const RESEARCH_BY_ID: Readonly<Record<string, ResearchDef>> = Object.fromEntries(RESEARCH.map((r) => [r.id, r]));
