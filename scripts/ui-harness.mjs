@@ -71,7 +71,7 @@ export async function launchBrowser() {
  * client clock that runs ahead (+) or behind (−) the server's, the way a slow
  * response skews it); the engine itself still runs on Date.now().
  */
-export async function setup({ browser, base, view = 'fhd', actor = 3, seedLife, seedSave, onboard = false, serverSkew }) {
+export async function setup({ browser, base, view = 'fhd', actor = 3, seedLife, seedSave, friendSaves, onboard = false, serverSkew }) {
   if (!isActor(actor)) throw new Error('Unknown synthetic actor');
   const VW = VIEWS[view];
   const uid = '11111111-2222-4333-8444-' + String(actor).padStart(12, '5');
@@ -81,6 +81,8 @@ export async function setup({ browser, base, view = 'fhd', actor = 3, seedLife, 
   const saves = {};
   // A stored profile save for me (e.g. a furnished room), as the server would hold it.
   if (seedSave) saves[actor] = JSON.parse(JSON.stringify(seedSave));
+  // Friends' stored rooms (visits), by actor.
+  for (const [a, save] of Object.entries(friendSaves ?? {})) saves[a] = JSON.parse(JSON.stringify(save));
   const errors = [];
   const mk = (actor, username) => ({ id: crypto.randomUUID(), actor, username, connection: crypto.randomUUID(), sequence: 0, epoch: 0, code: '' });
   const bots = [0, 6, 2].filter((a) => a !== actor).map((a) => mk(a, ACCOUNT_IDS[a]));
