@@ -780,3 +780,26 @@ test('cloud: requests are taken anywhere and reported at the board (잡화점 be
   const moved = await s.act({ kind: 'guildClaim', id });
   assert.match(moved.error, /낚시조합/);
 });
+
+// ------------------------------------------------------------ screens are wired
+test('screens: board at 낚시조합 and 잡화점, 수첩 조합 쪽, 돌아온 오늘 line, menu window, 등대 일지 lines', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = (f) => readFileSync(new URL(`../app/${f}`, import.meta.url), 'utf8');
+  const town = src('lounge/TownPanel.tsx');
+  assert.match(town, /<GuildBoard \{\.\.\.base\} at="harbor" \/>/);
+  assert.match(town, /<GuildBoard \{\.\.\.base\} at="general" \/>/);
+  // The 잡화점 tab only before the harbor opens (then reports move to 낚시조합).
+  assert.match(town, /life\.fishGuild && !life\.fishGuild\.board\.harbor/);
+  const journal = src('lounge/FishingJournal.tsx');
+  assert.match(journal, /id: 'guild'/);
+  assert.match(journal, /<GuildBookPage /);
+  assert.match(src('lounge/ReturnBoard.tsx'), /<GuildTodayNotice life=\{life\} onOpen=\{onFishGuild\} \/>/);
+  const game = src('lounge-game.tsx');
+  assert.match(game, /modal === 'fishGuild' && <GuildBoardModal /);
+  assert.match(game, /onFishGuild=\{\(\) => setModal\('fishGuild'\)\}/);
+  assert.match(game, /story=\{guildStory\}/);
+  const board = src('lounge/FishGuild.tsx');
+  // Only the server's two actions; reporting away from the board is disabled, not sent.
+  assert.deepEqual([...new Set(board.match(/kind: '(guild\w+)'/g))].sort(), ["kind: 'guildAccept'", "kind: 'guildClaim'"]);
+  assert.match(board, /disabled=\{busy \|\| !here\}/);
+});
