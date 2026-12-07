@@ -13,6 +13,7 @@ import { VOYAGE_ITEM_PRICES, VOYAGE_TOOL_ITEMS } from './lounge-voyage-data.ts';
 import { PACK_DISHES, PACK_FISH } from './lounge-fish-packs.ts';
 import { ICE_TOOL_ITEMS } from './lounge-fish-data-ice.ts';
 import { AQUA_FURNITURE } from './lounge-fish-aqua-data.ts';
+import { FX9_FURNITURE } from './lounge-fish-festival-fx9.ts';
 // 낚시 FX2: 조합 표적 미끼 (lounge-fish-guild-data.ts).
 import { GUILD_ITEMS } from './lounge-fish-guild-data.ts';
 // 낚시 FX8: 루어 4종, 고요 찌·쌍둥이 찌 (lounge-fish-gear-data.ts).
@@ -611,6 +612,7 @@ export const FURNITURE: readonly FurnitureDef[] = [
   ...AQUA_FURNITURE,
   // 낚시 FX2: 낚시조합 선임 등급 보상.
   { ref: 'furn-guild-flag', name: '낚시조합 깃발', price: 0, unsold: true },
+  ...FX9_FURNITURE,
   // 기본 가구 (always on the shelf; names from the room catalog).
   ...Object.entries(BASIC_FURNITURE_PRICES).map(([ref, price]): FurnitureDef => ({
     ref,

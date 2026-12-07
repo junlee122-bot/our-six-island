@@ -12,8 +12,9 @@
 import { CALENDAR_ANCHOR_DAY, SEASON_DAYS, YEAR_DAYS, cycleSeasonOfDay, dayStart, kstDate, weekdayOf, type Season } from './lounge-calendar.ts';
 import { kstDay } from './lounge-economy.ts';
 import type { Spot } from './lounge-items.ts';
+import { FX9_DECO_NAME, FX9_FESTS } from './lounge-fish-festival-fx9.ts';
 
-export type FishFestKind = 'smelt';
+export type FishFestKind = 'smelt' | 'blossom' | 'night' | 'shad';
 /** What a festival rewards (never 범; design §8). */
 export type FishFestPrize = {
   /** Room furniture (reward-only pieces). */
@@ -53,6 +54,20 @@ export type FishFestDef = {
   rules: string;
   /** Everyone who scored, then 1st/2nd/3rd on top. */
   join: FishFestPrize;
+  /** The settle line after "N명이": '{n}' is the total (e.g. '빙어 {n}마리를 낚았어요'). */
+  total: string;
+  /** What the first catch is called on the empty ranking ('빙어', '전어'). */
+  noun: string;
+  /** FX9: only catches in game night count (lounge-calendar isNighttime). */
+  night?: true;
+  /** FX9: only fish of rarity 가끔 and up count (밤낚시 희귀종). */
+  rareOnly?: true;
+  /** FX9: fish the festival releases at its spots while it runs (they bite out of season). */
+  stock?: readonly string[];
+  /** FX9: the host's own lines on the notice and the results (해요체, the host's voice). */
+  say?: { notice: string; win: string };
+  /** FX9: a 함께 굽기 after the end (lounge-fish-fest-plus.ts). */
+  grill?: true;
   top: readonly FishFestPrize[];
 };
 
@@ -73,18 +88,22 @@ export const FISH_FESTS: readonly FishFestDef[] = [
     boost: 3,
     rules: '30분 동안 얼음 구멍에서 낚은 빙어 마릿수로 겨뤄요. 축제 동안 빙어가 세 배 잘 물어요.',
     join: { furniture: 'furn-festival-lantern', deco: 'deco-smelt-bell' },
+    total: '빙어 {n}마리를 낚았어요',
+    noun: '빙어',
     top: [
       { title: '얼음 구멍의 왕', deco: 'deco-ice-crown', furniture: 'furn-festival-drum' },
       { title: '빙어 명인', furniture: 'furn-festival-kite' },
       { title: '빙어 장인', furniture: 'furn-festival-fan' },
     ],
   },
+  ...FX9_FESTS,
 ];
 export const FISH_FEST_BY_KIND: Readonly<Record<FishFestKind, FishFestDef>> = Object.fromEntries(FISH_FESTS.map((f) => [f.kind, f])) as Record<FishFestKind, FishFestDef>;
 /** 낚싯대 꾸미기 names (FX8 draws them; FX5 only hands them out). */
 export const ROD_DECO_NAME: Readonly<Record<string, string>> = {
   'deco-smelt-bell': '빙어 방울',
   'deco-ice-crown': '얼음 왕관 찌',
+  ...FX9_DECO_NAME,
 };
 /** Announced this many days before (돌아온 오늘, 마을 게시판, 친구 목록). */
 export const NOTICE_DAYS = 7;
@@ -143,6 +162,9 @@ export function fishFestScore(def: FishFestDef, fish: string, spot: Spot, cm: nu
 }
 /** The prizes for a rank (0-based) among those who scored. */
 export const fishFestPrizes = (def: FishFestDef, rank: number): FishFestPrize[] => [def.join, ...(def.top[rank] ? [def.top[rank]] : [])];
+
+/** "12마리" / "830cm" / "240점", and the 로/으로 after it. */
+export const festAmount = (def: FishFestDef, n: number) => `${n}${def.unit}${def.unit === '점' ? '으로' : '로'}`;
 
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
 /** "12월 26일(토) 21시" */

@@ -12,7 +12,8 @@
 import { ACTOR_NAMES } from './lounge-calendar.ts';
 import { kstDay, type LoungeLedger } from './lounge-economy.ts';
 import { isActor, isActorKey } from './lounge-roster.ts';
-import type { Spot } from './lounge-items.ts';
+import type { FishDef, Spot } from './lounge-items.ts';
+import { festCatchOk, festGrill, festStock, grillView, readGrill, type GrillView } from './lounge-fish-fest-plus.ts';
 import { LifeError, type LifeState } from './lounge-life.ts';
 import { addMemory, addNews, bump, invCount } from './lounge-life-plus.ts';
 import { ICE_CHISEL } from './lounge-fish-data-ice.ts';
@@ -21,6 +22,7 @@ import {
   FEST_SCORE_MAX,
   FISH_FEST_BY_KIND,
   RESULT_SHOW_MS,
+  festAmount,
   fishFestAt,
   fishFestNoticed,
   fishFestPrizes,
@@ -31,13 +33,13 @@ import {
 } from './lounge-fish-festival.ts';
 import { BUBBLE_BITE, BUBBLE_RARE, inBubble } from './lounge-fish-events.ts';
 
-export const FISH_SEASON_ACTION_KINDS = ['iceDrill'] as const;
+export const FISH_SEASON_ACTION_KINDS = ['iceDrill', 'festGrill'] as const;
 /**
  * 얼음 끌로 구멍 뚫기. `hole` is the hole I stand by: the cloud engine sets it
  * from where the server last saw me (lounge-fish-ice nearestIceHole), so a
  * client value is never trusted.
  */
-export type FishSeasonAction = { kind: 'iceDrill'; hole?: string };
+export type FishSeasonAction = { kind: 'iceDrill'; hole?: string } | { kind: 'festGrill' };
 export const isFishSeasonAction = (a: unknown): a is FishSeasonAction =>
   !!a && typeof a === 'object' && (FISH_SEASON_ACTION_KINDS as readonly string[]).includes((a as { kind?: unknown }).kind as string);
 
@@ -56,7 +58,7 @@ const fail = (message: string): never => {
 // ---------------------------------------------------------------- state
 export type IceState = { day: number; holes: Record<string, number> };
 export type FestEntry = { n: number; at: number };
-export type FestState = { id: string; kind: FishFestKind; start: number; end: number; e: Record<string, FestEntry>; done?: true };
+export type FestState = { id: string; kind: FishFestKind; start: number; end: number; e: Record<string, FestEntry>; done?: true; /** FX9 함께 굽기: actor → when. */ g?: Record<string, number> };
 export type FestResult = { id: string; kind: FishFestKind; end: number; ranks: { actor: number; n: number }[] };
 export type FishAward = { t?: string[]; d?: string[] };
 export type FishSeasonState = { ice?: IceState; fest?: FestState; hist?: FestResult[]; u?: Record<string, FishAward> };
@@ -93,7 +95,7 @@ export function readFishSeason(value: unknown): FishSeasonExt {
   }
   const f = obj(v.fest);
   if (typeof f.id === 'string' && ID.test(f.id) && isKind(f.kind) && nat(f.start) && nat(f.end) && f.end > f.start)
-    out.fest = { id: f.id, kind: f.kind, start: f.start, end: f.end, e: readEntries(f.e), ...(f.done === true ? { done: true as const } : {}) };
+    out.fest = { id: f.id, kind: f.kind, start: f.start, end: f.end, e: readEntries(f.e), ...(f.done === true ? { done: true as const } : {}), ...readGrill(f.g) };
   if (Array.isArray(v.hist)) {
     const hist = v.hist
       .slice(-FEST_HISTORY)
@@ -178,9 +180,9 @@ export function settleFishSeason(life: LifeState, now: number): boolean {
   if (ranks.length) {
     const top = ranks[0],
       total = ranks.reduce((s, r) => s + r.n, 0),
-      text = `${def.name}: ${ranks.length}명이 ${def.unit === '마리' ? `빙어 ${total}마리를` : `${total}${def.unit}를`} 낚았어요. 1위 ${nameOf(top.actor)} ${top.n}${def.unit}`;
+      text = `${def.name}: ${ranks.length}명이 ${def.total.replace('{n}', String(total))}. 1위 ${nameOf(top.actor)} ${top.n}${def.unit}`;
     addMemory(life, now, 'festival', ranks.map((r) => r.actor), text);
-    addNews(life, now, `fishfest:${fest.id}:end`, 'festival', `${def.name}가 끝났어요! ${josaGa(nameOf(top.actor))} ${top.n}${def.unit}로 1등이에요`, ranks.slice(0, 3).map((r) => r.actor));
+    addNews(life, now, `fishfest:${fest.id}:end`, 'festival', `${def.name}가 끝났어요! ${josaGa(nameOf(top.actor))} ${festAmount(def, top.n)} 1등이에요`, ranks.slice(0, 3).map((r) => r.actor));
   }
   const s = life.fishSeason!;
   s.hist = [...(s.hist ?? []).filter((h) => h.id !== fest.id), { id: fest.id, kind: fest.kind, end: fest.end, ranks: ranks.slice(0, 8).map(({ actor, n }) => ({ actor, n })) }].slice(-FEST_HISTORY);
@@ -204,7 +206,7 @@ export function seasonCastCheck(life: LifeState, spot: Spot, hole: unknown, now:
   if (hole !== undefined ? !isIceHole(hole) || open[hole] === undefined : !Object.keys(open).length) fail(SEASON_REJECT.closed);
 }
 /** Cast modifiers: 어군 거품 (sooner bite, rarer fish) and a running festival's boost on its fish. */
-export function seasonCastMods(spot: Spot, now: number): { rare: number; bite: number; weight: (fish: string) => number } {
+export function seasonCastMods(spot: Spot, now: number): { rare: number; bite: number; weight: (fish: string) => number; stock: readonly FishDef[] } {
   const bubble = inBubble(spot, now),
     slot = fishFestAt(now),
     def = slot ? FISH_FEST_BY_KIND[slot.kind] : null,
@@ -213,6 +215,7 @@ export function seasonCastMods(spot: Spot, now: number): { rare: number; bite: n
     rare: bubble ? BUBBLE_RARE : 1,
     bite: bubble ? BUBBLE_BITE : 1,
     weight: (fish) => (boosted && boosted.fish.includes(fish) ? boosted.boost : 1),
+    stock: festStock(spot, now),
   };
 }
 /**
@@ -223,7 +226,7 @@ export function noteSeasonCatch(life: LifeState, actor: number, fish: string, sp
   const slot = fishFestAt(now);
   if (!slot) return;
   const def = FISH_FEST_BY_KIND[slot.kind],
-    score = fishFestScore(def, fish, spot, cm, cupPoints);
+    score = festCatchOk(def, fish, now) ? fishFestScore(def, fish, spot, cm, cupPoints) : 0;
   if (!score) return;
   const s = (life.fishSeason ??= {});
   if (s.fest?.id !== slot.id) {
@@ -238,7 +241,7 @@ export function noteSeasonCatch(life: LifeState, actor: number, fish: string, sp
   const lead = festRanks(fest.e)[0];
   // The 8 s news feed tells everyone when the lead changes hands (once per friend per festival).
   if (lead.actor === actor && before?.actor !== actor)
-    addNews(life, now, `fishfest:${fest.id}:lead:${actor}`, 'festival', `${def.name} ${josaGa(nameOf(actor))} ${lead.n}${def.unit}로 1등에 올랐어요!`, [actor]);
+    addNews(life, now, `fishfest:${fest.id}:lead:${actor}`, 'festival', `${def.name} ${josaGa(nameOf(actor))} ${festAmount(def, lead.n)} 1등에 올랐어요!`, [actor]);
 }
 
 // ---------------------------------------------------------------- actions
@@ -250,6 +253,9 @@ export function fishSeasonAction(
   now: number,
 ): { life: LifeState; ledger: LoungeLedger } {
   switch (a.kind) {
+    case 'festGrill':
+      festGrill(life, member, now);
+      break;
     case 'iceDrill': {
       const day = kstDay(now);
       if (!iceFrozen(day)) fail(SEASON_REJECT.notFrozen);
@@ -278,6 +284,8 @@ export type FishFestView = {
   end: number;
   phase: 'soon' | 'live' | 'done';
   ranks: { actor: number; n: number }[];
+  /** FX9: the 전어 축제's 함께 굽기 while the fire burns. */
+  grill?: GrillView;
 };
 export type FishSeasonView = {
   ice: { frozen: boolean; holes: { id: string; by?: number }[]; chisel: boolean };
@@ -286,6 +294,10 @@ export type FishSeasonView = {
   /** My titles and 낚싯대 꾸미기. */
   titles: string[];
   decos: string[];
+};
+const grillOf = (life: LifeState, uid: string, now: number) => {
+  const g = grillView(life, uid, now);
+  return g ? { grill: g } : {};
 };
 export function fishSeasonView(life: LifeState, uid: string, now: number): FishSeasonView {
   const day = kstDay(now),
@@ -296,7 +308,7 @@ export function fishSeasonView(life: LifeState, uid: string, now: number): FishS
   const stored = s?.fest;
   const slot: FishFestSlot | null = nextFishFest(now);
   if (stored && now >= stored.end && now < stored.end + RESULT_SHOW_MS)
-    fest = { kind: stored.kind, id: stored.id, start: stored.start, end: stored.end, phase: 'done', ranks: festRanks(stored.e).map(({ actor, n }) => ({ actor, n })) };
+    fest = { kind: stored.kind, id: stored.id, start: stored.start, end: stored.end, phase: 'done', ranks: festRanks(stored.e).map(({ actor, n }) => ({ actor, n })), ...grillOf(life, uid, now) };
   else if (slot && fishFestNoticed(slot, now)) {
     const live = now >= slot.start;
     fest = {
