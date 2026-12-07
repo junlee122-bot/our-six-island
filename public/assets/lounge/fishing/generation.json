@@ -145,6 +145,28 @@
         }
       ],
       "note": "FX3 협동 대물 8, FX5 얼음·유성우 10, and 18 gear icons; transparent, sliced by outline."
+    },
+    {
+      "tool": "Higgsfield",
+      "model": "gpt_image_2_5",
+      "createdAt": "2026-12-07",
+      "params": {
+        "quality": "high",
+        "resolution": "1k",
+        "aspect_ratio": "1:1",
+        "use_unlim": false,
+        "count": 1,
+        "reference": "same style reference as 2026-12-02"
+      },
+      "atlases": [
+        {
+          "original": "_originals/fish-icon-stormsail.png",
+          "jobId": "7551753f-90e1-4efb-9a3d-caeea66af07c",
+          "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261207_193543_7551753f-90e1-4efb-9a3d-caeea66af07c.png",
+          "cells": "single icon, magenta background keyed"
+        }
+      ],
+      "note": "FX6 사건 전설 태풍 돛새치 (stormsail)."
     }
   ]
 }

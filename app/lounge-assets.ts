@@ -506,6 +506,8 @@ export const FISH_PAINTED: Readonly<Record<string, string>> = {
   deeplantern: '/assets/lounge/fishing/deeplantern.webp',
   rainbowsunfish: '/assets/lounge/fishing/rainbowsunfish.webp',
   baekjoeo: '/assets/lounge/fishing/baekjoeo.webp',
+  // 2026-12 FX6: 사건 전설 태풍 돛새치 (single repaint).
+  stormsail: '/assets/lounge/fishing/stormsail.webp',
   // 2026-12 FX3/FX5: 얼음 구멍, 유성우 밤, 협동 대물 (atlas 5).
   capelin: '/assets/lounge/fishing/capelin.webp',
   icecrucian: '/assets/lounge/fishing/icecrucian.webp',

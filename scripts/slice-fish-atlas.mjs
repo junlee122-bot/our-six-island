@@ -64,7 +64,10 @@ const ATLASES = [
   // Glowing neighbours touch through their halos here: blobs are found on the solid body (strong).
   { file: 'fish-icons-atlas-5.png', ids: FISH_ATLAS_IDS_5, key: false, strong: 96 },
 ];
-const SINGLES = [{ file: 'fish-icon-baekjoeo.png', id: 'baekjoeo' }];
+const SINGLES = [
+  { file: 'fish-icon-baekjoeo.png', id: 'baekjoeo' },
+  { file: 'fish-icon-stormsail.png', id: 'stormsail' },
+];
 const SIZE = 128;
 
 async function keyed(src, key = true) {
