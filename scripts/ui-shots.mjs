@@ -185,6 +185,11 @@ async function runView(browser, base, view, report) {
     await sleep(450);
     const file = `${view}-${name}.png`;
     await page.screenshot({ path: path.join(out, file), timeout: 90000 }).catch((e) => res.notes.push(`shot ${name}: ${e.message.slice(0, 80)}`));
+    // A prompt that pops in between the shot and the measurement (a roaming
+    // NPC walking into range) is mid fade-in; measure its settled colours.
+    await js(() => {
+      for (const a of document.getAnimations()) if (Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish();
+    }).catch(() => {});
     const m = await js(measureInPage).catch((e) => ({ err: e.message }));
     res.screens[name] = { file, ...m, ...extra };
     const d = m.dialog;
