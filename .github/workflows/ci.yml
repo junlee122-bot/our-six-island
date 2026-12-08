@@ -160,7 +160,7 @@ jobs:
             /tmp/community-orders
             /tmp/friend-gatherings
 
-  fishing-ui:
+  fishing-ui-a:
     # playwright-core 1.56.1 supports Ubuntu 24.04, not ubuntu-latest's 26.04.
     runs-on: ubuntu-24.04
     container:
@@ -170,7 +170,7 @@ jobs:
       run:
         shell: bash
     # The fishing expansion's browser flows (FX3 onward), split out of
-    # casino-lender when that job outgrew its 35-minute budget.
+    # casino-lender when that job outgrew its 35-minute budget; part 1 of 2 (together, showcase, legends).
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -200,6 +200,50 @@ jobs:
         run: node --experimental-strip-types scripts/verify-fishing-fx4-ui.mjs --pages /tmp/lender-pages --out /tmp/fishing-fx4
       - name: Fishing legends (소문, 흔적, 결전)
         run: node --experimental-strip-types scripts/verify-fishing-fx6-ui.mjs --pages /tmp/lender-pages --out /tmp/fishing-fx6
+      - name: Keep fishing evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fishing-ui-a
+          path: |
+            /tmp/fishing-together
+            /tmp/fishing-fx4
+            /tmp/fishing-fx6
+
+  fishing-ui-b:
+    # playwright-core 1.56.1 supports Ubuntu 24.04, not ubuntu-latest's 26.04.
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble@sha256:f1e7e01021efd65dd1a2c56064be399f3e4de00fd021ac561325f2bfbb2b837a
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
+    # The fishing expansion's browser flows (FX3 onward), split out of
+    # casino-lender when that job outgrew its 35-minute budget; part 2 of 2 (gear, festivals, new waters).
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Verify bundled Chromium
+        run: |
+          node --experimental-strip-types --input-type=module <<'NODE'
+          import { launchBrowser } from './scripts/ui-harness.mjs';
+          const browser = await launchBrowser();
+          try {
+            const version = browser.version();
+            if (version !== '141.0.7390.37') throw new Error(`Unexpected Chromium version: ${version}`);
+            console.log(`Bundled Chromium ${version} started successfully.`);
+          } finally {
+            await browser.close();
+          }
+          NODE
+      - name: Pages build (scratch output)
+        run: node scripts/build-standalone.mjs --out /tmp/lender-pages --site-url /
       - name: Fishing gear (루어, 표적 미끼, 대장간 찌, 낚싯대 꾸미기)
         run: node --experimental-strip-types scripts/verify-fishing-fx8-ui.mjs --pages /tmp/lender-pages --out /tmp/fishing-fx8
       - name: Fishing festivals (봄·여름·가을 축제, 함께 굽기)
@@ -210,11 +254,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: fishing-ui
+          name: fishing-ui-b
           path: |
-            /tmp/fishing-together
-            /tmp/fishing-fx4
-            /tmp/fishing-fx6
             /tmp/fishing-fx8
             /tmp/fishing-fx9
             /tmp/fishing-fx7
