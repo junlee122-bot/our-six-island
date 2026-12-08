@@ -10,6 +10,7 @@
 // The 밤낚시 대회 runs 20 minutes: a game day is one real hour, and the 밤
 // 항구 stays open through game 17:00–08:00 (real :43–:20), so 21:00–21:20
 // is all game night and dawn (isNighttime).
+import { FISHING_GEAR_PAINTED } from './lounge-assets.ts';
 import type { FishFestDef } from './lounge-fish-festival.ts';
 import type { FurnitureDef } from './lounge-items.ts';
 import type { RodLook } from './lounge-fish-gear-data.ts';
@@ -142,46 +143,10 @@ export const FX9_CATALOG_ROWS = [
   [FEST_FURN_SHAD, '전어 굽는 화로', 'rare', 'floor', 0.9, 0.6, 0.7],
 ] as const;
 
-// ---------------------------------------------------------------- art (inline, no image files)
-const W = 200,
-  OUT = '#5a4636';
-const svg = (h: number, body: string) =>
-  'data:image/svg+xml;charset=utf-8,' +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}"><g stroke="${OUT}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`,
-  );
-const petals = (cx: number, cy: number, r: number) =>
-  [0, 72, 144, 216, 288]
-    .map((a) => {
-      const x = cx + Math.cos((a * Math.PI) / 180) * r,
-        y = cy + Math.sin((a * Math.PI) / 180) * r;
-      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r * 0.7).toFixed(1)}" fill="#ffc4d8"/>`;
-    })
-    .join('') + `<circle cx="${cx}" cy="${cy}" r="${(r * 0.5).toFixed(1)}" fill="#ff8fb8"/>`;
+// ---------------------------------------------------------------- art (atlas 7, slice-fish-atlas.mjs)
 /** Room / shop art (lounge-furniture-art FURNITURE_ART). */
 export const FX9_FURNITURE_ART: Readonly<Record<string, string>> = {
-  // A paper lantern on a short stand, painted with cherry blossoms.
-  [FEST_FURN_BLOSSOM]: svg(
-    400,
-    `<rect x="92" y="300" width="16" height="80" fill="#8a6a52"/><rect x="60" y="370" width="80" height="18" rx="6" fill="#6b4a2e"/>
-     <rect x="70" y="80" width="60" height="16" rx="4" fill="#6b4a2e"/><rect x="70" y="290" width="60" height="16" rx="4" fill="#6b4a2e"/>
-     <rect x="52" y="94" width="96" height="198" rx="40" fill="#fff4f0"/>${petals(84, 150, 14)}${petals(120, 220, 12)}${petals(90, 260, 9)}`,
-  ),
-  // A harbor squid-boat lamp: a tall post with a big glowing bulb.
-  [FEST_FURN_NIGHT]: svg(
-    433,
-    `<circle cx="100" cy="110" r="78" fill="#ffe9a8" stroke="none" opacity=".45"/>
-     <rect x="92" y="150" width="16" height="250" fill="#4a5a6e"/><rect x="50" y="396" width="100" height="22" rx="6" fill="#2c3e5c"/>
-     <path d="M60 150 H140 L128 168 H72 Z" fill="#2c3e5c"/><ellipse cx="100" cy="104" rx="40" ry="50" fill="#ffd86b"/>
-     <path d="M84 84 Q100 70 116 84" fill="none" stroke="#fff6d0" stroke-width="5"/>`,
-  ),
-  // A charcoal brazier with a grill and two shad on it.
-  [FEST_FURN_SHAD]: svg(
-    156,
-    `<path d="M30 70 H170 L150 130 H50 Z" fill="#5a5a60"/><rect x="40" y="128" width="12" height="22" fill="#3c3c42"/><rect x="148" y="128" width="12" height="22" fill="#3c3c42"/>
-     <path d="M48 80 H152" stroke="#ff7a3a" stroke-width="10" opacity=".8"/><path d="M26 62 H174" stroke-width="5"/>
-     <path d="M50 62 V56 M80 62 V56 M110 62 V56 M140 62 V56" stroke-width="3"/>
-     <path d="M42 50 Q70 30 96 48 L106 40 L104 58 L96 52 Q70 66 42 50 Z" fill="#c3d1dc"/><path d="M104 46 Q130 26 158 44 L168 36 L166 54 L158 48 Q130 62 104 46 Z" fill="#aebdc9"/>
-     <circle cx="52" cy="47" r="3" fill="${OUT}" stroke="none"/><circle cx="114" cy="43" r="3" fill="${OUT}" stroke="none"/>`,
-  ),
+  [FEST_FURN_BLOSSOM]: FISHING_GEAR_PAINTED['fest-blossom-lamp'],
+  [FEST_FURN_NIGHT]: FISHING_GEAR_PAINTED['fest-squid-lamp'],
+  [FEST_FURN_SHAD]: FISHING_GEAR_PAINTED['fest-shad-grill'],
 };

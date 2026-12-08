@@ -13,18 +13,13 @@ import { DRIFTS } from '../app/lounge-fish-sights-data.ts';
  */
 // FX6: 태풍 돛새치 (the second event legend).
 // FX7: 여섯섬 열대 바다 (20 + 전설 2) and 광산 지하호수 (8 + 전설 1).
-const FISH_ART_TODO = [
-  'damselfish', 'neondamsel', 'butterflyfish', 'stripedcatfish', 'bluestripe', 'goatfish', 'rabbitfish', 'needlefish', 'trevally', 'squirrelfish',
-  'batfish', 'greatbarracuda', 'parrotfish', 'picassotrigger', 'clownfish', 'moorishidol', 'peacockmantis', 'wahoo', 'giantgrouper', 'humphead',
-  'sunsetmarlin', 'coralqueen',
-  'cavefish', 'glowshrimp', 'cavecrab', 'cavesculpin', 'ghostfish', 'crystalloach', 'olm', 'gemeel', 'crystaldragon',
-];
+const FISH_ART_TODO = [];
 /**
  * Fishing finds that are not fish (FX3 유리병, FX7 표류물): each has a painting
  * in FISHING_FINDS_PAINTED or waits here (the 난파선 상자 reuses 'driftcrate').
  */
 const FISHING_FINDS = DRIFTS.map((d) => d.id);
-const FISHING_FINDS_TODO = ['driftwood', 'seaglass', 'fishnet', 'buoy', 'coconut', 'shipbell', 'mapscrap', 'compass', 'pearlshell'];
+const FISHING_FINDS_TODO = [];
 
 const onDisk = (url) => fs.existsSync(new URL(`../public${url}`, import.meta.url));
 

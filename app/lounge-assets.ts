@@ -508,6 +508,38 @@ export const FISH_PAINTED: Readonly<Record<string, string>> = {
   baekjoeo: '/assets/lounge/fishing/baekjoeo.webp',
   // 2026-12 FX6: 사건 전설 태풍 돛새치 (single repaint).
   stormsail: '/assets/lounge/fishing/stormsail.webp',
+  // 2026-12 FX7: 여섯섬 열대 바다, 광산 지하호수 (atlas 6).
+  damselfish: '/assets/lounge/fishing/damselfish.webp',
+  neondamsel: '/assets/lounge/fishing/neondamsel.webp',
+  butterflyfish: '/assets/lounge/fishing/butterflyfish.webp',
+  stripedcatfish: '/assets/lounge/fishing/stripedcatfish.webp',
+  bluestripe: '/assets/lounge/fishing/bluestripe.webp',
+  goatfish: '/assets/lounge/fishing/goatfish.webp',
+  rabbitfish: '/assets/lounge/fishing/rabbitfish.webp',
+  needlefish: '/assets/lounge/fishing/needlefish.webp',
+  trevally: '/assets/lounge/fishing/trevally.webp',
+  squirrelfish: '/assets/lounge/fishing/squirrelfish.webp',
+  batfish: '/assets/lounge/fishing/batfish.webp',
+  greatbarracuda: '/assets/lounge/fishing/greatbarracuda.webp',
+  parrotfish: '/assets/lounge/fishing/parrotfish.webp',
+  picassotrigger: '/assets/lounge/fishing/picassotrigger.webp',
+  clownfish: '/assets/lounge/fishing/clownfish.webp',
+  moorishidol: '/assets/lounge/fishing/moorishidol.webp',
+  peacockmantis: '/assets/lounge/fishing/peacockmantis.webp',
+  wahoo: '/assets/lounge/fishing/wahoo.webp',
+  giantgrouper: '/assets/lounge/fishing/giantgrouper.webp',
+  humphead: '/assets/lounge/fishing/humphead.webp',
+  sunsetmarlin: '/assets/lounge/fishing/sunsetmarlin.webp',
+  coralqueen: '/assets/lounge/fishing/coralqueen.webp',
+  cavefish: '/assets/lounge/fishing/cavefish.webp',
+  glowshrimp: '/assets/lounge/fishing/glowshrimp.webp',
+  cavecrab: '/assets/lounge/fishing/cavecrab.webp',
+  cavesculpin: '/assets/lounge/fishing/cavesculpin.webp',
+  ghostfish: '/assets/lounge/fishing/ghostfish.webp',
+  crystalloach: '/assets/lounge/fishing/crystalloach.webp',
+  olm: '/assets/lounge/fishing/olm.webp',
+  gemeel: '/assets/lounge/fishing/gemeel.webp',
+  crystaldragon: '/assets/lounge/fishing/crystaldragon.webp',
   // 2026-12 FX3/FX5: 얼음 구멍, 유성우 밤, 협동 대물 (atlas 5).
   capelin: '/assets/lounge/fishing/capelin.webp',
   icecrucian: '/assets/lounge/fishing/icecrucian.webp',
@@ -533,6 +565,16 @@ export const FISH_PAINTED: Readonly<Record<string, string>> = {
 export const FISHING_FINDS_PAINTED: Readonly<Record<string, string>> = {
   bottle: '/assets/lounge/fishing/bottle.webp',
   driftcrate: '/assets/lounge/fishing/driftcrate.webp',
+  // FX7 표류물 (atlases 6–7).
+  driftwood: '/assets/lounge/fishing/driftwood.webp',
+  seaglass: '/assets/lounge/fishing/seaglass.webp',
+  fishnet: '/assets/lounge/fishing/fishnet.webp',
+  buoy: '/assets/lounge/fishing/buoy.webp',
+  coconut: '/assets/lounge/fishing/coconut.webp',
+  shipbell: '/assets/lounge/fishing/shipbell.webp',
+  mapscrap: '/assets/lounge/fishing/mapscrap.webp',
+  compass: '/assets/lounge/fishing/compass.webp',
+  pearlshell: '/assets/lounge/fishing/pearlshell.webp',
 };
 
 /** Painted fishing gear and keepsakes for the coming phases (atlas 5): lures, floats, bait, 어탁, 수족관, 조합 깃발, 트로피. */
@@ -555,4 +597,8 @@ export const FISHING_GEAR_PAINTED: Readonly<Record<string, string>> = {
   'rod-charm': '/assets/lounge/fishing/rod-charm.webp',
   'trophy-boss': '/assets/lounge/fishing/trophy-boss.webp',
   'star-lantern': '/assets/lounge/fishing/star-lantern.webp',
+  // FX9 축제 상품 가구 (atlas 7).
+  'fest-blossom-lamp': '/assets/lounge/fishing/fest-blossom-lamp.webp',
+  'fest-squid-lamp': '/assets/lounge/fishing/fest-squid-lamp.webp',
+  'fest-shad-grill': '/assets/lounge/fishing/fest-shad-grill.webp',
 };

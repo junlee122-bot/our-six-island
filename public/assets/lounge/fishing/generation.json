@@ -167,6 +167,34 @@
         }
       ],
       "note": "FX6 사건 전설 태풍 돛새치 (stormsail)."
+    },
+    {
+      "tool": "Higgsfield",
+      "model": "gpt_image_2_5",
+      "createdAt": "2026-12-08",
+      "params": {
+        "quality": "high",
+        "resolution": "2k",
+        "aspect_ratio": "1:1",
+        "use_unlim": false,
+        "count": 1,
+        "reference": "same style reference as 2026-12-02"
+      },
+      "atlases": [
+        {
+          "original": "_originals/fish-icons-atlas-6.png",
+          "jobId": "562eb609-2a34-4077-80dc-b15b7634a493",
+          "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261208_211725_562eb609-2a34-4077-80dc-b15b7634a493.png",
+          "cells": "FISH_ATLAS_IDS_6 in scripts/slice-fish-atlas.mjs"
+        },
+        {
+          "original": "_originals/fish-icons-atlas-7.png",
+          "jobId": "7a4393c7-9665-408c-92fc-4728df5dd4d7",
+          "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261208_211728_7a4393c7-9665-408c-92fc-4728df5dd4d7.png",
+          "cells": "FISH_ATLAS_IDS_7 in scripts/slice-fish-atlas.mjs (3×3)"
+        }
+      ],
+      "note": "FX7 여섯섬 열대 바다·지하호수 31종(전설 3 포함)과 표류물 9, FX9 축제 가구 3; transparent, sliced by outline (strong 96)."
     }
   ]
 }

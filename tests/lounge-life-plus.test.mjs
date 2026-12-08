@@ -1045,8 +1045,9 @@ test('one simulated year, 7 players: world size bounded and the ledger invariant
   }
   assert.ok(worldBytes < 6 * 1024 * 1024, 'world under 6MB');
   assert.ok(lifeBytes < 400 * 1024, `life ${lifeBytes} bytes`);
-  // 우리 농장 (80-tile fields) plus 기술 트리 and 주민 동행 raised the year-end view; budget 72KB.
-  assert.ok(viewBytes < 72 * 1024, `view ${viewBytes} bytes`);
+  // 우리 농장 (80-tile fields) plus 기술 트리 and 주민 동행 raised the year-end view to 72KB;
+  // the 2026-12 낚시 대확장 (조합 ~2.7KB, 수족관, 전설, 장비, 축제) adds ~2–3KB more: budget 78KB.
+  assert.ok(viewBytes < 78 * 1024, `view ${viewBytes} bytes`);
   assert.ok((s.life.flags ?? []).length >= 2, 'some bundles completed');
   assert.ok(report.spent > 0);
   const back = readLife(JSON.parse(JSON.stringify(s.life)));

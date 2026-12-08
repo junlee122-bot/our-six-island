@@ -60,8 +60,11 @@ test('every furn-* piece has room art and a thumbnail; painted ones are files on
   }
   for (const ref of refs)
     if (AQUA_FURNITURE_ART[ref]) assert.ok(fs.existsSync(file(AQUA_FURNITURE_ART[ref])), ref);
-    // 낚시 FX9: festival prizes drawn as inline SVG until they are painted (handover art list).
-    else if (Object.hasOwn(FX9_FURNITURE_ART, ref)) assert.match(FURNITURE_ART[ref], /^data:image\/svg\+xml/, ref);
+    // 낚시 FX9: festival prizes painted in the fishing atlas (atlas 7).
+    else if (Object.hasOwn(FX9_FURNITURE_ART, ref)) {
+      assert.equal(FURNITURE_ART[ref], FX9_FURNITURE_ART[ref], ref);
+      assert.ok(fs.existsSync(file(FX9_FURNITURE_ART[ref])), ref);
+    }
     else if (!PAINTED_FURNITURE.includes(ref) && !Object.hasOwn(GUILD_FURNITURE_ART, ref)) {
       assert.ok(FURNITURE_BY_REF[ref].craft, `${ref} has no painting`);
       assert.match(FURNITURE_ART[ref], /^data:image\/svg\+xml/);

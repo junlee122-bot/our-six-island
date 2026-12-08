@@ -151,7 +151,7 @@ test('prizes: furniture, titles and 꾸미기 only (never 범); every piece has 
     assert.equal(def.top.length, 3);
   }
   for (const f of FX9_FURNITURE) {
-    assert.ok(FX9_FURNITURE_ART[f.ref].startsWith('data:image/svg+xml'));
+    assert.ok(FX9_FURNITURE_ART[f.ref].startsWith('/assets/lounge/fishing/'));
     assert.equal(catalogEntry(f.ref).name, f.name);
   }
 });
