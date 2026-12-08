@@ -102,7 +102,8 @@ test('museum 수족관관: every fish sits in one water, seasons count each list
 
 test('every fish that can swim has a painting (else a plain dot)', () => {
   // FX6: 태풍 돛새치 waits for its painting (tests/lounge-fish-art.test.mjs FISH_ART_TODO).
-  const missing = FISH.filter((f) => !FISH_PAINTED[f.id] && f.id !== 'stormsail').map((f) => f.id);
+  // FX7: the 여섯섬 바다 and 지하호수 fish wait for theirs too.
+  const missing = FISH.filter((f) => !FISH_PAINTED[f.id] && f.id !== 'stormsail' && !f.spots.includes('tropic') && !f.spots.includes('cave')).map((f) => f.id);
   assert.deepEqual(missing, [], 'fish without FISH_PAINTED');
   assert.ok(FISH_BY_ID.crucian);
 });

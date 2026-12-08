@@ -256,6 +256,8 @@ import { useTastesPrompt } from './lounge/tastes-prompt';
 import { WalkHints } from './ui/WalkHints';
 // 먼바다 낚싯배 (design-sea-fishing.md): boarding window, deck timer, sail-out, catch summary, dawn knock.
 import { DawnKnock, SailOut, VoyageBoard, VoyageHud, VoyageSummary, useVoyageFlow } from './lounge/Voyage';
+// 낚시 FX7: 여섯섬 항로 배 (the deck reused) and its HUD.
+import { IsleHud, useIsleFlow } from './lounge/FishWaters';
 const MoodPanel = lazyRetry(() => import('./lounge/MoodPanel').then((m) => ({ default: m.MoodPanel })));
 
 /**
@@ -959,6 +961,7 @@ function AccountLounge({
     toPier: outdoorApi.toPier,
     notify,
   });
+  useIsleFlow({ view, area: outdoorApi.outdoor?.area ?? null, busy: inGame || !!fishing || visiting !== null || view.status !== 'connected', toDeck: outdoorApi.toDeck, toPier: outdoorApi.toPier });
   // Music: the casino / hall location track (lounge-music-tracks.ts) inside and
   // at their tables, quieter at a table; the village music box elsewhere.
   // A district (lounge-music-tracks.ts AREA_SOUND) plays its own piece and
@@ -3236,6 +3239,7 @@ function AccountLounge({
       {outdoorApi.outdoor?.area === 'offshore' && tab === 'village' && !inGame && (
         <VoyageHud view={view} onLeave={() => void room.life({ kind: 'voyageLeave' })} />
       )}
+      {outdoorApi.outdoor?.area === 'offshore' && tab === 'village' && !inGame && !fishing && <IsleHud room={room} view={view} />}
       {voyageFlow.sailing && <SailOut back={voyageFlow.sailing === 'back'} />}
       {voyageOpen && !modal && <VoyageBoard room={room} view={view} notify={notify} onClose={() => setVoyageOpen(false)} />}
       {logbookDay !== null && !modal && isLighthouseArea(tab) && (

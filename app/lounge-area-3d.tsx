@@ -77,6 +77,8 @@ import { farmFxDiff, type FarmFxPlot } from './lounge-world-pops';
 import { WorldPops, useWorldPops } from './lounge/WorldPops';
 import { portalAt } from './lounge-portals';
 import { addPortalStone, disposePortalStone } from './lounge-portal-3d';
+// 낚시 FX7: the 여섯섬 ferry deck, the 지하호수 and the harbor's 표류물.
+import { fx7Reach, fx7SceneState, isleDeck } from './lounge-fish-waters-scene';
 
 /** How close you stand to a resident to talk (E). */
 const RESIDENT_REACH = 1.9;
@@ -110,7 +112,9 @@ export type AreaAction =
   /** A district counter (E at the door): 농협, 잡화점, 빵집, 신문사, 우체국, 파출소, 어시장, 낚시조합, 도서관, 좌판. */
   | { kind: 'counter'; place: DistrictCounter; label: string; disabled?: boolean; enter?: EnterArea }
   /** 방파제 / 큰 선착장: the fishing engine's harbor spots (rod and crab pot); 먼바다: the boat's rails. */
-  | { kind: 'fish'; spot: 'breakwater' | 'pier' | 'offshore'; label: string }
+  | { kind: 'fish'; spot: 'breakwater' | 'pier' | 'offshore' | 'tropic' | 'cave'; label: string }
+  /** 낚시 FX7: a 표류물 on the harbor quay (the day after a storm). */
+  | { kind: 'drift'; point: string; label: string }
   /** 친구에게 가기 signpost by each district's road out. */
   | { kind: 'signpost'; label: string }
   /** 우리 농장: my field, a friend's field, a house door, the bin, the mailbox, the board. */
@@ -330,8 +334,10 @@ export function AreaScene({
     if (s.area === 'offshore')
       for (const r of DECK_RAILS) {
         const d = Math.hypot(p.x - r.x, p.z - r.z);
-        if (d <= RAIL_REACH) found.push({ d, a: { kind: 'fish', spot: 'offshore', label: r.label } });
+        if (d <= RAIL_REACH) found.push({ d, a: isleDeck(s.life, Date.now() + s.clockOffset) ? { kind: 'fish', spot: 'tropic', label: '뱃전에서 여섯섬 바다 낚시' } : { kind: 'fish', spot: 'offshore', label: r.label } });
       }
+    // 낚시 FX7: the 지하호수 on its floors, the harbor's 표류물.
+    found.push(...fx7Reach(s.area, p, s.life, s.floor?.floor));
     if (isDistrictArea(s.area)) {
       const now = Date.now() + s.clockOffset;
       const weekday = new Date(now + 9 * 3_600_000).getUTCDay();
@@ -491,6 +497,7 @@ export function AreaScene({
         season,
         weather,
         ...(s.farm ? { farm: s.farm, me: s.me.actor } : {}),
+        fx7: fx7SceneState(area, s.life, s.floor?.floor),
       });
       dirty = true;
     };
@@ -761,7 +768,7 @@ export function AreaScene({
         residents?.setTint(tint);
       }
       const lampOn = area === 'harbor' && s.dayNight !== false && lighthouseLampLit(Date.now() + s.clockOffset);
-      const key = JSON.stringify([s.nodes.map((n) => n.id + +n.taken), s.broken, s.floor?.floor, s.regions?.mine.ladder, s.regions?.mine.lift, s.logCleared, night, area === 'market' && marketDayNow(), s.boatOut, s.captainHere, s.farm, season, weather, lampOn]);
+      const key = JSON.stringify([s.nodes.map((n) => n.id + +n.taken), s.broken, s.floor?.floor, s.regions?.mine.ladder, s.regions?.mine.lift, s.logCleared, night, area === 'market' && marketDayNow(), s.boatOut, s.captainHere, s.farm, season, weather, lampOn, fx7SceneState(area, s.life, s.floor?.floor)]);
       if (key !== stateKey) {
         stateKey = key;
         applyState();

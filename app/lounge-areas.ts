@@ -10,6 +10,8 @@
 // other area (regionToNetwork / regionFromNetwork).
 import { makeWalkWorld, type WalkCollider, type WalkPoint, type WalkWorld } from './lounge-walk-world.ts';
 import { MINE_ARRIVE, MINE_LIFT_AT, MINE_ROOM, mineFloor } from './lounge-mine.ts';
+// 낚시 FX7: the 지하호수 on its floors is water (no walking on it).
+import { CAVE_LAKE, isCaveLakeFloor } from './lounge-fish-data-cave.ts';
 import { MARKET_ARRIVE, MARKET_COLLIDERS, MARKET_D, MARKET_EXIT, MARKET_W } from './lounge-market-layout.ts';
 import { HARBOR_ARRIVE, HARBOR_COLLIDERS, HARBOR_D, HARBOR_EXIT, HARBOR_W } from './lounge-harbor-layout.ts';
 import { HILLSIDE_ARRIVE, HILLSIDE_COLLIDERS, HILLSIDE_D, HILLSIDE_EXIT, HILLSIDE_W } from './lounge-hillside-layout.ts';
@@ -295,7 +297,8 @@ export const outdoorReturnPoint = (area: OutdoorArea): WalkPoint =>
 export function regionColliders(area: OutdoorArea, opts: { logCleared?: boolean; day?: number; floor?: number; lift?: boolean } = {}): WalkCollider[] {
   if (area === 'mine') {
     const f = mineFloor(opts.day ?? 0, Math.max(1, opts.floor ?? 1), !!opts.lift);
-    return f.pillars.map((p) => ({ shape: 'circle' as const, x: p.x, z: p.z, r: p.r }));
+    const lake = isCaveLakeFloor(f.floor) ? [{ shape: 'circle' as const, x: CAVE_LAKE.x, z: CAVE_LAKE.z, r: CAVE_LAKE.r }] : [];
+    return [...f.pillars.map((p) => ({ shape: 'circle' as const, x: p.x, z: p.z, r: p.r })), ...lake];
   }
   const base = [...REGIONS[area].colliders];
   if (area === 'hill' && !opts.logCleared) base.push({ shape: 'box', ...HILL_LOG });

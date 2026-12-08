@@ -21,6 +21,8 @@ import type { FarmSceneState } from './lounge-farm-view';
 import { OffshoreSet } from './lounge-offshore-scene';
 import type { DistrictSet } from './lounge-district-kit';
 import type { Season, Weather } from './lounge-calendar';
+// 낚시 FX7: the 지하호수 and the harbor's 표류물 (lounge-fish-waters-scene.ts).
+import { Fx7Decor, type Fx7SceneState } from './lounge-fish-waters-scene';
 
 let loader: GLTFLoader | null = null;
 const cache = new Map<string, Promise<THREE.Group>>();
@@ -97,6 +99,8 @@ export type RegionUpdate = {
   /** Districts: today's season and weather (grass, paving and leaves follow them). */
   season?: Season;
   weather?: Weather;
+  /** 낚시 FX7: the lake on its floors, today's drifts at the harbor. */
+  fx7?: Fx7SceneState;
 };
 
 export class RegionSet {
@@ -118,6 +122,7 @@ export class RegionSet {
   readonly offshore: OffshoreSet | null = null;
   /** Called when a model arrives (the scene redraws). */
   onChange: () => void = () => {};
+  private fx7 = new Fx7Decor(this.root);
 
   constructor(area: OutdoorArea) {
     this.area = area;
@@ -532,6 +537,7 @@ export class RegionSet {
       for (const x of (e.object.userData.extra ?? []) as THREE.Object3D[]) x.visible = on;
     }
     if (this.log) this.log.visible = !u.logCleared;
+    this.fx7.update(u.fx7);
     if (this.area === 'mine' && u.floor) {
       const key = JSON.stringify([u.floor.floor, u.floor.template, u.floor.mirror, u.floor.rocks.length, u.floor.ladder]);
       if (key !== this.floorKey) {
@@ -548,12 +554,14 @@ export class RegionSet {
   tick(t: number) {
     this.district?.tick(t);
     this.offshore?.tick(t);
+    this.fx7.tick(t);
     const y = Math.sin(t / 420) * 0.08;
     for (const e of this.nodes.values()) if (e.mark.visible) e.mark.position.y = (e.mark.userData.y0 ??= e.mark.position.y) + y;
   }
   dispose() {
     this.district?.dispose();
     this.offshore?.dispose();
+    this.fx7.dispose();
     for (const d of this.disposables) d.dispose();
     this.disposables = [];
     if (this.floorGroup)

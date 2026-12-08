@@ -22,6 +22,8 @@ import { ItemIcon } from './ItemIcon';
 import type { Notify } from './Toast';
 import { useNow } from './use-now';
 import './voyage.css';
+// 낚시 FX7: the 여섯섬 항로 ferry shares the pier's board.
+import { IsleFerryCard } from './FishWaters';
 
 const mmss = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -202,6 +204,7 @@ export function VoyageBoard({ room, view, notify, onClose }: { room: CloudRoom; 
           </>
         )}
       </div>
+      <IsleFerryCard room={room} view={view} notify={notify} onSailed={onClose} />
     </Modal>
   );
 }

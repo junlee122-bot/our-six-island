@@ -70,12 +70,14 @@ import { isPortalArea, nearPortal, portalHint, portalNetwork, portalOpen } from 
 import { areaOpen } from './lounge-growth.ts';
 // 낚시 중 이동 잠금 (FX1): the legacy pending and the new cast/fight; where a line may be cast.
 import { fishingBusy } from './lounge-fish-engine.ts';
-import { CAST_REJECT, castReachOk, iceHoleAt } from './lounge-fish-reach.ts';
+import { CAST_REJECT, castReachOk, driftPointAt, iceHoleAt } from './lounge-fish-reach.ts';
 // 함께 하는 낚시 (FX3): bottles are bought inside 등불 잡화점 and launched at the water.
 import { fishxActionPlace, isFishxAction } from './lounge-fish-together-data.ts';
 // 보여 주는 수집 (FX4): the aquarium is tended in my own room.
 import { AQUA_PLACE_REJECT, isAquaAction } from './lounge-fish-aqua-data.ts';
 import { fishGuildActionAreas, isFishGuildAction } from './lounge-fish-guild-data.ts';
+// 낚시 FX7: 여섯섬 항로 배 (the deck while my ferry is out), 표류물 줍기 at the harbor.
+import { fishWatersActionArea, isFishWatersAction, isleAt } from './lounge-fish-waters.ts';
 import { SPOT_INFO, type Spot } from './lounge-items.ts';
 const isSpotId = (s: unknown): s is Spot => typeof s === 'string' && Object.hasOwn(SPOT_INFO, s);
 import { registerTalkBooks } from './lounge-npc-talk.ts';
@@ -612,6 +614,14 @@ export function cloudTransition(
             if (place && 'spot' in place && isSpotId(place.spot) && (!lease || !player || !castReachOk(place.spot, player.area ?? 'village', player)))
               throw new CloudError(place.spot === 'offshore' ? '배 위에서 띄워 주세요.' : CAST_REJECT, 409);
           }
+          if (isFishWatersAction(command.action)) {
+            const where = fishWatersActionArea(command.action);
+            const player = entry?.snapshot.players.find((p) => p.id === member.id);
+            if (where && (!lease || !player || (player.area ?? 'village') !== where))
+              throw new CloudError(command.action.kind === 'isleSail' ? '항구 큰 선착장의 여섯섬 항로 안내판 앞에서 타 주세요.' : '항구 바닷가에서 주워 주세요.', 409);
+            // The drift I stand by (never a client-named point).
+            if (command.action.kind === 'driftPick') (command.action as { point?: string }).point = driftPointAt(player!.area ?? 'village', player!) ?? undefined;
+          }
           if (isFishGuildAction(command.action)) {
             // 낚시 FX2: a request is reported at the board (항구 낚시조합, or 등불 잡화점 before the harbor opens).
             const areas = fishGuildActionAreas(command.action, (readLife(g.life).flags ?? []).includes('district-harbor'));
@@ -827,7 +837,7 @@ export function cloudTransition(
             if (!districtOpen(gated, { flags, pass: hasExplorerPass(member.actor, now) })) throw new CloudError(DISTRICTS[gated].hint, 403);
           }
           // 먼바다: the deck is there only while my voyage is out.
-          if (action.kind === 'area' && action.area === 'offshore' && !voyageAt(readLife(g.life), member.id, now, DECK_EARLY_MS))
+          if (action.kind === 'area' && action.area === 'offshore' && !voyageAt(readLife(g.life), member.id, now, DECK_EARLY_MS) && !isleAt(readLife(g.life), member.id, now, DECK_EARLY_MS))
             throw new CloudError('배가 떠 있을 때만 갑판에 오를 수 있어요.', 409);
           // 파티 판: the crop must be in the bag; it is eaten only on success.
           let eat: PartyItem | null = null;
@@ -870,7 +880,7 @@ export function cloudTransition(
         // 먼바다: a voyage that ran out (or ended early) puts me back on the pier
         // with my next command or read (nothing has to run at the 20-minute mark).
         const aboard = r.hostedPlayer(member.id);
-        if (aboard?.area === 'offshore' && !voyageAt(readLife(g.life), member.id, now, DECK_EARLY_MS)) {
+        if (aboard?.area === 'offshore' && !voyageAt(readLife(g.life), member.id, now, DECK_EARLY_MS) && !isleAt(readLife(g.life), member.id, now, DECK_EARLY_MS)) {
           const pier = regionToNetwork('harbor', HARBOR_VOYAGE.landing);
           r.hostedAttempt(member.id, { kind: 'area', area: 'harbor', x: pier.x, y: pier.y }, now);
           quiet = false;

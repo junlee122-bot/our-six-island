@@ -697,7 +697,8 @@ export function readLifeExt(v: Record<string, unknown>): LifeExt {
   const tastes = readTastes(v.tastes);
   if (tastes) out.tastes = tastes;
   const museum: LifeExt['museum'] = {};
-  for (const [id, m] of Object.entries(obj(v.museum)).slice(0, 400)) {
+  // FX7: 800 like the 도감 (DEX_MAX), room for every new fish and find.
+  for (const [id, m] of Object.entries(obj(v.museum)).slice(0, DEX_MAX)) {
     const x = obj(m);
     if (isMuseumId(id) && actorValid(x.actor)) museum[id] = { actor: x.actor, at: time(x.at) };
   }
@@ -764,7 +765,8 @@ export function readLifeExt(v: Record<string, unknown>): LifeExt {
     : [];
   if (news.length) out.news = news;
   const records: LifeExt['records'] = {};
-  for (const [id, r] of Object.entries(obj(v.records)).slice(0, 100)) {
+  // FX7: one record per fish species (100 dropped species past the hundredth on load).
+  for (const [id, r] of Object.entries(obj(v.records)).slice(0, DEX_MAX)) {
     const x = obj(r);
     if (own(FISH_BY_ID, id) && actorValid(x.actor) && safe(x.cm) && x.cm > 0)
       records[id] = { actor: x.actor, cm: x.cm, at: time(x.at) };

@@ -11,6 +11,7 @@ import { SEA_DISHES, SEA_FISH } from '../app/lounge-fish-sea-data.ts';
 import { ICE_FISH } from '../app/lounge-fish-data-ice.ts';
 import { EVENT_FISH, EVENT_GATE } from '../app/lounge-fish-data-event.ts';
 import { LEGEND_EVENT_GATE } from '../app/lounge-fish-data-legend.ts';
+import { TROPIC_GATE } from '../app/lounge-fish-data-tropic.ts';
 import { FISH_PACKS, PACK_FISH, PACK_GATE, packGateOk } from '../app/lounge-fish-packs.ts';
 import { RARITY_NAME, rarityName, rarityOf } from '../app/lounge-fish-engine.ts';
 import { QUALITY_LABEL } from '../app/lounge-life-ui.ts';
@@ -47,7 +48,8 @@ test('fish packs: every registered data file reaches the catalogs, in order, ids
   // The sea dishes are still the last dishes.
   assert.deepEqual(DISHES.slice(-SEA_DISHES.length).map((d) => d.id), SEA_DISHES.map((d) => d.id));
   // Gates: the registry and the old freshwater helper agree (FX5 adds the event gates).
-  assert.deepEqual(PACK_GATE, { ...FISH_GATE, ...EVENT_GATE, ...LEGEND_EVENT_GATE });
+  // FX7 adds the 여섯섬 바다 rod-5 gates.
+  assert.deepEqual(PACK_GATE, { ...FISH_GATE, ...EVENT_GATE, ...LEGEND_EVENT_GATE, ...TROPIC_GATE });
   for (const id of [...Object.keys(FISH_GATE), 'crucian'])
     for (const rod of [undefined, 1, 2, 3, 5])
       for (const bait of [undefined, null, 'bait', 'bait-dough', 'bait-glow'])

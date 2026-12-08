@@ -29,7 +29,7 @@ export type VillageSpot = 'river' | 'pond' | 'sea' | 'rapids' | 'falls' | 'lake'
  * 선착장, and 'offshore' (먼바다, only from the boat while a voyage is on; it is
  * in no spot list so nothing offers it ashore).
  */
-export type Spot = VillageSpot | 'breakwater' | 'pier' | 'offshore' | 'ice';
+export type Spot = VillageSpot | 'breakwater' | 'pier' | 'offshore' | 'ice' | 'tropic' | 'cave';
 export const FISH_SPOTS: readonly VillageSpot[] = ['river', 'pond', 'sea', 'rapids', 'falls', 'lake', 'rocks', 'harbor', 'bridge'];
 /** Spots in the harbor district (lounge-harbor-layout.ts HARBOR_SPOTS); open with its village flag. */
 export const HARBOR_FISH_SPOTS: readonly Spot[] = ['breakwater', 'pier'];
@@ -39,7 +39,7 @@ export type SpotInfo = {
   /** Village flag (bundle / project) that opens the spot. */
   flag?: string;
   /** Fishing rod level needed (strong water). */
-  rod?: 2 | 3;
+  rod?: 2 | 3 | 4;
   /** Open only when isNighttime (game clock: 17:00–08:00). */
   night?: boolean;
   /** One line about the water, shown on the spot card. */
@@ -60,6 +60,9 @@ export const SPOT_INFO: Record<Spot, SpotInfo> = {
   offshore: { name: '먼바다', flag: 'district-harbor', note: '샹크스의 낚싯배를 타고 나간 먼바다. 큼직한 대물이 뱃전 아래를 지나가요.' },
   // FX5 얼음낚시: only while the 호수·연못 are frozen, through a hole cut with the 얼음 끌 (lounge-fish-ice.ts).
   ice: { name: '얼음 구멍', note: '꽁꽁 언 호수·연못에 뚫은 낚시 구멍. 얼음 아래 찬물 물고기가 올라와요.' },
+  // FX7 새 물: 여섯섬 항로 배 위에서만 (lounge-fish-waters.ts), 광산 13·18층 지하호수 (lounge-fish-data-cave.ts).
+  tropic: { name: '여섯섬 바다', flag: 'ferry', rod: 4, note: '여섯섬 항로 배에서 내려다보는 산호초 바다. 알록달록한 열대 물고기가 살아요.' },
+  cave: { name: '지하호수', flag: 'lift', note: '광산 깊은 층의 캄캄한 호수. 눈 없는 물고기와 빛나는 새우가 살아요.' },
 };
 type When = 'day' | 'night' | 'any';
 type Sky = 'rain' | 'dry' | 'any';

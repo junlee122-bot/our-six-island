@@ -575,6 +575,7 @@ test('catalog: ore items, research flags, professions and every research materia
     for (const p of five) assert.equal(PROFESSIONS.filter((q) => q.parent === p.id).length, 2);
   }
   // V4 들길 개간 went live with stage 3 (it opens ④ 목장·과수원, design-npcs-stage3.md);
-  // V5 목장 울타리 with 우리 농장 F4 (the farm barn and coop, design-our-farm.md §4).
-  assert.equal(RESEARCH.filter((r) => r.live).map((r) => r.id).join(), 'forge,trail,lift,orchardHill,ranch');
+  // V5 목장 울타리 with 우리 농장 F4 (the farm barn and coop, design-our-farm.md §4);
+  // V7 여섯섬 항로 with 낚시 FX7 (the ferry to the 여섯섬 reef, rod 4·5).
+  assert.equal(RESEARCH.filter((r) => r.live).map((r) => r.id).join(), 'forge,trail,lift,orchardHill,ranch,ferry');
 });

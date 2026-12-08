@@ -10,6 +10,7 @@ import type { NpcId } from './lounge-npc-data.ts';
 import type { BaitId } from './lounge-fish-data.ts';
 import type { Behaviour } from './lounge-fish-data.ts';
 import type { NpcTalkEntry } from './npc-talk/types.ts';
+import { FX7_LEGEND_STORIES } from './lounge-fish-legend-fx7.ts';
 
 export type LegendStory = {
   fish: string;
@@ -320,6 +321,8 @@ export const LEGEND_STORIES: readonly LegendStory[] = [
       },
     },
   },
+  // FX7: the new waters' legends (여섯섬 바다 ×2, 광산 지하호수).
+  ...FX7_LEGEND_STORIES,
 ];
 
 export const LEGEND_STORY_BY_FISH: Readonly<Record<string, LegendStory>> = Object.fromEntries(LEGEND_STORIES.map((s) => [s.fish, s]));

@@ -1,0 +1,21 @@
+/* 낚시 FX7 새 물 ②: 여섯섬 항로 card, deck HUD, the 수첩's 새 물 page (FishWaters.tsx). Tokens only. */
+.l-isle-card { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); padding: var(--sp-3); border-radius: var(--r-m); background: var(--surface-sunken); }
+.l-isle-card h3 { margin: 0; font-family: var(--font-display); font-size: var(--fs-title-s); font-weight: 400; color: var(--pal-cyan-39); }
+.l-isle-card p { margin: 0; }
+.l-isle-card button { justify-self: start; }
+.l-isle-hud strong { color: var(--pal-cyan-39); }
+
+.l-waters { display: grid; gap: var(--sp-4); }
+.l-waters article { display: grid; gap: var(--sp-2); }
+.l-waters h3 { display: flex; align-items: baseline; gap: var(--sp-2); margin: 0; font-size: var(--fs-title-s); }
+.l-waters h3 small { color: var(--text-soft); font-size: var(--fs-cap); font-variant-numeric: tabular-nums; }
+.l-waters p { margin: 0; }
+.l-waters-fish, .l-waters-drift { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5em), 1fr)); gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.l-waters-fish li, .l-waters-drift li { display: flex; align-items: center; gap: var(--sp-2); min-height: 36px; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-s); background: var(--surface-sunken); opacity: 0.6; }
+.l-waters-fish li[data-known], .l-waters-drift li[data-got] { opacity: 1; }
+.l-waters-fish li[data-legend] b { color: var(--pal-orange-45); }
+.l-waters-fish b, .l-waters-drift b { overflow: hidden; font-size: var(--fs-cap); text-overflow: ellipsis; white-space: nowrap; }
+.l-waters-fish small, .l-waters-drift small { margin-left: auto; color: var(--text-soft); font-size: var(--fs-cap); }
+.l-waters-drift li { flex-direction: column; align-items: flex-start; gap: 2px; }
+.l-waters-drift li small { margin-left: 0; }
+.l-waters-unknown { display: inline-block; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-raised); }
