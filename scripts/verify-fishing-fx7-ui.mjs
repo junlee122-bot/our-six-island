@@ -7,22 +7,27 @@
 // The clock is pinned to 2026-12-10 (Thu) 14:05 KST: the day after a storm
 // (rain, no storm: the ferry sails), so 표류물 lie on the harbor quay. The
 // fixture opens the harbor, finishes the 여섯섬 항로 research (V7) and gives
-// me a 4단계 낚싯대 and the fare.
+// me a 4단계 낚싯대 and the fare; 산길·승강기 (V2·V3) are done and I have
+// been down to 13층 with 광업 Lv9 (the lift stops at my deepest floor).
 // Steps: 항구 → walk to a drift and pick it up (server: drift.got, 수첩 flot)
 // → the pier's 출항 안내판 → 여섯섬 배 타기 (server: isle trip, fare paid) →
 // on the deck: the HUD, a rail casts at 여섯섬 바다 (the fishing board opens on
-// 'tropic') → 수첩 새 물 page → 항구로 돌아가기 (back on the pier).
+// 'tropic') → 수첩 새 물 page → 항구로 돌아가기 (back on the pier) → 항구 포탈
+// → 뒷산 → 광산 승강기 13층 (server: mine.at) → the 지하호수 reach → its board.
 // Every change is checked in the server's state, not only on screen.
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { launchBrowser, login, serve, setup, VIEWS } from './ui-harness.mjs';
 import { measureInPage } from './ui-measure.mjs';
-import { lifeView, readLife } from '../app/lounge-life.ts';
+import { readLife } from '../app/lounge-life.ts';
 import { HARBOR_VOYAGE } from '../app/lounge-harbor-layout.ts';
 import { DECK_RAILS } from '../app/lounge-voyage-data.ts';
 import { DRIFT_POINTS } from '../app/lounge-fish-data-drift.ts';
 import { ISLE_FARE } from '../app/lounge-fish-waters.ts';
+import { CAVE_LAKE, CAVE_LAKE_FLOORS } from '../app/lounge-fish-data-cave.ts';
+import { HILL_CAVE } from '../app/lounge-areas.ts';
+import { portalAt } from '../app/lounge-portals.ts';
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => {
@@ -43,12 +48,15 @@ Date.now = () => Math.floor(fixtureStart + performance.now() - started);
 const DRIFT = DRIFT_POINTS.find((p) => p.id === 'me');
 function seedLife(life, uid) {
   const now = Date.now();
-  life.flags = [...new Set([...(life.flags ?? []), 'district-harbor', 'ferry'])];
+  life.flags = [...new Set([...(life.flags ?? []), 'district-harbor', 'ferry', 'trail', 'lift'])];
   life.growth ??= { u: {} };
-  life.growth.r = { ...life.growth.r, ferry: { got: 0, mat: {}, by: {}, start: now - 3 * 86_400_000, doneAt: now - 86_400_000 } };
+  const done = { got: 0, mat: {}, by: {}, start: now - 3 * 86_400_000, doneAt: now - 86_400_000 };
+  life.growth.r = { ...life.growth.r, ferry: done, trail: done, lift: done };
   const g = (life.growth.u ??= {})[uid] ?? {};
-  life.growth.u[uid] = { ...g, tools: { ...(g.tools ?? {}), rod: 4 } };
+  // 광업 Lv9 (the lift stops at my deepest floor) and 13층 reached: the 지하호수 floor.
+  life.growth.u[uid] = { ...g, tools: { ...(g.tools ?? {}), rod: 4, pickaxe: 3 }, xp: { ...(g.xp ?? {}), mine: 3_200 }, mine: { at: 0, deep: CAVE_LAKE_FLOORS[0] } };
   const back = readLife(life);
+  assert.equal(back.growth?.u?.[uid]?.mine?.deep, CAVE_LAKE_FLOORS[0], 'the mine depth survives canonical restoration');
   assert.ok(back.growth?.r?.ferry?.doneAt, 'the finished 여섯섬 항로 survives canonical restoration');
   assert.equal(back.growth?.u?.[uid]?.tools?.rod, 4, 'the 4단계 rod survives canonical restoration');
 }
@@ -165,9 +173,6 @@ async function run(view) {
       await areaIs('harbor');
       await wait(() => !document.querySelector('[data-testid=scene-fade].is-active'));
       await walk({ x: DRIFT.x - 0.6, z: DRIFT.z - 0.4 });
-      const diag = await page.evaluate(() => [...document.querySelectorAll('[data-testid=action-button]')].map((e) => e.textContent));
-      const ds = await page.evaluate(() => ({ ...document.querySelector('[data-testid=area-3d]')?.dataset }));
-      console.log('action buttons', JSON.stringify(diag), JSON.stringify(lifeView(readLife(H.world().life), H.uid, actor, Date.now()).fishWaters?.drift), JSON.stringify(ds));
       await wait(() => [...document.querySelectorAll('[data-testid=action-button]')].some((e) => e.textContent.includes('표류물 줍기')), null, 30_000);
       await shot('harbor-drift');
       await pressE();
@@ -218,6 +223,31 @@ async function run(view) {
       await page.getByTestId('isle-leave').click();
       await waitState(() => waters()?.isle?.left !== undefined, 'the server ended my trip');
       await areaIs('harbor');
+    });
+
+    await step('cave-lake', async () => {
+      // 항구 포탈 → 뒷산 → 곰 동굴 광산 → 승강기 (광업 Lv9: my deepest floor) → the 지하호수.
+      await walk(portalAt('harbor').point);
+      await wait(() => [...document.querySelectorAll('[data-testid=action-button]')].some((e) => e.textContent.includes('포탈')));
+      await pressE();
+      await page.getByTestId('portal-to-hill').click();
+      await areaIs('hill');
+      await wait(() => !document.querySelector('[data-testid=scene-fade].is-active'));
+      await walk({ x: HILL_CAVE.x, z: HILL_CAVE.z + 2.6 });
+      await wait(() => [...document.querySelectorAll('[data-testid=action-button]')].some((e) => e.textContent.includes('광산 들어가기')));
+      await pressE();
+      await page.getByTestId('mine-lift').getByRole('button', { name: new RegExp(`^${CAVE_LAKE_FLOORS[0]}층`) }).click();
+      await waitState(() => state().growth?.u?.[H.uid]?.mine?.at === CAVE_LAKE_FLOORS[0], 'the server took me to the lake floor');
+      await areaIs('mine');
+      await wait(() => !document.querySelector('[data-testid=scene-fade].is-active'));
+      await walk(CAVE_LAKE.stand);
+      await wait(() => [...document.querySelectorAll('[data-testid=action-button]')].some((e) => e.textContent.includes('지하호수')), null, 30_000);
+      await shot('cave-lake');
+      await pressE();
+      await page.getByTestId('fishing').waitFor();
+      await shot('cave-board');
+      await page.keyboard.press('Escape');
+      await wait(() => !document.querySelector('[data-testid=fishing]'), null, 20_000);
     });
     row.pageErrors.push(...H.errors);
     assert.deepEqual(row.pageErrors, [], 'no page errors');
