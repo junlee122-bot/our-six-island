@@ -16,6 +16,7 @@ import { readBedroom, readBedroomStrict } from '../app/lounge-bedroom-data.ts';
 import { whereFrom } from '../app/lounge-life-ui.ts';
 import { AQUA_FURNITURE_ART } from '../app/lounge-fish-aqua-art.ts';
 import { GUILD_FURNITURE_ART } from '../app/lounge-fish-guild-data.ts';
+import { FX9_FURNITURE_ART } from '../app/lounge-fish-festival-fx9.ts';
 
 const PUBLIC = new URL('../public', import.meta.url);
 const file = (url) => new URL('.' + url, PUBLIC + '/');
@@ -59,6 +60,8 @@ test('every furn-* piece has room art and a thumbnail; painted ones are files on
   }
   for (const ref of refs)
     if (AQUA_FURNITURE_ART[ref]) assert.ok(fs.existsSync(file(AQUA_FURNITURE_ART[ref])), ref);
+    // 낚시 FX9: festival prizes drawn as inline SVG until they are painted (handover art list).
+    else if (Object.hasOwn(FX9_FURNITURE_ART, ref)) assert.match(FURNITURE_ART[ref], /^data:image\/svg\+xml/, ref);
     else if (!PAINTED_FURNITURE.includes(ref) && !Object.hasOwn(GUILD_FURNITURE_ART, ref)) {
       assert.ok(FURNITURE_BY_REF[ref].craft, `${ref} has no painting`);
       assert.match(FURNITURE_ART[ref], /^data:image\/svg\+xml/);

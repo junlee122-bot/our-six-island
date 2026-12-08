@@ -792,7 +792,9 @@ export function anglingAction(
       if (bait && !growthChance(life, uid, 'bait', mods.baitKeep, now)) addInv(life, uid, bait, -1);
       const seq = ++life.seq,
         token = (hash32(`angle:${uid}:${seq}:${now}`).toString(36) + seq.toString(36)).slice(0, 24);
-      const found = anglerCandidates(spot, ctx),
+      const pool = anglerCandidates(spot, ctx),
+        // FX9: fish a running festival releases here (벚꽃 산천어 축제).
+        found = [...pool, ...season.stock.filter((f) => !pool.includes(f))],
         list = found.length ? found : FISH.filter((f) => f.spots.includes(spot) && f.weight >= 10 && !profileOf(f).dawn && !profileOf(f).need);
       const lights = spot === 'sea' && night && hasFlag(life, 'lights');
       // FX3: a 협동 대물 round at this water hooks the boss; a 배 위 사건 doubles rares.

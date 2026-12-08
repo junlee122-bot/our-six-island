@@ -143,7 +143,6 @@ import { FishFestHud } from './lounge/FishSeason';
 // 낚시 FX2: 낚시조합 게시판 window and 가붕 수료 lines in the 등대 일지.
 import { GuildBoardModal } from './lounge/FishGuild';
 import { guildLogbookStory } from './lounge-fish-guild';
-import { ICE_HOLE_BY_ID } from './lounge-fish-ice';
 import { NpcTalkVisits } from './lounge/NpcTalkVisits';
 import { CompanionTalk } from './lounge/CompanionTalk';
 import { migrateNpcTiesSeen } from './lounge/npc-ties-seen';
@@ -2750,7 +2749,7 @@ function AccountLounge({
                 <VillageHint paused={!!coach || !!modal} />
                 {/* 낚시 FX5: the fishing festival's live ranking. */}
                 {!modal && !coach && (
-                  <FishFestHud life={view.life} clockOffset={view.clockOffset} actor={view.life?.actors?.[view.self] ?? -1} onGo={() => walkTo(ICE_HOLE_BY_ID['lake-1'].stand)} />
+                  <FishFestHud life={view.life} clockOffset={view.clockOffset} actor={view.life?.actors?.[view.self] ?? -1} onGo={walkTo} onLife={(a) => room.life(a)} />
                 )}
                 {!modal && !coach && !talk && !residentTalk && (
                   <FeteBanner

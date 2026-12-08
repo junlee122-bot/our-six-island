@@ -3,6 +3,7 @@
 // Sizes are in walk-room world units at scale 1. The character is ~1.8 tall
 // (chibi proportions), so furniture is drawn about 1.2× real size.
 import { AQUA_CATALOG_ROWS } from './lounge-fish-aqua-data.ts';
+import { FX9_CATALOG_ROWS } from './lounge-fish-festival-fx9.ts';
 
 /**
  * 새 방 (rooms v2, 2026-10-02): every friend's room has the same shape, seen
@@ -287,6 +288,7 @@ export const ROOM_CATALOG: readonly CatalogEntry[] = [
       ...AQUA_CATALOG_ROWS,
       // 낚시 FX2: 낚시조합 선임 등급 보상 (art: FISHING_GEAR_PAINTED['guild-flag']).
       ['furn-guild-flag', '낚시조합 깃발', 'rare', 'floor', 0.9, 0.4, 0.9],
+      ...FX9_CATALOG_ROWS,
     ] as const
   ).map(([ref, name, category, mount, w, d, h, top]: readonly [string, string, RoomCategory, RoomMount, number, number, number, number?]) =>
     e(ref, 'prop', name, category, mount, w, d, h, { unlock: ref, premium: true, ...(top ? { top } : {}) }),

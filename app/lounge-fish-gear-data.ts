@@ -5,6 +5,7 @@
 // are in lounge-fish-gear.ts.
 import { FISHING_GEAR_PAINTED } from './lounge-assets.ts';
 import type { ItemDef } from './lounge-items.ts';
+import { FX9_DECO_LOOK } from './lounge-fish-festival-fx9.ts';
 
 // ---------------------------------------------------------------- 루어
 export type LureId = 'lure-spinner' | 'lure-egi' | 'lure-jig' | 'lure-worm';
@@ -76,6 +77,7 @@ export const ROD_DECO_LOOK: Readonly<Record<string, RodLook>> = {
   'deco-season-winter': { rod: '#7e8fa3', charm: '#e8f4ff' },
   'deco-smelt-bell': { rod: '#5a6b7a', charm: '#c9d6e3' },
   'deco-ice-crown': { rod: '#4a7aa0', charm: '#9fe3ff' },
+  ...FX9_DECO_LOOK,
   'deco-ach-steady': { rod: '#2e5a3e', charm: '#7fd08a' },
   'deco-ach-book': { rod: '#5a3e72', charm: '#c79bf0' },
   'deco-ach-regular': { rod: '#8a2e2e', charm: '#ff8a7a' },

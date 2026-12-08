@@ -16,6 +16,7 @@ import { LOUNGE_ASSETS } from './lounge-assets.ts';
 import { AQUA_FURNITURE_ART } from './lounge-fish-aqua-art.ts';
 // 낚시 FX2: 낚시조합 깃발 (painted in the fishing atlas).
 import { GUILD_FURNITURE_ART } from './lounge-fish-guild-data.ts';
+import { FX9_FURNITURE_ART } from './lounge-fish-festival-fx9.ts';
 
 const W = 200;
 const OUT = '#5a4636';
@@ -225,6 +226,7 @@ export const FURNITURE_ART: Record<string, string> = {
   // 보여 주는 수집 (FX4): 작은 어항, 중간 수족관, 어탁, 대물 트로피.
   ...AQUA_FURNITURE_ART,
   ...GUILD_FURNITURE_ART,
+  ...FX9_FURNITURE_ART,
 };
 /** Small square previews (room editor list, item icons): the painted pieces' thumbnails, else the art. */
 export const FURNITURE_THUMBS: Record<string, string> = {

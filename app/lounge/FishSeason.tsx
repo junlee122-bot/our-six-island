@@ -14,6 +14,8 @@ import { FISH_FEST_BY_KIND, fishFestWhen } from '../lounge-fish-festival';
 import { bubbleAt, meteorNight } from '../lounge-fish-events';
 import { kstDay } from '../lounge-economy';
 import { useServerClock } from './use-server-clock';
+import { FishFestGrill, FishFestSay, fishFestStand } from './FishFestFx9';
+import type { VillagePoint } from '../lounge-village-layout';
 import './fish-season.css';
 
 type Fest = NonNullable<NonNullable<LifeView['fishSeason']>['fest']>;
@@ -51,13 +53,26 @@ export function FishFestNotice({ life, clockOffset }: { life: LifeView | null | 
       <span>
         <b>{fishFestLine(fest, now)}</b>
         {fest.phase === 'soon' && <small>{def.rules} 상품: 축제 가구 · 칭호 · 낚싯대 꾸미기</small>}
+        {fest.phase === 'soon' && <FishFestSay fest={fest} />}
       </span>
     </p>
   );
 }
 
 /** The live ranking over the village while a festival runs (and its results for a while after). */
-export function FishFestHud({ life, clockOffset, actor, onGo }: { life: LifeView | null | undefined; clockOffset: number; actor: number; onGo?: () => void }) {
+export function FishFestHud({
+  life,
+  clockOffset,
+  actor,
+  onGo,
+  onLife,
+}: {
+  life: LifeView | null | undefined;
+  clockOffset: number;
+  actor: number;
+  onGo?: (to: VillagePoint) => void;
+  onLife?: (a: { kind: 'festGrill' }) => Promise<boolean>;
+}) {
   const fest = life?.fishSeason?.fest;
   const now = useServerClock(clockOffset, [fest?.start, fest?.end], fest?.phase === 'live' ? 15_000 : 60_000);
   if (!fest || fest.phase === 'soon' || (fest.phase === 'live' && now >= fest.end)) return null;
@@ -85,10 +100,12 @@ export function FishFestHud({ life, clockOffset, actor, onGo }: { life: LifeView
           )}
         </ol>
       ) : (
-        <p>아직 아무도 못 낚았어요. 첫 {def.fish.length ? '빙어' : '물고기'}의 주인공이 되어 봐요!</p>
+        <p>아직 아무도 못 낚았어요. 첫 {def.noun}의 주인공이 되어 봐요!</p>
       )}
+      {fest.phase === 'done' && <FishFestSay fest={fest} />}
+      {fest.phase === 'done' && <FishFestGrill fest={fest} now={now} actor={actor} onLife={onLife} />}
       {fest.phase === 'live' && onGo && (
-        <button type="button" className="l-secondary" onClick={onGo} data-testid="fishfest-go">
+        <button type="button" className="l-secondary" onClick={() => onGo(fishFestStand(fest.kind))} data-testid="fishfest-go">
           <MapPin size={13} /> {def.place.split(' (')[0]}로 가기
         </button>
       )}
