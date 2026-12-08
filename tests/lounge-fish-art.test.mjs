@@ -14,10 +14,10 @@ import { DRIFTS } from '../app/lounge-fish-sights-data.ts';
 // FX6: 태풍 돛새치 (the second event legend).
 // FX7: 여섯섬 열대 바다 (20 + 전설 2) and 광산 지하호수 (8 + 전설 1).
 const FISH_ART_TODO = [
-  ...['damselfish', 'neondamsel', 'butterflyfish', 'stripedcatfish', 'bluestripe', 'goatfish', 'rabbitfish', 'needlefish', 'trevally', 'squirrelfish'],
-  ...['batfish', 'greatbarracuda', 'parrotfish', 'picassotrigger', 'clownfish', 'moorishidol', 'peacockmantis', 'wahoo', 'giantgrouper', 'humphead'],
-  ...['sunsetmarlin', 'coralqueen'],
-  ...['cavefish', 'glowshrimp', 'cavecrab', 'cavesculpin', 'ghostfish', 'crystalloach', 'olm', 'gemeel', 'crystaldragon'],
+  'damselfish', 'neondamsel', 'butterflyfish', 'stripedcatfish', 'bluestripe', 'goatfish', 'rabbitfish', 'needlefish', 'trevally', 'squirrelfish',
+  'batfish', 'greatbarracuda', 'parrotfish', 'picassotrigger', 'clownfish', 'moorishidol', 'peacockmantis', 'wahoo', 'giantgrouper', 'humphead',
+  'sunsetmarlin', 'coralqueen',
+  'cavefish', 'glowshrimp', 'cavecrab', 'cavesculpin', 'ghostfish', 'crystalloach', 'olm', 'gemeel', 'crystaldragon',
 ];
 /**
  * Fishing finds that are not fish (FX3 유리병, FX7 표류물): each has a painting
