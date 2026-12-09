@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { Material, Object3D, Texture } from 'three';
-import { LOUNGE_MODELS } from '../lounge-model-assets';
+import { FISH_TROPHY_MODELS, LOUNGE_MODELS } from '../lounge-model-assets';
 import { FishArt } from './FishArt';
 
 const FISH_MODELS: Record<string, string> = {
@@ -13,6 +13,8 @@ const FISH_MODELS: Record<string, string> = {
   hairtail: LOUNGE_MODELS.fishHairtail,
   moonhairtail: LOUNGE_MODELS.fishHairtail,
   icecod: LOUNGE_MODELS.fishCod,
+  // 낚시 FX-ART: every other legend and the 협동 대물.
+  ...FISH_TROPHY_MODELS,
 };
 
 /** A still trophy, loaded only for a matching catch. No animation loop; the

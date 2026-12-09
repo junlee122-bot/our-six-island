@@ -1,0 +1,231 @@
+{
+  "tool": "Higgsfield",
+  "model": "sam_3_3d",
+  "createdAt": "2026-12-09",
+  "credits": "1 per model (24 runs: 22 kept, 2 failed retries)",
+  "input": "the painted icon cell cut from public/assets/lounge/fishing/_originals (the atlas named in scripts/slice-fish-atlas.mjs), magenta keyed, trimmed and centred on a 1024² light grey square; 호수의 주인 without the neighbour fragment under it",
+  "normalize": "node scripts/fish-models.mjs <raw dir>: normals added, matte material, long side on X with the head at −X, 0.45 m long on y = 0, textures 1024² WebP; then node scripts/optimize-assets.mjs models village/fish-legends (512² WebP, quantized)",
+  "note": "Generated from our own paintings; no third-party license. Single-view reconstructions: the far side is mirrored or guessed.",
+  "assets": [
+    {
+      "id": "baekdutrout",
+      "file": "baekdutrout.glb",
+      "jobId": "6ed9c53b-ecb5-41d2-a67e-9d4c74597d25",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091508_6ed9c53b-ecb5-41d2-a67e-9d4c74597d25.glb",
+      "prompt": "red striped trout fish",
+      "bytes": 629840,
+      "sha256": "38ab39351ac1b5f0e4a8f1afcac296c5388f98745a3d2313d29c2efd23cf5e36",
+      "webBytes": 321072
+    },
+    {
+      "id": "blossomtrout",
+      "file": "blossomtrout.glb",
+      "jobId": "6c46b810-c0eb-4d0a-b04f-b2a741d4aaa8",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091503_6c46b810-c0eb-4d0a-b04f-b2a741d4aaa8.glb",
+      "prompt": "pink cherry blossom trout fish",
+      "bytes": 613168,
+      "sha256": "ea635ce7184955a976e5e0ab92081b3b5b48370dfaad1e5691d2a5b8dfc602da",
+      "webBytes": 317444
+    },
+    {
+      "id": "bosscatfish",
+      "file": "bosscatfish.glb",
+      "jobId": "8fd49a33-2e2a-4afe-8ca5-66178ddf10c6",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091532_8fd49a33-2e2a-4afe-8ca5-66178ddf10c6.glb",
+      "prompt": "catfish with whiskers",
+      "bytes": 1055036,
+      "sha256": "305aafc48edf442b57b3520bc5dbbe4cd6c13bff9372b3c2cd5ccae9de199e89",
+      "webBytes": 600332
+    },
+    {
+      "id": "bosscod",
+      "file": "bosscod.glb",
+      "jobId": "4bfc9811-2b26-4056-8c7b-d28ee2af54c7",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091530_4bfc9811-2b26-4056-8c7b-d28ee2af54c7.glb",
+      "prompt": "icy blue cod fish",
+      "bytes": 1000580,
+      "sha256": "2143f206ab129cd025570503e7b5585ed11c5315d4783fa8c926e824047bef6b",
+      "webBytes": 569808
+    },
+    {
+      "id": "bossgizzard",
+      "file": "bossgizzard.glb",
+      "jobId": "81876d5b-3a43-427a-8936-c03dbd833f17",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091526_81876d5b-3a43-427a-8936-c03dbd833f17.glb",
+      "prompt": "silver gizzard shad fish",
+      "bytes": 682908,
+      "sha256": "949b4f54b16824cbbd4cab7f809d55cc0702ff7a670e74ea2676b926517ebde5",
+      "webBytes": 357988
+    },
+    {
+      "id": "bossknifejaw",
+      "file": "bossknifejaw.glb",
+      "jobId": "60a8a19e-09d4-4bbc-b00e-e4c9f9f92f02",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091524_60a8a19e-09d4-4bbc-b00e-e4c9f9f92f02.glb",
+      "prompt": "striped knifejaw fish",
+      "bytes": 760056,
+      "sha256": "5a25dc130ef80c1b9086c7366fd889674bacba3d9cc10a105b7cf37e5a9db6e3",
+      "webBytes": 402064
+    },
+    {
+      "id": "bosskoi",
+      "file": "bosskoi.glb",
+      "jobId": "ed3ec6ed-1298-424e-8e78-637d4bf91bf5",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091519_ed3ec6ed-1298-424e-8e78-637d4bf91bf5.glb",
+      "prompt": "carp fish with flower pattern",
+      "bytes": 757328,
+      "sha256": "2b2d11c8c70fd206eeb0f5621e4899266dafb7393eb572ad05d40073ae0b2d90",
+      "webBytes": 416488
+    },
+    {
+      "id": "bossmandarin",
+      "file": "bossmandarin.glb",
+      "jobId": "5c0fa117-7035-4fe8-9ba0-04808c7571e2",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091528_5c0fa117-7035-4fe8-9ba0-04808c7571e2.glb",
+      "prompt": "spotted mandarin fish",
+      "bytes": 845484,
+      "sha256": "535ed8cc1ad1911e258f73e81e03af949e62c8726b0aa7aa70979fa8c59963f4",
+      "webBytes": 469628
+    },
+    {
+      "id": "bosstrout",
+      "file": "bosstrout.glb",
+      "jobId": "ffb1c3a5-aa8b-4088-9b59-107ad033ddc0",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091520_ffb1c3a5-aa8b-4088-9b59-107ad033ddc0.glb",
+      "prompt": "spotted trout fish",
+      "bytes": 741464,
+      "sha256": "7414f3e72d472bd446990ff4fd984d4ca8fb571ca324dadeeb9c5f3a384e248b",
+      "webBytes": 388804
+    },
+    {
+      "id": "bossturtle",
+      "file": "bossturtle.glb",
+      "jobId": "dca3405b-0f7a-4fb6-b33e-ecc42ed7c396",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091522_dca3405b-0f7a-4fb6-b33e-ecc42ed7c396.glb",
+      "prompt": "mottled brown fish",
+      "bytes": 906664,
+      "sha256": "28e480409726ce9134adab2e966a979bb652144ce39d7e57273203ac9fb8b828",
+      "webBytes": 508020
+    },
+    {
+      "id": "cometray",
+      "file": "cometray.glb",
+      "jobId": "19e8d639-9abc-4134-a81f-e5ac49de56e1",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091514_19e8d639-9abc-4134-a81f-e5ac49de56e1.glb",
+      "prompt": "blue stingray with glowing tail",
+      "bytes": 526500,
+      "sha256": "297bf38710797f2bc9d135aa1525fcd35b83df2402a19c2de7ef837c206c5fcb",
+      "webBytes": 282524
+    },
+    {
+      "id": "coralqueen",
+      "file": "coralqueen.glb",
+      "jobId": "6c6d08bc-860b-4d57-9ef9-c6837ec9622e",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091616_6c6d08bc-860b-4d57-9ef9-c6837ec9622e.glb",
+      "prompt": "fish",
+      "bytes": 967652,
+      "sha256": "e218c9f8fe8f7cdf22df1596a350af1d522e1bae6a422e5d73a789c1990dfe8f",
+      "webBytes": 558880
+    },
+    {
+      "id": "crystaldragon",
+      "file": "crystaldragon.glb",
+      "jobId": "923173a5-7835-43a3-8f38-931803c008b8",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091518_923173a5-7835-43a3-8f38-931803c008b8.glb",
+      "prompt": "crystal dragon fish",
+      "bytes": 915404,
+      "sha256": "cb3fbdec8e9693a4484e00bfabdf7668eb29770c9f7ac39a2e210f64656494a0",
+      "webBytes": 480896
+    },
+    {
+      "id": "deeplantern",
+      "file": "deeplantern.glb",
+      "jobId": "3063cd8e-0f55-4a12-bcdc-3294663b5488",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091511_3063cd8e-0f55-4a12-bcdc-3294663b5488.glb",
+      "prompt": "anglerfish with glowing lure",
+      "bytes": 1168032,
+      "sha256": "16ae210f3ca2342cc62ebe247ba51a19cb319b54856b428a5503119e539a3a8f",
+      "webBytes": 696440
+    },
+    {
+      "id": "goldcarp",
+      "file": "goldcarp.glb",
+      "jobId": "a039cfc6-889f-422e-86fd-d091c61c80f7",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091501_a039cfc6-889f-422e-86fd-d091c61c80f7.glb",
+      "prompt": "golden carp fish",
+      "bytes": 904884,
+      "sha256": "d0b15c64f0d61e67e816f1b9b10eebe2ddbf9b863160237a0568fb82181bfc6d",
+      "webBytes": 512732
+    },
+    {
+      "id": "goldtuna",
+      "file": "goldtuna.glb",
+      "jobId": "adc9c205-94ff-4210-8721-b7ef3784ec79",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091155_adc9c205-94ff-4210-8721-b7ef3784ec79.glb",
+      "prompt": "golden tuna fish",
+      "bytes": 696780,
+      "sha256": "70933c7be70f9cf294f92d25dab8548bbf5f9d3271597d95df2cd25aae6147b5",
+      "webBytes": 367696
+    },
+    {
+      "id": "icekingsalmon",
+      "file": "icekingsalmon.glb",
+      "jobId": "3ccd15c4-0d9d-468d-9872-33dacc92c8b7",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091513_3ccd15c4-0d9d-468d-9872-33dacc92c8b7.glb",
+      "prompt": "silver salmon with an ice crown",
+      "bytes": 812988,
+      "sha256": "f0aa72362a0af58877e3fea25eba5cbe0573a6ca14770604511de427f2a15019",
+      "webBytes": 426208
+    },
+    {
+      "id": "lakelord",
+      "file": "lakelord.glb",
+      "jobId": "6e4417c0-158c-48dd-86d2-d0a2f609e41b",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091845_6e4417c0-158c-48dd-86d2-d0a2f609e41b.glb",
+      "prompt": "big dark catfish with whiskers",
+      "bytes": 1081236,
+      "sha256": "b7be7903c8ed6a960fccecadab7fd6f8ca83d5c9f211c800c4436df743e3fdd9",
+      "webBytes": 691900
+    },
+    {
+      "id": "millcatfish",
+      "file": "millcatfish.glb",
+      "jobId": "a3da58c9-877e-4f68-a6af-e18577cd1014",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091510_a3da58c9-877e-4f68-a6af-e18577cd1014.glb",
+      "prompt": "old catfish with long whiskers",
+      "bytes": 1078548,
+      "sha256": "34860f273a7c232e1a8aef7db797a0914180b9d32721cf54a17a7e55b91a4fbd",
+      "webBytes": 646216
+    },
+    {
+      "id": "rainbowsunfish",
+      "file": "rainbowsunfish.glb",
+      "jobId": "ddfe73f6-45fb-4622-976d-e8dfe611c007",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091512_ddfe73f6-45fb-4622-976d-e8dfe611c007.glb",
+      "prompt": "rainbow ocean sunfish",
+      "bytes": 1021716,
+      "sha256": "26c4c79691e3ae8872081d81e7c261aa0466e2ec1c62cdb131ca076b6d7b432f",
+      "webBytes": 607960
+    },
+    {
+      "id": "stormsail",
+      "file": "stormsail.glb",
+      "jobId": "d9733432-c03b-47cc-8b0b-4781d0003e29",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091515_d9733432-c03b-47cc-8b0b-4781d0003e29.glb",
+      "prompt": "sailfish",
+      "bytes": 479060,
+      "sha256": "9c70f42a8b4dac94b2c4839dd641ef91431fc2d5a28a34b5dae788614eca70d9",
+      "webBytes": 232836
+    },
+    {
+      "id": "sunsetmarlin",
+      "file": "sunsetmarlin.glb",
+      "jobId": "115254fa-3041-4947-a29e-58ead85dca15",
+      "sourceUrl": "https://d8j0ntlcm91z4.cloudfront.net/user_3GvlNWM4g0WFFzr7aU4tTQPXdqm/hf_20261209_091516_115254fa-3041-4947-a29e-58ead85dca15.glb",
+      "prompt": "orange marlin fish",
+      "bytes": 676016,
+      "sha256": "74bbd7f34aec1e818d41b19d2313fc1ad922dd053c2e7ff1f584411f3eb3a982",
+      "webBytes": 343916
+    }
+  ]
+}

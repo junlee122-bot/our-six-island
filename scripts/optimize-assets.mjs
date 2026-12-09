@@ -472,7 +472,9 @@ async function models() {
       fs.copyFileSync(file, original);
     }
     const document = await io.read(original);
-    const size = MODEL_TEXTURE_SIZE[relative.split(path.sep).join('/')] ?? 1024;
+    const rel = relative.split(path.sep).join('/');
+    // 낚시 FX-ART: the generated legend/boss trophies are 132 px catch cards too.
+    const size = MODEL_TEXTURE_SIZE[rel] ?? (rel.startsWith('village/fish-legends/') ? 512 : 1024);
     await document.transform(
       dedup(),
       weld(),

@@ -14,6 +14,14 @@ export type ChangeEntry = {
 
 export const CHANGELOG: readonly ChangeEntry[] = [
   {
+    id: '2026-12-09-fx-art',
+    date: '12월 9일',
+    title: '전설과 대물이 입체로',
+    items: [
+      '전설 물고기 16종과 협동 대물 8종을 낚으면 낚은 물고기 카드에 입체 모형이 떠요. 그림과 같은 모습으로 만들었어요.',
+    ],
+  },
+  {
     id: '2026-12-07-fx7',
     date: '12월 7일',
     title: '새 물: 여섯섬 열대 바다, 광산 지하호수, 표류물',

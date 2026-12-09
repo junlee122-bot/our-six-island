@@ -200,3 +200,30 @@ export const WATERCRAFT_MODELS = {
   buoyFlag: '/models/village/watercraft/buoy-flag.glb',
 } as const;
 export type WatercraftModel = keyof typeof WATERCRAFT_MODELS;
+
+// 낚시 FX-ART: legend and 협동 대물 trophies, generated from their painted icons
+// (public/models/village/fish-legends/generation.json; scripts/fish-models.mjs).
+export const FISH_TROPHY_MODELS: Readonly<Record<string, string>> = {
+  goldcarp: '/models/village/fish-legends/goldcarp.glb',
+  blossomtrout: '/models/village/fish-legends/blossomtrout.glb',
+  lakelord: '/models/village/fish-legends/lakelord.glb',
+  baekdutrout: '/models/village/fish-legends/baekdutrout.glb',
+  millcatfish: '/models/village/fish-legends/millcatfish.glb',
+  goldtuna: '/models/village/fish-legends/goldtuna.glb',
+  deeplantern: '/models/village/fish-legends/deeplantern.glb',
+  rainbowsunfish: '/models/village/fish-legends/rainbowsunfish.glb',
+  icekingsalmon: '/models/village/fish-legends/icekingsalmon.glb',
+  cometray: '/models/village/fish-legends/cometray.glb',
+  stormsail: '/models/village/fish-legends/stormsail.glb',
+  sunsetmarlin: '/models/village/fish-legends/sunsetmarlin.glb',
+  coralqueen: '/models/village/fish-legends/coralqueen.glb',
+  crystaldragon: '/models/village/fish-legends/crystaldragon.glb',
+  bosskoi: '/models/village/fish-legends/bosskoi.glb',
+  bosstrout: '/models/village/fish-legends/bosstrout.glb',
+  bossturtle: '/models/village/fish-legends/bossturtle.glb',
+  bossknifejaw: '/models/village/fish-legends/bossknifejaw.glb',
+  bossgizzard: '/models/village/fish-legends/bossgizzard.glb',
+  bossmandarin: '/models/village/fish-legends/bossmandarin.glb',
+  bosscod: '/models/village/fish-legends/bosscod.glb',
+  bosscatfish: '/models/village/fish-legends/bosscatfish.glb',
+};
