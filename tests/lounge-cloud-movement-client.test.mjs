@@ -104,7 +104,7 @@ test('an area transition invalidates an older movement queue slot without breaki
   const enter=h.room.area('home',50,85,3);
   await h.reply(2);await pending;await flush();
   assert.equal(h.calls[3].command.action.kind,'area','the obsolete queued movement is skipped');
-  assert.ok(h.calls[3].command.sequence>h.calls[2].command.sequence+1,'skipped queue slots leave harmless sequence gaps');
+  assert.equal(h.calls[3].command.sequence,h.calls[2].command.sequence+1,'a skipped slot takes no sequence: numbers are taken when a request leaves');
   const response=await h.reply(3);assert.equal(response.ok,true,response.error);assert.equal(await enter,true);
   await h.tick(1000);assert.equal(h.calls.length,4);assert.equal(h.self().area,'home');
 });

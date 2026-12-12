@@ -26,6 +26,7 @@ import {
   shouldRecover,
   type Link,
 } from './lounge-connection';
+import { needsPosition } from './lounge-move-lanes';
 
 /**
  * The always-on village: every friend joins this well-known room after login,
@@ -111,7 +112,16 @@ export class CloudRoom {
   private revision = -1;
   private epoch = 0;
   private generation = 0;
+  /** The action line: actions go out one at a time, in order. */
   private queue: Promise<unknown> = Promise.resolve();
+  /** The position line (lounge-move-lanes.ts): walking samples, never ahead of an action. */
+  private moveQueue: Promise<unknown> = Promise.resolve();
+  /** The action request on the wire now; a move waits for it to be answered. */
+  private flying: Promise<unknown> | null = null;
+  /** The last move was turned away (stale sequence, CAS give-up), not refused. */
+  private moveDropped = false;
+  /** Samples already sent again once after being turned away. */
+  private resent = new WeakSet<object>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private channel: ReturnType<typeof cloud.channel> | null = null;
   private reading = false;
@@ -304,7 +314,10 @@ export class CloudRoom {
     if (moveReply && !r.ok) this.cancelMovement();
     else if (moveReply && this.predictedMove && (moveVersion ?? 0) >= this.predictedMove.version)
       this.predictedMove = null;
-    else if (!r.ok || (command.op !== 'read' && command.op !== 'wallet' && !moveReply))
+    else if (!r.ok || (command.op !== 'read' && command.op !== 'wallet' && !moveReply &&
+      // An action answered while my walking sample is still on the wire
+      // (위치 줄) knows only the older position: keep the prediction.
+      !(command.op === 'action' && this.moveTasks && !['area', 'portal'].includes(command.action?.kind ?? ''))))
       this.predictedMove = null;
     this.revision = r.revision;
     this.epoch = r.epoch;
@@ -485,29 +498,52 @@ export class CloudRoom {
       this.reading = false;
     }
   }
+  /**
+   * `lane` (lounge-move-lanes.ts): 'action' waits only for earlier actions,
+   * 'position' also for the moves queued before it (the server checks where I
+   * stand), 'move' for the action on the wire. The sequence is taken when the
+   * request leaves, so an action always outnumbers every move in flight.
+   */
   private enqueue(
     command: Omit<CloudCommand, 'requestId' | 'sequence' | 'connection'>,
     onSend?: (at: number) => void,
     prepare?: (body: CloudCommand) => number | false | void,
+    lane: 'action' | 'position' | 'move' = 'action',
   ) {
     const g = this.generation,
       body: CloudCommand = {
         ...command,
         ...this.hashes(),
         requestId: crypto.randomUUID(),
-        sequence: ++this.sequence,
         connection: this.connection,
       };
     this.update({ pending: this.view.pending + 1 });
-    const task = this.queue.then(async () => {
+    const run = async () => {
+      if (this.stopped || g !== this.generation) return false;
+      if (lane === 'position') await this.moveQueue;
+      while (lane === 'move' && this.flying) await this.flying;
+      // Nothing is awaited from here to the send: the sequence goes out in the order taken.
       if (this.stopped || g !== this.generation) return false;
       const moveVersion = prepare?.(body);
       if (moveVersion === false) return false;
+      body.sequence = ++this.sequence;
       onSend?.(performance.now());
+      const sending = this.send(body, g, false, typeof moveVersion === 'number' ? moveVersion : undefined);
+      if (lane !== 'move') {
+        const flying = sending.catch(() => {});
+        this.flying = flying;
+        void flying.then(() => { if (this.flying === flying) this.flying = null; });
+      }
       try {
-        return (await this.send(body, g, false, typeof moveVersion === 'number' ? moveVersion : undefined)).ok;
+        return (await sending).ok;
       } catch (e) {
         if (g !== this.generation) return false;
+        if (lane === 'move' && e instanceof AccountError && e.status === 409) {
+          // A newer write (usually my own action) got there first, or the
+          // server gave the move up under contention: drop it quietly.
+          this.moveDropped = true;
+          return false;
+        }
         if (isNetworkFailure(e)) {
           const link = nextLink(this.view.link, { kind: 'fail', now: Date.now() });
           this.update({
@@ -521,8 +557,10 @@ export class CloudRoom {
         } else this.fail(e);
         return false;
       }
-    });
-    this.queue = task;
+    };
+    const task = lane === 'move' ? this.moveQueue.then(run) : this.queue.then(run);
+    if (lane === 'move') this.moveQueue = task;
+    else this.queue = task;
     void task.finally(() =>
       this.update({ pending: Math.max(0, this.view.pending - 1) }),
     );
@@ -690,17 +728,21 @@ export class CloudRoom {
     if (action.kind === 'portal') {
       if (this.portalPending) return Promise.resolve(false);
       this.portalPending = true;
-      // E at a pad must be checked against the final real walking position.
-      // Both requests stay on the existing ordered queue, never in parallel.
-      if (this.movement || this.moveTasks) void this.queueMovement();
+      // E at a pad must be checked against the final real walking position:
+      // the last sample goes out on the position line and the portal waits for it.
+      if (this.movement) void this.queueMovement();
       return this.enqueue({ op: 'action', code: this.view.code, action }, onSend, () => {
         this.cancelMovement();
-      }).finally(() => { this.portalPending = false; });
+      }, 'position').finally(() => { this.portalPending = false; });
     }
     if (action.kind === 'area') this.cancelMovement();
-    // FX1: the server checks a cast against where I last stood, so the final
-    // walking sample goes first on the same ordered queue (like a portal).
-    if (['anglerCast', 'iceDrill'].includes((action as { kind?: string }).kind ?? '') && this.movement) void this.queueMovement();
+    // FX1 and the like: the server checks these against where I last stood,
+    // so the final walking sample lands first (like a portal). Everything
+    // else (E 수확, 구매…) goes out at once, past any position write.
+    if (needsPosition(action)) {
+      if (this.movement) void this.queueMovement();
+      return this.enqueue({ op: 'action', code: this.view.code, action }, onSend, undefined, 'position');
+    }
     return this.enqueue({ op: 'action', code: this.view.code, action }, onSend);
   }
   private cancelMovement() {
@@ -719,16 +761,25 @@ export class CloudRoom {
     this.moveTimer = null;
     const epoch = this.moveEpoch;
     this.moveTasks++;
+    let sent: LoungeAction | null = null;
     const task = this.enqueue({ op: 'action', code: this.view.code }, undefined, (body) => {
-      // A slow earlier action may have held this queue slot for seconds.
+      // A slow action on the wire may have held this slot for seconds.
       // Choose the latest sample now, before the first send/hash, then freeze
       // that body for any retry. Area/portal changes invalidate old slots.
       if (epoch !== this.moveEpoch || !this.movement || this.view.status !== 'connected') return false;
-      body.action = this.movement;
+      body.action = sent = this.movement;
       this.movement = null;
       return this.predictedMove?.version ?? 0;
-    });
+    }, 'move');
     void task.finally(() => {
+      // Turned away, not refused: unless I walked on (or changed area), the
+      // same sample goes once more so the server learns where I stopped.
+      const dropped = this.moveDropped;
+      this.moveDropped = false;
+      if (dropped && sent && !this.resent.has(sent) && epoch === this.moveEpoch && !this.movement) {
+        this.movement = { ...sent };
+        this.resent.add(this.movement);
+      }
       this.moveTasks--;
       if (!this.moveTasks) this.scheduleMovement();
     });
@@ -738,6 +789,7 @@ export class CloudRoom {
     this.cancelMovement();
     // Keep a pending join in the same queue, then leave its acknowledged room.
     await this.queue;
+    await this.moveQueue;
     if (this.view.code && this.view.status === 'connected') {
       if (!(await this.enqueue({ op: 'leave', code: this.view.code })))
         return false;

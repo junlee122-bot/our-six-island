@@ -19,6 +19,7 @@ import {
   CloudError,
 } from '../../../app/lounge-cloud-engine.ts';
 import { roomScore } from '../../../app/lounge-mood-room.ts';
+import { casAttemptsFor, isMoveCommand } from '../../../app/lounge-move-lanes.ts';
 import {
   HttpError,
   key,
@@ -31,7 +32,6 @@ import {
   url,
 } from '../_shared/server.ts';
 declare const EdgeRuntime: { waitUntil: (task: Promise<unknown>) => void };
-const CAS_ATTEMPTS = 12;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 serve('hohyeon-api', async (b, req, ctx) => {
   const { m } = await member(req);
@@ -112,7 +112,10 @@ serve('hohyeon-api', async (b, req, ctx) => {
   )
     throw new HttpError('방 코드를 확인해 주세요.');
   const hash = await commandHash(b.command);
-  for (let attempt = 0; attempt < CAS_ATTEMPTS; attempt++) {
+  // 위치 줄 (lounge-move-lanes.ts): a walking sample gives up after a few
+  // lost races instead of twelve, so it never keeps my own action waiting.
+  const attempts = casAttemptsFor(b.command);
+  for (let attempt = 0; attempt < attempts; attempt++) {
     if (attempt) await sleep(casBackoffMs(attempt - 1));
     const row = await rpc('hh_world_read');
     // Evaluate the effective room inside each CAS attempt: stolen copies must
@@ -192,7 +195,13 @@ serve('hohyeon-api', async (b, req, ctx) => {
     }
     return { ...transition.response, revision };
   }
-  log('warn', 'cas_exhausted', { ...ctx, attempts: CAS_ATTEMPTS });
+  if (isMoveCommand(b.command)) {
+    // 409, not 503: the client drops it quietly (a newer sample follows) and
+    // does not count it as a lost connection.
+    log('info', 'move_cas_dropped', { ...ctx, attempts });
+    throw new HttpError('다른 요청이 먼저 반영됐어요.', 409);
+  }
+  log('warn', 'cas_exhausted', { ...ctx, attempts });
   throw new HttpError(
     '다른 친구의 요청을 반영 중이에요. 다시 시도해 주세요.',
     503,
