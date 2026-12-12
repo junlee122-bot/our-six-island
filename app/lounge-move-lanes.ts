@@ -16,9 +16,10 @@ import { fishxActionPlace, isFishxAction } from './lounge-fish-together-data.ts'
  * these first flush the latest walking sample and wait for it to land, like
  * the portal always did. Area-only checks need nothing: moves never change
  * the area ('area' and 'portal' do, and they cancel pending movement).
- * Keep in step with the coordinate checks in lounge-cloud-engine.ts.
+ * tests/lounge-move-lanes-engine.test.mjs checks this against every
+ * coordinate check in lounge-cloud-engine.ts (both ways).
  */
-const AT_POSITION = new Set([
+export const POSITION_KINDS: ReadonlySet<string> = new Set([
   'portal',
   'anglerCast',
   'iceDrill',
@@ -33,7 +34,7 @@ const AT_POSITION = new Set([
 export function needsPosition(action: unknown): boolean {
   const kind = (action as { kind?: unknown } | null)?.kind;
   if (typeof kind !== 'string') return false;
-  if (AT_POSITION.has(kind) || hubCounterFor(kind)) return true;
+  if (POSITION_KINDS.has(kind) || hubCounterFor(kind)) return true;
   if (isFishxAction(action as never)) {
     const place = fishxActionPlace(action as never);
     return !!place && 'spot' in place;
