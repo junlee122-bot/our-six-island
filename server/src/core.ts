@@ -1,0 +1,449 @@
+// Village core: the game server logic of one village, independent of the
+// Durable Object runtime so Node tests can drive it with fake Supabase/clock.
+//
+// Storage rules (handover/design/server-migration-cloudflare-2026-12.md):
+// - `hot` is the live world in memory. It is loaded once from Supabase.
+// - A transition that changes anything durable (money, items, receipts of
+//   such actions, rooms opening/closing…) is committed to the Supabase world
+//   row with revision CAS BEFORE the reply (write-through). If the commit
+//   fails the hot world stays as it was, so a retry cannot find a receipt
+//   that was never stored.
+// - A transition whose only effect is volatile (where players stand, lease
+//   heartbeats, move receipts/sequences) stays in memory. It reaches the row
+//   with the next durable commit or a periodic flush, so after a crash only
+//   "where everyone stood" is lost.
+// - Revision mismatch (the old Supabase function wrote the row) → re-read the
+//   row and evaluate the command again on it.
+import {
+  friendVisitView,
+  VISIT_BAD_OWNER,
+  visitOwnerValid,
+  ACCOUNT_IDS,
+  AccountSaveError,
+  lifeUnlocksOf,
+  furniturePolicyOf,
+  protectProfileFurniture,
+  jsonbTextBytes,
+  PROFILE_SAVE_MAX_BYTES,
+  SAVE_TOO_LARGE,
+  serverAccountSave,
+} from '../../app/lounge-accounts.ts';
+import { cloudTransition, commandHash, CloudError, CLOUD_LEASE_MS, type CloudWorld, type CloudCommand } from '../../app/lounge-cloud-engine.ts';
+import { roomScore } from '../../app/lounge-mood-room.ts';
+import { HttpError, errorReply, log as defaultLog, type LogFn } from './http.ts';
+
+export type Member = {
+  user_id: string;
+  username: string;
+  actor: number;
+  save: unknown;
+  save_revision: number;
+  updated_at: string;
+  [k: string]: unknown;
+};
+
+export type VillageDeps = {
+  rpc: (name: string, args?: Record<string, unknown>) => Promise<unknown>;
+  getUser: (token: string) => Promise<{ id: string } | null>;
+  broadcast: (codes: string[], revision: number) => Promise<void>;
+  now?: () => number;
+  /** Keeps a background task alive (DO: ctx.waitUntil). */
+  waitUntil?: (p: Promise<unknown>) => void;
+  /** Asks the host to call flush() at `at` (DO: storage alarm). */
+  scheduleFlush?: (at: number) => void;
+  /** Durable counter store for usage (DO: ctx.storage). */
+  usageStore?: { get(key: string): Promise<number | undefined>; put(key: string, value: number): Promise<void> };
+  setTimer?: (fn: () => void, ms: number) => unknown;
+  log?: LogFn;
+};
+
+export type VillageOptions = {
+  /** Min gap between Realtime hints caused by movement only (per room). */
+  volatileHintMs?: number;
+  /** Re-read the row after this long without one (0 = never; for coexistence with the old server). */
+  worldRefreshMs?: number;
+  /** A verified token is trusted this long for world commands (see design doc, 인증). */
+  authCacheMs?: number;
+  /** Flush volatile changes to the row at most this long after they start. */
+  flushMs?: number;
+  /** API requests per user per minute (same as hohyeon-api: 300). */
+  rateLimit?: number;
+};
+
+const CAS_ATTEMPTS = 4;
+/** Volatile steps per durable revision; revision R + n/1000 is what clients see. */
+const VOLATILE_STEPS = 999;
+const USAGE_FLUSH_EVERY = 50;
+const USAGE_WARN = [50000, 70000, 90000];
+
+/** Strips everything memory-only: positions, lease heartbeats, receipts and sequence marks. */
+export function durableFingerprint(w: CloudWorld): string {
+  const { receipts: _r, sequences: _s, rooms, ...rest } = w as CloudWorld & Record<string, unknown>;
+  const roomPart: Record<string, unknown> = {};
+  for (const [code, room] of Object.entries(rooms ?? {})) {
+    const leases: Record<string, string> = {};
+    for (const [id, l] of Object.entries(room.leases ?? {})) leases[id] = l.connection;
+    roomPart[code] = {
+      leases,
+      snapshot: { ...room.snapshot, players: room.snapshot.players.map(({ x: _x, y: _y, ...p }) => p) },
+    };
+  }
+  return JSON.stringify([rest, roomPart]);
+}
+
+type Hot = { revision: number; state: CloudWorld; loadedAt: number };
+type AuthEntry = { m: Member; sid: string; until: number };
+
+export function sessionId(token: string) {
+  try {
+    const part = token.split('.')[1].replaceAll('-', '+').replaceAll('_', '/');
+    const sid = JSON.parse(atob(part)).session_id;
+    if (/^[0-9a-f-]{36}$/i.test(sid)) return sid as string;
+  } catch {}
+  throw new HttpError('로그인 세션을 확인할 수 없습니다.', 401);
+}
+
+const profileView = (m: Member) => ({
+  id: m.user_id,
+  username: m.username,
+  actor: m.actor,
+  save: m.save,
+  revision: m.save_revision,
+  updatedAt: m.updated_at,
+});
+
+export class VillageCore {
+  hot: Hot | null = null;
+  /** Volatile steps applied on top of hot.revision (not yet in the row). */
+  volatileSteps = 0;
+  /** When the oldest unflushed volatile change happened (0 = none). */
+  dirtySince = 0;
+  private chain: Promise<unknown> = Promise.resolve();
+  private auth = new Map<string, AuthEntry>();
+  private rate = new Map<string, { count: number; until: number }>();
+  private hintLast = new Map<string, number>();
+  private hintPending = new Set<string>();
+  private usageDay = '';
+  usageCount = 0;
+  private usageSaved = 0;
+  readonly deps: VillageDeps;
+  readonly opt: Required<VillageOptions>;
+  private log: LogFn;
+
+  constructor(deps: VillageDeps, opt: VillageOptions = {}) {
+    this.deps = deps;
+    this.log = deps.log ?? defaultLog;
+    this.opt = {
+      volatileHintMs: opt.volatileHintMs ?? 2000,
+      worldRefreshMs: opt.worldRefreshMs ?? 0,
+      authCacheMs: opt.authCacheMs ?? 60000,
+      flushMs: opt.flushMs ?? 120000,
+      rateLimit: opt.rateLimit ?? 300,
+    };
+  }
+
+  private now() {
+    return (this.deps.now ?? Date.now)();
+  }
+
+  /** Revision the clients see: durable revision plus volatile steps as a fraction. */
+  clientRevision() {
+    const r = this.hot?.revision ?? 0;
+    return Math.round((r + this.volatileSteps / 1000) * 1000) / 1000;
+  }
+
+  /** One world operation at a time (fetches inside would otherwise interleave). */
+  private locked<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.chain.then(fn, fn);
+    this.chain = run.catch(() => {});
+    return run;
+  }
+
+  // ---------- world row ----------
+  private async readRow(): Promise<Hot> {
+    const row = (await this.deps.rpc('hh_world_read')) as { revision?: number; state?: CloudWorld } | null;
+    if (!row || !Number.isSafeInteger(row.revision) || !row.state)
+      throw new HttpError('서버 저장 기록을 읽을 수 없습니다.', 503, 'world row missing');
+    return { revision: row.revision as number, state: row.state, loadedAt: this.now() };
+  }
+
+  /**
+   * Loads the row on wake. The first load also commits the same state once
+   * (revision +1): an earlier instance may have answered R + n/1000, and
+   * clients drop answers older than what they hold, so a fresh instance must
+   * start above every revision handed out before.
+   */
+  private async ensureLoaded() {
+    if (this.hot) {
+      if (this.opt.worldRefreshMs > 0 && this.now() - this.hot.loadedAt >= this.opt.worldRefreshMs) {
+        const row = await this.readRow();
+        if (row.revision !== this.hot.revision) this.adopt(row);
+        else this.hot.loadedAt = row.loadedAt;
+      }
+      return;
+    }
+    let row = await this.readRow();
+    for (let i = 0; i < CAS_ATTEMPTS; i++) {
+      const next = await this.deps.rpc('hh_world_commit', { p_expected: row.revision, p_state: row.state });
+      if (typeof next === 'number' && Number.isSafeInteger(next)) {
+        row = { ...row, revision: next };
+        break;
+      }
+      row = await this.readRow();
+    }
+    this.adopt(row);
+    this.log('info', 'world_loaded', { revision: row.revision });
+  }
+
+  /** Takes the row as the truth (drops unflushed volatile changes). */
+  private adopt(row: Hot) {
+    if (this.volatileSteps) this.log('warn', 'volatile_dropped', { steps: this.volatileSteps });
+    this.hot = row;
+    this.volatileSteps = 0;
+    this.dirtySince = 0;
+  }
+
+  /** CAS write; true on success, false on conflict (row re-read and adopted). Throws on network/DB failure. */
+  private async commit(state: CloudWorld): Promise<boolean> {
+    const expected = this.hot!.revision;
+    const next = await this.deps.rpc('hh_world_commit', { p_expected: expected, p_state: state });
+    if (typeof next === 'number' && Number.isSafeInteger(next)) {
+      this.hot = { revision: next, state, loadedAt: this.now() };
+      this.volatileSteps = 0;
+      this.dirtySince = 0;
+      return true;
+    }
+    this.log('warn', 'cas_conflict', { expected });
+    this.adopt(await this.readRow());
+    return false;
+  }
+
+  /** Writes volatile changes (positions, lease heartbeats) to the row. Called by the alarm. */
+  flush(): Promise<void> {
+    return this.locked(async () => {
+      if (!this.hot || !this.dirtySince) return;
+      try {
+        await this.commit(this.hot.state);
+      } catch (e) {
+        this.log('warn', 'flush_failed', { message: e instanceof Error ? e.message : String(e) });
+        this.deps.scheduleFlush?.(this.now() + 15000);
+      }
+      await this.saveUsage(true);
+    });
+  }
+
+  private markDirty() {
+    if (this.dirtySince) return;
+    this.dirtySince = this.now();
+    // Leases expire after CLOUD_LEASE_MS; flush well before so the row (and
+    // the old server, in an emergency switch) still sees everyone online.
+    this.deps.scheduleFlush?.(this.dirtySince + Math.min(this.opt.flushMs, CLOUD_LEASE_MS - 45000));
+  }
+
+  // ---------- hints ----------
+  private sendHint(codes: string[]) {
+    if (!codes.length) return;
+    const now = this.now();
+    for (const c of codes) this.hintLast.set(c, now);
+    const task = this.deps
+      .broadcast(codes, this.clientRevision())
+      .catch((e) => this.log('warn', 'broadcast_failed', { message: e instanceof Error ? e.message : String(e) }));
+    if (this.deps.waitUntil) this.deps.waitUntil(task);
+  }
+
+  /** Movement-only hints: at most one per room per volatileHintMs (trailing edge kept). */
+  private throttledHint(codes: string[]) {
+    const now = this.now(),
+      ready: string[] = [];
+    for (const c of codes) {
+      const wait = (this.hintLast.get(c) ?? 0) + this.opt.volatileHintMs - now;
+      if (wait <= 0) ready.push(c);
+      else if (!this.hintPending.has(c)) {
+        this.hintPending.add(c);
+        const fire = () => {
+          this.hintPending.delete(c);
+          this.sendHint([c]);
+        };
+        if (this.deps.setTimer) this.deps.setTimer(fire, wait);
+        else setTimeout(fire, wait);
+      }
+    }
+    this.sendHint(ready);
+  }
+
+  // ---------- usage ----------
+  async countRequest() {
+    const day = new Date(this.now()).toISOString().slice(0, 10);
+    if (day !== this.usageDay) {
+      await this.saveUsage(true);
+      this.usageDay = day;
+      this.usageCount = (await this.deps.usageStore?.get('usage:' + day)) ?? 0;
+      this.usageSaved = this.usageCount;
+    }
+    this.usageCount++;
+    if (USAGE_WARN.includes(this.usageCount)) this.log('warn', 'usage_threshold', { day, requests: this.usageCount, limit: 100000 });
+    await this.saveUsage(false);
+  }
+
+  private async saveUsage(force: boolean) {
+    if (!this.usageDay || !this.deps.usageStore) return;
+    if (this.usageCount === this.usageSaved) return;
+    if (!force && this.usageCount - this.usageSaved < USAGE_FLUSH_EVERY) return;
+    this.usageSaved = this.usageCount;
+    await this.deps.usageStore.put('usage:' + this.usageDay, this.usageCount);
+  }
+
+  // ---------- auth ----------
+  /**
+   * Same checks as member() in _shared/server.ts: GoTrue validates the token,
+   * hh_session_member checks the app session (idle window, activated). World
+   * commands reuse a successful check for authCacheMs; profile/save/visit
+   * always check again.
+   */
+  async member(authorization: string | null, fresh: boolean): Promise<Member> {
+    const token = authorization?.replace(/^Bearer /i, '') ?? '';
+    const now = this.now();
+    const cached = this.auth.get(token);
+    if (!fresh && cached && cached.until > now) return cached.m;
+    const user = await this.deps.getUser(token);
+    if (!user) throw new HttpError('다시 로그인해 주세요.', 401);
+    const sid = sessionId(token),
+      m = (await this.deps.rpc('hh_session_member', { p_uid: user.id, p_session: sid })) as Member | null;
+    if (!m) {
+      this.auth.delete(token);
+      throw new HttpError('로그인이 만료되었어요. 다시 로그인해 주세요.', 401);
+    }
+    let until = now + this.opt.authCacheMs;
+    try {
+      const exp = JSON.parse(atob(token.split('.')[1].replaceAll('-', '+').replaceAll('_', '/'))).exp;
+      if (Number.isFinite(exp)) until = Math.min(until, exp * 1000);
+    } catch {}
+    if (this.auth.size > 64) for (const [k, v] of this.auth) if (v.until <= now) this.auth.delete(k);
+    this.auth.set(token, { m, sid, until });
+    return m;
+  }
+
+  /** Keeps cached members in step after a profile save. */
+  private updateCachedSave(uid: string, result: { save?: unknown; revision?: number; updatedAt?: string }) {
+    for (const e of this.auth.values())
+      if (e.m.user_id === uid) e.m = { ...e.m, save: result.save, save_revision: result.revision ?? e.m.save_revision, updated_at: result.updatedAt ?? e.m.updated_at };
+  }
+
+  private checkRate(uid: string) {
+    const now = this.now(),
+      key = 'api:' + uid,
+      e = this.rate.get(key);
+    if (!e || e.until < now) this.rate.set(key, { count: 1, until: now + 60000 });
+    else if (++e.count > this.opt.rateLimit) throw new HttpError('시도가 너무 많아요. 잠시 후 다시 시도해 주세요.', 429);
+  }
+
+  // ---------- requests ----------
+  /** Full request: body already parsed. Returns status and JSON body. */
+  async handle(body: Record<string, unknown>, authorization: string | null, requestId = crypto.randomUUID()) {
+    const ctx = { requestId, fn: 'hohyeon-api' };
+    try {
+      await this.countRequest();
+      const fresh = body.op === 'profile' || body.op === 'save' || body.op === 'visit';
+      const m = await this.member(authorization, fresh);
+      this.checkRate(m.user_id);
+      return { status: 200, data: await this.dispatch(body, m, ctx) };
+    } catch (e) {
+      return errorReply(e, ctx, this.log);
+    }
+  }
+
+  private async life() {
+    await this.locked(() => this.ensureLoaded());
+    return this.hot!.state.life;
+  }
+
+  private async dispatch(b: Record<string, unknown>, m: Member, ctx: { requestId: string; fn: string }) {
+    if (b.op === 'usage') return { day: this.usageDay, requests: this.usageCount, limit: 100000 };
+    if (b.op === 'profile') {
+      const life = await this.life();
+      return { profile: profileView({ ...m, save: protectProfileFurniture(m.save, life, m.user_id) }) };
+    }
+    if (b.op === 'visit') {
+      if (!visitOwnerValid(b.owner)) throw new HttpError(VISIT_BAD_OWNER);
+      const friend = (await this.deps.rpc('hh_member', { p_username: ACCOUNT_IDS[b.owner as keyof typeof ACCOUNT_IDS] })) as { activated?: boolean; save?: unknown } | null;
+      return { visit: friendVisitView(b.owner, friend?.activated ? friend.save : null, await this.life()) };
+    }
+    if (b.op === 'save') {
+      if (!Number.isSafeInteger(b.revision) || (b.revision as number) < 0 || !b.save || typeof b.save !== 'object' || Array.isArray(b.save))
+        throw new HttpError('저장 정보를 확인해 주세요.');
+      const life = await this.life(),
+        unlocks = lifeUnlocksOf(life, m.user_id);
+      let save;
+      try {
+        save = serverAccountSave(b.save, m.actor, m.save, unlocks, furniturePolicyOf(life, m.user_id));
+      } catch (e) {
+        if (e instanceof AccountSaveError) {
+          this.log('warn', 'save_rejected', { ...ctx, uid: m.user_id, version: (b.save as { version?: unknown }).version });
+          throw new HttpError(e.message, e.status);
+        }
+        throw e;
+      }
+      if (jsonbTextBytes(save) > PROFILE_SAVE_MAX_BYTES) throw new HttpError(SAVE_TOO_LARGE, 413);
+      const result = (await this.deps.rpc('hh_profile_save', { p_uid: m.user_id, p_expected: b.revision, p_save: save })) as {
+        conflict?: boolean;
+        save?: unknown;
+        revision?: number;
+        updatedAt?: string;
+      };
+      if (result && !result.conflict) this.updateCachedSave(m.user_id, result);
+      // A robbery can commit while the profile CAS is in flight: mask against the latest world.
+      return { ...result, save: protectProfileFurniture(result.save, this.hot!.state.life, m.user_id) };
+    }
+    if (b.op !== 'world' || !b.command || typeof b.command !== 'object' || Array.isArray(b.command))
+      throw new HttpError('지원하지 않는 요청입니다.');
+    const code = (b.command as { code?: unknown }).code;
+    if (code !== undefined && code !== null && (typeof code !== 'string' || code.length > 512))
+      throw new HttpError('방 코드를 확인해 주세요.');
+    const command = b.command as CloudCommand;
+    const hash = await commandHash(command);
+    return this.locked(() => this.world(command, hash, m, ctx));
+  }
+
+  private async world(command: CloudCommand, hash: string, m: Member, ctx: { requestId: string; fn: string }) {
+    await this.ensureLoaded();
+    for (let attempt = 0; attempt < CAS_ATTEMPTS; attempt++) {
+      const hot = this.hot!;
+      const now = this.now();
+      const room = roomScore(protectProfileFurniture(m.save, hot.state.life, m.user_id), m.actor);
+      let t;
+      try {
+        t = cloudTransition(hot.state, { id: m.user_id, actor: m.actor, username: m.username, room }, command, hash, now);
+      } catch (e) {
+        if (e instanceof CloudError) throw new HttpError(e.message, e.status);
+        const action = command?.action as { kind?: unknown } | undefined;
+        this.log('error', 'engine_unexpected', {
+          ...ctx,
+          actor: m.actor,
+          op: typeof command?.op === 'string' ? command.op.slice(0, 16) : null,
+          kind: action && typeof action.kind === 'string' ? action.kind.slice(0, 32) : null,
+          revision: hot.revision,
+          name: e instanceof Error ? e.name : typeof e,
+          message: e instanceof Error ? e.message.slice(0, 200) : String(e).slice(0, 200),
+        });
+        throw e;
+      }
+      if (!t.changed) return { ...t.response, revision: this.clientRevision() };
+      if (this.volatileSteps < VOLATILE_STEPS && durableFingerprint(hot.state) === durableFingerprint(t.state)) {
+        // Memory only: positions, heartbeats, move receipts.
+        this.hot = { ...hot, state: t.state };
+        this.volatileSteps++;
+        this.markDirty();
+        this.throttledHint(t.notifications);
+        return { ...t.response, revision: this.clientRevision() };
+      }
+      // Durable: stored in the row before we answer.
+      if (await this.commit(t.state)) {
+        if (attempt) this.log('warn', 'cas_retried', { ...ctx, attempts: attempt + 1 });
+        this.sendHint(t.notifications);
+        return { ...t.response, revision: this.clientRevision() };
+      }
+    }
+    this.log('warn', 'cas_exhausted', { ...ctx, attempts: CAS_ATTEMPTS });
+    throw new HttpError('다른 친구의 요청을 반영 중이에요. 다시 시도해 주세요.', 503);
+  }
+}
