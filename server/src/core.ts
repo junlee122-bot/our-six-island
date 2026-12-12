@@ -76,9 +76,20 @@ const VOLATILE_STEPS = 999;
 const USAGE_FLUSH_EVERY = 50;
 const USAGE_WARN = [50000, 70000, 90000];
 
-/** Strips everything memory-only: positions, lease heartbeats, receipts and sequence marks. */
+/**
+ * Strips everything memory-only: positions, lease heartbeats, receipts and
+ * sequence marks, and the mood clock (life.mood). Every command that writes
+ * touches the mover's mood record (its clock, online count); mood decays by
+ * elapsed time, so after a crash it is simply brought forward again from the
+ * last stored record. Money, bags, farms and every other life field stay durable.
+ */
 export function durableFingerprint(w: CloudWorld): string {
-  const { receipts: _r, sequences: _s, rooms, ...rest } = w as CloudWorld & Record<string, unknown>;
+  const { receipts: _r, sequences: _s, rooms, life, ...rest } = w;
+  let lifePart: unknown = life;
+  if (life && typeof life === 'object') {
+    const { mood: _m, ...other } = life as unknown as Record<string, unknown>;
+    lifePart = other;
+  }
   const roomPart: Record<string, unknown> = {};
   for (const [code, room] of Object.entries(rooms ?? {})) {
     const leases: Record<string, string> = {};
@@ -88,7 +99,7 @@ export function durableFingerprint(w: CloudWorld): string {
       snapshot: { ...room.snapshot, players: room.snapshot.players.map(({ x: _x, y: _y, ...p }) => p) },
     };
   }
-  return JSON.stringify([rest, roomPart]);
+  return JSON.stringify([rest, lifePart, roomPart]);
 }
 
 type Hot = { revision: number; state: CloudWorld; loadedAt: number };
