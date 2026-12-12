@@ -217,7 +217,7 @@ test('hibernation: the next instance wakes from the local snapshot without Supab
   const r = await send(next.core, b, 'read');
   assert.equal(r.status, 200);
   assert.equal(sb.calls.filter((c) => c === 'hh_world_read').length, reads, 'no row read on wake');
-  assert.equal(r.data.revision, mv.data.revision, 'same revision as before hibernation');
+  assert.ok(r.data.revision > mv.data.revision && r.data.revision < Math.floor(mv.data.revision) + 1, 'above every answer before, still the same stored revision');
   const seen = r.data.packet.players.find((p) => p.id === a.uid);
   assert.deepEqual([seen.x, seen.y], [spot.x, spot.y], 'positions survive');
   // A cold start (no sockets) jumps past steps it may have missed.
@@ -257,7 +257,6 @@ test('usage: incoming socket messages count 1/20, outgoing are free, connects an
   const u = v.core.usageView();
   assert.equal(u.requests, 1 + 1 + 1 + Math.ceil(41 / 20));
   assert.deepEqual(u.ws, { in: 41, out: 500, connects: 1, alarms: 1 });
-  await v.run(20000); // the usage save timer
   // A new instance (after hibernation) carries on from storage.
   const again = village(sb, clock, [], v.storage);
   await again.core.countUsage('wsIn');
@@ -632,4 +631,19 @@ test('CloudRoom: a 401 over the socket (stale server-side token) re-sends the to
   assert.equal(await done, true, 'answered over HTTP with my current token');
   assert.equal(h.http.at(-1).requestId, msg.command.requestId);
   assert.ok(h.ws.sent.map((d) => JSON.parse(d)).some((m) => m.t === 'auth'), 'token sent again');
+});
+
+test('hibernation stays possible: lease-refreshing reads do not arm the snapshot timer, moves do', async () => {
+  const { core, a, b, clock, run, storage } = await twoInVillage();
+  await run(5000);
+  const saved = storage.get('snapshot')?.at;
+  for (let i = 0; i < 3; i++) {
+    clock.now += 41000; // past SEEN_REFRESH_MS: each read refreshes my lease (a memory-only change)
+    assert.equal((await send(core, b, 'read')).status, 200);
+    await run(3000);
+  }
+  assert.equal(storage.get('snapshot')?.at, saved, 'no snapshot write for reads');
+  await send(core, a, 'action', { action: { kind: 'move', x: 10, y: 90 } });
+  await run(3000);
+  assert.notEqual(storage.get('snapshot')?.at, saved);
 });

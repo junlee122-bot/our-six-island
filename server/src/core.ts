@@ -136,8 +136,8 @@ const USAGE_WARN = [50000, 70000, 90000];
 const SNAP_EVERY_STEPS = 100;
 /** A snapshot older than this is not trusted after a cold start (the row may have moved on). */
 const SNAP_MAX_AGE_MS = 10 * 60000;
-/** Unsaved usage counts are stored at most this long after they start (survive hibernation). */
-const USAGE_SAVE_MS = 20000;
+/** WebSocket usage is stored every this many billed requests (≈100 messages): little is lost on hibernation. */
+const WS_USAGE_FLUSH_EVERY = 5;
 
 /**
  * Strips everything memory-only: positions, lease heartbeats, receipts and
@@ -214,7 +214,6 @@ export class VillageCore {
   /** Socket that caused every change in the pending push (gets its reply instead). */
   private pushExclude: string | null | undefined = undefined;
   private pushTimer: unknown = null;
-  private usageTimer: unknown = null;
   /** Restored from the local snapshot while sockets were still open (hibernation wake). */
   warmWake = false;
   readonly deps: VillageDeps;
@@ -290,11 +289,13 @@ export class VillageCore {
   }
 
   /**
-   * Wake from the local snapshot instead of Supabase. After hibernation (the
-   * DO saw open sockets on wake) the snapshot is current: it is saved in a
-   * quiet moment and a pending timer keeps the object from hibernating before
-   * that. After a cold start it may miss up to SNAP_EVERY_STEPS steps, so the
-   * volatile count jumps past them (revisions handed out never go back).
+   * Wake from the local snapshot instead of Supabase. Positions in it are
+   * current after hibernation: every move arms a quiet-moment save, and the
+   * pending timer keeps the object from hibernating before it. Lease
+   * refreshes by reads do not arm it (that would keep the object awake), so
+   * the snapshot can trail by up to SNAP_EVERY_STEPS steps: the volatile count
+   * jumps past them, and revisions handed out never go back. A cold start
+   * (no sockets left) only trusts a recent snapshot.
    */
   private async restore(): Promise<boolean> {
     if (this.hot || !this.deps.snapshotStore) return !!this.hot;
@@ -309,7 +310,7 @@ export class VillageCore {
     if (!this.warmWake && now - snap.at > SNAP_MAX_AGE_MS) return false;
     this.hot = { revision: snap.revision, state: snap.state, loadedAt: snap.loadedAt };
     this.hotPrint = null;
-    this.volatileSteps = snap.steps + (this.warmWake ? 0 : SNAP_EVERY_STEPS + 1);
+    this.volatileSteps = snap.steps + SNAP_EVERY_STEPS + 1;
     this.dirtySince = 0;
     if (this.volatileSteps >= VOLATILE_STEPS) {
       // Too far ahead for a fraction: store it (R+1) like a cold load does.
@@ -319,14 +320,18 @@ export class VillageCore {
     return true;
   }
 
-  /** Local snapshot: at once every SNAP_EVERY_STEPS changes, else in the next quiet moment. */
-  private changedLocally() {
+  /**
+   * Local snapshot: at once every SNAP_EVERY_STEPS changes, else in the next
+   * quiet moment. `quiet` false (a read's lease refresh) only counts the step.
+   */
+  private changedLocally(quiet = true) {
     if (!this.deps.snapshotStore) return;
     this.snapSteps = (this.snapSteps ?? 0) + 1;
     if (this.snapSteps >= SNAP_EVERY_STEPS) {
       void this.saveSnapshot();
       return;
     }
+    if (!quiet) return;
     // A pending timer also keeps the DO from hibernating before the save.
     if (this.snapTimer !== null) this.deps.clearTimer?.(this.snapTimer);
     this.snapTimer = this.timer(() => {
@@ -556,12 +561,6 @@ export class VillageCore {
     while (this.warned < USAGE_WARN.length && billed >= USAGE_WARN[this.warned])
       this.log('warn', 'usage_threshold', { day, requests: USAGE_WARN[this.warned++], limit: 100000, ws: this.ws });
     if (kind !== 'wsOut') await this.saveUsage(false);
-    // Hibernating host (it keeps a snapshot): unsaved counts would be lost on eviction.
-    if (this.usageTimer === null && this.deps.usageStore && this.deps.snapshotStore)
-      this.usageTimer = this.timer(() => {
-        this.usageTimer = null;
-        void this.saveUsage(true);
-      }, USAGE_SAVE_MS);
   }
 
   usageView() {
@@ -576,7 +575,7 @@ export class VillageCore {
       await store.put('usage:' + this.usageDay, this.usageCount);
     }
     const wsBilled = this.billed() - this.usageCount;
-    if (wsBilled !== this.wsSaved && (force || wsBilled - this.wsSaved >= USAGE_FLUSH_EVERY)) {
+    if (wsBilled !== this.wsSaved && (force || wsBilled - this.wsSaved >= WS_USAGE_FLUSH_EVERY)) {
       this.wsSaved = wsBilled;
       await store.put('usagews:' + this.usageDay, { ...this.ws });
     }
@@ -729,7 +728,7 @@ export class VillageCore {
         this.hot = { ...hot, state: t.state };
         this.volatileSteps++;
         this.markDirty();
-        this.changedLocally();
+        this.changedLocally(command.op !== 'read' && command.op !== 'wallet');
         this.throttledHint(t.notifications);
         if (command.op === 'action' && command.action?.kind === 'move' && command.code) this.pushPosition(command.code, m.user_id, ctx.origin);
         return { ...t.response, revision: this.clientRevision() };
