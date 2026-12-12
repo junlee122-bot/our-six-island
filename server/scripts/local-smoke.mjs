@@ -161,7 +161,7 @@ try {
   throw e;
 } finally {
   try {
-    process.kill(-wrangler.pid, 'SIGTERM'); // the whole group: npx, wrangler, workerd
+    if (wrangler.pid) process.kill(-wrangler.pid, 'SIGTERM'); // the whole group: npx, wrangler, workerd
   } catch {}
   fake.close();
 }
