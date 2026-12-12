@@ -19,6 +19,22 @@ export class AccountError extends Error {
   }
 }
 let credentialRotation: Promise<void> | null = null;
+// Hidden server switch (server M1, handover/design/server-migration-cloudflare-2026-12.md):
+// localStorage 'bumtadew-server' = 'cf' or a Worker URL, or ?server=cf|<url>|off.
+// Default is the Supabase function; login (hohyeon-auth) always stays there.
+const CF_SERVER_URL = '';
+function apiBase(functionName: string) {
+  if (functionName !== 'hohyeon-api' || typeof window === 'undefined') return CLOUD_URL;
+  try {
+    const q = new URLSearchParams(window.location.search).get('server');
+    if (q === 'off') localStorage.removeItem('bumtadew-server');
+    else if (q) localStorage.setItem('bumtadew-server', q);
+    const v = localStorage.getItem('bumtadew-server');
+    const url = v === 'cf' ? CF_SERVER_URL : v ?? '';
+    if (/^https:\/\/[a-z0-9.-]+\.workers\.dev$|^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(url)) return url;
+  } catch {}
+  return CLOUD_URL;
+}
 export async function cloudCall<T = unknown>(
   functionName: 'hohyeon-api' | 'hohyeon-auth',
   body: unknown,
@@ -41,7 +57,7 @@ export async function cloudCall<T = unknown>(
   }
   let response: Response;
   try {
-    response = await fetch(CLOUD_URL + '/functions/v1/' + functionName, {
+    response = await fetch(apiBase(functionName) + '/functions/v1/' + functionName, {
       method: 'POST',
       headers: {
         apikey: CLOUD_KEY,

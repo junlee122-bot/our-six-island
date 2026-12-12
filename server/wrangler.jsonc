@@ -1,0 +1,24 @@
+// 범타듀 밸리 마을 서버 (Cloudflare Workers + Durable Objects, free plan).
+// Secrets are never in this file: `wrangler secret put SUPABASE_SERVICE_ROLE_KEY`
+// (and optionally HH_IP_SALT). See handover/design/server-migration-cloudflare-2026-12.md.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "bumtadew-village",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [{ "name": "VILLAGE", "class_name": "Village" }]
+  },
+  // Free plan: only SQLite-backed Durable Objects.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Village"] }],
+  "vars": {
+    "SUPABASE_URL": "https://ogfpeqeoaznwjbrbedbx.supabase.co",
+    // Publishable (anon) key: already shipped in the client (app/lounge-auth.ts).
+    "SUPABASE_ANON_KEY": "sb_publishable_qoHHUYiC5jBUSK3vpYPV2A_LOLiGR7L",
+    "VOLATILE_HINT_MS": "2000",
+    "WORLD_REFRESH_MS": "0",
+    "AUTH_CACHE_MS": "60000"
+  }
+}
