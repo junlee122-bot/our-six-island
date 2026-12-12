@@ -136,6 +136,8 @@ const USAGE_WARN = [50000, 70000, 90000];
 const SNAP_EVERY_STEPS = 100;
 /** A snapshot older than this is not trusted after a cold start (the row may have moved on). */
 const SNAP_MAX_AGE_MS = 10 * 60000;
+/** Unsaved usage counts are stored at most this long after they start (survive hibernation). */
+const USAGE_SAVE_MS = 20000;
 
 /**
  * Strips everything memory-only: positions, lease heartbeats, receipts and
@@ -212,6 +214,7 @@ export class VillageCore {
   /** Socket that caused every change in the pending push (gets its reply instead). */
   private pushExclude: string | null | undefined = undefined;
   private pushTimer: unknown = null;
+  private usageTimer: unknown = null;
   /** Restored from the local snapshot while sockets were still open (hibernation wake). */
   warmWake = false;
   readonly deps: VillageDeps;
@@ -553,6 +556,12 @@ export class VillageCore {
     while (this.warned < USAGE_WARN.length && billed >= USAGE_WARN[this.warned])
       this.log('warn', 'usage_threshold', { day, requests: USAGE_WARN[this.warned++], limit: 100000, ws: this.ws });
     if (kind !== 'wsOut') await this.saveUsage(false);
+    // Hibernating host (it keeps a snapshot): unsaved counts would be lost on eviction.
+    if (this.usageTimer === null && this.deps.usageStore && this.deps.snapshotStore)
+      this.usageTimer = this.timer(() => {
+        this.usageTimer = null;
+        void this.saveUsage(true);
+      }, USAGE_SAVE_MS);
   }
 
   usageView() {

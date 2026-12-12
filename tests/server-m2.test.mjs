@@ -1,0 +1,619 @@
+// Server M2 (village WebSocket): position pushes and their scope, view pushes
+// after durable changes, action answers, waking from hibernation, usage of
+// WebSocket messages (server/src/core.ts with fake peers and a fake Supabase);
+// the client socket (app/lounge-village-socket.ts) with a fake WebSocket:
+// answers, pushes, reconnect, timeout; the Supabase fallback
+// (app/lounge-server-pick.ts); and CloudRoom over the socket.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import ts from 'typescript';
+import { VillageCore, slimMoveReply, samePlace, WS_MESSAGES_PER_REQUEST } from '../server/src/core.ts';
+import { newLoungeLedger, validateLedger } from '../app/lounge-economy.ts';
+import { ACCOUNT_IDS } from '../app/lounge-accounts.ts';
+import { cloudTransition, commandHash, CloudError } from '../app/lounge-cloud-engine.ts';
+import { defaultLook } from '../app/lounge-look.ts';
+import { VillageSocket, SocketDown, reconnectDelay } from '../app/lounge-village-socket.ts';
+import { chosenServer, ServerFallback, FALLBACK_AFTER, SERVER_KEY } from '../app/lounge-server-pick.ts';
+
+const T0 = Date.parse('2026-09-23T03:00:00Z');
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const token = (sid) => `${b64({ alg: 'none' })}.${b64({ session_id: sid, exp: (T0 + 3600e3) / 1000 })}.sig`;
+
+function fakeSupabase() {
+  const sb = {
+    row: { revision: 10, state: { schema: 1, ledger: newLoungeLedger(), rooms: {}, receipts: {} } },
+    calls: [],
+    members: new Map(),
+    sessions: new Map(),
+    async rpc(name, args = {}) {
+      sb.calls.push(name);
+      if (name === 'hh_world_read') return structuredClone(sb.row);
+      if (name === 'hh_world_commit') {
+        if (args.p_expected !== sb.row.revision) return null;
+        sb.row = { revision: sb.row.revision + 1, state: structuredClone(args.p_state) };
+        return sb.row.revision;
+      }
+      if (name === 'hh_session_member') {
+        const m = sb.members.get(args.p_uid);
+        return m && [...sb.sessions.values()].some((s) => s.uid === args.p_uid && s.sid === args.p_session) ? structuredClone(m) : null;
+      }
+      throw new Error('unexpected rpc ' + name);
+    },
+    async getUser(t) {
+      const s = sb.sessions.get(t);
+      return s ? { id: s.uid } : null;
+    },
+    async broadcast() {},
+    addPlayer(actor) {
+      const uid = crypto.randomUUID(),
+        sid = crypto.randomUUID(),
+        t = token(sid);
+      sb.members.set(uid, { user_id: uid, username: ACCOUNT_IDS[actor], actor, save: null, save_revision: 0, updated_at: '2026-09-01', activated: true });
+      sb.sessions.set(t, { uid, sid });
+      return { uid, token: t, auth: 'Bearer ' + t, connection: crypto.randomUUID(), sequence: 0, epoch: 0, code: '', key: 'ws-' + actor, inbox: [] };
+    },
+  };
+  return sb;
+}
+
+/** Core with fake peers (one socket per player) and a fake DO storage. */
+function village(sb, clock, players, storage = new Map(), opt = {}) {
+  const timers = [];
+  const deps = {
+    rpc: sb.rpc,
+    getUser: sb.getUser,
+    broadcast: sb.broadcast,
+    now: () => clock.now,
+    setTimer: (fn, ms) => {
+      const t = { fn, at: clock.now + ms, done: false };
+      timers.push(t);
+      return t;
+    },
+    clearTimer: (t) => {
+      if (t) t.done = true;
+    },
+    scheduleFlush: () => {},
+    usageStore: { get: async (k) => storage.get(k), put: async (k, v) => void storage.set(k, structuredClone(v)) },
+    snapshotStore: { load: async () => structuredClone(storage.get('snapshot')), save: async (s) => void storage.set('snapshot', structuredClone(s)) },
+    peers: () =>
+      players.map((p) => ({
+        key: p.key,
+        uid: p.uid,
+        token: p.token,
+        code: p.code || null,
+        connection: p.connection,
+        send: (m) => p.inbox.push(structuredClone(m)),
+      })),
+    log: () => {},
+  };
+  const core = new VillageCore(deps, opt);
+  /** Runs due timers (snapshot saves, coalesced pushes) and waits for them. */
+  const run = async (ms = 0) => {
+    clock.now += ms;
+    for (const t of timers) if (!t.done && t.at <= clock.now) {
+      t.done = true;
+      t.fn();
+    }
+    // Pushes hash commands (crypto.subtle runs off-thread): give them real time.
+    for (let i = 0; i < 25; i++) await new Promise((r) => setTimeout(r, 2));
+  };
+  return { core, timers, storage, run };
+}
+
+/** A world command as a socket sends it (origin = the player's socket key). */
+async function send(core, p, op, extra = {}) {
+  const command = {
+    op,
+    connection: p.connection,
+    code: p.code,
+    ...(!['read', 'wallet'].includes(op) ? { requestId: crypto.randomUUID(), sequence: ++p.sequence } : {}),
+    ...(['open', 'join'].includes(op) ? { epoch: p.epoch } : {}),
+    ...extra,
+  };
+  const r = await core.handle({ op: 'world', command }, p.auth, undefined, p.key);
+  if (r.status === 200) {
+    p.epoch = r.data.epoch ?? p.epoch;
+    if (r.data.code) p.code = r.data.code;
+  }
+  return r;
+}
+
+async function twoInVillage(opt) {
+  const sb = fakeSupabase(),
+    clock = { now: T0 },
+    a = sb.addPlayer(0),
+    b = sb.addPlayer(1),
+    v = village(sb, clock, [a, b], undefined, opt);
+  assert.equal((await send(v.core, a, 'open', { code: 'BEMTADUVLY', look: defaultLook(0) })).status, 200);
+  assert.equal((await send(v.core, b, 'open', { code: 'BEMTADUVLY', look: defaultLook(1) })).status, 200);
+  await v.run(100);
+  a.inbox.length = b.inbox.length = 0;
+  return { sb, clock, a, b, ...v };
+}
+
+test('a move is pushed at once to a friend in the same place, never back to the mover', async () => {
+  const { core, a, b, clock } = await twoInVillage();
+  clock.now += 1000;
+  const mv = await send(core, a, 'action', { action: { kind: 'move', x: 40, y: 60 } });
+  assert.equal(mv.status, 200);
+  const pos = b.inbox.filter((m) => m.t === 'pos');
+  assert.equal(pos.length, 1, 'pushed before any timer runs');
+  const stored = core.hot.state.rooms[a.code].snapshot.players.find((p) => p.id === a.uid);
+  assert.deepEqual([pos[0].id, pos[0].x, pos[0].y, pos[0].area], [a.uid, stored.x, stored.y, stored.area]);
+  assert.equal(pos[0].revision, mv.data.revision);
+  assert.equal(a.inbox.length, 0, 'the mover gets only its answer');
+});
+
+test('scope: a friend in another place does not get my steps', async () => {
+  const { core, a, b, clock, run } = await twoInVillage();
+  clock.now += 1000;
+  const inside = await send(core, b, 'action', { action: { kind: 'area', area: 'home', home: 1 } });
+  assert.equal(inside.status, 200, JSON.stringify(inside.data));
+  await run(100);
+  b.inbox.length = 0;
+  clock.now += 1000;
+  await send(core, a, 'action', { action: { kind: 'move', x: 30, y: 30 } });
+  assert.equal(b.inbox.filter((m) => m.t === 'pos').length, 0);
+  assert.equal(samePlace({ area: 'home', home: 2, actor: 0 }, { area: 'home', home: 2, actor: 5 }), true);
+  assert.equal(samePlace({ area: 'home', actor: 0 }, { area: 'home', actor: 1 }), false, 'each in their own room');
+  assert.equal(samePlace({ actor: 0 }, { area: 'village', actor: 1 }), true);
+});
+
+test('durable change: other sockets get their own fresh view (coalesced), the sender only its answer', async () => {
+  const { core, a, b, clock, run } = await twoInVillage();
+  clock.now += 1000;
+  const daily = await send(core, a, 'action', { action: { kind: 'daily' } });
+  assert.equal(daily.status, 200, JSON.stringify(daily.data));
+  const status = await send(core, a, 'action', { action: { kind: 'status', text: '산책' } });
+  assert.equal(status.status, 200);
+  assert.equal(b.inbox.length, 0, 'pushes wait for the coalescing window');
+  await run(50);
+  const views = b.inbox.filter((m) => m.t === 'view');
+  assert.equal(views.length, 1, 'two changes, one push');
+  assert.ok(views[0].data.revision >= status.data.revision);
+  assert.ok(views[0].data.packet.players.some((p) => p.id === a.uid));
+  assert.equal(a.inbox.length, 0);
+});
+
+test('push to a socket whose session ended: a "changed" signal instead of a view', async () => {
+  const { core, sb, a, b, clock, run } = await twoInVillage({ authCacheMs: 1000 });
+  sb.sessions.delete(b.token);
+  clock.now += 5000;
+  await send(core, a, 'action', { action: { kind: 'daily' } });
+  await run(50);
+  assert.deepEqual(b.inbox.map((m) => m.t), ['changed']);
+});
+
+test('action answers over the socket keep receipts: the same request answers once, a move answer is slim', async () => {
+  const { core, a, sb, clock } = await twoInVillage();
+  clock.now += 1000;
+  const command = { op: 'action', code: a.code, connection: a.connection, requestId: crypto.randomUUID(), sequence: ++a.sequence, action: { kind: 'daily' } };
+  const first = await core.handle({ op: 'world', command }, a.auth, undefined, a.key);
+  const commits = sb.calls.filter((c) => c === 'hh_world_commit').length;
+  // The socket dropped before the answer: the client resends the same body over HTTP.
+  const again = await core.handle({ op: 'world', command }, a.auth);
+  assert.equal(again.status, 200);
+  assert.equal(again.data.ok, first.data.ok);
+  assert.equal(sb.calls.filter((c) => c === 'hh_world_commit').length, commits, 'no second write');
+  const mv = await send(core, a, 'action', { action: { kind: 'move', x: 50, y: 50 } });
+  const slim = slimMoveReply(mv.data);
+  assert.equal(slim.slim, true);
+  assert.equal(slim.packet, undefined);
+  assert.equal(slim.revision, mv.data.revision);
+});
+
+test('hibernation: the next instance wakes from the local snapshot without Supabase and keeps positions', async () => {
+  const { core, a, b, clock, run, sb, storage } = await twoInVillage();
+  clock.now += 1000;
+  const mv = await send(core, a, 'action', { action: { kind: 'move', x: 22, y: 77 } });
+  const spot = core.hot.state.rooms[a.code].snapshot.players.find((p) => p.id === a.uid);
+  await run(3000); // quiet moment: snapshot saved
+  assert.equal(storage.get('snapshot').steps, core.volatileSteps);
+  // Evicted while sockets stay open; a new instance wakes for the next message.
+  const reads = sb.calls.filter((c) => c === 'hh_world_read').length;
+  const next = village(sb, clock, [a, b], storage);
+  next.core.warmWake = true;
+  const r = await send(next.core, b, 'read');
+  assert.equal(r.status, 200);
+  assert.equal(sb.calls.filter((c) => c === 'hh_world_read').length, reads, 'no row read on wake');
+  assert.equal(r.data.revision, mv.data.revision, 'same revision as before hibernation');
+  const seen = r.data.packet.players.find((p) => p.id === a.uid);
+  assert.deepEqual([seen.x, seen.y], [spot.x, spot.y], 'positions survive');
+  // A cold start (no sockets) jumps past steps it may have missed.
+  const cold = village(sb, clock, [a, b], storage);
+  const c = await send(cold.core, b, 'read');
+  assert.ok(c.data.revision > mv.data.revision, 'revisions never go back');
+  // A stale snapshot after a cold start is ignored: the row is read again.
+  clock.now += 11 * 60000;
+  const stale = village(sb, clock, [a, b], new Map([['snapshot', storage.get('snapshot')]]));
+  await send(stale.core, b, 'wallet');
+  assert.ok(sb.calls.filter((x) => x === 'hh_world_read').length > reads);
+});
+
+test('hibernation: the flush alarm restores the snapshot and writes the moves', async () => {
+  const { core, a, b, clock, run, sb, storage } = await twoInVillage();
+  clock.now += 1000;
+  await send(core, a, 'action', { action: { kind: 'move', x: 61, y: 39 } });
+  const spot = core.hot.state.rooms[a.code].snapshot.players.find((p) => p.id === a.uid);
+  await run(3000);
+  const woken = village(sb, clock, [a, b], storage);
+  woken.core.warmWake = true;
+  await woken.core.flush();
+  const stored = sb.row.state.rooms[a.code].snapshot.players.find((p) => p.id === a.uid);
+  assert.deepEqual([stored.x, stored.y], [spot.x, spot.y]);
+});
+
+test('usage: incoming socket messages count 1/20, outgoing are free, connects and alarms count', async () => {
+  const sb = fakeSupabase(),
+    clock = { now: T0 },
+    v = village(sb, clock, []);
+  for (let i = 0; i < 41; i++) await v.core.countUsage('wsIn');
+  for (let i = 0; i < 500; i++) await v.core.countUsage('wsOut');
+  await v.core.countUsage('connect');
+  await v.core.countUsage('alarm');
+  await v.core.countRequest();
+  assert.equal(WS_MESSAGES_PER_REQUEST, 20);
+  const u = v.core.usageView();
+  assert.equal(u.requests, 1 + 1 + 1 + Math.ceil(41 / 20));
+  assert.deepEqual(u.ws, { in: 41, out: 500, connects: 1, alarms: 1 });
+  await v.run(20000); // the usage save timer
+  // A new instance (after hibernation) carries on from storage.
+  const again = village(sb, clock, [], v.storage);
+  await again.core.countUsage('wsIn');
+  assert.equal(again.core.usageView().ws.in, 42);
+});
+
+// ---------- client socket ----------
+class FakeWs {
+  static all = [];
+  constructor(url, protocols) {
+    this.url = url;
+    this.protocols = protocols;
+    this.readyState = 0;
+    this.sent = [];
+    this.onopen = this.onclose = this.onerror = this.onmessage = null;
+    FakeWs.all.push(this);
+  }
+  send(d) {
+    this.sent.push(d);
+  }
+  close() {
+    this.readyState = 3;
+  }
+  open() {
+    this.readyState = 1;
+    this.onopen?.({});
+  }
+  drop() {
+    this.readyState = 3;
+    this.onclose?.({ code: 1006 });
+  }
+  reply(data) {
+    this.onmessage?.({ data: JSON.stringify(data) });
+  }
+  last() {
+    return JSON.parse(this.sent.at(-1));
+  }
+}
+
+function socketFixture() {
+  FakeWs.all = [];
+  const timers = [];
+  const pushes = [],
+    lives = [];
+  let tok = 'tok-1';
+  const s = new VillageSocket({
+    url: 'ws://x/functions/v1/hohyeon-api/ws',
+    token: () => tok,
+    onPush: (m) => pushes.push(m),
+    onLive: (l) => lives.push(l),
+    WebSocket: FakeWs,
+    setTimer: (fn, ms) => {
+      const t = { fn, ms, done: false };
+      timers.push(t);
+      return t;
+    },
+    clearTimer: (t) => t && (t.done = true),
+    random: () => 0,
+  });
+  const fire = (pred = () => true) => {
+    for (const t of timers.splice(0)) if (!t.done && pred(t)) t.fn();
+      else if (!t.done) timers.push(t);
+  };
+  return { s, timers, pushes, lives, fire, setToken: (t) => (tok = t) };
+}
+
+test('socket: token as subprotocol, answers matched by id, pushes delivered', async () => {
+  const { s, pushes, lives } = socketFixture();
+  s.start();
+  const ws = FakeWs.all[0];
+  assert.deepEqual(ws.protocols, ['bumtadew', 'tok-1']);
+  await assert.rejects(s.request({ op: 'read' }, 1000), SocketDown, 'not open yet');
+  ws.open();
+  assert.deepEqual(lives, [true]);
+  const p1 = s.request({ op: 'read' }, 1000),
+    p2 = s.request({ op: 'action' }, 1000);
+  const [m1, m2] = ws.sent.map((d) => JSON.parse(d));
+  assert.deepEqual([m1.t, m2.t, m1.command.op], ['w', 'w', 'read']);
+  ws.reply({ t: 'r', id: m2.id, status: 409, data: { error: 'x' } });
+  ws.reply({ t: 'r', id: m1.id, status: 200, data: { ok: true } });
+  assert.deepEqual(await p1, { status: 200, data: { ok: true } });
+  assert.deepEqual(await p2, { status: 409, data: { error: 'x' } });
+  ws.reply({ t: 'pos', code: 'C', id: 'u', x: 1, y: 2, area: 'village', revision: 3 });
+  ws.reply({ t: 'changed', revision: 4 });
+  assert.deepEqual(pushes.map((p) => p.t), ['pos', 'changed']);
+});
+
+test('socket: a drop fails pending requests (caller goes to HTTP) and reconnects with backoff', async () => {
+  const { s, timers, lives, fire } = socketFixture();
+  s.start();
+  FakeWs.all[0].open();
+  const p = s.request({ op: 'read' }, 5000);
+  FakeWs.all[0].drop();
+  await assert.rejects(p, SocketDown);
+  assert.deepEqual(lives, [true, false]);
+  assert.equal(timers.filter((t) => !t.done && t.ms === reconnectDelay(0, () => 0)).length, 1, 'retry in 1 s');
+  fire((t) => t.ms === 1000);
+  assert.equal(FakeWs.all.length, 2);
+  FakeWs.all[1].drop(); // failed to open
+  assert.ok(timers.some((t) => !t.done && t.ms === 2000), 'then 2 s');
+  assert.equal(reconnectDelay(10, () => 0), 30000, 'capped');
+});
+
+test('socket: no answer in time rejects, closes and reconnects; a refreshed token is sent once', async () => {
+  const { s, fire, setToken } = socketFixture();
+  s.start();
+  const ws = FakeWs.all[0];
+  ws.open();
+  const p = s.request({ op: 'read' }, 3000);
+  fire((t) => t.ms === 3000);
+  await assert.rejects(p, SocketDown);
+  assert.equal(s.live, false);
+  fire((t) => t.ms === 1000);
+  const ws2 = FakeWs.all[1];
+  ws2.open();
+  setToken('tok-2');
+  s.refreshToken();
+  s.refreshToken();
+  assert.deepEqual(ws2.sent.map((d) => JSON.parse(d)), [{ t: 'auth', token: 'tok-2' }]);
+  s.stop();
+  assert.equal(s.live, false);
+});
+
+test('fallback: the Cloudflare server is picked by the hidden switch; 3 outages in a row go back to Supabase', () => {
+  const store = new Map();
+  const ls = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  const CF = 'https://bumtadew-village.junlee122.workers.dev';
+  assert.equal(chosenServer(CF, '', ls), '', 'default: Supabase');
+  assert.equal(chosenServer(CF, '?server=cf', ls), CF);
+  assert.equal(store.get(SERVER_KEY), 'cf');
+  assert.equal(chosenServer(CF, '', ls), CF, 'remembered');
+  assert.equal(chosenServer(CF, '?server=https://evil.example.com', ls), '', 'only workers.dev or localhost');
+  assert.equal(chosenServer(CF, '?server=off', ls), '');
+  assert.equal(chosenServer(CF, '', null), '');
+  let tripped = 0;
+  const f = new ServerFallback(() => tripped++);
+  f.note(true);
+  f.note(true);
+  f.note(false);
+  f.note(true);
+  f.note(true);
+  assert.equal(f.tripped, false, 'a success in between resets');
+  f.note(true);
+  assert.equal(FALLBACK_AFTER, 3);
+  assert.equal(tripped, 1);
+  f.note(false);
+  assert.equal(f.tripped, true, 'stays on Supabase for this page');
+  assert.equal(ServerFallback.isOutage({ network: true }), true);
+  assert.equal(ServerFallback.isOutage({ status: 503, json: false }), true, 'Cloudflare error page (1027)');
+  assert.equal(ServerFallback.isOutage({ status: 503, json: true }), false, 'a JSON 503 is the server talking');
+  assert.equal(ServerFallback.isOutage({ status: 502, json: true }), true);
+  assert.equal(ServerFallback.isOutage({ status: 409, json: true }), false);
+});
+
+// ---------- CloudRoom over the socket ----------
+const flush = async () => {
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+};
+let serial = 0;
+async function roomFixture(t) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: T0 });
+  FakeWs.all = [];
+  const member = { id: crypto.randomUUID(), actor: 3, username: ACCOUNT_IDS[3] };
+  const friend = { id: crypto.randomUUID(), actor: 4, username: ACCOUNT_IDS[4] };
+  let world = { schema: 1, ledger: newLoungeLedger(), rooms: {}, receipts: {} },
+    revision = 0;
+  const http = [],
+    key = `__m2RoomTest${++serial}`;
+  class AccountError extends Error {
+    constructor(message, status) {
+      super(message);
+      this.status = status;
+    }
+  }
+  const run = async (who, command) => {
+    try {
+      const next = cloudTransition(world, who, command, await commandHash(command), Date.now());
+      world = next.state;
+      validateLedger(world.ledger);
+      if (next.changed) revision += 0.001;
+      return { status: 200, data: { ...next.response, revision: Math.round(revision * 1000) / 1000 } };
+    } catch (e) {
+      if (!(e instanceof CloudError)) throw e;
+      return { status: e.status, data: { error: e.message } };
+    }
+  };
+  const channel = { on() { return this; }, subscribe() { return this; }, async unsubscribe() {} };
+  globalThis[key] = {
+    cloud: {
+      channel: () => channel,
+      realtime: { async setAuth() {} },
+      auth: {
+        getSession: async () => ({ data: { session: { access_token: 'tok', user: { id: member.id } } } }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      },
+    },
+    cloudCall: async (_fn, body) => {
+      http.push(structuredClone(body.command));
+      const r = await run(member, body.command);
+      if (r.status !== 200) throw new AccountError(r.data.error, r.status);
+      return r.data;
+    },
+    AccountError,
+    apiReply: async (_fn, status, data) => {
+      if (status !== 200) throw new AccountError(data.error, status);
+      return data;
+    },
+    cfServer: () => 'http://localhost:8787',
+    noteCfOutage() {},
+    SERVER_FALLBACK_EVENT: 'test-fallback',
+    setNpcWorld() {},
+    setServerClockOffset() {},
+    friendlyError: (e) => (typeof e === 'string' ? e : (e?.message ?? 'error')),
+    lastRoomKey: (id) => `test-room-${id}`,
+    recall: () => null,
+    remember() {},
+  };
+  const hadWindow = 'window' in globalThis,
+    hadWs = 'WebSocket' in globalThis,
+    oldWs = globalThis.WebSocket;
+  globalThis.window ??= globalThis;
+  globalThis.WebSocket = FakeWs;
+  const file = new URL('../app/lounge-cloud-room.ts', import.meta.url);
+  const stub =
+    'data:text/javascript;base64,' +
+    Buffer.from(
+      `export const {cloud,cloudCall,AccountError,apiReply,cfServer,noteCfOutage,SERVER_FALLBACK_EVENT,setNpcWorld,setServerClockOffset,friendlyError,lastRoomKey,recall,remember}=globalThis.${key};`,
+    ).toString('base64');
+  const { outputText } = ts.transpileModule(await fs.readFile(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } });
+  const stubbed = new Set(['./lounge-auth', './lounge-npc-schedule', './lounge/feedback', './lounge-settings', './lounge-turn-timer']);
+  const source = outputText.replace(/from\s+(['"])([^'"]+)\1/g, (_a, _q, spec) => `from ${JSON.stringify(stubbed.has(spec) ? stub : new URL(spec + '.ts', file).href)}`);
+  const { CloudRoom } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+  const room = new CloudRoom({ ...member, save: null, revision: 0, updatedAt: '' });
+  t.after(() => {
+    room.dispose();
+    delete globalThis[key];
+    if (!hadWindow) delete globalThis.window;
+    if (hadWs) globalThis.WebSocket = oldWs;
+    else delete globalThis.WebSocket;
+    t.mock.timers.reset();
+  });
+  /** The fake village server answers every queued socket message. */
+  const serve = async () => {
+    const ws = FakeWs.all.at(-1);
+    let n = 0;
+    while (ws.served < ws.sent.length) {
+      const msg = JSON.parse(ws.sent[ws.served++]);
+      if (msg.t !== 'w') continue;
+      const r = await run(member, msg.command);
+      const move = msg.command.action?.kind === 'move' && r.status === 200 && r.data.ok;
+      ws.reply({ t: 'r', id: msg.id, status: r.status, data: move ? slimMoveReply(r.data) : r.data });
+      n++;
+      await flush();
+    }
+    return n;
+  };
+  const tick = async (ms) => {
+    t.mock.timers.tick(ms);
+    await flush();
+  };
+  // Join over HTTP first (the socket opens on its own), like a real start.
+  room.init();
+  await flush();
+  const ws = FakeWs.all[0];
+  ws.served = 0;
+  const joining = room.start('host', 'BEMTADUVLY', defaultLook(3));
+  await flush();
+  await flush();
+  assert.equal(await joining, true);
+  // The friend joins too (directly in the world).
+  const fr = { op: 'open', code: 'BEMTADUVLY', connection: crypto.randomUUID(), requestId: crypto.randomUUID(), sequence: 1, epoch: 0, look: defaultLook(4) };
+  await run(friend, fr);
+  return { room, ws, http, serve, tick, run, member, friend, fr };
+}
+
+test('CloudRoom: over the open socket, moves go ~4.5/s and stop when still; the 8 s poll is off', async (t) => {
+  const h = await roomFixture(t);
+  h.ws.open();
+  await flush();
+  assert.equal(h.ws.sent.length, 1, 'a catch-up read on open');
+  await h.serve();
+  const httpBefore = h.http.length;
+  h.room.action({ kind: 'move', x: 50, y: 50 });
+  await h.tick(1);
+  h.room.action({ kind: 'move', x: 51, y: 50 });
+  await h.tick(230);
+  const moves = () => h.ws.sent.map((d) => JSON.parse(d)).filter((m) => m.command?.action?.kind === 'move');
+  assert.equal(moves().length, 1, 'one sample on the wire at a time');
+  await h.serve();
+  await h.tick(1);
+  assert.equal(moves().length, 2, 'the newer sample goes as soon as the gap allows');
+  assert.equal(moves()[1].command.action.x, 51);
+  h.room.action({ kind: 'move', x: 52, y: 50 });
+  await h.serve();
+  await h.tick(100);
+  assert.equal(moves().length, 2, 'not before the 220 ms gap');
+  await h.tick(130);
+  assert.equal(moves().length, 3);
+  await h.serve();
+  // Standing still: the same spot again sends nothing.
+  h.room.action({ kind: 'move', x: 52, y: 50 });
+  await h.tick(1000);
+  assert.equal(moves().length, 3);
+  // No 8 s read while the socket is open; the 45 s safety read goes over it.
+  const reads = () => h.ws.sent.map((d) => JSON.parse(d)).filter((m) => m.command?.op === 'read').length;
+  const r0 = reads();
+  await h.tick(9000);
+  assert.equal(reads(), r0);
+  await h.tick(37000);
+  assert.equal(reads(), r0 + 1);
+  assert.equal(h.http.length, httpBefore, 'nothing over HTTP meanwhile');
+});
+
+test('CloudRoom: a pushed view brings a friend in, pushed positions move them', async (t) => {
+  const h = await roomFixture(t);
+  h.ws.open();
+  await flush();
+  await h.serve();
+  const code = h.room.snapshot().code;
+  // The friend walks into a house (a durable change): the server pushes my read.
+  const inside = await h.run(h.friend, { ...h.fr, op: 'action', requestId: crypto.randomUUID(), sequence: 2, action: { kind: 'area', area: 'home', home: 4 } });
+  assert.equal(inside.status, 200, JSON.stringify(inside.data));
+  assert.notEqual(h.room.snapshot().players.find((p) => p.id === h.friend.id)?.area, 'home');
+  const connection = JSON.parse(h.ws.sent[0]).command.connection;
+  const view = await h.run(h.member, { op: 'read', code, connection });
+  h.ws.reply({ t: 'view', data: view.data });
+  await flush();
+  assert.equal(h.room.snapshot().players.find((p) => p.id === h.friend.id)?.area, 'home', 'seen from the push, no read sent');
+  assert.equal(h.ws.sent.length, 1);
+  h.ws.reply({ t: 'pos', code, id: h.friend.id, x: 33, y: 44, area: 'village', revision: view.data.revision });
+  h.ws.reply({ t: 'pos', code: 'OTHERROOM1', id: h.friend.id, x: 1, y: 1, area: 'village', revision: view.data.revision });
+  await h.tick(60);
+  const moved = h.room.snapshot().players.find((p) => p.id === h.friend.id);
+  assert.deepEqual([moved.x, moved.y], [33, 44]);
+});
+
+test('CloudRoom: the socket drops mid-action: the same body goes over HTTP (one receipt), then reconnects', async (t) => {
+  const h = await roomFixture(t);
+  h.ws.open();
+  await flush();
+  await h.serve();
+  const done = h.room.life({ kind: 'status', text: '낚시 중' });
+  await flush();
+  const sent = h.ws.sent.map((d) => JSON.parse(d)).at(-1);
+  assert.equal(sent.command.action.kind, 'status');
+  h.ws.drop();
+  await flush();
+  assert.equal(await done, true);
+  const viaHttp = h.http.at(-1);
+  assert.equal(viaHttp.requestId, sent.command.requestId, 'same request id');
+  assert.equal(viaHttp.sequence, sent.command.sequence);
+  // While it is down the 8 s poll is back (over HTTP).
+  const before = h.http.length;
+  await h.tick(8500);
+  assert.ok(h.http.length > before);
+  // It reconnects by itself.
+  await h.tick(1500);
+  assert.equal(FakeWs.all.length, 2);
+});

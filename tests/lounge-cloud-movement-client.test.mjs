@@ -20,12 +20,12 @@ async function fixture(t) {
   globalThis[key]={
     cloud:{channel:()=>channel,realtime:{async setAuth(){}}},
     cloudCall:(_endpoint,body)=>new Promise((resolve,reject)=>calls.push({command:structuredClone(body.command),resolve,reject,settled:false})),
-    AccountError:class extends Error {},setNpcWorld(){},setServerClockOffset(){},
+    AccountError:class extends Error {},apiReply:async()=>({}),cfServer:()=>'',noteCfOutage(){},SERVER_FALLBACK_EVENT:'test-fallback',setNpcWorld(){},setServerClockOffset(){},
     friendlyError:(e)=>typeof e==='string'?e:e?.message??'error',
     lastRoomKey:(id)=>`test-room-${id}`,recall:()=>null,remember(){},
   };
   const file=new URL('../app/lounge-cloud-room.ts',import.meta.url);
-  const stub='data:text/javascript;base64,'+Buffer.from(`export const {cloud,cloudCall,AccountError,setNpcWorld,setServerClockOffset,friendlyError,lastRoomKey,recall,remember}=globalThis.${key};`).toString('base64');
+  const stub='data:text/javascript;base64,'+Buffer.from(`export const {cloud,cloudCall,AccountError,apiReply,cfServer,noteCfOutage,SERVER_FALLBACK_EVENT,setNpcWorld,setServerClockOffset,friendlyError,lastRoomKey,recall,remember}=globalThis.${key};`).toString('base64');
   const {outputText}=ts.transpileModule(await fs.readFile(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}});
   const stubbed=new Set(['./lounge-auth','./lounge-npc-schedule','./lounge/feedback','./lounge-settings','./lounge-turn-timer']);
   const source=outputText.replace(/from\s+(['"])([^'"]+)\1/g,(_all,_quote,specifier)=>`from ${JSON.stringify(stubbed.has(specifier)?stub:new URL(specifier+'.ts',file).href)}`);
