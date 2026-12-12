@@ -52,10 +52,63 @@ export type VillageDeps = {
   /** Asks the host to call flush() at `at` (DO: storage alarm). */
   scheduleFlush?: (at: number) => void;
   /** Durable counter store for usage (DO: ctx.storage). */
-  usageStore?: { get(key: string): Promise<number | undefined>; put(key: string, value: number): Promise<void> };
+  usageStore?: { get(key: string): Promise<any>; put(key: string, value: unknown): Promise<void> };
   setTimer?: (fn: () => void, ms: number) => unknown;
+  clearTimer?: (handle: unknown) => void;
   log?: LogFn;
+  /** Open WebSocket connections (server M2). Pushes go to these. */
+  peers?: () => Peer[];
+  /**
+   * Local copy of the hot world (DO storage), so waking from hibernation does
+   * not lose positions or re-read the row from Supabase.
+   */
+  snapshotStore?: { load(): Promise<Snapshot | undefined>; save(s: Snapshot): Promise<void> };
 };
+
+/** One open WebSocket, as the core needs it (attachment + token held by the DO). */
+export type Peer = {
+  key: string;
+  uid: string;
+  token: string | null;
+  /** Room code of the last answer on this socket (null before joining). */
+  code: string | null;
+  /** The client's lease connection id (from its last command). */
+  connection: string | null;
+  /** Hashes the client sent with its last command (what it already holds). */
+  lifeHash?: string;
+  stocksHash?: string;
+  send(message: unknown): void;
+};
+
+/** Hot world kept in DO storage (see restore()). */
+export type Snapshot = {
+  v: 1;
+  revision: number;
+  steps: number;
+  dirtySince: number;
+  loadedAt: number;
+  at: number;
+  state: CloudWorld;
+};
+
+/** Where a player stands, for position pushes ("same place" = same area, same home). */
+type Place = { area?: string; home?: number; actor: number };
+export const samePlace = (a: Place, b: Place) =>
+  (a.area ?? 'village') === (b.area ?? 'village') &&
+  ((a.area ?? 'village') !== 'home' || (a.home ?? a.actor) === (b.home ?? b.actor));
+
+/**
+ * A move answered over a WebSocket only needs its acknowledgement: the mover
+ * already shows where it walked, and friends' changes arrive as pushes.
+ */
+export function slimMoveReply(d: Record<string, unknown>) {
+  const { ok, error, status, revision, epoch, code, host, activeRoom, nextDue, serverNow } = d;
+  return { ok, error, status, revision, epoch, code, host, activeRoom, nextDue, serverNow, slim: true };
+}
+
+export type UsageKind = 'http' | 'wsIn' | 'wsOut' | 'connect' | 'alarm';
+/** Incoming WebSocket messages billed as one request per this many (free plan). */
+export const WS_MESSAGES_PER_REQUEST = 20;
 
 export type VillageOptions = {
   /** Min gap between Realtime hints caused by movement only (per room). */
@@ -68,6 +121,10 @@ export type VillageOptions = {
   flushMs?: number;
   /** API requests per user per minute (same as hohyeon-api: 300). */
   rateLimit?: number;
+  /** Save the local snapshot this long after the last change (quiet moment). */
+  snapshotQuietMs?: number;
+  /** Coalesce pushes of durable changes over this window. */
+  pushDelayMs?: number;
 };
 
 const CAS_ATTEMPTS = 4;
@@ -75,6 +132,10 @@ const CAS_ATTEMPTS = 4;
 const VOLATILE_STEPS = 999;
 const USAGE_FLUSH_EVERY = 50;
 const USAGE_WARN = [50000, 70000, 90000];
+/** Volatile steps between forced snapshots (also the gap added after a cold restore). */
+const SNAP_EVERY_STEPS = 100;
+/** A snapshot older than this is not trusted after a cold start (the row may have moved on). */
+const SNAP_MAX_AGE_MS = 10 * 60000;
 
 /**
  * Strips everything memory-only: positions, lease heartbeats, receipts and
@@ -103,6 +164,7 @@ export function durableFingerprint(w: CloudWorld): string {
 }
 
 type Hot = { revision: number; state: CloudWorld; loadedAt: number };
+type Ctx = { requestId: string; fn: string; origin?: string };
 type AuthEntry = { m: Member; sid: string; until: number };
 
 export function sessionId(token: string) {
@@ -139,6 +201,19 @@ export class VillageCore {
   private usageDay = '';
   usageCount = 0;
   private usageSaved = 0;
+  /** WebSocket and alarm counts of the day (stored as 'usagews:<day>'). */
+  ws = { in: 0, out: 0, connects: 0, alarms: 0 };
+  private wsSaved = 0;
+  private warned = 0;
+  /** Steps since the last local snapshot; null = snapshot up to date. */
+  private snapSteps: number | null = null;
+  private snapTimer: unknown = null;
+  private pushCodes = new Set<string>();
+  /** Socket that caused every change in the pending push (gets its reply instead). */
+  private pushExclude: string | null | undefined = undefined;
+  private pushTimer: unknown = null;
+  /** Restored from the local snapshot while sockets were still open (hibernation wake). */
+  warmWake = false;
   readonly deps: VillageDeps;
   readonly opt: Required<VillageOptions>;
   private log: LogFn;
@@ -152,6 +227,8 @@ export class VillageCore {
       authCacheMs: opt.authCacheMs ?? 60000,
       flushMs: opt.flushMs ?? 120000,
       rateLimit: opt.rateLimit ?? 300,
+      snapshotQuietMs: opt.snapshotQuietMs ?? 3000,
+      pushDelayMs: opt.pushDelayMs ?? 40,
     };
   }
 
@@ -195,6 +272,7 @@ export class VillageCore {
       }
       return;
     }
+    if (await this.restore()) return;
     let row = await this.readRow();
     for (let i = 0; i < CAS_ATTEMPTS; i++) {
       const next = await this.deps.rpc('hh_world_commit', { p_expected: row.revision, p_state: row.state });
@@ -208,6 +286,75 @@ export class VillageCore {
     this.log('info', 'world_loaded', { revision: row.revision });
   }
 
+  /**
+   * Wake from the local snapshot instead of Supabase. After hibernation (the
+   * DO saw open sockets on wake) the snapshot is current: it is saved in a
+   * quiet moment and a pending timer keeps the object from hibernating before
+   * that. After a cold start it may miss up to SNAP_EVERY_STEPS steps, so the
+   * volatile count jumps past them (revisions handed out never go back).
+   */
+  private async restore(): Promise<boolean> {
+    if (this.hot || !this.deps.snapshotStore) return !!this.hot;
+    let snap: Snapshot | undefined;
+    try {
+      snap = await this.deps.snapshotStore.load();
+    } catch (e) {
+      this.log('warn', 'snapshot_load_failed', { message: e instanceof Error ? e.message : String(e) });
+    }
+    if (!snap || snap.v !== 1 || !snap.state || !Number.isSafeInteger(snap.revision)) return false;
+    const now = this.now();
+    if (!this.warmWake && now - snap.at > SNAP_MAX_AGE_MS) return false;
+    this.hot = { revision: snap.revision, state: snap.state, loadedAt: snap.loadedAt };
+    this.hotPrint = null;
+    this.volatileSteps = snap.steps + (this.warmWake ? 0 : SNAP_EVERY_STEPS + 1);
+    this.dirtySince = 0;
+    if (this.volatileSteps >= VOLATILE_STEPS) {
+      // Too far ahead for a fraction: store it (R+1) like a cold load does.
+      if (!(await this.commit(this.hot.state))) this.log('warn', 'snapshot_superseded', { revision: snap.revision });
+    } else if (snap.dirtySince || this.volatileSteps) this.markDirty(snap.dirtySince || now);
+    this.log('info', 'world_restored', { revision: this.hot.revision, steps: this.volatileSteps, warm: this.warmWake });
+    return true;
+  }
+
+  /** Local snapshot: at once every SNAP_EVERY_STEPS changes, else in the next quiet moment. */
+  private changedLocally() {
+    if (!this.deps.snapshotStore) return;
+    this.snapSteps = (this.snapSteps ?? 0) + 1;
+    if (this.snapSteps >= SNAP_EVERY_STEPS) {
+      void this.saveSnapshot();
+      return;
+    }
+    // A pending timer also keeps the DO from hibernating before the save.
+    if (this.snapTimer !== null) this.deps.clearTimer?.(this.snapTimer);
+    this.snapTimer = this.timer(() => {
+      this.snapTimer = null;
+      void this.locked(() => this.saveSnapshot());
+    }, this.opt.snapshotQuietMs);
+  }
+
+  private async saveSnapshot() {
+    if (!this.deps.snapshotStore || !this.hot || this.snapSteps === null) return;
+    this.snapSteps = null;
+    try {
+      await this.deps.snapshotStore.save({
+        v: 1,
+        revision: this.hot.revision,
+        steps: this.volatileSteps,
+        dirtySince: this.dirtySince,
+        loadedAt: this.hot.loadedAt,
+        at: this.now(),
+        state: this.hot.state,
+      });
+    } catch (e) {
+      this.log('warn', 'snapshot_save_failed', { message: e instanceof Error ? e.message : String(e) });
+    }
+    await this.saveUsage(true);
+  }
+
+  private timer(fn: () => void, ms: number): unknown {
+    return this.deps.setTimer ? this.deps.setTimer(fn, ms) : setTimeout(fn, ms);
+  }
+
   /** Takes the row as the truth (drops unflushed volatile changes). */
   private adopt(row: Hot) {
     if (this.volatileSteps) this.log('warn', 'volatile_dropped', { steps: this.volatileSteps });
@@ -215,6 +362,7 @@ export class VillageCore {
     this.hotPrint = null;
     this.volatileSteps = 0;
     this.dirtySince = 0;
+    this.changedLocally();
   }
 
   /** CAS write; true on success, false on conflict (row re-read and adopted). Throws on network/DB failure. */
@@ -226,6 +374,7 @@ export class VillageCore {
       this.hotPrint = null;
       this.volatileSteps = 0;
       this.dirtySince = 0;
+      this.changedLocally();
       return true;
     }
     this.log('warn', 'cas_conflict', { expected });
@@ -236,6 +385,8 @@ export class VillageCore {
   /** Writes volatile changes (positions, lease heartbeats) to the row. Called by the alarm. */
   flush(): Promise<void> {
     return this.locked(async () => {
+      // Woken by the alarm after hibernation: the changes are in the snapshot.
+      if (!this.hot) await this.restore();
       if (!this.hot || !this.dirtySince) return;
       try {
         await this.commit(this.hot.state);
@@ -247,9 +398,9 @@ export class VillageCore {
     });
   }
 
-  private markDirty() {
+  private markDirty(since = this.now()) {
     if (this.dirtySince) return;
-    this.dirtySince = this.now();
+    this.dirtySince = since;
     // Leases expire after CLOUD_LEASE_MS; flush well before so the row (and
     // the old server, in an emergency switch) still sees everyone online.
     this.deps.scheduleFlush?.(this.dirtySince + Math.min(this.opt.flushMs, CLOUD_LEASE_MS - 45000));
@@ -286,26 +437,140 @@ export class VillageCore {
     this.sendHint(ready);
   }
 
+  // ---------- WebSocket pushes (server M2) ----------
+  /**
+   * A friend walked (memory-only move): tell the sockets standing in the same
+   * place at once. Outgoing messages are free; the mover's own sockets skip it.
+   */
+  private pushPosition(code: string, uid: string, origin?: string) {
+    const peers = this.deps.peers?.();
+    if (!peers?.length) return;
+    const players = this.hot?.state.rooms[code]?.snapshot.players ?? [];
+    const mover = players.find((p) => p.id === uid);
+    if (!mover) return;
+    const msg = {
+      t: 'pos',
+      code,
+      id: uid,
+      x: mover.x,
+      y: mover.y,
+      area: mover.area ?? 'village',
+      ...(mover.home !== undefined ? { home: mover.home } : {}),
+      revision: this.clientRevision(),
+    };
+    for (const peer of peers) {
+      if (peer.key === origin || peer.uid === uid || peer.code !== code) continue;
+      const me = players.find((p) => p.id === peer.uid);
+      if (me && samePlace(me, mover)) peer.send(msg);
+    }
+  }
+
+  /** Durable change: push fresh views to the other sockets in those rooms (coalesced). */
+  private schedulePush(codes: string[], origin?: string) {
+    if (!this.deps.peers || !codes.length) return;
+    for (const c of codes) this.pushCodes.add(c);
+    this.pushExclude = this.pushExclude === undefined || this.pushExclude === (origin ?? null) ? (origin ?? null) : null;
+    if (this.pushTimer !== null) return;
+    this.pushTimer = this.timer(() => {
+      this.pushTimer = null;
+      const codes = new Set(this.pushCodes),
+        exclude = this.pushExclude ?? null;
+      this.pushCodes.clear();
+      this.pushExclude = undefined;
+      const task = this.pushViews(codes, exclude).catch((e) =>
+        this.log('warn', 'push_failed', { message: e instanceof Error ? e.message : String(e) }),
+      );
+      this.deps.waitUntil?.(task);
+    }, this.opt.pushDelayMs);
+  }
+
+  /**
+   * Each socket gets the answer its own read would get (views are per member:
+   * hidden cards, own bag…). The read runs through world() like a client
+   * read, so a lease refresh or a due table step it causes is kept. When the
+   * member cannot be checked, the socket gets a "changed" signal and reads.
+   */
+  async pushViews(codes: Set<string>, exclude: string | null) {
+    for (const peer of this.deps.peers?.() ?? []) {
+      if (peer.key === exclude || !peer.code || !codes.has(peer.code) || !peer.connection) continue;
+      let m: Member;
+      try {
+        if (!peer.token) throw new HttpError('no token', 401);
+        m = await this.member('Bearer ' + peer.token, false);
+      } catch {
+        peer.send({ t: 'changed', revision: this.clientRevision() });
+        continue;
+      }
+      const command: CloudCommand = {
+        op: 'read',
+        code: peer.code,
+        connection: peer.connection,
+        ...(peer.lifeHash ? { lifeHash: peer.lifeHash } : {}),
+        ...(peer.stocksHash ? { stocksHash: peer.stocksHash } : {}),
+      };
+      const hash = await commandHash(command);
+      const ctx = { requestId: crypto.randomUUID(), fn: 'push', origin: peer.key };
+      try {
+        const data = await this.locked(() => this.world(command, hash, m, ctx));
+        peer.send({ t: 'view', data });
+      } catch (e) {
+        // 404/409 (lease gone, another window): its own read shows why.
+        peer.send({ t: 'changed', revision: this.clientRevision() });
+        if (!(e instanceof HttpError)) this.log('warn', 'push_read_failed', { message: e instanceof Error ? e.message : String(e) });
+      }
+    }
+  }
+
   // ---------- usage ----------
   async countRequest() {
+    await this.countUsage('http');
+  }
+
+  /** Durable Object requests billed today: HTTP, connects, alarms, and incoming messages / 20. */
+  billed() {
+    return this.usageCount + this.ws.connects + this.ws.alarms + Math.ceil(this.ws.in / WS_MESSAGES_PER_REQUEST);
+  }
+
+  async countUsage(kind: UsageKind, n = 1) {
     const day = new Date(this.now()).toISOString().slice(0, 10);
     if (day !== this.usageDay) {
       await this.saveUsage(true);
       this.usageDay = day;
-      this.usageCount = (await this.deps.usageStore?.get('usage:' + day)) ?? 0;
+      const store = this.deps.usageStore;
+      this.usageCount = (await store?.get('usage:' + day)) ?? 0;
+      const saved = (await store?.get('usagews:' + day)) as Partial<VillageCore['ws']> | undefined;
+      this.ws = { in: saved?.in ?? 0, out: saved?.out ?? 0, connects: saved?.connects ?? 0, alarms: saved?.alarms ?? 0 };
       this.usageSaved = this.usageCount;
+      this.wsSaved = this.billed() - this.usageCount;
+      this.warned = USAGE_WARN.filter((w) => w <= this.billed()).length;
     }
-    this.usageCount++;
-    if (USAGE_WARN.includes(this.usageCount)) this.log('warn', 'usage_threshold', { day, requests: this.usageCount, limit: 100000 });
-    await this.saveUsage(false);
+    if (kind === 'http') this.usageCount += n;
+    else if (kind === 'wsIn') this.ws.in += n;
+    else if (kind === 'wsOut') this.ws.out += n;
+    else if (kind === 'connect') this.ws.connects += n;
+    else this.ws.alarms += n;
+    const billed = this.billed();
+    while (this.warned < USAGE_WARN.length && billed >= USAGE_WARN[this.warned])
+      this.log('warn', 'usage_threshold', { day, requests: USAGE_WARN[this.warned++], limit: 100000, ws: this.ws });
+    if (kind !== 'wsOut') await this.saveUsage(false);
+  }
+
+  usageView() {
+    return { day: this.usageDay, requests: this.billed(), limit: 100000, http: this.usageCount, ws: { ...this.ws } };
   }
 
   private async saveUsage(force: boolean) {
-    if (!this.usageDay || !this.deps.usageStore) return;
-    if (this.usageCount === this.usageSaved) return;
-    if (!force && this.usageCount - this.usageSaved < USAGE_FLUSH_EVERY) return;
-    this.usageSaved = this.usageCount;
-    await this.deps.usageStore.put('usage:' + this.usageDay, this.usageCount);
+    const store = this.deps.usageStore;
+    if (!this.usageDay || !store) return;
+    if (this.usageCount !== this.usageSaved && (force || this.usageCount - this.usageSaved >= USAGE_FLUSH_EVERY)) {
+      this.usageSaved = this.usageCount;
+      await store.put('usage:' + this.usageDay, this.usageCount);
+    }
+    const wsBilled = this.billed() - this.usageCount;
+    if (wsBilled !== this.wsSaved && (force || wsBilled - this.wsSaved >= USAGE_FLUSH_EVERY)) {
+      this.wsSaved = wsBilled;
+      await store.put('usagews:' + this.usageDay, { ...this.ws });
+    }
   }
 
   // ---------- auth ----------
@@ -354,10 +619,16 @@ export class VillageCore {
 
   // ---------- requests ----------
   /** Full request: body already parsed. Returns status and JSON body. */
-  async handle(body: Record<string, unknown>, authorization: string | null, requestId = crypto.randomUUID()) {
-    const ctx = { requestId, fn: 'hohyeon-api' };
+  async handle(
+    body: Record<string, unknown>,
+    authorization: string | null,
+    requestId = crypto.randomUUID(),
+    /** WebSocket key of the sender (already counted as an incoming message). */
+    origin?: string,
+  ) {
+    const ctx = { requestId, fn: 'hohyeon-api', origin };
     try {
-      await this.countRequest();
+      if (origin === undefined) await this.countRequest();
       const fresh = body.op === 'profile' || body.op === 'save' || body.op === 'visit';
       const m = await this.member(authorization, fresh);
       this.checkRate(m.user_id);
@@ -372,8 +643,8 @@ export class VillageCore {
     return this.hot!.state.life;
   }
 
-  private async dispatch(b: Record<string, unknown>, m: Member, ctx: { requestId: string; fn: string }) {
-    if (b.op === 'usage') return { day: this.usageDay, requests: this.usageCount, limit: 100000 };
+  private async dispatch(b: Record<string, unknown>, m: Member, ctx: Ctx) {
+    if (b.op === 'usage') return this.usageView();
     if (b.op === 'profile') {
       const life = await this.life();
       return { profile: profileView({ ...m, save: protectProfileFurniture(m.save, life, m.user_id) }) };
@@ -419,7 +690,7 @@ export class VillageCore {
     return this.locked(() => this.world(command, hash, m, ctx));
   }
 
-  private async world(command: CloudCommand, hash: string, m: Member, ctx: { requestId: string; fn: string }) {
+  private async world(command: CloudCommand, hash: string, m: Member, ctx: Ctx) {
     await this.ensureLoaded();
     for (let attempt = 0; attempt < CAS_ATTEMPTS; attempt++) {
       const hot = this.hot!;
@@ -449,13 +720,16 @@ export class VillageCore {
         this.hot = { ...hot, state: t.state };
         this.volatileSteps++;
         this.markDirty();
+        this.changedLocally();
         this.throttledHint(t.notifications);
+        if (command.op === 'action' && command.action?.kind === 'move' && command.code) this.pushPosition(command.code, m.user_id, ctx.origin);
         return { ...t.response, revision: this.clientRevision() };
       }
       // Durable: stored in the row before we answer.
       if (await this.commit(t.state)) {
         if (attempt) this.log('warn', 'cas_retried', { ...ctx, attempts: attempt + 1 });
         this.sendHint(t.notifications);
+        this.schedulePush(t.notifications, ctx.origin);
         return { ...t.response, revision: this.clientRevision() };
       }
     }

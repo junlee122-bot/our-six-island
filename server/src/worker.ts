@@ -19,9 +19,16 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const requestId = crypto.randomUUID();
     if (url.pathname === '/health') return jsonResponse({ ok: true }, 200, requestId);
-    if (url.pathname !== '/functions/v1/hohyeon-api' && url.pathname !== '/hohyeon-api')
+    const ws = url.pathname === '/functions/v1/hohyeon-api/ws';
+    if (url.pathname !== '/functions/v1/hohyeon-api' && url.pathname !== '/hohyeon-api' && !ws)
       return jsonResponse({ error: '지원하지 않는 요청입니다.' }, 404, requestId);
     const stub = env.VILLAGE.get(env.VILLAGE.idFromName(VILLAGE_NAME), { locationHint: LOCATION_HINT });
+    // WebSocket (server M2): the upgrade goes to the object untouched.
+    if (ws) {
+      if (req.headers.get('Upgrade')?.toLowerCase() !== 'websocket')
+        return jsonResponse({ error: '지원하지 않는 요청입니다.' }, 426, requestId);
+      return stub.fetch(req);
+    }
     const headers = new Headers(req.headers);
     headers.set('x-request-id', requestId);
     return stub.fetch(new Request(req.url, { method: req.method, headers, body: req.body }));
