@@ -2,7 +2,7 @@
 // 점검 중 화면: "범타듀 밸리가 예뻐지는 중". Shown over everything while the
 // server's maintenance switch is on (lounge-maintenance.ts); it asks again
 // every 20 seconds and disappears by itself, so nobody has to reload.
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { pingMaintenance } from '../lounge-auth';
 import { maintenanceNow, maintenanceUntilText, subscribeMaintenance } from '../lounge-maintenance';
 import { GameButton } from '../ui/GameButton';
@@ -13,6 +13,22 @@ const CHECK_MS = 20_000;
 /** The current notice (null while the village is open). */
 export function useMaintenance() {
   return useSyncExternalStore(subscribeMaintenance, maintenanceNow, () => null);
+}
+
+/**
+ * The game with the page over it: the game stays mounted (inert, quietly
+ * retrying) underneath. Used by app/page.tsx and the standalone/desktop entry.
+ */
+export function MaintenanceHost({ children }: { children: ReactNode }) {
+  const fixing = !!useMaintenance();
+  return (
+    <>
+      <div className="l-fix-host" inert={fixing} aria-hidden={fixing || undefined}>
+        {children}
+      </div>
+      <MaintenanceScreen />
+    </>
+  );
 }
 
 export function MaintenanceScreen() {

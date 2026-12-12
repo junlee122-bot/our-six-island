@@ -10,6 +10,7 @@ import '../app/lounge-seotda.css';
 import Game from '../app/lounge-game';
 import { RootBoundary } from '../app/lounge/ErrorBoundary';
 import { PcOnlyScreen, pcOnlyDevice } from '../app/lounge/PcOnly';
+import { MaintenanceHost } from '../app/lounge/Maintenance';
 import { installDesktopShortcuts } from '../app/desktop-bridge';
 import { uiKitRequested } from '../app/ui/kit-gate';
 import '../app/lounge-club.css';
@@ -34,9 +35,12 @@ if (__UI_KIT__ && uiKitRequested()) {
     pcOnlyDevice() ? (
       <PcOnlyScreen />
     ) : (
-      <RootBoundary>
-        <Game />
-      </RootBoundary>
+      // 점검 중 ("범타듀 밸리가 예뻐지는 중") over the game, which stays mounted underneath.
+      <MaintenanceHost>
+        <RootBoundary>
+          <Game />
+        </RootBoundary>
+      </MaintenanceHost>
     ),
   );
 }

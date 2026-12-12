@@ -70,3 +70,11 @@ test('Edge functions: preflights are cached for 2 h and 점검 refuses everythin
   // OPTIONS answers with the same CORS headers (and so the Max-Age).
   assert.match(src, /req\.method === 'OPTIONS'\)\s*return new Response\(null, \{ status: 204, headers: cors \}\)/);
 });
+
+test('both entries (vinext page and the standalone/desktop build) put the game under MaintenanceHost', async () => {
+  const fs = await import('node:fs/promises');
+  for (const f of ['../app/page.tsx', '../scripts/standalone-entry.tsx']) {
+    const src = await fs.readFile(new URL(f, import.meta.url), 'utf8');
+    assert.match(src, /<MaintenanceHost>\s*<RootBoundary>/, f);
+  }
+});
