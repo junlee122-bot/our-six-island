@@ -10,8 +10,8 @@ export { Village } from './village.ts';
  * object counts (it never moves afterwards). 'apac-ne' (Northeast Asia) is
  * newer than our workers-types/workerd; see the design doc.
  */
-export const LOCATION_HINT: DurableObjectLocationHint = 'apac';
-export const VILLAGE_NAME = 'bumtadew-village';
+const LOCATION_HINT: DurableObjectLocationHint = 'apac';
+const VILLAGE_NAME = 'bumtadew-village';
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
