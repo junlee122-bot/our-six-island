@@ -558,6 +558,12 @@ export class CloudRoom {
       throw e;
     }
     noteCfOutage(false);
+    // The socket's token is the one the server last accepted, which may be
+    // older than mine: let HTTP (my current token) decide a 401, never a logout from here.
+    if (reply.status === 401) {
+      socket.refreshToken(true);
+      return undefined;
+    }
     return apiReply<Response>('hohyeon-api', reply.status, (reply.data ?? {}) as { error?: string }, this.token ?? undefined);
   }
   /**

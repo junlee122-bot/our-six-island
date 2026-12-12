@@ -3,9 +3,13 @@
 // 127.0.0.1, runs the Worker + Village object against it, and replays the
 // requests a client makes (profile, open, move, daily, read, save, visit).
 //   node --experimental-strip-types server/scripts/local-smoke.mjs
+// Server M2: then two WebSocket clients (Node's WebSocket, and with
+// CHROMIUM_PATH set two real Chromium pages) check that a move reaches the
+// friend at once, a durable change pushes a view, and answers come back.
 // Uses dummy keys only; never talks to the real Supabase project.
 import http from 'node:http';
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { newLoungeLedger } from '../../app/lounge-economy.ts';
 import { ACCOUNT_IDS } from '../../app/lounge-accounts.ts';
@@ -119,6 +123,132 @@ const world = async (p, op, extra = {}) => {
   return r;
 };
 
+/** One socket client: answers by id, pushes in a list. */
+function socketClient(token) {
+  const ws = new WebSocket(base.replace('http', 'ws') + '/functions/v1/hohyeon-api/ws', ['bumtadew', token]);
+  const pending = new Map(),
+    pushes = [];
+  let id = 0;
+  ws.onmessage = (ev) => {
+    if (ev.data === 'pong') return pushes.push({ t: 'pong', at: performance.now() });
+    const m = JSON.parse(ev.data);
+    if (m.t === 'r') pending.get(m.id)?.(m);
+    else pushes.push({ ...m, at: performance.now() });
+  };
+  const opened = new Promise((ok, bad) => {
+    ws.onopen = ok;
+    ws.onerror = () => bad(new Error('socket failed'));
+  });
+  return {
+    ws,
+    pushes,
+    opened,
+    request(command) {
+      const n = ++id;
+      return new Promise((ok) => {
+        pending.set(n, ok);
+        ws.send(JSON.stringify({ t: 'w', id: n, command }));
+      });
+    },
+  };
+}
+const until = async (fn, ms = 3000) => {
+  const t0 = performance.now();
+  while (!fn()) {
+    if (performance.now() - t0 > ms) throw new Error('timed out waiting');
+    await new Promise((r) => setTimeout(r, 5));
+  }
+};
+
+async function sockets(a, b) {
+  step('sockets');
+  const bad = socketClient('nope');
+  await assert.rejects(bad.opened, /socket failed/, 'a bad token cannot open a socket');
+  const A = socketClient(a.token),
+    B = socketClient(b.token);
+  await Promise.all([A.opened, B.opened]);
+  assert.equal(A.ws.protocol, 'bumtadew');
+  // Each socket says once where it is (the client's catch-up read on open).
+  for (const [s, p] of [[A, a], [B, b]]) {
+    const r = await s.request({ op: 'read', code: p.code, connection: p.connection });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+  }
+  const lat = [];
+  for (let i = 0; i < 8; i++) {
+    const before = B.pushes.length,
+      t0 = performance.now();
+    const r = await A.request({ op: 'action', code: a.code, connection: a.connection, requestId: crypto.randomUUID(), sequence: ++a.sequence, action: { kind: 'move', x: 120 + i * 9, y: 260 } });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.equal(r.data.slim, true, 'a move answer is slim');
+    await until(() => B.pushes.slice(before).some((m) => m.t === 'pos'));
+    lat.push(B.pushes.slice(before).find((m) => m.t === 'pos').at - t0);
+  }
+  assert.equal(A.pushes.filter((m) => m.t === 'pos').length, 0, 'the mover gets no echo');
+  const before = B.pushes.length;
+  const st = await A.request({ op: 'action', code: a.code, connection: a.connection, requestId: crypto.randomUUID(), sequence: ++a.sequence, action: { kind: 'status', text: '소켓 확인' } });
+  assert.equal(st.status, 200, JSON.stringify(st.data));
+  await until(() => B.pushes.slice(before).some((m) => m.t === 'view'));
+  const view = B.pushes.slice(before).find((m) => m.t === 'view');
+  assert.ok(view.data.revision >= st.data.revision);
+  A.ws.send('ping');
+  await until(() => A.pushes.some((m) => m.t === 'pong'));
+  A.ws.close();
+  B.ws.close();
+  console.log('sockets ok: move → friend push ms', lat.map((x) => Math.round(x)).join(' '));
+  if (process.env.CHROMIUM_PATH) await browsers(a, b);
+}
+
+/** Two real Chromium pages: the browser's own WebSocket with the token subprotocol. */
+async function browsers(a, b) {
+  step('browsers');
+  // Not a dependency of this repo: the machine's own Playwright (CJS require honours NODE_PATH).
+  const { chromium } = createRequire(import.meta.url)('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  try {
+    const url = base.replace('http', 'ws') + '/functions/v1/hohyeon-api/ws';
+    const page = async (p) => {
+      const pg = await (await browser.newContext()).newPage();
+      await pg.goto(base + '/health');
+      await pg.evaluate(
+        ([url, token, code, connection]) =>
+          new Promise((ok, bad) => {
+            const ws = new WebSocket(url, ['bumtadew', token]);
+            window.got = [];
+            window.ws = ws;
+            ws.onmessage = (ev) => window.got.push({ m: JSON.parse(ev.data), at: performance.now() });
+            ws.onerror = () => bad(new Error('browser socket failed'));
+            ws.onopen = () => {
+              ws.send(JSON.stringify({ t: 'w', id: 1, command: { op: 'read', code, connection } }));
+              ok();
+            };
+          }),
+        [url, p.token, p.code, p.connection],
+      );
+      return pg;
+    };
+    const pa = await page(a),
+      pb = await page(b);
+    const waitFor = (pg, pred) => pg.waitForFunction(pred, null, { timeout: 5000 });
+    await waitFor(pa, () => window.got.some((x) => x.m.t === 'r' && x.m.id === 1));
+    await waitFor(pb, () => window.got.some((x) => x.m.t === 'r' && x.m.id === 1));
+    await pa.evaluate(
+      ([code, connection, sequence]) => {
+        window.sentAt = Date.now();
+        window.ws.send(JSON.stringify({ t: 'w', id: 2, command: { op: 'action', code, connection, requestId: crypto.randomUUID(), sequence, action: { kind: 'move', x: 333, y: 277 } } }));
+      },
+      [a.code, a.connection, ++a.sequence],
+    );
+    const sentAt = await pa.evaluate(() => window.sentAt);
+    await waitFor(pb, () => window.got.some((x) => x.m.t === 'pos'));
+    const got = Date.now();
+    const pos = await pb.evaluate(() => window.got.find((x) => x.m.t === 'pos').m);
+    assert.equal(pos.id === undefined, false);
+    console.log('browsers ok: move → other browser in', got - sentAt, 'ms (incl. polling)', { x: pos.x, y: pos.y });
+  } finally {
+    await browser.close();
+  }
+}
+
 try {
   const pre = await fetch(base + '/functions/v1/hohyeon-api', { method: 'OPTIONS' });
   assert.equal(pre.status, 204);
@@ -152,8 +282,10 @@ try {
   assert.ok([200, 400, 409].includes(save.status), JSON.stringify(save.data));
   const visit = await api(tokA, { op: 'visit', owner: 1 });
   assert.equal(visit.status, 200, JSON.stringify(visit.data));
+  await sockets(a, b);
   const usage = await api(tokA, { op: 'usage' });
   assert.ok(usage.data.requests >= 10, JSON.stringify(usage.data));
+  assert.ok(usage.data.ws.in > 0 && usage.data.ws.connects >= 2, JSON.stringify(usage.data));
   console.log('local smoke ok:', { revision: row.revision, rpcCalls: calls.length, usage: usage.data });
 } catch (e) {
   console.error(out.slice(-3000));

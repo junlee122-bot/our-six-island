@@ -617,3 +617,19 @@ test('CloudRoom: the socket drops mid-action: the same body goes over HTTP (one 
   await h.tick(1500);
   assert.equal(FakeWs.all.length, 2);
 });
+
+test('CloudRoom: a 401 over the socket (stale server-side token) re-sends the token and lets HTTP decide', async (t) => {
+  const h = await roomFixture(t);
+  h.ws.open();
+  await flush();
+  await h.serve();
+  const done = h.room.life({ kind: 'status', text: '토큰' });
+  await flush();
+  const msg = JSON.parse(h.ws.sent.at(-1));
+  h.ws.served = h.ws.sent.length;
+  h.ws.reply({ t: 'r', id: msg.id, status: 401, data: { error: '다시 로그인해 주세요.' } });
+  await flush();
+  assert.equal(await done, true, 'answered over HTTP with my current token');
+  assert.equal(h.http.at(-1).requestId, msg.command.requestId);
+  assert.ok(h.ws.sent.map((d) => JSON.parse(d)).some((m) => m.t === 'auth'), 'token sent again');
+});

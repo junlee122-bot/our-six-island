@@ -177,9 +177,9 @@ export class VillageSocket {
   }
 
   /** The access token was refreshed: the server checks the new one. */
-  refreshToken() {
+  refreshToken(force = false) {
     const token = this.opt.token();
-    if (!this.live || !this.ws || !token || token === this.sentToken) return;
+    if (!this.live || !this.ws || !token || (token === this.sentToken && !force)) return;
     this.sentToken = token;
     try {
       this.ws.send(JSON.stringify({ t: 'auth', token }));

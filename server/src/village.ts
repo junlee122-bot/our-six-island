@@ -175,13 +175,17 @@ export class Village extends DurableObject<Env> {
       return ws.close(1003, 'bad message');
     }
     if (msg?.t === 'auth' && typeof msg.token === 'string' && msg.token.length < 8192) {
+      // Taken at once: a command right behind it (same order on the wire) may
+      // run while this check waits on Supabase, and must not use the old token.
+      const previous = this.tokens.get(a.sid);
+      this.tokens.set(a.sid, msg.token);
       try {
         const m = await this.core.member('Bearer ' + msg.token, true);
         if (m.user_id !== a.uid) throw new Error('other account');
-        this.tokens.set(a.sid, msg.token);
         await this.ctx.storage.put(TOKEN_KEY + a.sid, msg.token);
         this.send(ws, { t: 'auth', ok: true });
       } catch {
+        if (this.tokens.get(a.sid) === msg.token && previous) this.tokens.set(a.sid, previous);
         this.send(ws, { t: 'auth', ok: false });
       }
       return;
