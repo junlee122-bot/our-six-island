@@ -77,7 +77,7 @@ export class Village extends DurableObject<Env> {
     // Sockets still open on construction = waking from hibernation: the
     // local snapshot is current (see VillageCore.restore).
     this.core.warmWake = ctx.getWebSockets().length > 0;
-    ctx.blockConcurrencyWhile(async () => {
+    void ctx.blockConcurrencyWhile(async () => {
       const saved = await ctx.storage.list<string>({ prefix: TOKEN_KEY });
       const live = new Set(ctx.getWebSockets().map((ws) => this.attachment(ws)?.sid));
       for (const [k, v] of saved) {
@@ -164,7 +164,10 @@ export class Village extends DurableObject<Env> {
     const a = this.attachment(ws);
     if (!a) return ws.close(1011, 'no session');
     if (typeof message !== 'string' || message.length > MAX_BODY) return ws.close(1009, 'too large');
-    if (message === 'ping') return void ws.send('pong');
+    if (message === 'ping') {
+      ws.send('pong');
+      return;
+    }
     let msg: { t?: unknown; id?: unknown; command?: unknown; token?: unknown };
     try {
       msg = JSON.parse(message);

@@ -202,6 +202,7 @@ import './lounge-village.css';
 import './lounge/birthday.css';
 import './lounge/day-end.css';
 import { ZZZ_MS } from './lounge-myday';
+import { realtime } from './lounge-village-socket';
 import { WorldPops, useWorldPops, type WorldPopBirth } from './lounge/WorldPops';
 
 type ChatLine = { id: string; actor: number; text: string };
@@ -338,6 +339,8 @@ const WALK_SPEED = 5.2;
 const CAMERA_OFFSET = VILLAGE_CAMERA_OFFSET;
 /** Remote samples are replayed this far behind real time (cloud writes land ~every 500 ms). */
 const REMOTE_DELAY = 550;
+/** Over the village socket samples arrive every ~220 ms (server M2): replay closer to now. */
+const REMOTE_DELAY_LIVE = 360;
 const BUBBLE_MS = 5000;
 
 /* ------------------------------------------------------------------ */
@@ -2238,7 +2241,7 @@ export function Village3D(props: Props) {
               if (figure.samples.length > 12) figure.samples.shift();
             }
           }
-          const renderAt = now - REMOTE_DELAY;
+          const renderAt = now - (realtime.live ? REMOTE_DELAY_LIVE : REMOTE_DELAY);
           const samples = figure.samples;
           while (samples.length > 1 && samples[1].t <= renderAt) samples.shift();
           const a = samples[0],

@@ -5,7 +5,8 @@ import type { LifeAction, LifeView } from './lounge-life';
 import type { FinanceView } from './lounge-finance';
 import type { StocksView } from './lounge-stocks';
 import type { TableStatsView } from './lounge-table-stats';
-import { cloud, cloudCall, AccountError } from './lounge-auth';
+import { cloud, cloudCall, AccountError, apiReply, cfServer, noteCfOutage, SERVER_FALLBACK_EVENT } from './lounge-auth';
+import { realtime, SocketDown, VillageSocket, type SocketPush } from './lounge-village-socket';
 import type { AccountProfile } from './lounge-accounts';
 import type { CloudCommand } from './lounge-cloud-engine';
 import type { Look } from './lounge-look';
@@ -40,6 +41,15 @@ export const VILLAGE_CODE = 'BEMTADUVLY';
 export const PRIVATE_REALTIME = true;
 const VISIBLE_POLL_MS = 8000;
 const HIDDEN_POLL_MS = 45000;
+/**
+ * Server M2 (village WebSocket): while it is open, friends' moves and changes
+ * are pushed, so the 8 s poll is off and only this safety read is left.
+ */
+export const SOCKET_POLL_MS = 45000;
+/** Walking samples over the socket: one per this many ms while moving (≈4.5/s), none when still. */
+export const SOCKET_MOVE_GAP_MS = 220;
+/** Friends' pushed positions are applied together at most this often. */
+const POS_BATCH_MS = 50;
 
 /**
  * Every client at a table polls when the dealer's next step is due. Spread
@@ -75,6 +85,8 @@ type Response = {
   /** 범마을 증권 (lounge-stocks.ts), left out when unchanged (`stocksHash`). */
   stocks?: StocksView;
   stocksHash?: string;
+  /** A move's acknowledgement over the village socket (no packet). */
+  slim?: boolean;
 };
 
 type Area = import('./lounge-games').Area;
@@ -137,6 +149,14 @@ export class CloudRoom {
   private detach: (() => void) | null = null;
   activeRoom: string | null = null;
   private account: AccountProfile;
+  /** Server M2: the village WebSocket when this page uses the Cloudflare server. */
+  private socket: VillageSocket | null = null;
+  private token: string | null = null;
+  private authSub: { unsubscribe(): void } | null = null;
+  private posQueue = new Map<string, Extract<SocketPush, { t: 'pos' }>>();
+  private posTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastMoveAt = 0;
+  private lastSentMove: { x: number; y: number; epoch: number } | null = null;
   constructor(account: AccountProfile) {
     this.account = account;
     this.view = {
@@ -186,6 +206,7 @@ export class CloudRoom {
   init(look?: Look, inviteCode?: string | null) {
     this.stopped = false;
     this.listen();
+    this.startSocket();
     if (look) {
       this.look = look;
       void this.start('host', inviteCode ?? VILLAGE_CODE, look);
@@ -201,6 +222,84 @@ export class CloudRoom {
     this.detach = null;
     void this.channel?.unsubscribe();
     this.channel = null;
+    this.stopSocket();
+  }
+  /** Opens the village WebSocket when the hidden switch picked the Cloudflare server. */
+  private startSocket() {
+    const base = cfServer();
+    if (!base || this.socket || typeof window === 'undefined') return;
+    const socket = new VillageSocket({
+      url: base.replace(/^http/, 'ws') + '/functions/v1/hohyeon-api/ws',
+      token: () => this.token,
+      onPush: (m) => this.onPush(m),
+      onLive: (live) => this.onLive(socket, live),
+    });
+    this.socket = socket;
+    const take = (session: { access_token: string; user: { id: string } } | null) => {
+      this.token = session && session.user.id === this.account.id ? session.access_token : null;
+      if (this.socket !== socket) return;
+      socket.refreshToken();
+      if (this.token) socket.kick();
+    };
+    void cloud.auth.getSession().then(({ data }) => {
+      take(data.session);
+      if (this.socket === socket && !this.stopped) socket.start();
+    });
+    this.authSub = cloud.auth.onAuthStateChange((_event, session) => take(session)).data.subscription;
+  }
+  private stopSocket() {
+    this.authSub?.unsubscribe();
+    this.authSub = null;
+    const socket = this.socket;
+    this.socket = null;
+    socket?.stop();
+    realtime.live = false;
+    if (this.posTimer) clearTimeout(this.posTimer);
+    this.posTimer = null;
+    this.posQueue.clear();
+  }
+  private onLive(socket: VillageSocket, live: boolean) {
+    if (this.socket !== socket) return;
+    realtime.live = live;
+    if (this.stopped) return;
+    // Open: catch up (this read also tells the server my room and lease, so
+    // pushes start). Closed: back to the 8 s poll over HTTP until it returns.
+    if (live) void this.refresh();
+    else this.schedule();
+  }
+  private pollMs() {
+    return this.socket?.live ? SOCKET_POLL_MS : VISIBLE_POLL_MS;
+  }
+  private onPush(m: SocketPush) {
+    if (this.stopped) return;
+    if (m.t === 'pos') {
+      if (m.code !== this.view.code || m.id === this.account.id) return;
+      this.posQueue.set(m.id, m);
+      if (!this.posTimer) this.posTimer = setTimeout(() => this.flushPositions(), POS_BATCH_MS);
+    } else if (m.t === 'changed') {
+      if (m.revision > this.revision) this.hint();
+    } else if (m.t === 'view' && m.data && typeof m.data === 'object') {
+      const r = m.data as unknown as Response;
+      for (const [id, p] of this.posQueue) if (p.revision <= r.revision) this.posQueue.delete(id);
+      // The answer my own read would get (same command shape).
+      this.apply(r, this.generation, { op: 'read', code: this.view.code, connection: this.connection });
+    }
+  }
+  /** Friends who walked: only their spot changes (the scenes glide them there). */
+  private flushPositions() {
+    this.posTimer = null;
+    if (this.stopped || !this.posQueue.size) return;
+    const queue = this.posQueue;
+    this.posQueue = new Map();
+    let changed = false;
+    const players = this.view.players.map((p) => {
+      const m = queue.get(p.id);
+      if (!m || m.code !== this.view.code) return p;
+      if (p.x === m.x && p.y === m.y && (p.area ?? 'village') === m.area && (m.home === undefined || p.home === m.home)) return p;
+      changed = true;
+      return { ...p, x: m.x, y: m.y, area: m.area as Area, ...(m.home !== undefined ? { home: m.home } : {}) };
+    });
+    if (changed) this.update({ players });
   }
   private listen() {
     if (this.detach || typeof document === 'undefined') return;
@@ -210,9 +309,18 @@ export class CloudRoom {
         this.schedule();
         return;
       }
+      this.socket?.kick();
       if (!this.recover()) void this.refresh();
     };
-    const online = () => void this.refresh();
+    const online = () => {
+      this.socket?.kick();
+      void this.refresh();
+    };
+    // Cloudflare server out (lounge-server-pick.ts): HTTP now goes to Supabase.
+    const fallback = () => {
+      this.stopSocket();
+      if (!this.stopped) this.schedule();
+    };
     const offline = () => {
       if (!this.stopped)
         this.update({
@@ -223,14 +331,16 @@ export class CloudRoom {
     window.addEventListener('focus', wake);
     window.addEventListener('online', online);
     window.addEventListener('offline', offline);
+    window.addEventListener(SERVER_FALLBACK_EVENT, fallback);
     this.detach = () => {
+      window.removeEventListener(SERVER_FALLBACK_EVENT, fallback);
       document.removeEventListener('visibilitychange', wake);
       window.removeEventListener('focus', wake);
       window.removeEventListener('online', online);
       window.removeEventListener('offline', offline);
     };
   }
-  private schedule(ms = VISIBLE_POLL_MS) {
+  private schedule(ms = this.pollMs()) {
     if (this.timer) clearTimeout(this.timer);
     if (this.stopped) return;
     const hidden =
@@ -287,6 +397,8 @@ export class CloudRoom {
       );
       // Our own actions already returned the new packet; skip their echoes.
       if (Number.isFinite(revision) && revision <= this.revision) return;
+      // The village socket pushes changes itself.
+      if (this.socket?.live) return;
       this.hint();
     });
     const subscribe = () => {
@@ -409,11 +521,44 @@ export class CloudRoom {
           });
       }
     }
+    const poll = this.pollMs();
     this.schedule(
       r.nextDue
-        ? Math.min(VISIBLE_POLL_MS, r.nextDue - r.serverNow + dueJitter())
-        : VISIBLE_POLL_MS,
+        ? Math.min(poll, r.nextDue - r.serverNow + dueJitter())
+        : poll,
     );
+  }
+  /** A move acknowledged over the socket: clocks and revision move on, the view stays. */
+  private applySlim(r: Response, generation: number, moveVersion?: number) {
+    if (this.stopped || generation !== this.generation || r.revision < this.revision) return;
+    if (!r.ok) {
+      this.apply(r, generation, { op: 'action', action: { kind: 'move' } as LoungeAction }, moveVersion);
+      return;
+    }
+    if (this.predictedMove && (moveVersion ?? 0) >= this.predictedMove.version) this.predictedMove = null;
+    this.revision = r.revision;
+    this.epoch = r.epoch;
+    this.lastOk = Date.now();
+    if (Number.isFinite(r.serverNow)) {
+      const clockOffset = r.serverNow - Date.now();
+      setServerClockOffset(clockOffset);
+      this.view = { ...this.view, clockOffset, ...(this.view.life ? { life: { ...this.view.life, serverNow: r.serverNow } } : {}) };
+    }
+    if (this.view.link !== LINK_OK) this.update({ link: LINK_OK });
+  }
+  /** World command over the village socket; undefined when it is not open (use HTTP). */
+  private async viaSocket(command: CloudCommand, timeoutMs: number): Promise<Response | undefined> {
+    const socket = this.socket;
+    if (!socket?.live) return undefined;
+    let reply;
+    try {
+      reply = await socket.request(command, timeoutMs);
+    } catch (e) {
+      if (e instanceof SocketDown) return undefined;
+      throw e;
+    }
+    noteCfOutage(false);
+    return apiReply<Response>('hohyeon-api', reply.status, (reply.data ?? {}) as { error?: string }, this.token ?? undefined);
   }
   /**
    * `background` polls try once with a short timeout: a failure is reported
@@ -439,13 +584,17 @@ export class CloudRoom {
     const attempts = background ? 1 : 2;
     for (let attempt = 0; attempt < attempts; attempt++) {
       try {
-        result = await cloudCall<Response>(
-          'hohyeon-api',
-          { op: 'world', command },
-          true,
-          this.account.id,
-          background ? READ_TIMEOUT_MS : ACTION_TIMEOUT_MS,
-        );
+        // Over the socket when it is open; a drop or timeout falls through to
+        // HTTP with the same body (same request id: the receipt answers it).
+        result =
+          (await this.viaSocket(command, background ? READ_TIMEOUT_MS : ACTION_TIMEOUT_MS)) ??
+          (await cloudCall<Response>(
+            'hohyeon-api',
+            { op: 'world', command },
+            true,
+            this.account.id,
+            background ? READ_TIMEOUT_MS : ACTION_TIMEOUT_MS,
+          ));
         break;
       } catch (e) {
         if (
@@ -458,7 +607,8 @@ export class CloudRoom {
       }
     }
     if (!result) throw new Error('서버 응답이 없습니다.');
-    this.apply(result, generation, command, moveVersion);
+    if (result.slim) this.applySlim(result, generation, moveVersion);
+    else this.apply(result, generation, command, moveVersion);
     return result;
   }
   /** "다시 연결" in the header: try right away instead of waiting for the countdown. */
@@ -712,6 +862,9 @@ export class CloudRoom {
     if (this.view.status !== 'connected') return Promise.resolve(false);
     if (action.kind === 'move') {
       if (this.portalPending) return Promise.resolve(false);
+      // Standing still sends nothing (the last sample already told the server).
+      const last = this.lastSentMove;
+      if (!this.movement && last && last.epoch === this.moveEpoch && last.x === action.x && last.y === action.y) return Promise.resolve(true);
       this.movement = action;
       const self = this.view.players.find((p) => p.id === this.account.id);
       if (self) this.predictedMove = { version: ++this.moveVersion, area: self.area ?? 'village',
@@ -754,7 +907,9 @@ export class CloudRoom {
   }
   private scheduleMovement() {
     if (this.moveTimer || this.moveTasks || !this.movement || this.stopped || this.view.status !== 'connected') return;
-    this.moveTimer = setTimeout(() => { this.moveTimer = null; void this.queueMovement(); }, 500);
+    // Socket: a sample every SOCKET_MOVE_GAP_MS while walking. HTTP: 500 ms after the last answer.
+    const wait = this.socket?.live ? Math.max(0, this.lastMoveAt + SOCKET_MOVE_GAP_MS - Date.now()) : 500;
+    this.moveTimer = setTimeout(() => { this.moveTimer = null; void this.queueMovement(); }, wait);
   }
   private queueMovement() {
     if (this.moveTimer) clearTimeout(this.moveTimer);
@@ -769,6 +924,9 @@ export class CloudRoom {
       if (epoch !== this.moveEpoch || !this.movement || this.view.status !== 'connected') return false;
       body.action = sent = this.movement;
       this.movement = null;
+      this.lastMoveAt = Date.now();
+      const a = sent as unknown as { x: number; y: number };
+      this.lastSentMove = { x: a.x, y: a.y, epoch };
       return this.predictedMove?.version ?? 0;
     }, 'move');
     void task.finally(() => {

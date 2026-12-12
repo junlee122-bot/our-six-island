@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { AccountProfile } from './lounge-accounts';
 import { maintenanceOf, setMaintenance } from './lounge-maintenance';
+import { chosenServer, ServerFallback } from './lounge-server-pick';
 export const CLOUD_URL = 'https://ogfpeqeoaznwjbrbedbx.supabase.co';
 export const CLOUD_KEY = 'sb_publishable_qoHHUYiC5jBUSK3vpYPV2A_LOLiGR7L';
 export const cloud = createClient(CLOUD_URL, CLOUD_KEY, {
@@ -19,21 +20,33 @@ export class AccountError extends Error {
   }
 }
 let credentialRotation: Promise<void> | null = null;
-// Hidden server switch (server M1, handover/design/server-migration-cloudflare-2026-12.md):
+// Hidden server switch (server M1/M2, handover/design/server-migration-cloudflare-2026-12.md):
 // localStorage 'bumtadew-server' = 'cf' or a Worker URL, or ?server=cf|<url>|off.
 // Default is the Supabase function; login (hohyeon-auth) always stays there.
-const CF_SERVER_URL = '';
+// After FALLBACK_AFTER Cloudflare outages in a row this page goes back to Supabase.
+const CF_SERVER_URL = 'https://bumtadew-village.junlee122.workers.dev';
+export const SERVER_FALLBACK_EVENT = 'bumtadew-server-fallback';
+const fallback = new ServerFallback(() => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SERVER_FALLBACK_EVENT));
+});
+let chosen: string | null = null;
+/** The Cloudflare server this page uses for hohyeon-api, or '' (Supabase). */
+export function cfServer() {
+  if (fallback.tripped || typeof window === 'undefined') return '';
+  if (chosen === null) {
+    try {
+      chosen = chosenServer(CF_SERVER_URL, window.location.search, localStorage);
+    } catch {
+      chosen = '';
+    }
+  }
+  return chosen;
+}
+/** Socket or HTTP outcome on the Cloudflare server (see ServerFallback.isOutage). */
+export const noteCfOutage = (outage: boolean) => fallback.note(outage);
 function apiBase(functionName: string) {
-  if (functionName !== 'hohyeon-api' || typeof window === 'undefined') return CLOUD_URL;
-  try {
-    const q = new URLSearchParams(window.location.search).get('server');
-    if (q === 'off') localStorage.removeItem('bumtadew-server');
-    else if (q) localStorage.setItem('bumtadew-server', q);
-    const v = localStorage.getItem('bumtadew-server');
-    const url = v === 'cf' ? CF_SERVER_URL : v ?? '';
-    if (/^https:\/\/[a-z0-9.-]+\.workers\.dev$|^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(url)) return url;
-  } catch {}
-  return CLOUD_URL;
+  if (functionName !== 'hohyeon-api') return CLOUD_URL;
+  return cfServer() || CLOUD_URL;
 }
 export async function cloudCall<T = unknown>(
   functionName: 'hohyeon-api' | 'hohyeon-auth',
@@ -56,8 +69,10 @@ export async function cloudCall<T = unknown>(
     token = data.session.access_token;
   }
   let response: Response;
+  const base = apiBase(functionName),
+    onCf = base !== CLOUD_URL;
   try {
-    response = await fetch(apiBase(functionName) + '/functions/v1/' + functionName, {
+    response = await fetch(base + '/functions/v1/' + functionName, {
       method: 'POST',
       headers: {
         apikey: CLOUD_KEY,
@@ -68,6 +83,7 @@ export async function cloudCall<T = unknown>(
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
+    if (onCf && !(typeof navigator !== 'undefined' && navigator.onLine === false)) noteCfOutage(true);
     throw new AccountError(
       '서버에 연결할 수 없어요. 인터넷 연결을 확인하고 다시 시도해 주세요.',
       503,
@@ -77,11 +93,27 @@ export async function cloudCall<T = unknown>(
   try {
     result = await response.json();
   } catch {
+    if (onCf) noteCfOutage(true);
     throw new AccountError(
       '서버 응답을 읽을 수 없어요. 다시 시도해 주세요.',
       503,
     );
   }
+  if (onCf) noteCfOutage(ServerFallback.isOutage({ status: response.status, json: true }));
+  return apiReply<T>(functionName, response.status, result, token);
+}
+/**
+ * The part of an answer every transport handles the same way (HTTP above,
+ * the village WebSocket in lounge-cloud-room.ts): an expired session, the
+ * maintenance page, and errors as AccountError.
+ */
+export async function apiReply<T>(
+  functionName: 'hohyeon-api' | 'hohyeon-auth',
+  status: number,
+  result: { error?: string },
+  token: string | undefined,
+): Promise<T> {
+  const response = { status, ok: status >= 200 && status < 300 };
   if (
     response.status === 401 &&
     functionName === 'hohyeon-api' &&

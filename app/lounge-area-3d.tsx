@@ -902,7 +902,8 @@ export function AreaScene({
         let stepped = 0;
         if (gd > 8) f.pos = goal;
         else if (gd > 0.02) {
-          stepped = Math.min(gd, WALK_SPEED * 1.1 * dt);
+          // Catch up with a running friend instead of trailing until the 8-unit snap.
+          stepped = Math.min(gd, WALK_SPEED * (gd > 1.2 ? 1.9 : 1.1) * dt);
           f.pos = { x: f.pos.x + (gx / gd) * stepped, z: f.pos.z + (gz / gd) * stepped };
         }
         const fl = advanceLocomotion(f.locomotion, { distance: stepped, horizontal: gx }, 'walk', WALK_SPEED);

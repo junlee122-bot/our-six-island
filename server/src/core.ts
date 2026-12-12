@@ -52,7 +52,7 @@ export type VillageDeps = {
   /** Asks the host to call flush() at `at` (DO: storage alarm). */
   scheduleFlush?: (at: number) => void;
   /** Durable counter store for usage (DO: ctx.storage). */
-  usageStore?: { get(key: string): Promise<any>; put(key: string, value: unknown): Promise<void> };
+  usageStore?: { get(key: string): Promise<unknown>; put(key: string, value: unknown): Promise<void> };
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
   log?: LogFn;
@@ -537,7 +537,7 @@ export class VillageCore {
       await this.saveUsage(true);
       this.usageDay = day;
       const store = this.deps.usageStore;
-      this.usageCount = (await store?.get('usage:' + day)) ?? 0;
+      this.usageCount = ((await store?.get('usage:' + day)) as number | undefined) ?? 0;
       const saved = (await store?.get('usagews:' + day)) as Partial<VillageCore['ws']> | undefined;
       this.ws = { in: saved?.in ?? 0, out: saved?.out ?? 0, connects: saved?.connects ?? 0, alarms: saved?.alarms ?? 0 };
       this.usageSaved = this.usageCount;
