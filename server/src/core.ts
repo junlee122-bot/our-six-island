@@ -125,6 +125,8 @@ const profileView = (m: Member) => ({
 
 export class VillageCore {
   hot: Hot | null = null;
+  /** durableFingerprint(hot.state), cached: unchanged by volatile steps. */
+  private hotPrint: string | null = null;
   /** Volatile steps applied on top of hot.revision (not yet in the row). */
   volatileSteps = 0;
   /** When the oldest unflushed volatile change happened (0 = none). */
@@ -210,6 +212,7 @@ export class VillageCore {
   private adopt(row: Hot) {
     if (this.volatileSteps) this.log('warn', 'volatile_dropped', { steps: this.volatileSteps });
     this.hot = row;
+    this.hotPrint = null;
     this.volatileSteps = 0;
     this.dirtySince = 0;
   }
@@ -220,6 +223,7 @@ export class VillageCore {
     const next = await this.deps.rpc('hh_world_commit', { p_expected: expected, p_state: state });
     if (typeof next === 'number' && Number.isSafeInteger(next)) {
       this.hot = { revision: next, state, loadedAt: this.now() };
+      this.hotPrint = null;
       this.volatileSteps = 0;
       this.dirtySince = 0;
       return true;
@@ -439,7 +443,8 @@ export class VillageCore {
         throw e;
       }
       if (!t.changed) return { ...t.response, revision: this.clientRevision() };
-      if (this.volatileSteps < VOLATILE_STEPS && durableFingerprint(hot.state) === durableFingerprint(t.state)) {
+      this.hotPrint ??= durableFingerprint(hot.state);
+      if (this.volatileSteps < VOLATILE_STEPS && this.hotPrint === durableFingerprint(t.state)) {
         // Memory only: positions, heartbeats, move receipts.
         this.hot = { ...hot, state: t.state };
         this.volatileSteps++;
