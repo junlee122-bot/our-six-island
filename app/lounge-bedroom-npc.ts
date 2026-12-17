@@ -3,6 +3,7 @@ import { HOST_CELL, HOST_SHEET, hostCell } from './lounge-host-sprites';
 import { NPCS, type NpcId } from './lounge-npc-data';
 import { npcChibi } from './lounge-npc-chibi';
 import type { WalkPoint } from './lounge-bedroom-navigation';
+import { poseStandingNpc } from './lounge-talk-stance';
 
 /**
  * The invited resident in my room: a pose-sheet host (smile cell) or a single
@@ -76,7 +77,7 @@ export function createBedroomNpc(scene: THREE.Scene, camera: THREE.Camera, shado
     return material;
   };
   return {
-    update(npc: NpcId | undefined, point: WalkPoint) {
+    update(npc: NpcId | undefined, point: WalkPoint, listener: WalkPoint, t: number, reduced: boolean) {
       const changed = current !== npc || mesh.position.x !== point.x || mesh.position.z !== point.z;
       current = npc;
       mesh.visible = shadow.visible = !!npc;
@@ -88,7 +89,7 @@ export function createBedroomNpc(scene: THREE.Scene, camera: THREE.Camera, shado
       }
       mesh.position.set(point.x, 0.065, point.z);
       shadow.position.set(point.x, 0.066, point.z);
-      return changed;
+      return poseStandingNpc(mesh, npc, listener.x, t, reduced) || changed;
     },
     dispose() {
       disposed = true;

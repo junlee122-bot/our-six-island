@@ -12,6 +12,7 @@ import {
   Trees,
 } from '../ui/icons';
 import { AvatarView } from '../avatar-view';
+import { reactionFor } from '../lounge-reaction';
 import type { LoungePlayer } from '../lounge-room';
 import {
   VILLAGE_PLACES,
@@ -189,7 +190,13 @@ export function VillageLifeList({
       {talk && (
         <output className="l-simple-talk">
           <span aria-hidden="true">
-            <AvatarView actor={talk.actor} look={lookFor(talk.actor)} portrait />
+            <AvatarView
+              actor={talk.actor}
+              look={lookFor(talk.actor)}
+              portrait
+              reaction={reactionFor({ text: talk.text, event: 'friend' })}
+              cueKey={talk.text}
+            />
           </span>
           <span>
             <b>{ACTORS[talk.actor]}</b> “{talk.text}”

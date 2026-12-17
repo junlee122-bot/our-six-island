@@ -17,7 +17,8 @@ import { COMPANION_EFFECTS } from '../lounge-companion-data';
 import { VILLAGE_DISTRICTS } from '../lounge-village-layout';
 import { ACTORS } from '../lounge-roster';
 import { josa } from '../lounge-text';
-import { NpcFigure } from './NpcPortrait';
+import { reactionFor, type ReactionInput } from '../lounge-reaction';
+import { ReactionPortrait } from './ReactionPortrait';
 import { SpeechBox } from './SpeechBox';
 import './npc-relations.css';
 
@@ -77,12 +78,14 @@ export function CompanionTalk({ npc, room, view, onClose, onUsual }: {
     const at = Date.now() + view.clockOffset;
     // Just said yes (the talk box hands over to this one): their accept line first.
     if (turn === 1 && out && at - out.at < ACCEPT_FRESH_MS)
-      return { pages: [companionAcceptLine(npc, { first: !!out.f, love: !!row?.love, me: myName, now: out.at })], moment: null, said: [...said] };
+      return { turn, event: 'invite' as const, pages: [companionAcceptLine(npc, { first: !!out.f, love: !!row?.love, me: myName, now: out.at })], moment: null, said: [...said] };
     const line = lineAt(turn, at, said);
-    return { pages: [line.text], moment: line.moment ?? null, said: line.moment ? [...said, `${npc}:${line.moment}`] : [...said] };
+    const event: ReactionInput['event'] = line.kind === 'lowMood' || line.kind === 'love' ? line.kind : 'companion';
+    return { turn, event, pages: [line.text], moment: line.moment ?? null, said: line.moment ? [...said, `${npc}:${line.moment}`] : [...said] };
   };
   const [talk, setTalk] = useState(() => nextTalk(c?.said ?? []));
   const pages = talk.pages;
+  const reaction = reactionFor({ text: pages[0], points: row?.points, love: row?.love, event: talk.event });
   // A one-off moment: the server notes it (it checks it is really due), once.
   const told = useRef(new Set<string>());
   useEffect(() => {
@@ -115,7 +118,7 @@ export function CompanionTalk({ npc, room, view, onClose, onUsual }: {
       label={`${josa(info.name, '과/와')} 동행 이야기`}
       testId="companion-dialog"
       textTestId="companion-dialog-text"
-      portrait={<NpcFigure npc={npc} mood="smile" />}
+      portrait={<ReactionPortrait npc={npc} reaction={reaction} cueKey={`${outing}:${talk.turn}`} />}
       tall
       name={info.name}
       hearts={npcHearts(row?.points ?? 0)}

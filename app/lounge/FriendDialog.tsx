@@ -10,7 +10,9 @@ import { ACTORS } from '../lounge-roster';
 import { AvatarView } from '../avatar-view';
 import type { DialogChoice, DialogScript } from '../lounge-friend-dialog';
 import { lookFor } from './friend-looks';
-import { SpeechBox } from './SpeechBox';
+import { SpeechBox, SpeechTyping } from './SpeechBox';
+import { reactionFor } from '../lounge-reaction';
+import { useTalkStance } from './use-talk-stance';
 
 export function FriendDialog({
   script,
@@ -32,6 +34,10 @@ export function FriendDialog({
   const pages = reply ? [reply] : [...script.pages, ...(script.question ? [script.question] : [])];
   const [page, setPage] = useState(0);
   const last = page >= pages.length - 1;
+  const text = pages[page] ?? '';
+  const reaction = reactionFor({ text, hearts, event: 'friend', page });
+  const cueKey = `${script.friend}:${page}:${reply ? 'reply' : 'line'}:${text}`;
+  useTalkStance({ friend: script.friend }, reaction, cueKey);
 
   const choose = (index: number) => {
     const choice = script.choices[index];
@@ -46,7 +52,14 @@ export function FriendDialog({
       label={`${ACTORS[script.friend]}와 이야기`}
       testId="friend-dialog"
       textTestId="friend-dialog-text"
-      portrait={<AvatarView actor={script.friend} look={lookFor(script.friend)} portrait />}
+      portrait={
+        <SpeechTyping.Consumer>
+          {(typing) => (
+            <AvatarView actor={script.friend} look={lookFor(script.friend)}
+              portrait reaction={reaction} cueKey={cueKey} talking={typing} />
+          )}
+        </SpeechTyping.Consumer>
+      }
       name={ACTORS[script.friend]}
       hearts={hearts}
       status="쉬는 중 · NPC"

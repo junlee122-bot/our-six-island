@@ -18,6 +18,7 @@ import {
 } from './lounge-host-sprites';
 import { hostStand, type InteriorTable } from './lounge-interior-layout';
 import type { TablePhase } from './lounge-table-state';
+import { applyTalkPose, talkPose, talkStance } from './lounge-talk-stance';
 
 type Host = {
   game: GameKind;
@@ -136,10 +137,12 @@ export function createInteriorHosts(
       t: number,
       tables: ReadonlyMap<GameKind, { phase: TablePhase; seats: number }>,
       reduced: boolean,
+      listenerX: number,
       /** Whether the host is at her post (lounge-npc-schedule.ts npcAtPost); out, the table deals on its own. */
       present: (id: HostId) => boolean = () => true,
     ) {
       let changed = false;
+      const stance = talkStance();
       // One figure per host: 미쿠 (or 예림이) stands at the busiest of her
       // tables — a game in play first, then the most seats taken, else her
       // first table — and the other stays without a second copy of her.
@@ -182,15 +185,20 @@ export function createInteriorHosts(
           changed = true;
         }
         // A slow breath (quantized so an unchanged frame skips the render).
-        const lift = reduced ? 0 : Math.round((Math.sin(t / 620 + host.seed) + 1) * 3) * 0.0035;
+        const speaking = stance?.npc === host.id;
+        const beat = speaking ? talkPose(stance, t, listenerX - host.mesh.position.x, reduced) : undefined;
+        const lift = reduced || speaking ? 0 : Math.round((Math.sin(t / 620 + host.seed) + 1) * 3) * 0.0035;
+        if (applyTalkPose(host.mesh, beat, 1 + lift * 0.4)) changed = true;
         if (lift !== host.lift) {
           host.lift = lift;
           host.mesh.position.y = 0.02 + lift;
-          host.mesh.scale.y = 1 + lift * 0.4;
           changed = true;
         }
       }
       return changed && hosts.some((h) => h.mesh.material.visible);
+    },
+    pointOf(id: string) {
+      return hosts.find((h) => h.id === id && h.mesh.visible)?.mesh.position;
     },
     /** Where the host at a table stands now, or her empty spot while she is out (for her name tag). */
     standAt(game: GameKind) {

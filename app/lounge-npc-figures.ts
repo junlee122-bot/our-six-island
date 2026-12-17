@@ -12,6 +12,7 @@ import { npcChibi } from './lounge-npc-chibi';
 import type { ResidentFrame } from './lounge-npc-behavior';
 import { GAIT_CYCLES_PER_PHASE } from './lounge-gait';
 import { setNpcViewShift } from './lounge-npc-schedule';
+import { talkPose, talkStance } from './lounge-talk-stance';
 
 if (typeof window !== 'undefined')
   window.addEventListener('bumtadew:npc-clock', (e) => setNpcViewShift(Number((e as CustomEvent<number>).detail) || 0));
@@ -44,6 +45,7 @@ type Figure = {
   pos: THREE.Vector3;
   phase: number;
   flip: number;
+  talkFrame?: 'moving' | 'held';
   last: { x: number; z: number };
   /** Height of the head top above the feet (tags and bubbles sit above it). */
   top: number;
@@ -61,6 +63,13 @@ export class PostBubbles {
     private height: number,
   ) {}
   update(frames: readonly ResidentFrame[]) {
+    const speaker = talkStance()?.npc;
+    for (const [id, b] of this.bubbles) {
+      if (!frames.some((f) => f.id === id)) {
+        b.el.remove();
+        this.bubbles.delete(id);
+      }
+    }
     for (const f of frames) {
       let b = this.bubbles.get(f.id);
       if (!b) {
@@ -74,7 +83,7 @@ export class PostBubbles {
       }
       b.x = f.x;
       b.z = f.z;
-      const text = f.bubble ?? '';
+      const text = speaker === f.id ? '' : (f.bubble ?? '');
       if (text !== b.text) {
         b.text = text;
         b.el.textContent = text;
@@ -240,11 +249,16 @@ export class ResidentLayer {
     return { id, root, sprite, shadow, tag, bubble, bubbleText: '', pos: new THREE.Vector3(f.x, this.opts.y, f.z), phase: 0, flip: 1, last: { x: f.x, z: f.z }, top };
   }
 
+  pointOf(id: NpcId) {
+    return this.figures.get(id)?.pos;
+  }
+
   /**
    * Places everyone for this frame; returns true while anything moves (the
    * scene should keep drawing). `camera` orients the sprites; `dt` in seconds.
    */
-  update(frames: readonly ResidentFrame[], t: number, dt: number, camera: THREE.Camera): boolean {
+  update(frames: readonly ResidentFrame[], t: number, dt: number, camera: THREE.Camera, listener: { x: number; z: number }, reduced: boolean): boolean {
+    const stance = talkStance();
     const seen = new Set<NpcId>();
     let moving = false;
     const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
@@ -268,14 +282,28 @@ export class ResidentLayer {
       const dir = new THREE.Vector3(Math.sin(f.facing), 0, Math.cos(f.facing));
       const side = dir.dot(right);
       if (Math.abs(side) > 0.35) fig.flip = side < 0 ? -1 : 1;
+      // Only override the rendered pose. The schedule and heading keep ticking
+      // so the resident can resume without a position jump when the box closes.
+      const speaking = stance?.npc === f.id;
+      const towards = speaking ? (listener.x - fig.pos.x) * right.x + (listener.z - fig.pos.z) * right.z : 0;
+      const flip = !f.walking && Math.abs(towards) > 0.05 ? (towards < 0 ? -1 : 1) : fig.flip;
+      const beat = speaking ? talkPose(stance, t, towards, reduced) : undefined;
+      const talkFrame = speaking ? (beat ? 'moving' : 'held') : undefined;
+      if (beat || fig.talkFrame !== talkFrame || fig.sprite.scale.x !== flip) moving = true;
+      fig.talkFrame = talkFrame;
       // Gait on one picture: bob on each heel strike, sway, lean into the step.
       const cyc = fig.phase * GAIT_CYCLES_PER_PHASE.walk * Math.PI * 2;
       let bob = 0,
         tilt = 0,
         squash = 1;
       if (f.walking) {
+        // A resident in transit keeps a real stride even during a short reply.
         bob = Math.abs(Math.sin(cyc)) * 0.045;
-        tilt = Math.sin(cyc) * 0.035 - fig.flip * 0.05;
+        tilt = Math.sin(cyc) * 0.035 - fig.flip * 0.05 + (beat?.tilt ?? 0) * 0.55;
+        squash = beat?.height ?? 1;
+      } else if (speaking) {
+        tilt = beat?.tilt ?? 0;
+        squash = beat?.height ?? 1;
       } else {
         const breath = Math.sin(t / 900 + f.id.length);
         squash = 1 + breath * 0.006;
@@ -309,9 +337,9 @@ export class ResidentLayer {
       if (this.opts.billboard === 'screen') fig.sprite.quaternion.copy(camera.quaternion);
       else fig.sprite.rotation.set(0, Math.atan2(back.x, back.z), 0);
       fig.sprite.rotateZ(tilt);
-      fig.sprite.scale.set(fig.flip, squash, 1);
-      if (f.walking || f.gesture !== 'none' || moved > 1e-4) moving = true;
-      const text = f.bubble ?? '';
+      fig.sprite.scale.set(flip, squash, 1);
+      if (f.walking || (!speaking && f.gesture !== 'none') || moved > 1e-4) moving = true;
+      const text = speaking ? '' : (f.bubble ?? '');
       if (text !== fig.bubbleText) {
         fig.bubbleText = text;
         fig.bubble.textContent = text;

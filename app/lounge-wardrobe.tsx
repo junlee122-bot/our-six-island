@@ -348,7 +348,10 @@ export function Wardrobe({
       a.height = 900;
       const sprites = await loungeSprites();
       await sprites.warmMotion(actor, look);
-      sprites.draw(a, actor, look, motion, 0, false, false, { direction });
+      sprites.draw(a, actor, look, motion, 0, false, false, {
+        direction,
+        blink: false,
+      });
       ctx.drawImage(a, 110, 95);
       ctx.fillStyle = '#202c3d';
       ctx.font = 'bold 52px "Malgun Gothic",sans-serif';

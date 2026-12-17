@@ -1,4 +1,13 @@
 import { LOUNGE_ASSETS } from './lounge-assets';
+import {
+  drawPlayerFace,
+  faceColors,
+  playerBlink,
+  type PlayerFace,
+} from './lounge-player-face';
+import { ACTORS } from './lounge-roster';
+import { portraitMotion } from './lounge-portrait-motion';
+import type { Reaction } from './lounge-reaction';
 import { drawLayers } from './lounge-layer-rig';
 import { frontGait, gaitFrame, rigPoseIndex, RIG_POSES } from './lounge-gait';
 import {
@@ -112,7 +121,7 @@ type RigFrame = Piece & {
   resolution: number;
 };
 /** A dyed figure with its accessories; `body` is the bare figure's box (same space). */
-type Composite = Piece & { body: FrameBox };
+type Composite = Piece & { body: FrameBox; face?: PlayerFace };
 
 /** A cache bounded by approximate canvas bytes (w × h × 4), least recent evicted first. */
 class ByteLru<V extends { c: HTMLCanvasElement }> {
@@ -1311,6 +1320,8 @@ async function prepare() {
     const result: Composite = generated
       ? { c, ...motionCrop(generated.sheet, actor, look), body }
       : { ...bounds(c), body };
+    if (!generated && frame === 0)
+      result.face = faceColors(actor, look, p, bare);
     cache.set(key, result);
     return result;
   }
@@ -1426,6 +1437,11 @@ async function prepare() {
       options: {
         facing?: 1 | -1;
         direction?: 'front' | 'side' | 'back';
+        reaction?: Reaction;
+        reactionTime?: number;
+        talking?: boolean;
+        /** Set false for one-shot artwork such as wardrobe cards. */
+        blink?: boolean;
       } = {},
     ) {
       const { layers, ...look } = readLook(input, actor);
@@ -1562,6 +1578,31 @@ async function prepare() {
         pose.scaleY = 1 + Math.round(breath * 2) * 0.0015;
         pose.tilt = 0;
       }
+      const face =
+        motion === 'idle' && (view === 'front' || (!view && options.reaction))
+          ? base.face
+          : undefined;
+      const reaction = face ? options.reaction : undefined;
+      const seconds = options.reactionTime ?? performance.now() / 1000;
+      // The map already animates each speaker's stance in world space. Its
+      // smaller front view needs just a steady expression and a quiet blink.
+      const gesture =
+        portrait && reaction
+          ? portraitMotion(
+              ACTORS[actor],
+              reaction,
+              seconds,
+              !!options.talking,
+              reduced,
+            )
+          : undefined;
+      const closed =
+        !!face &&
+        !face.shades &&
+        (gesture
+          ? gesture.eye < 0.43
+          : reaction?.face === 'laugh' ||
+            (!reduced && !portrait && options.blink !== false && playerBlink(actor, seconds)));
       const drawKey = [
         target.width,
         target.height,
@@ -1571,6 +1612,16 @@ async function prepare() {
         pose.tilt,
         pose.scaleX,
         pose.scaleY,
+        reaction?.face,
+        reaction?.warmth,
+        closed,
+        gesture?.rotation,
+        gesture?.dx,
+        gesture?.dy,
+        gesture?.scale,
+        gesture?.jaw,
+        gesture?.glance,
+        gesture?.cheek,
       ].join('|');
       const previous = lastDraw.get(target);
       if (previous?.piece === f && previous.key === drawKey) return false;
@@ -1580,9 +1631,46 @@ async function prepare() {
         frameBox.anchorX,
         frameBox.anchorY - (portrait ? 0 : pose.lift * scale),
       );
+      if (gesture) {
+        const pivot = base.body.h * scale * 0.38;
+        ctx.translate(
+          target.width * gesture.dx,
+          pivot + target.height * gesture.dy,
+        );
+        ctx.rotate(gesture.rotation);
+        ctx.scale(gesture.scale, gesture.scale);
+        ctx.translate(0, -pivot);
+      }
       ctx.rotate(pose.tilt);
       ctx.scale(pose.scaleX * facing, pose.scaleY);
       ctx.drawImage(f.c, f.x, f.y, f.w, f.h, dx, dy, dw, dh);
+      if (face && (reaction || closed)) {
+        const ratio = base.body.h / 300;
+        ctx.scale(scale * ratio, scale * ratio);
+        if (!portrait) ctx.translate(0, -300);
+        drawPlayerFace(ctx, base, face, reaction, closed, gesture);
+        // Lids and blush belong behind the lenses, never on top of the rims.
+        if (look.glasses !== 'none') {
+          const source = staticFigure(actor, look, 0);
+          for (const { piece, x, y, w, h } of attachments(
+            source,
+            { ...look, hat: 'none', clip: false },
+            look.hairstyle === 'buns',
+          )) {
+            ctx.drawImage(
+              piece.c,
+              piece.x,
+              piece.y,
+              piece.w,
+              piece.h,
+              (60 + x - base.body.x - base.body.w / 2) / ratio,
+              (150 + y - base.body.y) / ratio,
+              w / ratio,
+              h / ratio,
+            );
+          }
+        }
+      }
       ctx.restore();
       const bodyTop = portrait
         ? frameBox.anchorY

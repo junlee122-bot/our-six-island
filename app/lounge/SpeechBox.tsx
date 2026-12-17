@@ -7,7 +7,7 @@
 // reduced motion), E / Space / Enter to go on, and numbered choices after
 // the last page (number keys or arrows, E picks). Esc closes and focus goes
 // back to what opened it. Styles: speech-box.css.
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { MessageCircle } from '../ui/icons';
 import { actionForCode } from '../lounge-keybinds';
 import { getSettings } from '../lounge-settings';
@@ -16,6 +16,9 @@ import { restoreFocus } from './Modal';
 import './speech-box.css';
 
 const TYPE_MS = 28;
+// The text owns the clock. Skipping a line, finishing a page and opening
+// the choices all stop the speaker without a second estimate of its length.
+export const SpeechTyping = createContext(false);
 const reducedMotion = () => {
   try {
     return matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -215,8 +218,8 @@ export function SpeechBox({
       data-testid={testId}
     >
       <div className="l-talk-box">
-        <div className={tall ? 'l-talk-portrait is-tall' : 'l-talk-portrait'} aria-hidden="true">
-          {portrait}
+        <div className={tall ? 'l-talk-portrait is-tall' : 'l-talk-portrait'} aria-hidden={tall ? undefined : true}>
+          <SpeechTyping.Provider value={typing && !inset}>{portrait}</SpeechTyping.Provider>
         </div>
         <div className="l-talk-main">
           <header>

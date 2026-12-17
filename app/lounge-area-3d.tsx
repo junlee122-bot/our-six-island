@@ -18,6 +18,7 @@ import type { LoungePlayer } from './lounge-room';
 import type { Look } from './lounge-look';
 import { ACTORS } from './lounge-roster';
 import { advanceLocomotion, advanceRemoteLocomotion, initialLocomotion, locomotionChanged, remoteStepDistance, RUN_SPEED_MULTIPLIER, type LocomotionState } from './lounge-locomotion';
+import { facePartner, talkStance } from './lounge-talk-stance';
 import { ActionButton } from './lounge/ActionButton';
 import { boundAction, boundDirection, sceneKeyTarget } from './lounge-scene-keys';
 import { getSettings, onSettingsChange, qualityProfile, useSettings } from './lounge-settings';
@@ -617,10 +618,11 @@ export function AreaScene({
       },
       () => !disposed && setReady(true),
     );
-    const draw = (f: Figure, t: number, force = false) => {
+    let lastGaze = mineFig.locomotion;
+    const draw = (f: Figure, t: number, force = false, gaze = f.locomotion) => {
       if (!sprites || (!force && t - f.drawnAt < (f.motion === 'idle' ? 90 : 40))) return;
       f.drawnAt = t;
-      if (sprites.draw(f.canvas, f.actor, f.look, f.motion, f.locomotion.phase, false, reduced.matches, f.locomotion)) {
+      if (sprites.draw(f.canvas, f.actor, f.look, f.motion, f.locomotion.phase, false, reduced.matches, gaze)) {
         f.texture.needsUpdate = true;
         dirty = true;
       }
@@ -847,7 +849,11 @@ export function AreaScene({
         mineFig.drawnAt = -1000;
       }
       place(mineFig);
-      draw(mineFig, t, changed || loco.footfall);
+      const speaker = talkStance()?.npc;
+      const gaze = mineFig.motion === 'idle' ? facePartner(mineFig.locomotion, l.point, speaker && residents?.pointOf(speaker)) : mineFig.locomotion;
+      const turned = gaze.direction !== lastGaze.direction || gaze.facing !== lastGaze.facing;
+      lastGaze = gaze;
+      draw(mineFig, t, changed || loco.footfall || turned, gaze);
       if (moved > 0) dirty = true;
       lantern.position.set(l.point.x, 1.8, l.point.z + 0.4);
       if (follow(l.point, false, dt)) dirty = true;
@@ -882,10 +888,10 @@ export function AreaScene({
         }
       }
       wasMoving = moving;
-      if (changed || ((moving || moving !== (host.dataset.walking === 'true')) && t - lastData > 120)) {
+      if (changed || turned || ((moving || moving !== (host.dataset.walking === 'true')) && t - lastData > 120)) {
         lastData = t;
-        host.dataset.direction = mineFig.locomotion.direction;
-        host.dataset.facing = String(mineFig.locomotion.facing);
+        host.dataset.direction = gaze.direction;
+        host.dataset.facing = String(gaze.facing);
         host.dataset.motion = mineFig.motion;
         host.dataset.walking = String(moving);
         host.dataset.avatarX = l.point.x.toFixed(2);
@@ -946,7 +952,7 @@ export function AreaScene({
           memory,
           canStand: s.walk.canWalk,
         }), now);
-        if (residents.update(frames, t, dt, camera)) dirty = true;
+        if (residents.update(frames, t, dt, camera, l.point, reduced.matches)) dirty = true;
         residentsRef.current = residents.positions();
       }
       // 우리 농장 손맛 (D4): what changed on my field since the last snapshot pops at its tile.

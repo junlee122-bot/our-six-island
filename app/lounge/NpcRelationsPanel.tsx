@@ -19,12 +19,14 @@ import { talkBookExists, useTalkBooks } from './npc-talk-books';
 import { npcHearts } from '../lounge-npc-speech';
 import { Hearts } from './Hearts';
 import { npcSpot } from '../lounge-npc-schedule';
-import { npcGiftLine, npcTalk, npcVisitLine } from '../lounge-npc-dialog';
+import { npcGiftLine, npcPartnerAside, npcTalk, npcVisitLine } from '../lounge-npc-dialog';
 import { ACTORS } from '../lounge-roster';
 import { GameButton } from '../ui/GameButton';
 import { Modal } from './Modal';
 import { ItemIcon } from './ItemIcon';
 import { NpcPortrait } from './NpcPortrait';
+import { reactionFor, type Reaction } from '../lounge-reaction';
+import { ReactionPortrait } from './ReactionPortrait';
 import { giftOptions } from './npc-gifts';
 import { npcInteractionContext } from './npc-interaction';
 import type { Notify } from './Toast';
@@ -47,6 +49,15 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
   const [giftKey, setGiftKey] = useState('');
   const [reply, setReply] = useState<Partial<Record<NpcId, string[]>>>({});
   const [parting, setParting] = useState<NpcId | null>(null);
+  const [response, setResponse] = useState<{ reaction: Reaction; key: string } | null>(null);
+  const turn = useRef(0);
+  const select = (npc: NpcId) => {
+    if (npc === selected) return;
+    turn.current++;
+    setResponse(null);
+    setParting(null);
+    setSelected(npc);
+  };
   const now = useNow(true, 1000) + view.clockOffset;
   const me = view.players.find((p) => p.id === view.self);
   const rows = view.life?.me.npcRelations ?? [];
@@ -66,11 +77,26 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
+    setResponse(null);
+    const id = ++turn.current;
     try {
       const lines = say();
       if (await room.life(action)) {
         setReply((current) => ({ ...current, [action.npc]: lines }));
-        setParting(null);
+        // Keep the written reply in the notebook. Only play its final beat
+        // if I stayed on this card while waiting for the server.
+        if (turn.current === id) {
+          const page = Math.max(0, lines.length - 1);
+          const text = lines[page] ?? '';
+          const aside = action.op === 'talk' ? npcPartnerAside(selected, text, myName, loveTalk.otherPartner) : undefined;
+          const reaction = reactionFor({
+            text, page, points: row.points, love: row.love,
+            event: aside ?? (action.op === 'date' && spouse ? 'friend' : action.op),
+            gift: action.op === 'gift' ? npcGiftReaction(selected, action.item, action.q) : undefined,
+          });
+          setResponse({ reaction, key: `${selected}:${id}` });
+          setParting(null);
+        }
         notify(`${NPCS[action.npc].name}: ${lines[0] ?? npcReply(action.npc, action.op)}`);
       }
     } finally { busyRef.current = false; setBusy(false); }
@@ -85,7 +111,8 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
   const location = blocked(action('talk'));
   const who = me?.actor ?? 0;
   const day = kstDay(now);
-  const talkLines = () => npcTalk({ npc: selected, me: myName, who, now, points: row.points, talkedToday: false, spot, lastGiftName: row.lastGift ? itemName(row.lastGift) : undefined, ...npcLoveTalk(rows, selected, day) }).lines;
+  const loveTalk = npcLoveTalk(rows, selected, day);
+  const talkLines = () => npcTalk({ npc: selected, me: myName, who, now, points: row.points, talkedToday: false, spot, lastGiftName: row.lastGift ? itemName(row.lastGift) : undefined, ...loveTalk }).lines;
   // 연애·결혼 (handover/design/design-romance.md).
   const inv = view.life?.me.inv ?? {};
   const partner = rows.find((r) => r.love);
@@ -120,7 +147,7 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
             const s = npcSpot(id, now, context);
             return (
               <li key={id}>
-                <button type="button" className="l-npc-row" aria-pressed={id === selected} onClick={() => setSelected(id)} data-testid={`npc-${id}`}>
+                <button type="button" className="l-npc-row" aria-pressed={id === selected} onClick={() => select(id)} data-testid={`npc-${id}`}>
                   <NpcPortrait npc={id} />
                   <span>
                     <strong>{NPCS[id].name}</strong>
@@ -134,7 +161,11 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
         </ul>
         <article className="l-npc-card" data-testid={`npc-card-${selected}`}>
           <header>
-            <NpcPortrait npc={selected} mood={visiting ? 'smile' : 'calm'} className="is-large" />
+            {response ? (
+              <span className="l-npc-face is-large" aria-hidden="true">
+                <ReactionPortrait npc={selected} reaction={response.reaction} cueKey={response.key} compact />
+              </span>
+            ) : <NpcPortrait npc={selected} mood={visiting ? 'smile' : 'calm'} className="is-large" />}
             <div>
               <h3>{info.name} <small>{info.age}세 · {info.role}</small></h3>
               <p>{atHome ? '지금 · 내 방에 있어요' : visiting ? `내 방에 방문 중 · ${Math.max(1, Math.ceil(((row.invitedUntil ?? now) - now) / 60000))}분 남음` : `지금 · ${spot.label}`}</p>
@@ -142,7 +173,7 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
           </header>
           <p>{info.intro}</p>
           {loveStatus && <p className="l-npc-love" data-testid="npc-love-status">{loveStatus}</p>}
-          <NpcTiesSection npc={selected} now={now} me={myName} seen={seenTies} points={(id) => byId[id]?.points ?? 0} onPick={setSelected} />
+          <NpcTiesSection npc={selected} now={now} me={myName} seen={seenTies} points={(id) => byId[id]?.points ?? 0} onPick={select} />
           <NpcStory npc={selected} row={row} me={view.life?.me} />
           <small>좋아하는 것: {info.likesText} · 싫어하는 것: {info.dislikesText}</small>
           <small>친해지면 내 방에 초대하고, 더 가까워지면 데이트와 꽃다발을 건넬 수 있어요.{row.lastGift ? ` 지난 선물: ${itemName(row.lastGift)}` : ''}</small>

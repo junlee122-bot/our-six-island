@@ -6,6 +6,8 @@ import { loungeSprites } from './lounge-sprites';
 import { RUN_SPEED_MULTIPLIER } from './lounge-locomotion';
 import type { Look } from './lounge-look';
 import type { Motion } from './character-style';
+import type { Reaction } from './lounge-reaction';
+import { reactionLabel } from './lounge-portrait-motion';
 export const AvatarView = memo(function AvatarView({
   actor,
   look,
@@ -15,6 +17,9 @@ export const AvatarView = memo(function AvatarView({
   className = '',
   facing = 1,
   direction,
+  reaction,
+  cueKey,
+  talking = false,
 }: {
   actor: number;
   look: Look;
@@ -24,11 +29,20 @@ export const AvatarView = memo(function AvatarView({
   className?: string;
   facing?: 1 | -1;
   direction?: 'front' | 'side' | 'back';
+  reaction?: Reaction;
+  cueKey?: string;
+  talking?: boolean;
 }) {
   const lookSnapshot = JSON.stringify(look);
+  const reactionSnapshot = reaction ? JSON.stringify([reaction, cueKey]) : '';
+  const animate = animated || !!reaction;
   const ref = useRef<HTMLCanvasElement>(null),
+    speaking = useRef(talking),
     animationTime = useRef(0),
     [error, setError] = useState(false);
+  useEffect(() => {
+    speaking.current = talking;
+  }, [talking]);
   useEffect(() => {
     let raf = 0,
       timer = 0,
@@ -37,13 +51,20 @@ export const AvatarView = memo(function AvatarView({
       disposed = false,
       sprites: Awaited<ReturnType<typeof loungeSprites>> | null = null,
       lastFrame = 0,
+      reactedAt: number | undefined,
       lastAnimationTime: number | null = null;
     const c = ref.current!,
       media = matchMedia('(prefers-reduced-motion: reduce)'),
-      frameInterval = motion === 'idle' ? 1000 / 8 : 1000 / 24,
+      frameInterval =
+        motion === 'idle' && !reactionSnapshot ? 1000 / 8 : 1000 / 24,
+      stableReaction = reactionSnapshot
+        ? (JSON.parse(reactionSnapshot)[0] as Reaction)
+        : undefined,
       stableLook = JSON.parse(lookSnapshot) as Look;
     const drawOnce = () => {
       if (disposed || !sprites) return;
+      const now = performance.now();
+      if (stableReaction) reactedAt ??= now;
       sprites.draw(
         c,
         actor,
@@ -52,7 +73,15 @@ export const AvatarView = memo(function AvatarView({
         animationTime.current,
         portrait,
         media.matches,
-        { facing, direction },
+        {
+          facing,
+          direction,
+          reaction: stableReaction,
+          talking: speaking.current,
+          blink: animate,
+          reactionTime:
+            reactedAt === undefined ? undefined : (now - reactedAt) / 1000,
+        },
       );
     };
     const stop = () => {
@@ -81,15 +110,22 @@ export const AvatarView = memo(function AvatarView({
         lastFrame = timestamp;
         drawOnce();
       }
-      timer = window.setTimeout(() => {
-        timer = 0;
-        if (!disposed && visible && pageVisible && !media.matches)
-          raf = requestAnimationFrame(tick);
-      }, frameInterval);
+      timer = window.setTimeout(
+        () => {
+          timer = 0;
+          if (!disposed && visible && pageVisible && !media.matches)
+            raf = requestAnimationFrame(tick);
+        },
+        reactedAt !== undefined &&
+          timestamp - reactedAt > 1200 &&
+          !speaking.current
+          ? 80
+          : frameInterval,
+      );
     };
     const sync = () => {
       if (disposed || !sprites) return;
-      if (!animated) {
+      if (!animate) {
         drawOnce();
         return;
       }
@@ -134,7 +170,7 @@ export const AvatarView = memo(function AvatarView({
         if (disposed) return;
         setError(false);
         sprites = s;
-        if (!animated) {
+        if (!animate) {
           visible = true;
           drawOnce();
         } else sync();
@@ -149,15 +185,29 @@ export const AvatarView = memo(function AvatarView({
       media.removeEventListener('change', onMotionChange);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [actor, lookSnapshot, motion, animated, portrait, facing, direction]);
+  }, [
+    actor,
+    lookSnapshot,
+    motion,
+    animate,
+    portrait,
+    facing,
+    direction,
+    reactionSnapshot,
+  ]);
   return (
     <span className={'avatar-view ' + className}>
       <canvas
         ref={ref}
+        data-face={reaction?.face}
+        data-gesture={reaction?.gesture}
         width={portrait ? 200 : 440}
         height={portrait ? 200 : 540}
         role="img"
-        aria-label={`${ACTORS[actor]} 2D 캐릭터`}
+        aria-label={
+          `${ACTORS[actor]} 2D 캐릭터` +
+          (reaction ? ', ' + reactionLabel[reaction.face] : '')
+        }
       />
       {error && (
         <span className="avatar-error">

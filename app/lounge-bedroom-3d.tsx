@@ -62,6 +62,7 @@ import {
   RUN_SPEED_MULTIPLIER,
   type LocomotionState,
 } from './lounge-locomotion';
+import { applyTalkPose, facePartner, talkPose, talkStance } from './lounge-talk-stance';
 import type { Look, LoungeSave } from './lounge-look';
 import type { ChatLine, LoungePlayer } from './lounge-room';
 import { reactionVisible, reactionInfo } from './lounge-reactions';
@@ -662,9 +663,9 @@ export function Bedroom3D({
           /* Retain the static wardrobe when optional motion art is offline. */
         });
     });
-    const drawFigure = (f: Figure, t: number, force = false) => {
+    const drawFigure = (f: Figure, t: number, force = false, gaze = f.locomotion) => {
       if (!sprites || (!force && t - f.drawnAt < (f.motion === 'idle' ? 90 : 40))) return;
-      if (sprites.draw(f.canvas, f.actor, f.look, f.motion, f.locomotion.phase, false, reduced.matches, f.locomotion)) {
+      if (sprites.draw(f.canvas, f.actor, f.look, f.motion, f.locomotion.phase, false, reduced.matches, gaze)) {
         f.texture.needsUpdate = true;
         dirty = true;
       }
@@ -1058,7 +1059,7 @@ export function Bedroom3D({
       previous = t;
       if (!visible || document.hidden) return;
       const guest = latest.current.guest;
-      if (npcGuest.update(guest && guest.until > Date.now() + latest.current.clockOffset ? guest.npc : undefined, guestSpotRef.current)) dirty = true;
+      const guestId = guest && guest.until > Date.now() + latest.current.clockOffset ? guest.npc : undefined;
       // Me.
       const before = positionRef.current;
       let position = before;
@@ -1104,7 +1105,15 @@ export function Bedroom3D({
       me.look = current.looks[current.actor];
       me.mesh.position.set(position.x, 0.065, position.z);
       me.shadow.position.set(position.x, 0.066, position.z);
-      drawFigure(me, t, changed || motion.footfall);
+      if (npcGuest.update(guestId, guestSpotRef.current, position, t, reduced.matches)) dirty = true;
+      const stance = talkStance();
+      const speaker = guestId && guestId === stance?.npc
+        ? guestSpotRef.current
+        : stance?.friend !== undefined && occupantsRef.current.some((o) => o.npc && o.actor === stance.friend)
+          ? hostSpotRef.current
+          : undefined;
+      const gaze = walking ? me.locomotion : facePartner(me.locomotion, position, speaker);
+      drawFigure(me, t, changed || motion.footfall, gaze);
       // Tell the room where I am (throttled), and once more when I stop.
       const net = latest.current.presence;
       if (net && (walking ? t - lastSent > 220 : sentAt && (sentAt.x !== position.x || sentAt.z !== position.z))) {
@@ -1151,7 +1160,10 @@ export function Bedroom3D({
         f.motion = m.motion;
         f.mesh.position.set(f.pos.x, 0.065, f.pos.z);
         f.shadow.position.set(f.pos.x, 0.066, f.pos.z);
-        drawFigure(f, t, fc);
+        const answering = o.npc && stance?.friend === o.actor;
+        const pose = answering ? talkPose(stance, t, position.x - f.pos.x, reduced.matches) : undefined;
+        if (applyTalkPose(f.mesh, pose)) dirty = true;
+        drawFigure(f, t, fc, answering ? facePartner(f.locomotion, f.pos, position, stance.reaction) : f.locomotion);
         if (fm || snapped) dirty = true;
       }
       if (t - lastData > 150) {
@@ -1190,8 +1202,8 @@ export function Bedroom3D({
         host.dataset.avatarZ = position.z.toFixed(3);
         host.dataset.walking = String(walking);
         host.dataset.motion = me.motion;
-        host.dataset.direction = me.locomotion.direction;
-        host.dataset.facing = String(me.locomotion.facing);
+        host.dataset.direction = gaze.direction;
+        host.dataset.facing = String(gaze.facing);
         host.dataset.others = String(others.size);
         lastData = t;
       }

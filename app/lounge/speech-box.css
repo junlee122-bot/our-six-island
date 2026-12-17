@@ -70,6 +70,7 @@
    top edge like a figure stepping up to talk (the box's first lines stay
    clear of it: the frame only grows upwards). */
 .l-talk-portrait.is-tall {
+  position: relative;
   align-self: flex-end;
   width: 120px;
   height: 180px;
@@ -79,6 +80,17 @@
 .l-npc-figure {
   display: block;
   overflow: hidden;
+}
+.l-speaking-face,
+.l-speaking-face > canvas:not([hidden]),
+.l-speaking-face > .l-npc-figure {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.l-speaking-face:is([data-face="fond"], [data-face="shy"]) {
+  background: radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--paper-300) 50%, transparent), transparent 72%);
 }
 .l-npc-figure > svg {
   display: block;
@@ -191,40 +203,6 @@
   font-size: var(--fs-cap);
   color: var(--text-soft);
   white-space: nowrap;
-}
-/* 주민과 진짜 대화: the face of their answer as a small word bubble on the
-   portrait (residents without a pose for it). Dark text on the paper note,
-   well above 4.5:1. */
-.l-talk-portrait.is-tall {
-  position: relative;
-}
-.l-talk-portrait > .l-talk-emote {
-  position: absolute;
-  left: var(--sp-1);
-  bottom: var(--sp-1);
-  width: auto;
-  height: auto;
-  padding: 2px var(--sp-2);
-  border-radius: var(--r-m);
-  border: 1px solid var(--line-strong);
-  background: var(--surface-raised);
-  color: var(--text);
-  font-size: var(--fs-cap);
-  font-weight: 700;
-  line-height: var(--lh-tight);
-  white-space: nowrap;
-  animation: l-talk-emote-pop 0.24s ease-out;
-}
-@keyframes l-talk-emote-pop {
-  from {
-    transform: scale(0.7);
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .l-talk-portrait > .l-talk-emote {
-    animation: none;
-  }
 }
 /* A resident's portrait fills the same frame as a friend's. */
 .l-talk-portrait .l-npc-face {
@@ -365,9 +343,14 @@
     height: 72px;
   }
   .l-talk-portrait.is-tall {
-    width: 80px;
+    width: 96px;
     height: 120px;
     margin-top: calc(-1 * var(--sp-6));
+  }
+  /* Crop the lower torso only. At phone size the eyes stay in the middle
+     of a square without taking any space away from the choices. */
+  .l-talk-portrait.is-tall .l-speaking-face > canvas:not([hidden]) {
+    height: auto;
   }
 }
 /* Phones: less padding so the text keeps its width, the item picker in one
@@ -394,7 +377,7 @@
     position: absolute;
     left: var(--sp-3);
     bottom: calc(100% - var(--sp-2));
-    width: 64px;
+    width: 96px;
     height: 96px;
     margin: 0;
   }

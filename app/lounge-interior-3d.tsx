@@ -97,6 +97,7 @@ import { BANKER_FRONT, BANKER_NAME, nearBanker } from './lounge-bank-layout';
 import { SALON_FRONT, SALON_STYLIST_NAME, nearSalon } from './lounge-salon-layout';
 import type { TablePhase } from './lounge-table-state';
 import { advanceLocomotion, advanceRemoteLocomotion, initialLocomotion, locomotionChanged, remoteStepDistance, RUN_SPEED_MULTIPLIER, type LocomotionState } from './lounge-locomotion';
+import { facePartner, talkStance } from './lounge-talk-stance';
 import { advanceWalkRoute, walkFrameSeconds } from './lounge-walk-route';
 import { ActionButton } from './lounge/ActionButton';
 import { DealerAvatar } from './lounge-dealer-host';
@@ -761,11 +762,11 @@ export function Interior3D({
       sprites = value;
       for (const p of latest.current.here) void value.ensure(p.actor, p.look).catch(() => {});
     });
-    const drawFigure = (f: Figure, t: number, force = false) => {
+    const drawFigure = (f: Figure, t: number, force = false, gaze = f.locomotion) => {
       if (!sprites || (!force && t - f.drawnAt < (f.motion === 'idle' ? 90 : 40))) return;
       f.drawnAt = t;
       if (!f.chair) {
-        if (sprites.draw(f.canvas, f.actor, f.look, f.motion, f.locomotion.phase, false, reduced.matches, f.locomotion)) {
+        if (sprites.draw(f.canvas, f.actor, f.look, f.motion, f.locomotion.phase, false, reduced.matches, gaze)) {
           f.texture.needsUpdate = true;
           dirty = true;
         }
@@ -1178,7 +1179,12 @@ export function Interior3D({
         dirty = true;
       placeFigure(mine);
       if (loco.footfall && !mine.chair) loungeAudio.footstep(running, INTERIOR_SURFACE);
-      drawFigure(mine, t, changed || loco.footfall);
+      const speaker = talkStance()?.npc;
+      const listener = interiorToWorld(l.point);
+      const towards = speaker && (residents?.pointOf(speaker) ?? hosts.pointOf(speaker) ??
+        posts.find((p) => p.id === speaker && duty.get(p.id) !== false));
+      const gaze = towards && !mine.chair && !l.moving ? facePartner(mine.locomotion, listener, towards) : mine.locomotion;
+      drawFigure(mine, t, changed || loco.footfall, gaze);
       if (follow(l.point, false, dt)) dirty = true;
       // Tell the server where I am (throttled, and once more when I stop) —
       // only once it has me in this place, so a move never lands in the village.
@@ -1255,7 +1261,8 @@ export function Interior3D({
         for (const id of ROAMING_POSTS) duty.set(id, onDuty(id, at));
         if (lender?.setPresent(duty.get('rose') !== false)) dirty = true;
       }
-      if (hosts.update(t, hostTables, reduced.matches, (id) => duty.get(id) !== false)) dirty = true;
+      if (hosts.update(t, hostTables, reduced.matches, listener.x, (id) => duty.get(id) !== false)) dirty = true;
+      if ((lender ?? banker ?? stylist)?.update(listener.x, t, reduced.matches)) dirty = true;
       if (t - lastData > 150) {
         // A café chair a friend or a resident is on is not offered.
         const next = interiorAction(
@@ -1319,8 +1326,8 @@ export function Interior3D({
         host.dataset.avatarY = l.point.y.toFixed(2);
         host.dataset.walking = String(l.moving);
         host.dataset.motion = mine.motion;
-        host.dataset.direction = mine.locomotion.direction;
-        host.dataset.facing = String(mine.locomotion.facing);
+        host.dataset.direction = gaze.direction;
+        host.dataset.facing = String(gaze.facing);
         host.dataset.paused = String(l.paused || current.sheetOpen);
         host.dataset.others = String(others.size);
         // Cost of the last frame, for the UI harness (games audit).
@@ -1375,7 +1382,7 @@ export function Interior3D({
           canStand: (p) =>
             shopRoom ? shopCanWalk(worldToInterior(p), shopRoom, SHOP_STAFF_RADIUS, true) : interiorCanWalk(worldToInterior(p), 'tavern'),
         });
-        if (residents.update(frames, t, dt, camera)) dirty = true;
+        if (residents.update(frames, t, dt, camera, listener, reduced.matches)) dirty = true;
       }
       if (postBubbles) {
         const at = Date.now() + clockRef.current;

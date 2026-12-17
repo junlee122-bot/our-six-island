@@ -53,6 +53,7 @@ import {
   RUN_SPEED_MULTIPLIER,
   type LocomotionState,
 } from './lounge-locomotion';
+import { applyTalkPose, facePartner, talkPose, talkStance } from './lounge-talk-stance';
 import { walkFrameSeconds } from './lounge-walk-route';
 import { LOUNGE_MODELS } from './lounge-model-assets';
 import {
@@ -949,6 +950,7 @@ export function Village3D(props: Props) {
 
     type Figure = {
       group: THREE.Group;
+      bodyMesh: THREE.Mesh;
       body: THREE.MeshBasicMaterial;
       texture: THREE.CanvasTexture;
       canvas: HTMLCanvasElement;
@@ -1359,6 +1361,7 @@ export function Village3D(props: Props) {
       labels.appendChild(bubble);
       return {
         group,
+        bodyMesh: body,
         body: bodyMaterial,
         texture,
         canvas: c,
@@ -2181,6 +2184,11 @@ export function Village3D(props: Props) {
       }
       let anyWalking = walking;
       const fishers = fishingActors(current.life?.angling?.anglers);
+      const stance = talkStance();
+      const speaker = stance?.npc
+        ? residentLayer.pointOf(stance.npc)
+        : stance?.friend !== undefined ? figures.get('friend-' + stance.friend)?.point : undefined;
+      const gaze = walking ? locomotion : facePartner(locomotion, position, speaker);
       for (const p of residents) {
         let figure = figures.get(p.id);
         if (!figure) {
@@ -2188,13 +2196,15 @@ export function Village3D(props: Props) {
           figures.set(p.id, figure);
         }
         const own = p.id === current.self;
+        const resting = p.id.startsWith('friend-');
+        const answering = resting && stance?.friend === p.actor;
         const previousMotion = figure.motion;
         if (own) {
           figure.point = position;
           figure.walking = walking;
           figure.motion = walking ? playerMotion.motion : 'idle';
           figure.locomotion = locomotion;
-        } else if (p.id.startsWith('friend-')) {
+        } else if (resting) {
           const pose = npcPose(p.actor, serverNow());
           const beforeNpc = figure.point;
           figure.point = pose.point;
@@ -2283,8 +2293,12 @@ export function Village3D(props: Props) {
             ) * 0.53
           : 0;
         figure.group.position.set(figure.point.x, elevation, figure.point.z);
+        if (resting) {
+          const pose = answering ? talkPose(stance, now, position.x - figure.point.x, reduced.matches) : undefined;
+          if (applyTalkPose(figure.bodyMesh, pose)) needsRender = true;
+        }
         {
-          const rodOn = own ? !!current.fishing : !p.id.startsWith('friend-') && fishers.has(p.actor);
+          const rodOn = own ? !!current.fishing : !resting && fishers.has(p.actor);
           if (rodOn && !figure.rod) figure.group.add((figure.rod = makeRodHold()).group);
           if (figure.rod && setRodHold(figure.rod, rodOn, current.life?.fishGear?.rods?.[p.actor], figure.locomotion.facing)) needsRender = true;
         }
@@ -2299,7 +2313,11 @@ export function Village3D(props: Props) {
             figure.locomotion.phase,
             false,
             reduced.matches,
-            figure.locomotion,
+            own
+              ? gaze
+              : answering && !figure.walking
+                ? facePartner(figure.locomotion, figure.point, position, stance.reaction)
+                : figure.locomotion,
           );
           if (changed) {
             figure.texture.needsUpdate = true;
@@ -2321,9 +2339,9 @@ export function Village3D(props: Props) {
         const said = chatBubbles.get(p.actor);
         if (said && Date.now() < said.until && said.at >= startedAt)
           text = said.text;
-        if (p.id.startsWith('friend-')) {
+        if (resting) {
           const talk = npcTalk.get(p.actor);
-          if (talk && Date.now() < talk.until) text = talk.text;
+          if (talk && !answering && Date.now() < talk.until) text = talk.text;
           else if (talk) npcTalk.delete(p.actor);
         }
         if (text !== figure.bubbleText) {
@@ -2372,7 +2390,7 @@ export function Village3D(props: Props) {
           memory: residentMemory,
           canStand: villageCanWalk,
         }), at);
-        if (residentLayer.update(frames, now, dt, camera)) {
+        if (residentLayer.update(frames, now, dt, camera, position, reduced.matches)) {
           needsRender = true;
           anyWalking = true;
         }
@@ -2604,8 +2622,8 @@ export function Village3D(props: Props) {
           avatarZ: position.z.toFixed(3),
           walking: String(walking),
           motion: playerMotion.motion,
-          facing: String(locomotion.facing),
-          direction: locomotion.direction,
+          facing: String(gaze.facing),
+          direction: gaze.direction,
           zoom: zoom.toFixed(2),
           targetX: target.x.toFixed(3),
           targetZ: target.z.toFixed(3),

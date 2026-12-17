@@ -16,10 +16,10 @@ import { npcSpouseOf } from '../lounge-npc-data';
 import { fillLoveLine, npcLoveLine, npcWeddingLines } from '../lounge-npc-love';
 import { npcSpot } from '../lounge-npc-schedule';
 import { npcBirthdayGiftLine } from '../lounge-npc-birthday';
-import { npcGiftLine, npcTalk, npcTalkReply } from '../lounge-npc-dialog';
+import { npcGiftLine, npcPartnerAside, npcTalk, npcTalkReply } from '../lounge-npc-dialog';
 import { npcRequestsOn } from '../lounge-npc-requests';
 import { npcHearts, npcLoveChoices, npcLoveRefusal, npcLoveStatus, npcLoveTalk, npcTalkChoices, npcTalkFocus, npcTalkStatus, type NpcLoveChoice } from '../lounge-npc-speech';
-import { FACE_POSE, FACE_WORD, asLines, nextChapter, npcTalkBook, pickTalk, replyFace, talkDays, type NpcChapter, type NpcTalkEntry, type TalkFace, type TalkReply } from '../lounge-npc-talk';
+import { asLines, nextChapter, npcTalkBook, pickTalk, talkDays, type NpcChapter, type NpcTalkEntry, type TalkReply } from '../lounge-npc-talk';
 import { hash32 } from '../lounge-calendar';
 import type { LifeAction } from '../lounge-life';
 import { talkSceneOf } from './npc-talk-facts';
@@ -32,7 +32,8 @@ import { getSettings } from '../lounge-settings';
 import { formatBeom, josa } from '../lounge-text';
 import { MessageCircle } from '../ui/icons';
 import { ItemIcon } from './ItemIcon';
-import { NpcFigure } from './NpcPortrait';
+import { openingEvent, reactionFor, type ReactionInput } from '../lounge-reaction';
+import { ReactionPortrait } from './ReactionPortrait';
 import { SpeechBox } from './SpeechBox';
 import { giftOptions, type GiftOption } from './npc-gifts';
 import { useNow } from './use-now';
@@ -44,6 +45,9 @@ import { NPC_TIE_KEYS, pairKey } from '../lounge-npc-social-ties';
 import { COMPANION_REJECT, companionWhyNot, companionWhyShort } from '../lounge-companion';
 import { companionBusyLine } from '../lounge-npc-companion-lines';
 import './npc-relations.css';
+
+type Direction = Pick<ReactionInput, 'event' | 'face' | 'gift' | 'tier' | 'exchangeKind'> & { exchange?: readonly NpcSaid[] };
+type Turn = Direction & { lines: string[]; turn: number };
 
 export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop }: {
   npc: NpcId;
@@ -87,10 +91,22 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
   // 생일 잔치: on my birthday every resident opens with a birthday line.
   const birthday = !!view.life?.birthday?.today.includes(who);
   // Pages: their lines, then (after a talk or a gift) what they answer.
-  const [pages, setPages] = useState(() => npcTalk({ npc, me: myName, who, now: opened, points: row.points, talkedToday: row.talked, spot, lastGiftName, recent, birthday, ...loveTalk }).lines);
+  const [batch, setBatch] = useState<Turn>(() => ({
+    lines: npcTalk({ npc, me: myName, who, now: opened, points: row.points, talkedToday: row.talked, spot, lastGiftName, recent, birthday, ...loveTalk }).lines,
+    turn: 0,
+    event: birthday && !row.talked ? 'birthday' : 'talk',
+  }));
+  const pages = batch.lines;
   const [page, setPage] = useState(0);
   // Everything said so far, so the talk's answer never repeats a page.
   const said = useRef(pages);
+  // Lines, their speaker and any stage direction change together. Keep the
+  // old turn intact until a new action succeeds, even when two lines repeat.
+  const present = (lines: string[], direction?: Direction) => {
+    said.current = [...said.current, ...lines];
+    setBatch((prev) => ({ lines, turn: prev.turn + 1, ...direction }));
+    setPage(0);
+  };
   // 주민과 진짜 대화 (lounge-npc-talk.ts): their book, today's scene, and the
   // reply buttons while a talk or a chapter waits for my answer.
   // The book is its own chunk (npc-talk-books.ts), loading since I came near:
@@ -108,7 +124,6 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
   // A chat earlier in the day must not consume the couple's one wedding conversation.
   const vows = !!book && weddingToday && !resident?.mem?.includes('lv-our-vows');
   const [asking, setAsking] = useState<{ kind: 'talk'; entry: NpcTalkEntry } | { kind: 'story'; chapter: NpcChapter; n: number } | null>(null);
-  const [face, setFace] = useState<TalkFace | null>(null);
   const [picking, setPicking] = useState(false);
   const [focusAfter, setFocusAfter] = useState<'open' | 'reply' | 'picker'>('open');
   const [busy, setBusy] = useState(false);
@@ -123,16 +138,14 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
       return e instanceof Error ? e.message : '지금은 할 수 없어요.';
     }
   };
-  const run = async (action: LifeAction, say: string[]) => {
+  const run = async (action: LifeAction, say: string[], direction?: Direction) => {
     if (busyRef.current) return false;
     busyRef.current = true;
     setBusy(true);
     try {
       const ok = await room.life(action);
       if (ok) {
-        said.current = [...said.current, ...say];
-        setPages(say);
-        setPage(0);
+        present(say, { event: action.kind === 'npcSocial' ? action.op : undefined, ...direction });
         setPicking(false);
         setFocusAfter('reply');
       }
@@ -186,23 +199,9 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
     pill:
       PILL_SELLERS.some((p) => p.npc === npc && isNpcId(p.npc) && (me?.area ?? '') === p.area) ? `멀미약 사기 · ${formatBeom(PILL_PRICE)}` : null,
   });
-  const buyPill = async () => {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    try {
-      if (await room.life({ kind: 'pillBuy', from: npc })) {
-        const lines = (VOYAGE_LINES as Record<string, { pill?: readonly string[] }>)[npc]?.pill ?? ['멀미약이에요. 배 타기 전에 드세요.'];
-        const line = lines[today % lines.length];
-        said.current = [...said.current, line];
-        setPages([line]);
-        setPage(0);
-        setFocusAfter('reply');
-      }
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
+  const buyPill = () => {
+    const lines = (VOYAGE_LINES as Record<string, { pill?: readonly string[] }>)[npc]?.pill ?? ['멀미약이에요. 배 타기 전에 드세요.'];
+    return run({ kind: 'pillBuy', from: npc }, [lines[today % lines.length]]);
   };
   // While they wait for my answer, the choices are my replies (keys 1·2·3).
   const replies: readonly TalkReply[] = asking ? (asking.kind === 'talk' ? asking.entry.replies : asking.chapter.replies) : [];
@@ -212,8 +211,7 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
     if (row.talked && !vows) {
       const pool = book?.after;
       const line = pool?.length ? fill(pool[hash32(`${npc}:${who}:${today}:after:${said.current.length}`) % pool.length]) : npcTalkReply({ npc, me: myName, who, now, points: row.points, spot, lastGiftName, recent, ...loveTalk }, said.current);
-      setFace(null);
-      return answer([line]);
+      return answer([line], { event: 'talk' });
     }
     if (!book || !scene) {
       const reply = npcTalkReply({ npc, me: myName, who, now, points: row.points, spot, lastGiftName, recent, ...loveTalk }, said.current);
@@ -222,20 +220,14 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
     // They open; my reply buttons come after their last page.
     const entry = pickTalk(book, scene.facts, { who: view.self ?? who, day: today, tc: talkDays(row) });
     const lines = asLines(entry.open).map((l) => fill(l, entry));
-    said.current = [...said.current, ...lines];
-    setFace(null);
     setAsking({ kind: 'talk', entry });
-    setPages(lines);
-    setPage(0);
+    present(lines, { event: openingEvent(entry.when) });
   };
   const playStory = () => {
     if (!story?.chapter || !story.n) return;
     const lines = story.chapter.scene.map((l) => fill(l));
-    said.current = [...said.current, ...lines];
-    setFace(null);
     setAsking({ kind: 'story', chapter: story.chapter, n: story.n });
-    setPages(lines);
-    setPage(0);
+    present(lines, { event: 'story' });
   };
   const reply = async (i: number) => {
     if (!asking || busyRef.current) return;
@@ -243,17 +235,14 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
     if (!r) return;
     const action: LifeAction = asking.kind === 'talk' ? { kind: 'npcChat', npc, op: 'talk', id: asking.entry.id, pick: i } : { kind: 'npcChat', npc, op: 'story', pick: i };
     const lines = asLines(r.answer).map((l) => fill(l, asking.kind === 'talk' ? asking.entry : undefined));
-    const ok = await run(action, lines);
+    await run(action, lines, { face: r.face, tier: r.tier });
     // Either way the box is back on the usual choices (a refusal shows the server's reason as a toast).
     setAsking(null);
-    if (ok) setFace(replyFace(r));
   };
   const say = (line: string, vars: Record<string, string | number> = {}) => fillLoveLine(line, { me: myName, ...vars }, npc);
   // Their answer to a 꽃다발 or a ring shows either way; only a yes goes to the server (and takes the item).
-  const answer = (lines: string[]) => {
-    said.current = [...said.current, ...lines];
-    setPages(lines);
-    setPage(0);
+  const answer = (lines: string[], direction?: Direction) => {
+    present(lines, direction);
     setFocusAfter('reply');
   };
   const takenBy = view.life?.npcSpouses?.[npc];
@@ -262,11 +251,11 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
     if (busy) return;
     const op: NpcSocialAction = { kind: 'npcSocial', npc, op: id };
     // 신형만 · 봉미선 are married to each other: they turn it down (no server call, the item stays).
-    if ((id === 'ask' || id === 'propose') && npcSpouseOf(npc)) return answer([say(npcLoveLine(npc, id === 'ask' ? 'ask-decline' : 'propose-decline', loveKey))]);
+    if ((id === 'ask' || id === 'propose') && npcSpouseOf(npc)) return answer([say(npcLoveLine(npc, id === 'ask' ? 'ask-decline' : 'propose-decline', loveKey))], { event: 'refusal' });
     if (id === 'ask' || id === 'propose') {
       const coolUntil = Math.max(0, ...rows.map((r) => r.coolUntil ?? 0));
       const refusal = npcLoveRefusal({ op: id, points: row.points, since: row.since, day: today, coolUntil, takenByOther: takenBy !== undefined && takenBy !== who });
-      if (refusal) return answer([say(npcLoveLine(npc, refusal, loveKey, myName))]);
+      if (refusal) return answer([say(npcLoveLine(npc, refusal, loveKey, myName))], { event: 'refusal' });
       return void run(op, [say(npcLoveLine(npc, id === 'ask' ? 'ask-accept' : 'propose-accept', loveKey, myName))]);
     }
     if (id === 'wedding') return void run(op, npcWeddingLines(npc, myName).map((line) => say(line)));
@@ -281,12 +270,15 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
     if (busy || row.gifted || talkBlock) return;
     const reaction = npcGiftReaction(npc, gift.item, gift.q);
     const line = npcGiftLine(npc, reaction, { me: myName, item: itemName(gift.item), who, now });
-    void run({ kind: 'npcSocial', npc, op: 'gift', item: gift.item, ...(gift.q ? { q: gift.q } : {}) }, [line]);
+    void run({ kind: 'npcSocial', npc, op: 'gift', item: gift.item, ...(gift.q ? { q: gift.q } : {}) }, [line], { gift: reaction });
   };
-  const spoken = (lines: readonly NpcSaid[]) => lines.map((l) => `${NPCS[l.who].name}: ${l.text}`);
+  const spoken = (exchange: readonly NpcSaid[], event: 'overhear' | 'join') => [
+    exchange.map((l) => `${NPCS[l.who].name}: ${l.text}`),
+    { exchange, event, exchangeKind: meeting?.kind },
+  ] as const;
   const overhear = () => {
     if (!meeting || !otherId) return;
-    answer(spoken(npcSocialExchange(meeting)));
+    answer(...spoken(npcSocialExchange(meeting), 'overhear'));
     // The server notes the pair on my 관계 page (same meeting and reach check as 끼어들기).
     const action: NpcSocialAction = { kind: 'npcSocial', npc, op: 'overhear', with: otherId };
     const key = pairKey(npc, otherId);
@@ -294,12 +286,12 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
   };
   const join = () => {
     if (!meeting || !otherId || !joinAction) return;
-    void run(joinAction, spoken(npcJoinLines({ ...meeting, a: npc, b: otherId }, myName)));
+    void run(joinAction, ...spoken(npcJoinLines({ ...meeting, a: npc, b: otherId }, myName), 'join'));
   };
   const invite = () => {
     if (busyRef.current) return;
     // Not now: their answer says why (a shopkeeper in character, the rest plainly).
-    if (companionWhy) return answer([companionWhy === COMPANION_REJECT.shop || companionWhy === COMPANION_REJECT.night ? companionBusyLine(npc, myName, now) : companionWhy]);
+    if (companionWhy) return answer([companionWhy === COMPANION_REJECT.shop || companionWhy === COMPANION_REJECT.night ? companionBusyLine(npc, myName, now) : companionWhy], { event: 'busy' });
     busyRef.current = true;
     setBusy(true);
     // A yes: the companion talk takes over at once and opens with their accept line.
@@ -313,7 +305,6 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
     if (asking) return void reply(index);
     const choice = choices[index];
     if (!choice || choice.disabled) return;
-    setFace(null);
     if (choice.id === 'story') return playStory();
     if (choice.id === 'companion') return invite();
     if (choice.id === 'talk') talk();
@@ -327,17 +318,31 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
     else if (choice.id === 'pill') void buyPill();
     else onClose();
   };
+  // In a group scene the header and portrait follow whoever is speaking.
+  // The original label and actions still refer to the resident I approached.
+  const line = picking ? undefined : batch.exchange?.[page];
+  const speaker = line?.who ?? npc;
+  const active = speaker === npc ? row : rows.find((r) => r.npc === speaker);
+  const text = line?.text ?? pages[page] ?? '';
+  const event = batch.event === 'birthday' && page > 0 ? 'talk' : batch.event;
+  const aside = event === 'talk' ? npcPartnerAside(npc, text, myName, loveTalk.otherPartner) : undefined;
+  const reaction = reactionFor({
+    text, page, points: active?.points, love: active?.love,
+    face: picking ? 'think' : batch.face,
+    event: aside ?? event, gift: batch.gift, tier: batch.tier, exchangeKind: batch.exchangeKind,
+  });
+  const cueKey = `${npc}:${batch.turn}:${page}:${picking ? 'picker' : asking?.kind ?? 'line'}`;
   return (
     <SpeechBox
       label={`${josa(info.name, '과/와')} 이야기`}
       testId="npc-dialog"
       textTestId="npc-dialog-text"
-      portrait={<TalkPortrait npc={npc} face={face} />}
+      portrait={<ReactionPortrait npc={speaker} reaction={reaction} cueKey={cueKey} />}
       tall
-      name={info.name}
-      hearts={npcHearts(row.points)}
-      level={npcLoveStatus(row, today) ?? row.level}
-      status={npcTalkStatus(npc, spot)}
+      name={NPCS[speaker].name}
+      hearts={npcHearts(active?.points ?? 0)}
+      level={npcLoveStatus(active, today) ?? active?.level}
+      status={speaker === npc ? npcTalkStatus(npc, spot) : `${josa(info.name, '과/와')} 대화 중`}
       pages={pages}
       page={page}
       choices={
@@ -347,7 +352,7 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
       }
       choicesLabel={asking ? '대답 고르기' : '할 일 고르기'}
       focusChoice={asking ? 0 : npcTalkFocus(choices, focusAfter)}
-      note={talkBlock}
+      note={talkBlock || (speaker !== npc ? `다음 행동의 상대는 ${josa(info.name, '이에요/예요')}.` : '')}
       onChoose={choose}
       onNext={() => setPage((p) => Math.min(p + 1, pages.length - 1))}
       onClose={onClose}
@@ -365,25 +370,6 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
         />
       )}
     </SpeechBox>
-  );
-}
-
-/**
- * Their portrait with the face of their answer: the pose sheet's cell where
- * they have one (미쿠), otherwise the tall art with a small word bubble
- * ("하하", "끄덕") beside it.
- */
-function TalkPortrait({ npc, face }: { npc: NpcId; face: TalkFace | null }) {
-  const sheet = NPCS[npc].art.kind === 'sheet';
-  return (
-    <>
-      <NpcFigure npc={npc} mood={face ? FACE_POSE[face] : 'smile'} />
-      {face && !sheet && (
-        <span className="l-talk-emote" data-face={face} data-testid="npc-emote">
-          {FACE_WORD[face]}
-        </span>
-      )}
-    </>
   );
 }
 

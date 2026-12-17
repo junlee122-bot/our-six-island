@@ -5,6 +5,7 @@ import { interiorToWorld } from './lounge-interior-layout';
 import { BANKER_SPOT } from './lounge-bank-layout';
 import { SALON_STYLIST_SPOT } from './lounge-salon-layout';
 import { npcChibi } from './lounge-npc-chibi';
+import { poseStandingNpc } from './lounge-talk-stance';
 
 /** Bottom alpha row of each optimized full-body image, measured after matting. */
 const FOOT_LINE = { lender: .9808, banker: .9859, stylist: .9859 } as const;
@@ -33,7 +34,8 @@ function createResident(scene: THREE.Scene, view: ResidentView, kind: 'lender' |
   const textures: THREE.Texture[] = [];
   let disposed = false, loaded = false, present = true;
   // In the world they are chibi at a friend's size (lounge-npc-chibi.ts); the tall art stays for dialogue.
-  const chibi = npcChibi(kind === 'banker' ? 'nyamo' : kind === 'stylist' ? 'gwen' : 'rose');
+  const npc = kind === 'banker' ? 'nyamo' : kind === 'stylist' ? 'gwen' : 'rose';
+  const chibi = npcChibi(npc);
   // Upright, stretched by 1 / cos(pitch): on screen exactly a friend's card (구역 공통 규격).
   const upright = view.card / view.upY;
   const geometry = chibi
@@ -104,6 +106,9 @@ function createResident(scene: THREE.Scene, view: ResidentView, kind: 'lender' |
 
   return {
     at,
+    update(listenerX: number, t: number, reduced: boolean) {
+      return poseStandingNpc(figure, present ? npc : undefined, listenerX, t, reduced);
+    },
     hits: () => loaded && present ? [figure] : [],
     /** Out on a break (lounge-npc-schedule.ts npcAtPost): the desk, rug and sign stay. Returns true if it changed. */
     setPresent(here: boolean) {

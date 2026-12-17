@@ -6,7 +6,7 @@ import { kstDay } from './lounge-economy.ts';
 import { NPCS, NPC_SISTER_FRIENDS, npcTier, type GiftReaction, type NpcId } from './lounge-npc-data.ts';
 import type { NpcLineSet } from './lounge-npc-line-types.ts';
 import { NPC_BANTER } from './lounge-npc-banter.ts';
-import { NPC_LOVE_BANTER, npcLoveOpener, npcLovePools, type NpcLoveContext } from './lounge-npc-love.ts';
+import { NPC_LOVE_BANTER, NPC_LOVE, npcLoveOpener, npcLovePools, type NpcLoveContext } from './lounge-npc-love.ts';
 import type { NpcSpot } from './lounge-npc-schedule.ts';
 import { LUMI_LINES } from './lounge-npc-lines-lumi.ts';
 import { MAEHWA_LINES } from './lounge-npc-lines-maehwa.ts';
@@ -79,6 +79,16 @@ const pick = <T>(pool: readonly T[] | undefined, key: string): T | undefined => 
 /** Fills {me} {name} {season} {weather} {item} {n} {place} {other} {forecast}; unknown keys stay visible. */
 export function fillNpcLine(template: string, vars: Record<string, string | number | undefined>) {
   return template.replace(/\{(\w+)\}/g, (all, key: string) => (vars[key] === undefined ? all : String(vars[key])));
+}
+
+/** Jealousy and teasing can sound nearly identical. Match only an actual
+ * line from the resident's own pool, including asides without {partner}. */
+export function npcPartnerAside(npc: NpcId, text: string, me: string, partner?: string) {
+  const set = NPC_LOVE[npc];
+  if (!partner || !set) return;
+  const matches = (template: string) => fillNpcLine(template, { me, name: NPCS[npc].name, partner }) === text;
+  if (set.jealous.some(matches)) return 'jealous';
+  if (set.tease.some(matches)) return 'tease';
 }
 
 /**
