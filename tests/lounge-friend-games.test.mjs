@@ -42,6 +42,7 @@ import {
   partyTable,
 } from '../app/lounge-party.ts';
 import { LoungeRoom, REJECT } from '../app/lounge-room.ts';
+import { ALL_CARDS, cardInfo, newGo } from '../app/lounge-gostop.ts';
 import { TURN_LIMIT_MS, READY_LIMIT_MS, tableIdOf, TABLE_AREA } from '../app/lounge-games.ts';
 import { cloudTransition, commandHash } from '../app/lounge-cloud-engine.ts';
 import { newLoungeLedger, validateLedger, INITIAL_BEOM } from '../app/lounge-economy.ts';
@@ -536,6 +537,15 @@ test('딸기 peek: the card only for the peeker, the fact for everyone', () => {
   const [a] = h.ids;
   assert.equal(h.act(a, { kind: 'invite', game: 'gostop', players: [], table: tableIdOf('gostop'), practice: true }), '');
   const g = h.packet(a).gostop;
+  // A shuffled opening can end at the deal. Cover that rejection separately,
+  // then spread consecutive cards across months for the active-hand checks.
+  const spread = [...ALL_CARDS].sort((x, y) => x.slice(4).localeCompare(y.slice(4)) || x.localeCompare(y));
+  const may = (c) => cardInfo(c).month === 5;
+  h.room.go = newGo(g.id, [...spread.filter(may), ...spread.filter((c) => !may(c))]);
+  assert.equal(h.packet(a).gostop.phase, 'over');
+  assert.equal(h.act(a, { kind: 'party', game: 'gostop', id: g.id, item: 'strawberry', target: 1 }), REJECT.stale);
+  h.room.go = newGo(g.id, spread);
+  assert.equal(h.packet(a).gostop.phase, 'play');
   assert.equal(h.act(a, { kind: 'party', game: 'gostop', id: g.id, item: 'strawberry', target: 0 }), PARTY_REJECT.moment, 'not my own hand');
   assert.equal(h.act(a, { kind: 'party', game: 'gostop', id: g.id, item: 'strawberry', target: 1 }), '');
   const mine = h.packet(a).party.gostop;
