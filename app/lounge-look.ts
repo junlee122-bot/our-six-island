@@ -25,6 +25,64 @@ export const HATS = [
   ...ORIGINAL_HATS,
   { id: 'hachimaki', name: '응원 머리띠', cell: 9 },
 ] as const;
+
+// Shared by the wardrobe and the server. Only these small ids travel with a
+// player. Classic is also the fallback on clients predating separate clothes.
+export const SEPARATE_UPPERS = [
+  { id: 'hoodie', name: '후드티' },
+  { id: 'tee', name: '반팔 티셔츠' },
+  { id: 'varsity', name: '야구 점퍼' },
+] as const;
+export const SEPARATE_LOWERS = [
+  { id: 'jeans', name: '청바지' },
+  { id: 'shorts', name: '반바지' },
+  { id: 'joggers', name: '조거 팬츠' },
+] as const;
+export const SEPARATE_SHOES = [
+  { id: 'ivory', name: '아이보리 운동화' },
+  { id: 'black', name: '검정 운동화' },
+  { id: 'high', name: '하이탑' },
+] as const;
+export const SEPARATE_WASHES = [
+  { id: 'blue', name: '청색', hex: '#577fa7' },
+  { id: 'navy', name: '남색', hex: '#344b69' },
+  { id: 'charcoal', name: '차콜', hex: '#414652' },
+  { id: 'sand', name: '모래색', hex: '#c6aa83' },
+] as const;
+export type Separates = {
+  upper: (typeof SEPARATE_UPPERS)[number]['id'];
+  lower: (typeof SEPARATE_LOWERS)[number]['id'];
+  shoes: (typeof SEPARATE_SHOES)[number]['id'];
+  color: (typeof TOP_COLORS)[number]['id'];
+  wash: (typeof SEPARATE_WASHES)[number]['id'];
+};
+export const DEFAULT_SEPARATES: Separates = {
+  upper: 'hoodie',
+  lower: 'jeans',
+  shoes: 'ivory',
+  color: 'cream',
+  wash: 'blue',
+};
+export function canLayer(actor: number) {
+  return isActor(actor);
+}
+function readSeparates(value: unknown): Separates | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+  const raw = value as Partial<Separates>;
+  const upper = SEPARATE_UPPERS.find((c) => c.id === raw.upper)?.id;
+  const lower = SEPARATE_LOWERS.find((c) => c.id === raw.lower)?.id;
+  const shoes = SEPARATE_SHOES.find((c) => c.id === raw.shoes)?.id;
+  const color = TOP_COLORS.find((c) => c.id === raw.color)?.id;
+  const wash = SEPARATE_WASHES.find((c) => c.id === raw.wash)?.id;
+  if (!upper && !lower && !shoes && !color && !wash) return;
+  return {
+    upper: upper ?? DEFAULT_SEPARATES.upper,
+    lower: lower ?? DEFAULT_SEPARATES.lower,
+    shoes: shoes ?? DEFAULT_SEPARATES.shoes,
+    color: color ?? DEFAULT_SEPARATES.color,
+    wash: wash ?? DEFAULT_SEPARATES.wash,
+  };
+}
 export type Look = Appearance & {
   collection:
     | 'original'
@@ -42,6 +100,7 @@ export type Look = Appearance & {
   hairstyle: 'signature' | 'buns';
   hairColor?: string;
   skinColor?: string;
+  layers?: Separates;
 };
 export const COLLECTIONS = [
   { id: 'original', name: '처음 만난 우리', note: '기존 캐릭터의 일상복' },
@@ -111,7 +170,10 @@ export function readLook(value: unknown, actor: number): Look {
   const d = defaultLook(actor),
     v = (value && typeof value === 'object' ? value : {}) as Partial<Look>,
     hairColor = readColorHex(v.hairColor),
-    skinColor = readColorHex(v.skinColor);
+    skinColor = readColorHex(v.skinColor),
+    layers = v.collection === 'classic' && canLayer(actor)
+      ? readSeparates(v.layers)
+      : undefined;
   return {
     collection: collectionsFor(actor).some((c) => c.id === v.collection)
       ? v.collection!
@@ -124,6 +186,7 @@ export function readLook(value: unknown, actor: number): Look {
     clip: v.clip === true,
     ...(hairColor ? { hairColor } : {}),
     ...(skinColor ? { skinColor } : {}),
+    ...(layers ? { layers } : {}),
   };
 }
 export const LOUNGE_SAVE_KEY = 'hohyeon-lounge-v1';

@@ -14,6 +14,7 @@ export const AvatarView = memo(function AvatarView({
   portrait = false,
   className = '',
   facing = 1,
+  direction,
 }: {
   actor: number;
   look: Look;
@@ -22,6 +23,7 @@ export const AvatarView = memo(function AvatarView({
   portrait?: boolean;
   className?: string;
   facing?: 1 | -1;
+  direction?: 'front' | 'side' | 'back';
 }) {
   const lookSnapshot = JSON.stringify(look);
   const ref = useRef<HTMLCanvasElement>(null),
@@ -50,7 +52,7 @@ export const AvatarView = memo(function AvatarView({
         animationTime.current,
         portrait,
         media.matches,
-        { facing },
+        { facing, direction },
       );
     };
     const stop = () => {
@@ -121,7 +123,11 @@ export const AvatarView = memo(function AvatarView({
     loungeSprites()
       .then(async (s) => {
         // Only this look's atlases are downloaded (not every outfit sheet).
-        await s.ensure(actor, stableLook);
+        // A reduced-motion preview only draws once. Wait for its alternate
+        // view, so that frame isn't the front-facing download fallback.
+        if (direction && direction !== 'front' && !portrait)
+          await s.warmMotion(actor, stableLook);
+        else await s.ensure(actor, stableLook);
         return s;
       })
       .then((s) => {
@@ -143,7 +149,7 @@ export const AvatarView = memo(function AvatarView({
       media.removeEventListener('change', onMotionChange);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [actor, lookSnapshot, motion, animated, portrait, facing]);
+  }, [actor, lookSnapshot, motion, animated, portrait, facing, direction]);
   return (
     <span className={'avatar-view ' + className}>
       <canvas

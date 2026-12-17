@@ -124,6 +124,26 @@
   font: var(--fw-regular) var(--fs-title-s)/var(--lh-tight) var(--font-display);
   text-align: right;
 }
+.l-wardrobe .l-look-angle {
+  display: flex;
+  flex: none;
+  padding: var(--sp-1);
+  border-radius: var(--r-m);
+  background: var(--surface-sunken);
+}
+.l-wardrobe .l-look-angle button {
+  min-width: var(--hit);
+  min-height: var(--hit);
+  padding: 0 var(--sp-3);
+  background: transparent;
+  border-radius: var(--r-s);
+  color: var(--text-soft);
+  font-size: var(--fs-body-s);
+}
+.l-wardrobe .l-look-angle button[aria-pressed='true'] {
+  background: var(--accent-edge);
+  color: var(--text-on-accent);
+}
 .l-wardrobe .l-avatar-stage {
   position: relative;
   flex: 1;
@@ -169,7 +189,7 @@
 }
 .l-wardrobe .l-pose-bar {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--sp-1);
   flex: none;
   margin: 0;
@@ -264,6 +284,7 @@
 }
 .l-wardrobe .l-outfit-filters {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--sp-2);
   margin: 0 0 var(--sp-3);
 }
@@ -280,6 +301,128 @@
   color: var(--text-on-accent);
   background: var(--accent-edge);
   border-color: var(--accent-edge);
+}
+.l-wardrobe .l-outfit-filters .l-mix-outfit {
+  display: inline-flex;
+  gap: var(--sp-2);
+  align-items: center;
+  border-color: var(--accent-edge);
+  font-weight: var(--fw-bold);
+}
+.l-wardrobe .l-separates {
+  container-type: inline-size;
+}
+.l-wardrobe .l-separate-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: var(--sp-3);
+  padding: var(--sp-3) 0;
+}
+.l-wardrobe .l-separate-row:first-child {
+  padding-top: 0;
+}
+.l-wardrobe .l-separate-row + .l-separate-row {
+  border-top: 1px solid var(--line);
+}
+.l-wardrobe .l-separate-label {
+  padding-top: var(--sp-3);
+  color: var(--text);
+  font: var(--fw-regular) var(--fs-title-s)/var(--lh-tight) var(--font-display);
+}
+.l-wardrobe .l-separate-label small {
+  display: block;
+  margin-top: var(--sp-2);
+  color: var(--text-soft);
+  font: var(--fs-cap)/var(--lh-body) var(--font-body);
+}
+.l-wardrobe .l-separate-pieces {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+.l-wardrobe .l-separate-pieces button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 62px;
+  padding: var(--sp-2);
+  gap: var(--sp-2);
+  border: 2px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: var(--fs-body-s);
+  word-break: keep-all;
+}
+.l-wardrobe .l-separate-pieces button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-edge);
+  border-color: var(--accent-edge);
+  font-weight: var(--fw-bold);
+}
+.l-wardrobe .l-separate-pieces svg {
+  flex: none;
+}
+.l-wardrobe .l-separate-dyes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin-top: var(--sp-1);
+}
+.l-wardrobe .l-separate-dyes button {
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  border-radius: var(--r-round);
+  border: 2px solid transparent;
+  padding: 0;
+  background: transparent;
+}
+.l-wardrobe .l-separate-dyes button[aria-pressed='true'] {
+  border-color: var(--accent-edge);
+}
+.l-wardrobe .l-separate-dyes span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-round);
+  box-shadow: var(--ring-line);
+}
+.l-wardrobe .l-separate-dyes svg {
+  border-radius: var(--r-round);
+  color: var(--text-on-accent);
+  background: var(--accent-edge);
+}
+@container (max-width: 515px) {
+  .l-wardrobe .l-separate-pieces button {
+    flex-direction: column;
+    gap: var(--sp-1);
+    padding: var(--sp-1);
+  }
+  .l-wardrobe .l-separate-pieces span {
+    font-size: var(--fs-cap);
+  }
+}
+@container (max-width: 445px) {
+  .l-wardrobe .l-separate-row {
+    grid-template-columns: 1fr;
+    gap: var(--sp-2);
+  }
+  .l-wardrobe .l-separate-label {
+    display: flex;
+    gap: var(--sp-2);
+    align-items: baseline;
+    padding: 0;
+  }
+  .l-wardrobe .l-separate-label small {
+    margin: 0;
+  }
+  .l-wardrobe .l-separate-dyes {
+    display: grid;
+    grid-template-columns: repeat(4, var(--hit));
+  }
 }
 .l-wardrobe .l-outfits {
   display: grid;
@@ -649,6 +792,8 @@
   outline-offset: 2px;
 }
 @media (hover: hover) {
+  .l-wardrobe .l-separate-pieces button:hover,
+  .l-wardrobe .l-separate-dyes button:hover,
   .l-wardrobe .l-outfits > button:hover,
   .l-wardrobe .l-hairstyles > button:hover,
   .l-wardrobe .l-extra-options button:hover {
@@ -695,6 +840,16 @@
   .l-wardrobe .l-outfit-art {
     height: 150px;
   }
+  .l-wardrobe .l-separate-row {
+    padding: var(--sp-1) 0;
+  }
+  .l-wardrobe .l-separate-pieces button {
+    min-height: var(--hit);
+    padding: var(--sp-1);
+  }
+  .l-wardrobe .l-outfit-filters {
+    margin-bottom: var(--sp-2);
+  }
 }
 @media (max-width: 1150px) {
   .l-wardrobe .l-wardrobe-grid {
@@ -715,21 +870,133 @@
 @media (max-width: 850px) {
   .l-wardrobe-full .l-wardrobe {
     overflow-y: auto;
+    padding-top: 80px;
+    gap: var(--sp-2);
   }
   .l-wardrobe .l-wardrobe-grid {
-    grid-template-columns: 1fr;
-    flex: none;
-  }
-  .l-wardrobe .l-mirror {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(270px, 1fr);
+    gap: var(--sp-2);
     min-height: 520px;
   }
-  .l-wardrobe .l-closet {
-    min-height: 540px;
+  /* Keep the mirror in view while scrolling through the clothing options. */
+  .l-wardrobe .l-mirror > .ui-panel-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(162px, 1.2fr);
+    grid-template-rows: auto auto auto;
+    gap: var(--sp-2);
   }
-  .l-wardrobe .l-closet-panel {
-    max-height: 540px;
+  .l-wardrobe .l-avatar-stage {
+    grid-area: 1 / 1 / 4 / 2;
+    min-height: 156px;
+  }
+  .l-wardrobe .l-avatar-stage canvas {
+    object-position: center bottom;
+  }
+  .l-wardrobe .l-mirror-top > strong,
+  .l-wardrobe .l-wardrobe-keys {
+    display: none;
+  }
+  .l-wardrobe .l-look-angle {
+    flex: 1;
+  }
+  .l-wardrobe .l-look-angle button {
+    flex: 1;
+  }
+  .l-wardrobe .l-pose-bar {
+    grid-template-columns: 1fr 1fr;
+  }
+  .l-wardrobe .l-look-tools {
+    gap: var(--sp-1);
+  }
+  .l-wardrobe .l-look-tools button {
+    padding: 0;
+  }
+  .l-wardrobe .l-look-tools svg {
+    display: none;
+  }
+  .l-wardrobe .l-closet {
+    min-height: 270px;
   }
   .l-wardrobe .l-hair-options > div {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .l-app.l-wardrobe-full .l-world-header {
+    left: var(--sp-2);
+    right: var(--sp-2);
+    gap: var(--sp-1);
+  }
+  .l-wardrobe-full .l-world-header .l-header-right {
+    min-width: 0;
+    overflow-x: auto;
+    padding: var(--sp-1);
+  }
+  .l-app.l-wardrobe-full .l-world-header .l-header-right {
+    gap: var(--sp-1);
+  }
+  .l-wardrobe-full .l-header-right > * {
+    flex: none;
+  }
+  .l-wardrobe-full .l-header-right .l-presence-faces,
+  .l-wardrobe-full .l-header-right .l-invite-button > span,
+  .l-wardrobe-full .l-header-right .l-wallet-sign > span {
+    display: none;
+  }
+  .l-app.l-wardrobe-full .l-header-right .l-invite-button,
+  .l-app.l-wardrobe-full .l-header-right .l-wallet-sign {
+    min-width: var(--hit);
+    justify-content: center;
+    padding: var(--sp-2);
+  }
+}
+@media (max-width: 550px) {
+  .l-wardrobe-full .l-wardrobe {
+    padding-inline: var(--sp-2);
+  }
+  .l-wardrobe .l-mirror > .ui-panel-page,
+  .l-wardrobe .l-closet > .ui-panel-page {
+    padding: var(--sp-2);
+    gap: var(--sp-2);
+  }
+  .l-wardrobe .l-wardrobe-heading h1 {
+    font-size: var(--fs-title);
+  }
+  .l-wardrobe .l-mirror-top {
+    padding: 0;
+  }
+  .l-wardrobe .l-look-angle button,
+  .l-wardrobe .l-pose-bar button {
+    padding-inline: var(--sp-1);
+  }
+  .l-wardrobe .l-mirror-top strong {
+    font-size: var(--fs-body);
+    word-break: keep-all;
+  }
+  .l-wardrobe .l-outfits,
+  .l-wardrobe .l-saved-looks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .l-wardrobe .l-outfit-filters button {
+    padding-inline: var(--sp-2);
+  }
+  .l-wardrobe .l-outfit-filters,
+  .l-wardrobe .l-outfit-filters .l-mix-outfit {
+    gap: var(--sp-1);
+  }
+  .l-wardrobe .l-look-tools button {
+    padding: var(--sp-1);
+  }
+  .l-wardrobe .l-wardrobe-tabs .ui-tab {
+    padding: var(--sp-1);
+    font-size: var(--fs-body-s);
+  }
+  .l-wardrobe .l-color-inputs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .l-wardrobe .l-color-hex {
+    grid-column: span 2;
+  }
+  .l-wardrobe .l-hair-options > div {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

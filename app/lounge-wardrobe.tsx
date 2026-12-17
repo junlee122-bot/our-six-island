@@ -10,6 +10,9 @@ import {
 } from 'react';
 import { Check, Bookmark, Download, RotateCcw, ArrowRight } from './ui/icons';
 import { AvatarView } from './avatar-view';
+import { SeparatePicker, separatesName } from './lounge/SeparatePicker';
+import { Glyph } from './ui/Glyph';
+import type { LocomotionState } from './lounge-locomotion';
 import { ACTORS } from './lounge-roster';
 import { GameButton } from './ui/GameButton';
 import { Panel } from './ui/Panel';
@@ -27,6 +30,9 @@ import {
   DAOWON_COLLECTIONS,
   COSTUME_COLLECTIONS,
   GLASSES,
+  DEFAULT_SEPARATES,
+  canLayer,
+  type Separates,
   defaultLook,
   readLook,
   type LoungeSave,
@@ -223,15 +229,26 @@ export function Wardrobe({
 }) {
   const actor = save.actor,
     look = save.looks[actor],
-    currentCollection = COLLECTIONS.find((c) => c.id === look.collection)!,
+    currentLookName = look.layers
+      ? separatesName(look.layers)
+      : COLLECTIONS.find((c) => c.id === look.collection)!.name,
     savedCount = save.saved.filter((s) => s.actor === actor).length,
     tabsId = useId(),
     [category, setCategory] =
       useState<(typeof WARDROBE_CATEGORIES)[number][0]>('outfit'),
-    [outfitGroup, setOutfitGroup] = useState('all'),
+    [outfitGroup, setOutfitGroup] = useState(look.layers ? 'layers' : 'all'),
+    [direction, setDirection] = useState<LocomotionState['direction']>('front'),
     [motion, setMotion] = useState<Motion>('idle'),
     visibleOutfitGroup =
-      actor !== 0 && outfitGroup === 'pants' ? 'all' : outfitGroup;
+      (actor !== 0 && outfitGroup === 'pants') ||
+      (outfitGroup === 'layers' && !look.layers)
+        ? 'all'
+        : outfitGroup;
+  // Remember a combination while comparing it with full outfits in this fitting session.
+  const lastLayers = useRef(new Map<number, Separates>());
+  useEffect(() => {
+    if (look.layers) lastLayers.current.set(actor, look.layers);
+  }, [actor, look.layers]);
   const change = (patch: Partial<Look>) =>
     onChange({
       ...save,
@@ -239,12 +256,15 @@ export function Wardrobe({
         i === actor ? readLook({ ...l, ...patch }, i) : l,
       ),
     });
-  const replaceLook = (next: Look) =>
+  const replaceLook = (next: Look) => {
+    setOutfitGroup(next.layers ? 'layers' : 'all');
     change({
       ...next,
+      layers: next.layers,
       hairColor: next.hairColor,
       skinColor: next.skinColor,
     });
+  };
   // Keyboard first: Q / E switch the closet tabs (Esc opens the menu, see
   // lounge-game.tsx). Typing in a colour field never switches.
   const categoryRef = useRef(category);
@@ -306,7 +326,9 @@ export function Wardrobe({
           id: crypto.randomUUID(),
           actor,
           look: { ...look },
-          name: `${ACTORS[actor]}의 ${COLLECTIONS.find((c) => c.id === look.collection)!.name}`,
+          name: look.layers
+            ? separatesName(look.layers, true)
+            : `${ACTORS[actor]}의 ${currentLookName}`,
         },
         ...save.saved,
       ].slice(0, 28),
@@ -325,8 +347,8 @@ export function Wardrobe({
       a.width = 780;
       a.height = 900;
       const sprites = await loungeSprites();
-      await sprites.ensure(actor, look);
-      sprites.draw(a, actor, look, motion, 0);
+      await sprites.warmMotion(actor, look);
+      sprites.draw(a, actor, look, motion, 0, false, false, { direction });
       ctx.drawImage(a, 110, 95);
       ctx.fillStyle = '#202c3d';
       ctx.font = 'bold 52px "Malgun Gothic",sans-serif';
@@ -405,18 +427,42 @@ export function Wardrobe({
         </aside>
         <Panel as="div" className="l-mirror" variant="journal">
           <div className="l-mirror-top">
-            <span>지금 입은 코디</span>
-            <strong>{currentCollection.name}</strong>
+            <div className="l-look-angle">
+              {(
+                [
+                  ['front', '정면'],
+                  ['side', '옆면'],
+                  ['back', '뒷면'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={direction === id}
+                  onClick={() => setDirection(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <strong>{currentLookName}</strong>
           </div>
           <div className="l-avatar-stage" data-testid="wardrobe-preview">
             <div className="l-stage-oval" aria-hidden="true" />
-            <AvatarView actor={actor} look={look} motion={motion} animated />
+            <AvatarView
+              actor={actor}
+              look={look}
+              motion={motion}
+              direction={direction}
+              animated
+            />
           </div>
           <div className="l-pose-bar">
             {(
               [
                 ['idle', '가만히'],
                 ['walk', '걸어 보기'],
+                ['run', '달리기'],
                 ['wave', '인사하기'],
               ] as [Motion, string][]
             ).map(([id, name]) => (
@@ -454,7 +500,7 @@ export function Wardrobe({
             <h2>내 옷장</h2>
             <span className="l-current-look">
               <small>착용 중</small>
-              <strong>{currentCollection.name}</strong>
+              <strong>{currentLookName}</strong>
             </span>
           </div>
           <div data-testid="wardrobe-tabs">
@@ -483,6 +529,25 @@ export function Wardrobe({
             {category === 'outfit' && (
               <>
                 <div className="l-outfit-filters" aria-label="의상 종류">
+                  {canLayer(actor) && (
+                    <button
+                      type="button"
+                      className="l-mix-outfit"
+                      aria-pressed={visibleOutfitGroup === 'layers'}
+                      onClick={() => {
+                        if (!look.layers)
+                          change({
+                            collection: 'classic',
+                            layers:
+                              lastLayers.current.get(actor) ??
+                              DEFAULT_SEPARATES,
+                          });
+                        setOutfitGroup('layers');
+                      }}
+                    >
+                      <Glyph name="palette" size={20} /> 직접 코디
+                    </button>
+                  )}
                   {[
                     ['all', '전체'],
                     ['pants', '바지'],
@@ -499,77 +564,98 @@ export function Wardrobe({
                       </button>
                     ))}
                 </div>
-                {/* Arrow keys move between the buttons in this grid (gridArrows). */}
-                {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
-                <div
-                  className="l-outfits"
-                  role="group"
-                  aria-label="의상 목록 · 방향키로 고르기"
-                  onKeyDown={gridArrows}
-                >
-                  {collectionsFor(actor)
-                    .filter(
-                      (c) =>
-                        visibleOutfitGroup === 'all' ||
-                        (visibleOutfitGroup === 'pants'
-                          ? c.id === 'wide-pants' || c.id === 'denim'
-                          : COSTUME_COLLECTIONS.includes(c.id)),
-                    )
-                    .sort(
-                      (a, b) =>
-                        Number(DAOWON_COLLECTIONS.includes(b.id)) -
-                        Number(DAOWON_COLLECTIONS.includes(a.id)),
-                    )
-                    .map((c) => (
-                      <button
-                        key={c.id}
-                        className={look.collection === c.id ? 'selected' : ''}
-                        aria-pressed={look.collection === c.id}
-                        aria-label={`${c.name}${look.collection === c.id ? ' · 착용 중' : ''}`}
-                        onClick={() => change({ collection: c.id })}
-                      >
-                        <span className="l-outfit-art" aria-hidden="true">
-                          <AvatarView
-                            actor={actor}
-                            look={{ ...look, collection: c.id }}
-                          />
-                        </span>
-                        <span className="l-outfit-caption">
-                          <strong>{c.name}</strong>
-                          <small>{c.note}</small>
-                        </span>
-                        {look.collection === c.id && (
-                          <span className="l-outfit-selected">
-                            <Check size={13} /> 착용 중
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                </div>
-                {look.collection === 'original' && (
-                  <div className="l-colors">
-                    <h3>상의 색</h3>
-                    {TOP_COLORS.map((c) => (
-                      <button
-                        key={c.id}
-                        aria-label={c.name}
-                        title={c.name}
-                        aria-pressed={look.top === c.id}
-                        style={{ background: c.hex }}
-                        onClick={() => change({ top: c.id })}
-                      >
-                        {look.top === c.id && <Check size={17} />}
-                      </button>
-                    ))}
-                  </div>
+                {visibleOutfitGroup === 'layers' && look.layers ? (
+                  <SeparatePicker
+                    layers={look.layers}
+                    onChange={(layers) => change({ layers })}
+                  />
+                ) : (
+                  <>
+                    {/* Arrow keys move between the buttons in this grid (gridArrows). */}
+                    {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+                    <div
+                      className="l-outfits"
+                      role="group"
+                      aria-label="의상 목록 · 방향키로 고르기"
+                      onKeyDown={gridArrows}
+                    >
+                      {collectionsFor(actor)
+                        .filter(
+                          (c) =>
+                            visibleOutfitGroup === 'all' ||
+                            (visibleOutfitGroup === 'pants'
+                              ? c.id === 'wide-pants' || c.id === 'denim'
+                              : COSTUME_COLLECTIONS.includes(c.id)),
+                        )
+                        .sort(
+                          (a, b) =>
+                            Number(DAOWON_COLLECTIONS.includes(b.id)) -
+                            Number(DAOWON_COLLECTIONS.includes(a.id)),
+                        )
+                        .map((c) => (
+                          <button
+                            key={c.id}
+                            className={
+                              !look.layers && look.collection === c.id
+                                ? 'selected'
+                                : ''
+                            }
+                            aria-pressed={
+                              !look.layers && look.collection === c.id
+                            }
+                            aria-label={`${c.name}${!look.layers && look.collection === c.id ? ' · 착용 중' : ''}`}
+                            onClick={() =>
+                              change({ collection: c.id, layers: undefined })
+                            }
+                          >
+                            <span className="l-outfit-art" aria-hidden="true">
+                              <AvatarView
+                                actor={actor}
+                                look={{
+                                  ...look,
+                                  collection: c.id,
+                                  layers: undefined,
+                                }}
+                              />
+                            </span>
+                            <span className="l-outfit-caption">
+                              <strong>{c.name}</strong>
+                              <small>{c.note}</small>
+                            </span>
+                            {!look.layers && look.collection === c.id && (
+                              <span className="l-outfit-selected">
+                                <Check size={13} /> 착용 중
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                    </div>
+                    {look.collection === 'original' && (
+                      <div className="l-colors">
+                        <h3>상의 색</h3>
+                        {TOP_COLORS.map((c) => (
+                          <button
+                            key={c.id}
+                            aria-label={c.name}
+                            title={c.name}
+                            aria-pressed={look.top === c.id}
+                            style={{ background: c.hex }}
+                            onClick={() => change({ top: c.id })}
+                          >
+                            {look.top === c.id && <Check size={17} />}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <p className="l-help-text">
+                      {actor === 0
+                        ? '머리 탭에서 만두머리, 소품 탭에서 응원 머리띠를 함께 골라 보세요.'
+                        : ORIGINAL_ACTORS.includes(actor)
+                          ? '‘처음 만난 우리’에는 익숙한 원래 그림과 걷기·인사 모션이 담겨 있어요.'
+                          : '고른 코디는 마을과 방, 회관과 카지노에서도 그대로 보여요.'}
+                    </p>
+                  </>
                 )}
-                <p className="l-help-text">
-                  {actor === 0
-                    ? '머리 탭에서 만두머리, 소품 탭에서 응원 머리띠를 함께 골라 보세요.'
-                    : ORIGINAL_ACTORS.includes(actor)
-                      ? '‘처음 만난 우리’에는 익숙한 원래 그림과 걷기·인사 모션이 담겨 있어요.'
-                      : '고른 코디는 마을과 방, 회관과 카지노에서도 그대로 보여요.'}
-                </p>
               </>
             )}
             {category === 'hair' && (

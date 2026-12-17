@@ -1,4 +1,5 @@
 import { LOUNGE_ASSETS } from './lounge-assets';
+import { drawLayers } from './lounge-layer-rig';
 import { frontGait, gaitFrame, rigPoseIndex, RIG_POSES } from './lounge-gait';
 import {
   buildRigParts,
@@ -1061,6 +1062,87 @@ async function prepare() {
     rigFrames.set(key, frame);
     return frame;
   }
+  // Clothing does not alter the base art. All 864 combinations share the
+  // same dyed head, its anchors and the existing optional turnaround sheet.
+  function separateFrame(
+    actor: number,
+    look: Look,
+    layers: NonNullable<Look['layers']>,
+    base: Composite,
+    view: 'front' | Turn,
+    motion: Motion,
+    phase: number,
+    reduced: boolean,
+    resolution: number,
+  ) {
+    const mode =
+      !reduced && (motion === 'walk' || motion === 'run') ? motion : 'idle';
+    const index = mode === 'idle' ? 0 : rigPoseIndex(mode, phase);
+    const turned =
+      view === 'front'
+        ? undefined
+        : turnFrame(actor, look, view, 'idle', 0, true);
+    const angle = turned ? view : 'front';
+    // A cached front fallback must not outlive the arrival of the back hair.
+    const needsNape = actor === 2 && angle !== 'back';
+    const key = JSON.stringify([
+      'layers',
+      actor,
+      look,
+      layers,
+      resolution,
+      angle,
+      mode,
+      index,
+      needsNape && !!turns.read(actor, look, 'back'),
+    ]);
+    const hit = rigFrames.get(key);
+    if (hit) return hit;
+    const source = turned
+      ? {
+          c: turned.c,
+          body: {
+            x: 0,
+            y: TURN_FLOOR - TURN_HEIGHT,
+            w: TURN_WIDTH,
+            h: TURN_HEIGHT,
+          },
+        }
+      : base;
+    // Photos render the outlines at export size. Shared village frames stay
+    // small enough to keep the eight friends' stride cycles in the byte LRU.
+    const c = drawCanvas(TURN_WIDTH * resolution, 320 * resolution);
+    const context = c.getContext('2d')!;
+    context.scale(resolution, resolution);
+    // Long hair also needs a lock behind the shoulder. Reuse the matching
+    // dyed nape wherever the original shirt hid part of the hair.
+    const nape = needsNape
+      ? turnFrame(actor, look, 'back', 'idle', 0, true)?.c
+      : undefined;
+    drawLayers(
+      context,
+      source,
+      actor,
+      look,
+      layers,
+      angle,
+      mode,
+      index,
+      nape,
+    );
+    const frame: RigFrame = {
+      c,
+      x: 0,
+      y: 0,
+      w: c.width,
+      h: c.height,
+      originX: -TURN_WIDTH / 2,
+      originY: -TURN_FLOOR,
+      resolution,
+    };
+    rigFrames.set(key, frame);
+    return frame;
+  }
   const rigScratch = drawCanvas(1, 1);
   const lastDraw = new WeakMap<
     HTMLCanvasElement,
@@ -1312,6 +1394,10 @@ async function prepare() {
     async warmMotion(actor: number, input: Look) {
       const look = readLook(input, actor);
       await Promise.all([ensure(actor, look), turns.prefetch(actor, look)]);
+      if (look.layers) {
+        composed(actor, { ...look, layers: undefined }, 0);
+        return;
+      }
       const sheet = motionSheetFor(actor, look);
       if (!sheet) {
         // Cut the rig parts while the scene loads; poses are cheap afterwards.
@@ -1342,7 +1428,7 @@ async function prepare() {
         direction?: 'front' | 'side' | 'back';
       } = {},
     ) {
-      const look = readLook(input, actor);
+      const { layers, ...look } = readLook(input, actor);
       if (!isReady(actor, look)) {
         // The caller redraws on its own clock; nothing is drawn until the
         // look's atlases arrive, so no placeholder art flashes.
@@ -1355,7 +1441,8 @@ async function prepare() {
         !portrait && !reduced && (motion === 'walk' || motion === 'run');
       // Real hand-drawn frames win whenever the manifest has a sheet for the
       // look; until it loads (or if it fails) the cut-out rig walks instead.
-      const sheet = locomotion ? motionSheetFor(actor, look) : undefined;
+      const sheet =
+        locomotion && !layers ? motionSheetFor(actor, look) : undefined;
       if (
         sheet &&
         !motionFigures.has(sheet.id) &&
@@ -1370,7 +1457,8 @@ async function prepare() {
         sheet && motionFigures.has(sheet.id)
           ? { sheet, motion: motion as 'walk' | 'run' }
           : undefined;
-      const rigged = locomotion && !generated && rigAvailable(actor, look);
+      const rigged =
+        locomotion && !generated && (!!layers || rigAvailable(actor, look));
       const legacySteps =
         !rigged &&
         !generated &&
@@ -1419,8 +1507,19 @@ async function prepare() {
         dw = base.w * scale,
         dh = base.h * scale;
       const view = portrait ? 'front' : options.direction;
-      const turned =
-        view && view !== 'front'
+      const turned = layers
+        ? separateFrame(
+            actor,
+            look,
+            layers,
+            base,
+            view ?? 'front',
+            motion,
+            time,
+            reduced || portrait,
+            target.height > 640 ? 3 : 1,
+          )
+        : view && view !== 'front'
           ? turnFrame(actor, look, view, motion, time, reduced)
           : undefined;
       const facing =
@@ -1431,9 +1530,9 @@ async function prepare() {
         const factor = (base.body.h * scale) / TURN_HEIGHT;
         f = turned;
         dx = turned.originX * factor;
-        dy = turned.originY * factor;
-        dw = turned.w * factor;
-        dh = turned.h * factor;
+        dy = (turned.originY + (portrait ? TURN_HEIGHT : 0)) * factor;
+        dw = (turned.w * factor) / turned.resolution;
+        dh = (turned.h * factor) / turned.resolution;
       } else if (rigged) {
         const resolution = Math.min(1, Math.ceil(scale * 4) / 4);
         const frame = rigFrame(
