@@ -28,6 +28,8 @@ import {
   type Link,
 } from './lounge-connection';
 import { needsPosition } from './lounge-move-lanes';
+import { friendMotion, type MotionMeta } from './lounge-friend-motion';
+import { netStats, netDebugEnabled } from './lounge-netdebug';
 
 /**
  * The always-on village: every friend joins this well-known room after login,
@@ -46,10 +48,21 @@ const HIDDEN_POLL_MS = 45000;
  * are pushed, so the 8 s poll is off and only this safety read is left.
  */
 export const SOCKET_POLL_MS = 45000;
-/** Walking samples over the socket: one per this many ms while moving (≈4.5/s), none when still. */
-export const SOCKET_MOVE_GAP_MS = 220;
-/** Friends' pushed positions are applied together at most this often. */
-const POS_BATCH_MS = 50;
+/**
+ * Walking samples over the socket: at most one per this many ms while moving
+ * (≤ 6.25/s), none when still. Server M2.1: they no longer wait for the
+ * previous answer (up to SOCKET_MOVES_IN_FLIGHT on the wire; the server
+ * refuses a stale sequence), so the real spacing is this gap, not gap + RTT.
+ * Free-tier math: handover/design/server-migration-cloudflare-2026-12.md §5.
+ */
+export const SOCKET_MOVE_GAP_MS = 160;
+export const SOCKET_MOVES_IN_FLIGHT = 4;
+/**
+ * Friends' pushed positions go to the motion registry at once (the scenes
+ * interpolate those, lounge-friend-motion.ts). The room's player list, used
+ * for who is where (nearby, minimap, actions), is updated at most this often.
+ */
+const POS_VIEW_MS = 120;
 
 /**
  * Every client at a table polls when the dealer's next step is due. Spread
@@ -130,8 +143,6 @@ export class CloudRoom {
   private moveQueue: Promise<unknown> = Promise.resolve();
   /** The action request on the wire now; a move waits for it to be answered. */
   private flying: Promise<unknown> | null = null;
-  /** The last move was turned away (stale sequence, CAS give-up), not refused. */
-  private moveDropped = false;
   /** Samples already sent again once after being turned away. */
   private resent = new WeakSet<object>();
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -141,6 +152,13 @@ export class CloudRoom {
   private movement: LoungeAction | null = null;
   private moveTimer: ReturnType<typeof setTimeout> | null = null;
   private moveTasks = 0;
+  /** Sender time and stop mark of `movement` (server M2.1, rides on the socket envelope). */
+  private movementMeta: MotionMeta = {};
+  private moveMeta = new WeakMap<object, MotionMeta>();
+  /** Move bodies the server turned away (stale sequence, CAS give-up). */
+  private dropped = new WeakSet<object>();
+  /** The last sample that went out (only that one is re-sent after a drop). */
+  private lastSentSample: LoungeAction | null = null;
   private moveEpoch = 0;
   private moveVersion = 0;
   private predictedMove: { version: number; area: Area; home?: number; x: number; y: number } | null = null;
@@ -156,9 +174,11 @@ export class CloudRoom {
   private posQueue = new Map<string, Extract<SocketPush, { t: 'pos' }>>();
   private posTimer: ReturnType<typeof setTimeout> | null = null;
   private lastMoveAt = 0;
-  private lastSentMove: { x: number; y: number; epoch: number } | null = null;
+  private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private lastSentMove: { x: number; y: number; epoch: number; still: boolean } | null = null;
   constructor(account: AccountProfile) {
     this.account = account;
+    netStats.mode = () => (this.view.status !== 'connected' && this.view.link.state !== 'ok' ? 'offline' : this.socket?.live ? 'socket' : cfServer() ? 'cf-http' : 'supabase');
     this.view = {
       ...emptyLoungeView(),
       self: account.id,
@@ -233,8 +253,11 @@ export class CloudRoom {
       token: () => this.token,
       onPush: (m) => this.onPush(m),
       onLive: (live) => this.onLive(socket, live),
+      onPong: (ms) => netStats.ping(ms),
     });
     this.socket = socket;
+    // Hidden net overlay: measure the round trip every 2 s (pongs never wake the object).
+    if (netDebugEnabled() && !this.pingTimer) this.pingTimer = setInterval(() => this.socket?.ping(), 2000);
     const take = (session: { access_token: string; user: { id: string } } | null) => {
       this.token = session && session.user.id === this.account.id ? session.access_token : null;
       if (this.socket !== socket) return;
@@ -248,6 +271,8 @@ export class CloudRoom {
     this.authSub = cloud.auth.onAuthStateChange((_event, session) => take(session)).data.subscription;
   }
   private stopSocket() {
+    if (this.pingTimer) clearInterval(this.pingTimer);
+    this.pingTimer = null;
     this.authSub?.unsubscribe();
     this.authSub = null;
     const socket = this.socket;
@@ -274,8 +299,10 @@ export class CloudRoom {
     if (this.stopped) return;
     if (m.t === 'pos') {
       if (m.code !== this.view.code || m.id === this.account.id) return;
+      // Scenes play this at once (their own buffer); the list follows lazily.
+      friendMotion.note(m.id, m, { at: m.at, still: !!m.still });
       this.posQueue.set(m.id, m);
-      if (!this.posTimer) this.posTimer = setTimeout(() => this.flushPositions(), POS_BATCH_MS);
+      if (!this.posTimer) this.posTimer = setTimeout(() => this.flushPositions(), POS_VIEW_MS);
     } else if (m.t === 'changed') {
       if (m.revision > this.revision) this.hint();
     } else if (m.t === 'view' && m.data && typeof m.data === 'object') {
@@ -474,6 +501,8 @@ export class CloudRoom {
           localNow,
         ),
       }));
+      // Friends' spots for the scenes' playback (a read only adds what pushes did not say).
+      for (const p of players) if (p.id !== this.account.id) friendMotion.noteRead(p.id, p, !!this.socket?.live);
       if (this.view.lastRoom !== r.code)
         remember(lastRoomKey(this.account.id), r.code);
       this.update({
@@ -552,7 +581,10 @@ export class CloudRoom {
     if (!socket?.live) return undefined;
     let reply;
     try {
-      reply = await socket.request(command, timeoutMs);
+      const mv = this.moveMeta.get(command);
+      const started = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      reply = await socket.request(command, timeoutMs, mv && (mv.at !== undefined || mv.still) ? { mv: { ...(mv.at !== undefined ? { at: mv.at } : {}), ...(mv.still ? { still: 1 } : {}) } } : undefined);
+      netStats.answer((typeof performance !== 'undefined' ? performance.now() : Date.now()) - started, 'socket');
     } catch (e) {
       if (e instanceof SocketDown) return undefined;
       throw e;
@@ -565,6 +597,18 @@ export class CloudRoom {
       return undefined;
     }
     return apiReply<Response>('hohyeon-api', reply.status, (reply.data ?? {}) as { error?: string }, this.token ?? undefined);
+  }
+  private async viaHttp(command: CloudCommand, background: boolean) {
+    const started = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const r = await cloudCall<Response>(
+      'hohyeon-api',
+      { op: 'world', command },
+      true,
+      this.account.id,
+      background ? READ_TIMEOUT_MS : ACTION_TIMEOUT_MS,
+    );
+    netStats.answer((typeof performance !== 'undefined' ? performance.now() : Date.now()) - started, 'http');
+    return r;
   }
   /**
    * `background` polls try once with a short timeout: a failure is reported
@@ -594,13 +638,7 @@ export class CloudRoom {
         // HTTP with the same body (same request id: the receipt answers it).
         result =
           (await this.viaSocket(command, background ? READ_TIMEOUT_MS : ACTION_TIMEOUT_MS)) ??
-          (await cloudCall<Response>(
-            'hohyeon-api',
-            { op: 'world', command },
-            true,
-            this.account.id,
-            background ? READ_TIMEOUT_MS : ACTION_TIMEOUT_MS,
-          ));
+          (await this.viaHttp(command, background));
         break;
       } catch (e) {
         if (
@@ -695,9 +733,9 @@ export class CloudRoom {
       } catch (e) {
         if (g !== this.generation) return false;
         if (lane === 'move' && e instanceof AccountError && e.status === 409) {
-          // A newer write (usually my own action) got there first, or the
-          // server gave the move up under contention: drop it quietly.
-          this.moveDropped = true;
+          // A newer write (usually my own action or my next sample) got there
+          // first, or the server gave the move up under contention: drop it quietly.
+          this.dropped.add(body);
           return false;
         }
         if (isNetworkFailure(e)) {
@@ -714,8 +752,14 @@ export class CloudRoom {
         return false;
       }
     };
-    const task = lane === 'move' ? this.moveQueue.then(run) : this.queue.then(run);
-    if (lane === 'move') this.moveQueue = task;
+    // Socket moves (M2.1) start at once; `moveQueue` still waits for all of
+    // them, so a 'position' action goes out after the last sample landed.
+    const pipelined = lane === 'move' && !!this.socket?.live;
+    const task = pipelined ? run() : lane === 'move' ? this.moveQueue.then(run) : this.queue.then(run);
+    if (pipelined) {
+      const all = Promise.all([this.moveQueue, task]);
+      this.moveQueue = all;
+    } else if (lane === 'move') this.moveQueue = task;
     else this.queue = task;
     void task.finally(() =>
       this.update({ pending: Math.max(0, this.view.pending - 1) }),
@@ -864,14 +908,17 @@ export class CloudRoom {
     return this.enqueue({ op: 'endDay', code: this.view.code });
   }
   /** Sends an action; resolves when the server answered (true = accepted). */
-  action(action: LoungeAction, onSend?: (at: number) => void): Promise<boolean> {
+  action(action: LoungeAction, onSend?: (at: number) => void, still = false): Promise<boolean> {
     if (this.view.status !== 'connected') return Promise.resolve(false);
     if (action.kind === 'move') {
       if (this.portalPending) return Promise.resolve(false);
-      // Standing still sends nothing (the last sample already told the server).
+      // Standing still sends nothing (the last sample already told the server),
+      // except once to say "stopped here" when the last one was a walking step.
       const last = this.lastSentMove;
-      if (!this.movement && last && last.epoch === this.moveEpoch && last.x === action.x && last.y === action.y) return Promise.resolve(true);
+      if (!this.movement && last && last.epoch === this.moveEpoch && last.x === action.x && last.y === action.y && (last.still || !still)) return Promise.resolve(true);
       this.movement = action;
+      // Taken now (where the scene measured me), not when the sample leaves.
+      this.movementMeta = { at: Math.round(typeof performance !== 'undefined' ? performance.now() : Date.now()), ...(still ? { still: true } : {}) };
       const self = this.view.players.find((p) => p.id === this.account.id);
       if (self) this.predictedMove = { version: ++this.moveVersion, area: self.area ?? 'village',
         ...((self.area ?? 'village') === 'home' ? { home: self.home ?? self.actor } : {}),
@@ -912,9 +959,12 @@ export class CloudRoom {
     this.moveTimer = null;
   }
   private scheduleMovement() {
-    if (this.moveTimer || this.moveTasks || !this.movement || this.stopped || this.view.status !== 'connected') return;
+    const live = !!this.socket?.live;
+    // HTTP: one at a time. Socket: several on the wire (ordered; stale ones refused).
+    const busy = live ? this.moveTasks >= SOCKET_MOVES_IN_FLIGHT : this.moveTasks > 0;
+    if (this.moveTimer || busy || !this.movement || this.stopped || this.view.status !== 'connected') return;
     // Socket: a sample every SOCKET_MOVE_GAP_MS while walking. HTTP: 500 ms after the last answer.
-    const wait = this.socket?.live ? Math.max(0, this.lastMoveAt + SOCKET_MOVE_GAP_MS - Date.now()) : 500;
+    const wait = live ? Math.max(0, this.lastMoveAt + SOCKET_MOVE_GAP_MS - Date.now()) : 500;
     this.moveTimer = setTimeout(() => { this.moveTimer = null; void this.queueMovement(); }, wait);
   }
   private queueMovement() {
@@ -922,30 +972,37 @@ export class CloudRoom {
     this.moveTimer = null;
     const epoch = this.moveEpoch;
     this.moveTasks++;
-    let sent: LoungeAction | null = null;
+    let sent: LoungeAction | null = null,
+      sentBody: object | null = null;
     const task = this.enqueue({ op: 'action', code: this.view.code }, undefined, (body) => {
       // A slow action on the wire may have held this slot for seconds.
       // Choose the latest sample now, before the first send/hash, then freeze
       // that body for any retry. Area/portal changes invalidate old slots.
       if (epoch !== this.moveEpoch || !this.movement || this.view.status !== 'connected') return false;
       body.action = sent = this.movement;
+      sentBody = body;
       this.movement = null;
+      this.moveMeta.set(body, this.movementMeta);
       this.lastMoveAt = Date.now();
+      this.lastSentSample = sent;
       const a = sent as unknown as { x: number; y: number };
-      this.lastSentMove = { x: a.x, y: a.y, epoch };
+      this.lastSentMove = { x: a.x, y: a.y, epoch, still: !!this.movementMeta.still };
+      // Socket: the next sample need not wait for this answer.
+      if (this.socket?.live) queueMicrotask(() => this.scheduleMovement());
       return this.predictedMove?.version ?? 0;
     }, 'move');
     void task.finally(() => {
       // Turned away, not refused: unless I walked on (or changed area), the
       // same sample goes once more so the server learns where I stopped.
-      const dropped = this.moveDropped;
-      this.moveDropped = false;
-      if (dropped && sent && !this.resent.has(sent) && epoch === this.moveEpoch && !this.movement) {
+      // Only the newest sample: an older one refused behind it is just stale.
+      const dropped = !!sentBody && this.dropped.has(sentBody);
+      if (dropped && sent && sent === this.lastSentSample && !this.resent.has(sent) && epoch === this.moveEpoch && !this.movement) {
         this.movement = { ...sent };
+        this.movementMeta = { ...(sentBody ? this.moveMeta.get(sentBody) : {}) };
         this.resent.add(this.movement);
       }
       this.moveTasks--;
-      if (!this.moveTasks) this.scheduleMovement();
+      this.scheduleMovement();
     });
     return task;
   }

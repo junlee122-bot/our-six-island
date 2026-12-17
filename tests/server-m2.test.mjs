@@ -8,7 +8,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import ts from 'typescript';
-import { VillageCore, slimMoveReply, samePlace, WS_MESSAGES_PER_REQUEST } from '../server/src/core.ts';
+import { VillageCore, slimMoveReply, samePlace, WS_MESSAGES_PER_REQUEST, moveMeta } from '../server/src/core.ts';
+import { friendMotion } from '../app/lounge-friend-motion.ts';
 import { newLoungeLedger, validateLedger } from '../app/lounge-economy.ts';
 import { ACCOUNT_IDS } from '../app/lounge-accounts.ts';
 import { cloudTransition, commandHash, CloudError } from '../app/lounge-cloud-engine.ts';
@@ -143,6 +144,53 @@ test('a move is pushed at once to a friend in the same place, never back to the 
   assert.deepEqual([pos[0].id, pos[0].x, pos[0].y, pos[0].area], [a.uid, stored.x, stored.y, stored.area]);
   assert.equal(pos[0].revision, mv.data.revision);
   assert.equal(a.inbox.length, 0, 'the mover gets only its answer');
+});
+
+test('M2.1: a pos push carries the sender clock, the stop mark and the sequence; never the receipt', async () => {
+  const { core, a, b, clock } = await twoInVillage();
+  clock.now += 1000;
+  const command = { op: 'action', connection: a.connection, code: a.code, requestId: crypto.randomUUID(), sequence: ++a.sequence, action: { kind: 'move', x: 41, y: 60 } };
+  const r = await core.handle({ op: 'world', command, mv: { at: 12345.6, still: 1 } }, a.auth, undefined, a.key);
+  assert.equal(r.status, 200);
+  const pos = b.inbox.filter((m) => m.t === 'pos');
+  assert.equal(pos.length, 1);
+  assert.equal(pos[0].at, 12346);
+  assert.equal(pos[0].still, 1);
+  assert.equal(pos[0].seq, command.sequence);
+  // The same request again (a retry without mv) answers from the receipt: no new push.
+  const again = await core.handle({ op: 'world', command }, a.auth, undefined, a.key);
+  assert.equal(again.status, 200);
+  assert.equal(b.inbox.filter((m) => m.t === 'pos').length, 1);
+  // Bad meta is dropped, not trusted.
+  assert.equal(moveMeta({ at: 'x', still: 'yes' }), undefined);
+  assert.equal(moveMeta({ at: -1 }), undefined);
+  assert.deepEqual(moveMeta({ at: 1e13, still: true }), { still: true });
+  assert.equal(moveMeta(null), undefined);
+});
+
+test('M2.1: samples on the wire together: an older one arriving late is refused (409) and not pushed', async () => {
+  const { core, a, b, clock } = await twoInVillage();
+  clock.now += 1000;
+  const older = { op: 'action', connection: a.connection, code: a.code, requestId: crypto.randomUUID(), sequence: ++a.sequence, action: { kind: 'move', x: 42, y: 60 } };
+  const newer = { op: 'action', connection: a.connection, code: a.code, requestId: crypto.randomUUID(), sequence: ++a.sequence, action: { kind: 'move', x: 43, y: 60 } };
+  assert.equal((await core.handle({ op: 'world', command: newer, mv: { at: 200 } }, a.auth, undefined, a.key)).status, 200);
+  const late = await core.handle({ op: 'world', command: older, mv: { at: 40 } }, a.auth, undefined, a.key);
+  assert.equal(late.status, 409);
+  const pos = b.inbox.filter((m) => m.t === 'pos');
+  assert.equal(pos.length, 1);
+  assert.equal(pos[0].at, 200);
+  const stored = core.hot.state.rooms[a.code].snapshot.players.find((p) => p.id === a.uid);
+  assert.equal(stored.x, pos[0].x, 'the newer spot stays');
+  // An action after both still goes through (its sequence is above every move).
+  const act = await send(core, a, 'action', { action: { kind: 'move', x: 44, y: 60 } });
+  assert.equal(act.status, 200);
+});
+
+test('M2.1: where the object runs: cdn-cgi/trace parsing', async () => {
+  const { parseTrace } = await import('../server/src/village-where.ts');
+  assert.deepEqual(parseTrace('fl=1\nh=www.cloudflare.com\nip=1.2.3.4\ncolo=ICN\nloc=KR\n'), { colo: 'ICN', loc: 'KR', asia: true });
+  assert.deepEqual(parseTrace('colo=IAD\nloc=US\n'), { colo: 'IAD', loc: 'US', asia: false });
+  assert.deepEqual(parseTrace('nothing'), { colo: null, loc: null, asia: false });
 });
 
 test('scope: a friend in another place does not get my steps', async () => {
@@ -532,34 +580,47 @@ async function roomFixture(t) {
   return { room, ws, http, serve, tick, run, member, friend, fr };
 }
 
-test('CloudRoom: over the open socket, moves go ~4.5/s and stop when still; the 8 s poll is off', async (t) => {
+test('CloudRoom: over the open socket, moves go every 160 ms without waiting for answers, carry the sender clock and the stop', async (t) => {
   const h = await roomFixture(t);
   h.ws.open();
   await flush();
   assert.equal(h.ws.sent.length, 1, 'a catch-up read on open');
   await h.serve();
   const httpBefore = h.http.length;
+  const moves = () => h.ws.sent.map((d) => JSON.parse(d)).filter((m) => m.command?.action?.kind === 'move');
   h.room.action({ kind: 'move', x: 50, y: 50 });
   await h.tick(1);
+  assert.equal(moves().length, 1);
   h.room.action({ kind: 'move', x: 51, y: 50 });
-  await h.tick(230);
-  const moves = () => h.ws.sent.map((d) => JSON.parse(d)).filter((m) => m.command?.action?.kind === 'move');
-  assert.equal(moves().length, 1, 'one sample on the wire at a time');
-  await h.serve();
-  await h.tick(1);
-  assert.equal(moves().length, 2, 'the newer sample goes as soon as the gap allows');
-  assert.equal(moves()[1].command.action.x, 51);
-  h.room.action({ kind: 'move', x: 52, y: 50 });
-  await h.serve();
   await h.tick(100);
-  assert.equal(moves().length, 2, 'not before the 220 ms gap');
-  await h.tick(130);
+  assert.equal(moves().length, 1, 'not before the 160 ms gap');
+  await h.tick(70);
+  assert.equal(moves().length, 2, 'the next sample goes although the first is unanswered');
+  const [m1, m2] = moves();
+  assert.ok(m2.command.sequence > m1.command.sequence);
+  assert.ok(Number.isFinite(m1.mv.at) && m2.mv.at >= m1.mv.at, 'sender clock on the envelope');
+  assert.equal(m1.command.mv, undefined, 'not part of the command (hash, receipt)');
+  // Stopping: the stop mark rides on the last sample.
+  h.room.action({ kind: 'move', x: 52, y: 50 }, undefined, true);
+  await h.tick(170);
   assert.equal(moves().length, 3);
-  await h.serve();
+  assert.equal(moves()[2].mv.still, 1);
+  assert.equal(await h.serve(), 3);
   // Standing still: the same spot again sends nothing.
-  h.room.action({ kind: 'move', x: 52, y: 50 });
+  h.room.action({ kind: 'move', x: 52, y: 50 }, undefined, true);
   await h.tick(1000);
   assert.equal(moves().length, 3);
+  // At most four on the wire.
+  for (let i = 0; i < 8; i++) {
+    h.room.action({ kind: 'move', x: 60 + i, y: 50 });
+    await h.tick(170);
+  }
+  assert.equal(moves().length, 3 + 4, 'capped while unanswered');
+  await h.serve();
+  await h.tick(170);
+  assert.equal(moves().length, 8, 'the latest sample goes once the wire frees');
+  assert.equal(moves().at(-1).command.action.x, 67);
+  await h.serve();
   // No 8 s read while the socket is open; the 45 s safety read goes over it.
   const reads = () => h.ws.sent.map((d) => JSON.parse(d)).filter((m) => m.command?.op === 'read').length;
   const r0 = reads();
@@ -588,7 +649,7 @@ test('CloudRoom: a pushed view brings a friend in, pushed positions move them', 
   assert.equal(h.ws.sent.length, 1);
   h.ws.reply({ t: 'pos', code, id: h.friend.id, x: 33, y: 44, area: 'village', revision: view.data.revision });
   h.ws.reply({ t: 'pos', code: 'OTHERROOM1', id: h.friend.id, x: 1, y: 1, area: 'village', revision: view.data.revision });
-  await h.tick(60);
+  await h.tick(130);
   const moved = h.room.snapshot().players.find((p) => p.id === h.friend.id);
   assert.deepEqual([moved.x, moved.y], [33, 44]);
 });

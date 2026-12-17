@@ -47,6 +47,8 @@ export type VillageDeps = {
   getUser: (token: string) => Promise<{ id: string } | null>;
   broadcast: (codes: string[], revision: number) => Promise<void>;
   now?: () => number;
+  /** Where this object runs (data center), for the authenticated usage view. */
+  where?: () => Promise<unknown>;
   /** Keeps a background task alive (DO: ctx.waitUntil). */
   waitUntil?: (p: Promise<unknown>) => void;
   /** Asks the host to call flush() at `at` (DO: storage alarm). */
@@ -166,7 +168,23 @@ export function durableFingerprint(w: CloudWorld): string {
 }
 
 type Hot = { revision: number; state: CloudWorld; loadedAt: number };
-type Ctx = { requestId: string; fn: string; origin?: string };
+type Ctx = { requestId: string; fn: string; origin?: string; mv?: MoveMeta };
+
+/**
+ * What a walking sample says about itself (server M2.1), from the socket
+ * envelope: the sender's monotonic time when it was taken, and whether the
+ * sender stopped there. Passed through to the `pos` push untouched (rounded,
+ * bounded), never stored and never part of the request hash or the receipt.
+ */
+export type MoveMeta = { at?: number; still?: true };
+export function moveMeta(raw: unknown): MoveMeta | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as { at?: unknown; still?: unknown };
+  const out: MoveMeta = {};
+  if (typeof r.at === 'number' && Number.isFinite(r.at) && r.at >= 0 && r.at < 1e12) out.at = Math.round(r.at);
+  if (r.still === true || r.still === 1) out.still = true;
+  return out.at !== undefined || out.still ? out : undefined;
+}
 type AuthEntry = { m: Member; sid: string; until: number };
 
 export function sessionId(token: string) {
@@ -450,7 +468,7 @@ export class VillageCore {
    * A friend walked (memory-only move): tell the sockets standing in the same
    * place at once. Outgoing messages are free; the mover's own sockets skip it.
    */
-  private pushPosition(code: string, uid: string, origin?: string) {
+  private pushPosition(code: string, uid: string, origin?: string, mv?: MoveMeta, seq?: number) {
     const peers = this.deps.peers?.();
     if (!peers?.length) return;
     const players = this.hot?.state.rooms[code]?.snapshot.players ?? [];
@@ -465,6 +483,11 @@ export class VillageCore {
       area: mover.area ?? 'village',
       ...(mover.home !== undefined ? { home: mover.home } : {}),
       revision: this.clientRevision(),
+      // M2.1: the sender's clock and stop mark, so friends can space samples
+      // as they were taken; seq orders them (stale ones were refused above).
+      ...(mv?.at !== undefined ? { at: mv.at } : {}),
+      ...(mv?.still ? { still: 1 } : {}),
+      ...(Number.isSafeInteger(seq) ? { seq } : {}),
     };
     for (const peer of peers) {
       if (peer.key === origin || peer.uid === uid || peer.code !== code) continue;
@@ -634,7 +657,7 @@ export class VillageCore {
     /** WebSocket key of the sender (already counted as an incoming message). */
     origin?: string,
   ) {
-    const ctx = { requestId, fn: 'hohyeon-api', origin };
+    const ctx: Ctx = { requestId, fn: 'hohyeon-api', origin, mv: moveMeta(body.mv) };
     try {
       if (origin === undefined) await this.countRequest();
       const fresh = body.op === 'profile' || body.op === 'save' || body.op === 'visit';
@@ -652,7 +675,7 @@ export class VillageCore {
   }
 
   private async dispatch(b: Record<string, unknown>, m: Member, ctx: Ctx) {
-    if (b.op === 'usage') return this.usageView();
+    if (b.op === 'usage') return { ...this.usageView(), where: (await this.deps.where?.().catch(() => null)) ?? null };
     if (b.op === 'profile') {
       const life = await this.life();
       return { profile: profileView({ ...m, save: protectProfileFurniture(m.save, life, m.user_id) }) };
@@ -730,7 +753,7 @@ export class VillageCore {
         this.markDirty();
         this.changedLocally(command.op !== 'read' && command.op !== 'wallet');
         this.throttledHint(t.notifications);
-        if (command.op === 'action' && command.action?.kind === 'move' && command.code) this.pushPosition(command.code, m.user_id, ctx.origin);
+        if (command.op === 'action' && command.action?.kind === 'move' && command.code) this.pushPosition(command.code, m.user_id, ctx.origin, ctx.mv, command.sequence);
         return { ...t.response, revision: this.clientRevision() };
       }
       // Durable: stored in the row before we answer.

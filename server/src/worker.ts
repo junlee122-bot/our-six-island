@@ -18,7 +18,20 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const requestId = crypto.randomUUID();
-    if (url.pathname === '/health') return jsonResponse({ ok: true }, 200, requestId);
+    if (url.pathname === '/health') {
+      // colo: the data center that ran this Worker (near the caller).
+      const colo = (req as { cf?: { colo?: unknown } }).cf?.colo ?? null;
+      if (url.searchParams.get('where') !== '1') return jsonResponse({ ok: true, colo }, 200, requestId);
+      // ?where=1 also asks the village object where it lives (one DO request).
+      const stub = env.VILLAGE.get(env.VILLAGE.idFromName(VILLAGE_NAME), { locationHint: LOCATION_HINT });
+      let village: unknown = null;
+      try {
+        village = await (await stub.fetch('https://village/where')).json();
+      } catch (e) {
+        village = { error: e instanceof Error ? e.message : String(e) };
+      }
+      return jsonResponse({ ok: true, colo, village }, 200, requestId);
+    }
     const ws = url.pathname === '/functions/v1/hohyeon-api/ws';
     if (url.pathname !== '/functions/v1/hohyeon-api' && url.pathname !== '/hohyeon-api' && !ws)
       return jsonResponse({ error: '지원하지 않는 요청입니다.' }, 404, requestId);

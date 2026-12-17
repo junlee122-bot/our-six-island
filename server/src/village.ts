@@ -8,7 +8,7 @@
 //          {t:'auth', token}      a refreshed access token
 //          'ping'                 answered 'pong' by the runtime without waking us
 //   s → c  {t:'r', id, status, data}   the answer (a move's answer is slimmed)
-//          {t:'pos', code, id, x, y, area, home?, revision}   a friend in my place walked
+//          {t:'pos', code, id, x, y, area, home?, revision, at?, still?, seq?}   a friend in my place walked
 //          {t:'view', data}             my read after someone else's durable change
 //          {t:'changed', revision}      same, when the view could not be made: read
 //          {t:'auth', ok}
@@ -16,6 +16,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { VillageCore, slimMoveReply, type Peer, type Snapshot } from './core.ts';
 import { supabaseClient } from './supabase.ts';
 import { jsonResponse, readBody, errorReply, MAX_BODY, log } from './http.ts';
+import { parseTrace } from './village-where.ts';
 
 export type Env = {
   VILLAGE: DurableObjectNamespace<Village>;
@@ -34,6 +35,10 @@ type Attachment = { sid: string; uid: string; code?: string | null; conn?: strin
 export const WS_PROTOCOL = 'bumtadew';
 const TOKEN_KEY = 'tok:';
 const SNAPSHOT_KEY = 'snapshot';
+/** Asked once per object life to learn which data center it runs in. */
+const TRACE_URL = 'https://www.cloudflare.com/cdn-cgi/trace';
+
+export type Where = { colo: string | null; loc: string | null; asia: boolean; at: number } | { error: string; at: number };
 
 const num = (v: string | undefined, d: number) => (v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : d);
 
@@ -41,6 +46,8 @@ export class Village extends DurableObject<Env> {
   core: VillageCore;
   /** Access token per socket id (also in storage, for after hibernation). */
   tokens = new Map<string, string>();
+  /** Where this object runs (cached for its life; it never moves while alive). */
+  private whereTask: Promise<Where> | null = null;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     const sb = supabaseClient({ url: env.SUPABASE_URL, serviceKey: env.SUPABASE_SERVICE_ROLE_KEY });
@@ -51,6 +58,7 @@ export class Village extends DurableObject<Env> {
         rpc: sb.rpc,
         getUser: sb.getUser,
         broadcast: sb.broadcast,
+        where: () => this.where(),
         waitUntil: (p) => ctx.waitUntil(p),
         scheduleFlush: (at) => {
           void ctx.storage.getAlarm().then((cur) => {
@@ -122,8 +130,22 @@ export class Village extends DurableObject<Env> {
     return out;
   }
 
+  /** Which data center this object runs in: one trace fetch, then cached. */
+  where(): Promise<Where> {
+    this.whereTask ??= fetch(TRACE_URL, { signal: AbortSignal.timeout(3000) })
+      .then((r) => r.text())
+      .then((t) => ({ ...parseTrace(t), at: Date.now() }))
+      .catch((e: unknown) => {
+        this.whereTask = null; // try again next time
+        return { error: e instanceof Error ? e.message : String(e), at: Date.now() };
+      });
+    return this.whereTask;
+  }
+
   async fetch(req: Request): Promise<Response> {
     const requestId = req.headers.get('x-request-id') ?? crypto.randomUUID();
+    // /health?where=1 (worker.ts): no auth, no world access, nothing counted.
+    if (new URL(req.url).pathname === '/where') return jsonResponse(await this.where(), 200, requestId);
     if (req.headers.get('Upgrade')?.toLowerCase() === 'websocket') return this.upgrade(req, requestId);
     let body;
     try {
@@ -168,7 +190,7 @@ export class Village extends DurableObject<Env> {
       ws.send('pong');
       return;
     }
-    let msg: { t?: unknown; id?: unknown; command?: unknown; token?: unknown };
+    let msg: { t?: unknown; id?: unknown; command?: unknown; token?: unknown; mv?: unknown };
     try {
       msg = JSON.parse(message);
     } catch {
@@ -193,7 +215,7 @@ export class Village extends DurableObject<Env> {
     if (msg?.t !== 'w' || !Number.isSafeInteger(msg.id)) return ws.close(1003, 'bad message');
     const token = this.tokens.get(a.sid) ?? '';
     const command = msg.command as { op?: unknown; connection?: unknown; lifeHash?: unknown; stocksHash?: unknown; action?: { kind?: unknown } } | null;
-    const r = await this.core.handle({ op: 'world', command }, 'Bearer ' + token, crypto.randomUUID(), a.sid);
+    const r = await this.core.handle({ op: 'world', command, ...(msg.mv ? { mv: msg.mv } : {}) }, 'Bearer ' + token, crypto.randomUUID(), a.sid);
     const data = r.data as Record<string, unknown>;
     // What this socket holds, for pushes: its room, lease connection and hashes.
     if (r.status === 200 && command && typeof command === 'object') {

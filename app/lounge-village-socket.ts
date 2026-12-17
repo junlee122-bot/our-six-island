@@ -11,7 +11,7 @@
 // - Reconnects by itself with backoff; onLive reports open/closed.
 
 export type SocketPush =
-  | { t: 'pos'; code: string; id: string; x: number; y: number; area: string; home?: number; revision: number }
+  | { t: 'pos'; code: string; id: string; x: number; y: number; area: string; home?: number; revision: number; at?: number; still?: number; seq?: number }
   | { t: 'view'; data: Record<string, unknown> & { revision: number } }
   | { t: 'changed'; revision: number };
 
@@ -42,6 +42,10 @@ export type VillageSocketOptions = {
   token: () => string | null;
   onPush: (m: SocketPush) => void;
   onLive?: (live: boolean) => void;
+  /** A 'ping' sent with ping() came back after this many ms. */
+  onPong?: (ms: number) => void;
+  /** Clock for ping() (default performance.now). */
+  now?: () => number;
   WebSocket?: WsCtor;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (h: unknown) => void;
@@ -62,6 +66,7 @@ export class VillageSocket {
   private retry: unknown = null;
   private stopped = true;
   private sentToken: string | null = null;
+  private pingAt: number | null = null;
   /** Failed connects in a row (reset when one opens). */
   failures = 0;
   live = false;
@@ -142,7 +147,12 @@ export class VillageSocket {
       this.setLive(true);
     };
     ws.onmessage = (ev) => {
-      if (this.ws !== ws || typeof ev.data !== 'string' || ev.data === 'pong') return;
+      if (this.ws !== ws || typeof ev.data !== 'string') return;
+      if (ev.data === 'pong') {
+        if (this.pingAt !== null) this.opt.onPong?.(this.now() - this.pingAt);
+        this.pingAt = null;
+        return;
+      }
       let msg: { t?: string; id?: number; status?: number; data?: unknown };
       try {
         msg = JSON.parse(ev.data);
@@ -162,6 +172,7 @@ export class VillageSocket {
       if (this.ws !== ws) return;
       this.ws = null;
       if (!opened) this.failures++;
+      this.pingAt = null;
       this.setLive(false);
       this.failAll('closed');
       this.later();
@@ -186,7 +197,26 @@ export class VillageSocket {
     } catch {}
   }
 
-  request(command: unknown, timeoutMs: number): Promise<{ status: number; data: unknown }> {
+  private now() {
+    return (this.opt.now ?? (() => (typeof performance !== 'undefined' ? performance.now() : Date.now())))();
+  }
+
+  /**
+   * Measures the round trip (hidden net overlay only): the runtime answers
+   * 'pong' itself without waking the object (village.ts).
+   */
+  ping() {
+    if (!this.live || !this.ws || this.ws.readyState !== OPEN || this.pingAt !== null) return;
+    this.pingAt = this.now();
+    try {
+      this.ws.send('ping');
+    } catch {
+      this.pingAt = null;
+    }
+  }
+
+  /** `extra` rides on the envelope next to the command (a walking sample's `mv`). */
+  request(command: unknown, timeoutMs: number, extra?: Record<string, unknown>): Promise<{ status: number; data: unknown }> {
     const ws = this.ws;
     if (!this.live || !ws || ws.readyState !== OPEN) return Promise.reject(new SocketDown('not open'));
     this.refreshToken();
@@ -209,7 +239,7 @@ export class VillageSocket {
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
       try {
-        ws.send(JSON.stringify({ t: 'w', id, command }));
+        ws.send(JSON.stringify({ ...extra, t: 'w', id, command }));
       } catch {
         this.pending.delete(id);
         this.clear(timer);
