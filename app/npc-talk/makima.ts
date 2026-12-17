@@ -10,6 +10,7 @@ import type { NpcTalkBook } from './types.ts';
 export const MAKIMA_TALK: NpcTalkBook = {
   npc: 'makima',
   memories: {
+    'lv-our-vows': '식이 끝나고 둘만의 호칭을 의논했어요',
     "lv-d1-a": "영화가 시작되기 전 마키마와 먼저 손을 잡았어요",
     "lv-d1-b": "마키마가 영화보다 내 표정을 먼저 보고 웃었어요",
     "lv-d1-c": "혼자 쉬겠다는 말을 마키마가 편안하게 받아 줬어요",
@@ -628,6 +629,15 @@ export const MAKIMA_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '결혼 계약에 서명하고 보니 한 줄이 모자라네요. 둘만 있을 때 부를 이름이요.',
+      replies: [
+        { say: '오늘은 당신이라고 불러 볼까요?', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '…조금 낯서네요. 한 번 더 들으면 마음에 들 것 같은데요.' },
+        { say: '그건 둘만의 비밀로 둬요', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '좋아요. 종이에는 남기지 말죠. 제게만 살짝 알려 줘요.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: ['rain', 'storm'] },

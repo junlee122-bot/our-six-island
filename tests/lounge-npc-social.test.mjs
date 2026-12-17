@@ -28,7 +28,9 @@ import { npcRecentKinds } from '../app/lounge-npc-recent.ts';
 import { npcCanStand, npcSpot } from '../app/lounge-npc-schedule.ts';
 import { dayStart as kstDayStart } from '../app/lounge-calendar.ts';
 import { npcTalk, npcTalkReply, NPC_LINES } from '../app/lounge-npc-dialog.ts';
-import { assertNpcSocialContext, npcSocialAction, npcMeetAt, NPC_JOIN_POINTS, readNpcRelations } from '../app/lounge-romance.ts';
+import { assertNpcSocialContext, npcRelationsView, npcSocialAction, npcMeetAt, NPC_JOIN_POINTS, readNpcRelations } from '../app/lounge-romance.ts';
+import { npcInteractionContext } from '../app/lounge/npc-interaction.ts';
+import { gameTimeOnDay } from '../app/lounge-calendar.ts';
 import { regionToNetwork } from '../app/lounge-areas.ts';
 import { villageToNetwork } from '../app/lounge-village-layout.ts';
 import { residentFrames, newBehaviorMemory } from '../app/lounge-npc-behavior.ts';
@@ -205,6 +207,38 @@ test('joining a meeting: the server checks they are together and I am near, then
   // The talk box offers it while they are together.
   const choices = npcTalkChoices({ talked: false, gifted: false, busy: false, blocked: '', social: { other: '하쿠와', joined: false, joinOff: '' } });
   assert.deepEqual(choices.slice(2, 4).map((c) => [c.id, c.disabled]), [['overhear', false], ['join', false]]);
+});
+
+test('after ending my day, joining uses the same personal day in the dialog and the action', () => {
+  const now = gameTimeOnDay(kstDay(Date.UTC(2026, 11, 17, 3)), 12);
+  const life = { myday: { u: { b: 1 } } };
+  const join = { kind: 'npcSocial', npc: 'janna', op: 'join', with: 'gabung' };
+  npcSocialAction(life, 'u', join, now);
+  const together = (bonus) => {
+    const rows = npcRelationsView(life.ext.u.npcRelations, now, kstDay(now) + bonus);
+    return [join.npc, join.with].every((npc) => rows.find((r) => r.npc === npc).joined);
+  };
+  assert.ok(together(1));
+  assert.throws(() => npcSocialAction(life, 'u', join, now), /이미 끼어들었어요/);
+  life.myday.u.b++;
+  assert.ok(!together(2));
+  npcSocialAction(life, 'u', join, now);
+  assert.ok(together(2));
+});
+
+test('both NPC windows allow talk and gifts at unlocked ranch and foothill spots only', () => {
+  const day = kstDay(Date.UTC(2026, 11, 17, 3));
+  for (const [npc, hour, d] of [['nilah', 7, 0], ['haku', 6, 0], ['ornn', 12, 0], ['mercy', 12, 0], ['shinichi', 10, 2]]) {
+    const now = gameTimeOnDay(day + d, hour);
+    const spot = npcSpot(npc, now, OPEN);
+    const player = { actor: 0, area: spot.area, ...regionToNetwork(spot.area, spot) };
+    const ctx = (flags) => npcInteractionContext(player, { flags, me: { fishing: {} } });
+    for (const op of ['talk', 'gift']) {
+      const action = { kind: 'npcSocial', npc, op, item: 'flowertea' };
+      assert.doesNotThrow(() => assertNpcSocialContext(action, {}, ctx(['district-hillside', 'district-ranch', 'district-foothill']), now), npc);
+      assert.throws(() => assertNpcSocialContext(action, {}, ctx([]), now), undefined, npc);
+    }
+  }
 });
 
 // ---------------------------------------------------------------- dialogue

@@ -56,6 +56,7 @@ export function serverTalkFacts(life: LifeState, uid: string, npc: NpcId, relati
   const actor = life.actors?.[uid];
   return {
     love: relation.love ?? null,
+    weddingToday: relation.love === 'married' && relation.weddingDay === day,
     ch: book ? chaptersDone(book, relation) : 0,
     mem: relation.mem ?? [],
     virtual: virtualMemories({
@@ -86,14 +87,17 @@ export function npcTalkAction(life: LifeState, uid: string, a: NpcTalkAction, no
   let tier: TalkTier;
   if (a.op === 'talk') {
     const pday = myDay(life, uid, now);
-    if (relation.talkedDay === pday) fail('오늘 이야기는 나눴어요. 내일 또 만나 주세요.');
     const entry = talkEntry(book, typeof a.id === 'string' ? a.id : '') ?? fail('주민과 나눌 이야기를 다시 골라 주세요.');
+    const talked = relation.talkedDay === pday;
+    if (talked && !entry.when?.weddingToday) fail('오늘 이야기는 나눴어요. 내일 또 만나 주세요.');
     if (!condHolds(entry.when, serverTalkFacts(life, uid, a.npc, relation, now))) fail('지금은 그 이야기를 꺼낼 때가 아니에요.');
     if (!validPick(a.pick, entry.replies.length)) fail('대답을 다시 골라 주세요.');
     const reply = entry.replies[a.pick];
+    relation.mem = remember(forget(relation.mem, entry.use), reply.remember);
+    // If we spoke before the ceremony, remember our vows without counting a second day or reward.
+    if (talked) return { presents: [] };
     relation.talkedDay = pday;
     relation.tc += 1;
-    relation.mem = remember(forget(relation.mem, entry.use), reply.remember);
     tier = reply.tier;
     npcAddPoints(life, uid, relation, TALK_TIER_POINTS[tier], now);
   } else {

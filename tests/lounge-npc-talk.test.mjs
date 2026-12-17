@@ -39,7 +39,7 @@ const T0 = Date.UTC(2026, 8, 24, 3),
 const C1 = ['captain', 'maehwa', 'lumi', 'rose', 'frieren'];
 
 // ---------------------------------------------------------------- content rules (any resident)
-const MOMENT = ['time', 'season', 'weather', 'festival', 'fish', 'bigFish', 'harvest', 'gold', 'mood', 'news', 'friendNews', 'recent', 'bond', 'with', 'sulk', 'bday'];
+const MOMENT = ['time', 'season', 'weather', 'festival', 'fish', 'bigFish', 'harvest', 'gold', 'mood', 'news', 'friendNews', 'weddingToday', 'recent', 'bond', 'with', 'sulk', 'bday'];
 const AREAS = new Set(['village', 'market', 'harbor', 'hillside', 'ranch', 'foothill', 'farm', 'hill', 'woods', 'mine', 'tavern', 'casino', 'lounge', 'home']);
 const list = (v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
 const VARS = new Set(['me', 'name', 'season', 'weather', 'fish', 'taste', 'other', 'days']);
@@ -161,6 +161,30 @@ test('conditions: known facts are checked, unknown ones hold (the server view)',
   assert.ok(condHolds({ bond: 'rose' }, facts({ talkedTo: ['rose'] })));
   assert.ok(!condHolds({ bond: 'rose' }, facts({ talkedTo: [] })));
   assert.ok(condHolds({ news: 'wedding', mood: 'low' }, facts({ news: ['wedding'], mood: 'low' })));
+});
+
+test('wedding talk distinguishes our ceremony from a friend’s, including the spouse’s odd turns', () => {
+  const own = facts({ news: ['wedding'], friendNews: [] });
+  const friend = { ...own, friendNews: ['wedding'] };
+  for (const [npc, book] of Object.entries(NPC_TALK)) {
+    const guest = book.openers.filter((t) => t.when.news === 'wedding' || t.when.friendNews === 'wedding');
+    assert.ok(guest.length, npc);
+    for (const { when } of guest) {
+      assert.equal(condHolds(when, own), false, npc);
+      assert.equal(condHolds(when, friend), true, npc);
+      assert.equal(condHolds(when, { ...friend, promisedToOther: true }), false, npc);
+      for (const love of ['dating', 'engaged', 'married']) assert.equal(condHolds(when, { ...friend, love }), false, npc);
+    }
+    if (NPC_LOVE_MARRIED[npc]) continue;
+    for (const tc of [26, 27]) {
+      const entry = pickTalk(book, { ...friend, love: 'married', weddingToday: true }, { who: 0, day: 23000, tc });
+      assert.equal(entry.when?.love, 'married', npc);
+      assert.equal(entry.when?.weddingToday, true, npc);
+      assert.equal(condHolds(entry.when, { ...friend, love: 'married', weddingToday: false }), false, npc);
+      assert.equal(condHolds(entry.when, { ...friend, love: 'married', weddingToday: true, mem: ['lv-our-vows'] }), false, npc);
+      assert.ok(entry.replies.every((r) => r.remember === 'lv-our-vows'), npc);
+    }
+  }
 });
 
 test('context: openers follow the day, callbacks follow memories, else the everyday rotation', () => {
@@ -305,6 +329,26 @@ function world(actor = 0) {
   };
 }
 const everyday = (npc = 'captain') => NPC_TALK[npc].talks.find((t) => !t.when);
+
+test('our vows are remembered once even if we already talked before the ceremony, without a second reward', () => {
+  for (const [npc, book] of Object.entries(NPC_TALK)) {
+    if (NPC_LOVE_MARRIED[npc]) continue;
+    const s = world();
+    const say = { kind: 'npcChat', op: 'talk', npc, id: 'op-our-vows', pick: 1 };
+    s.act({ kind: 'npcSocial', npc, op: 'talk' });
+    Object.assign(s.rel(npc), { points: 110, love: 'engaged', weddingDay: kstDay(T0), mem: ['lv-our-vows', 'test'] });
+    assert.throws(() => s.act(say), /지금은/);
+    s.act({ kind: 'npcSocial', npc, op: 'wedding' });
+    const { points, tc } = s.rel(npc);
+    assert.deepEqual(s.rel(npc).mem, ['test']);
+    assert.throws(() => s.act(say, T0 + DAY), /지금은/);
+    s.act(say);
+    assert.equal(s.rel(npc).points, points, npc);
+    assert.equal(s.rel(npc).tc, tc, npc);
+    assert.deepEqual(memoryLines(book, s.rel(npc).mem), [book.memories['lv-our-vows']]);
+    assert.throws(() => s.act(say), /지금은/);
+  }
+});
 
 test('a choice talk: once a 나의 하루, the tier adds hidden points (never less), memory kept, replay refused', () => {
   const s = world();

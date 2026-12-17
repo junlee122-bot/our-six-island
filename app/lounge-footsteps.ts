@@ -71,8 +71,6 @@ export const STEP_SOUNDS: Record<Surface, StepSound> = {
   },
 };
 
-/** Seconds between steps (walking / running). */
-export const STEP_GAP = { walk: 0.3, run: 0.2 } as const;
 /** The rooms (shop and hub interiors, bedrooms) all have board floors. */
 export const INTERIOR_SURFACE: Surface = 'wood';
 

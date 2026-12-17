@@ -13,6 +13,7 @@ import type { NpcTalkBook } from './types.ts';
 export const SINJJAJANG_TALK: NpcTalkBook = {
   npc: 'sinjjajang',
   memories: {
+    'lv-our-vows': '결혼식 날 서로의 걸음에 보폭을 맞췄어요',
     // Relationship choices and their later echoes.
     "lv-d1-a": "데이트 길을 함께 고르기로 했어요",
     "lv-d1-b": "우체국에서 나란히 쉬기로 했어요",
@@ -633,6 +634,15 @@ export const SINJJAJANG_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '입장할 때 보폭이 맞지 않았습니다! 그런데 {me} 님이 속도를 늦춰 주셨습니다!',
+      replies: [
+        { say: '돌아갈 땐 나란히 걸어요', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '네! 오늘부터는 구령 없이도 옆을 보고 맞추겠습니다!' },
+        { say: '저도 긴장했거든요', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '그렇습니까! …그럼 제가 한 번 더 손을 잡아도 되겠습니까?' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: ['rain', 'storm'] },

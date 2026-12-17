@@ -9,6 +9,7 @@ import type { NpcTalkBook } from './types.ts';
 export const SHINICHI_TALK: NpcTalkBook = {
   npc: 'shinichi',
   memories: {
+    'lv-our-vows': '식장에서 제일 먼저 꺼낸 말을 이야기했어요',
     "lv-d1-a": "지도를 접고 신이치와 먼저 손을 잡았어요",
     "lv-d1-b": "신이치가 가까워질 때마다 내 웃음을 확인했다고 했어요",
     "lv-d1-c": "약속을 쉬고 싶다는 말을 신이치가 편히 받아 줬어요",
@@ -603,6 +604,15 @@ export const SHINICHI_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '식장에 들어서기 직전까지 수수께끼가 하나 있었어. 내가 네 앞에서 무슨 말을 먼저 할까.',
+      replies: [
+        { say: '정답이 뭐였는데?', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '네 이름. 준비한 말이 그렇게 많았는데 그거 하나만 남더라.' },
+        { say: '명탐정도 자기 마음은 어려워?', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '응. 특히 네가 웃으면 단서가 전부 사라져.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: ['rain', 'storm'] },

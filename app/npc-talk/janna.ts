@@ -10,6 +10,7 @@ import type { NpcTalkBook } from './types.ts';
 export const JANNA_TALK: NpcTalkBook = {
   npc: 'janna',
   memories: {
+    'lv-our-vows': '결혼 소식의 첫 줄을 함께 고민했어요',
     // Relationship choices and their later echoes.
     "lv-d1-a": "데이트 이야기를 둘만 간직하기로 했어요",
     "lv-d1-b": "데이트의 풍경만 기사로 남기기로 했어요",
@@ -634,6 +635,15 @@ export const JANNA_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '결혼 소식을 쓰려니 첫 줄부터 막혔어요. 오늘은 제 얘기라서 그런가 봐요.',
+      replies: [
+        { say: '첫 줄에는 우리 이름만 써요', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '나란히 적으니 그걸로 다 전한 것 같아요. 이건 제가 간직할래요.' },
+        { say: '오늘은 취재 수첩을 덮어요', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '좋아요. 기억하고 싶은 건 눈앞에 있으니까요.' },
+      ],
+    },
     {
       id: 'op-wedding',
       when: { news: 'wedding' },

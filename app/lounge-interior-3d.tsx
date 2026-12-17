@@ -96,7 +96,7 @@ import { CASINO_LENDER_FRONT, LENDER_NAME, nearCasinoLender } from './lounge-cas
 import { BANKER_FRONT, BANKER_NAME, nearBanker } from './lounge-bank-layout';
 import { SALON_FRONT, SALON_STYLIST_NAME, nearSalon } from './lounge-salon-layout';
 import type { TablePhase } from './lounge-table-state';
-import { advanceLocomotion, RUN_SPEED_MULTIPLIER, type LocomotionState } from './lounge-locomotion';
+import { advanceLocomotion, advanceRemoteLocomotion, initialLocomotion, locomotionChanged, remoteStepDistance, RUN_SPEED_MULTIPLIER, type LocomotionState } from './lounge-locomotion';
 import { advanceWalkRoute, walkFrameSeconds } from './lounge-walk-route';
 import { ActionButton } from './lounge/ActionButton';
 import { DealerAvatar } from './lounge-dealer-host';
@@ -163,8 +163,6 @@ const BUBBLE_MS = 6500;
  * along the screen's own axes: right is +x, up is −y on the floor.
  */
 const screenToFloor = (h: number, v: number) => ({ x: h, y: v });
-/** Horizontal screen movement of a floor step (for which way a figure faces). */
-const floorToScreenX = (dx: number, _dy: number) => dx;
 
 /** When each chat line first reached this browser (for speech bubbles). */
 const arrivals = new Map<string, number>();
@@ -717,7 +715,7 @@ export function Interior3D({
         actor,
         look,
         pos: { ...at },
-        locomotion: { phase: 0, facing: 1 },
+        locomotion: initialLocomotion(),
         motion: 'idle',
         drawnAt: -1000,
         chair: null,
@@ -767,7 +765,7 @@ export function Interior3D({
       if (!sprites || (!force && t - f.drawnAt < (f.motion === 'idle' ? 90 : 40))) return;
       f.drawnAt = t;
       if (!f.chair) {
-        if (sprites.draw(f.canvas, f.actor, f.look, f.motion, f.locomotion.phase, false, reduced.matches, { facing: f.locomotion.facing })) {
+        if (sprites.draw(f.canvas, f.actor, f.look, f.motion, f.locomotion.phase, false, reduced.matches, f.locomotion)) {
           f.texture.needsUpdate = true;
           dirty = true;
         }
@@ -779,8 +777,7 @@ export function Interior3D({
         f.standing.width = FIGURE_W;
         f.standing.height = FIGURE_H;
       }
-      const facing = f.locomotion.facing;
-      if (!sprites.draw(f.standing, f.actor, f.look, 'idle', 0, false, reduced.matches, { facing }) && !force) return;
+      if (!sprites.draw(f.standing, f.actor, f.look, 'idle', 0, false, reduced.matches, f.locomotion) && !force) return;
       if (!f.rows) {
         // The leg line is measured on the body alone: a headband must not lift it.
         const drawn = opaqueRows(f.standing),
@@ -825,9 +822,10 @@ export function Interior3D({
       f.chair = chair ? { x: chair.x, z: chair.z, face: chair.face } : null;
       f.lift = chair ? f.lift : 0;
       if (chair) {
-        // Face the table's side of the screen (front-on for the far seats).
-        const toward = floorToScreenX(Math.sin(chair.face), Math.cos(chair.face));
-        f.locomotion = { ...f.locomotion, facing: Math.abs(toward) < 0.3 ? f.locomotion.facing : toward > 0 ? 1 : -1 };
+        // Sitting turns us toward the table without taking another stride.
+        const { facing, direction } = initialLocomotion({ x: Math.sin(chair.face), z: Math.cos(chair.face) });
+        f.locomotion = { ...f.locomotion, facing, direction, speed: 0 };
+        f.rows = null;
         f.motion = 'idle';
       }
       f.drawnAt = -1000;
@@ -1162,9 +1160,8 @@ export function Interior3D({
       }
       const moved = Math.hypot(l.point.x - before.x, l.point.y - before.y);
       l.moving = moved > 0.005;
-      if (l.moving) loungeAudio.footstep(running, INTERIOR_SURFACE);
-      const loco = advanceLocomotion(mine.locomotion, { distance: moved, horizontal: floorToScreenX(l.point.x - before.x, l.point.y - before.y) }, running ? 'run' : 'walk', WALK_SPEED);
-      const changed = loco.motion !== mine.motion || loco.state.facing !== mine.locomotion.facing;
+      const loco = advanceLocomotion(mine.locomotion, { distance: moved, horizontal: l.point.x - before.x, vertical: l.point.y - before.y }, running ? 'run' : 'walk', WALK_SPEED);
+      const changed = locomotionChanged(mine, loco);
       mine.locomotion = loco.state;
       mine.motion = loco.motion;
       mine.pos = l.point;
@@ -1180,7 +1177,8 @@ export function Interior3D({
       if (seatFigure(mine, myChair && Math.hypot(myChair.at.x - l.point.x, myChair.at.y - l.point.y) < 0.6 ? myChair : null))
         dirty = true;
       placeFigure(mine);
-      drawFigure(mine, t, changed);
+      if (loco.footfall && !mine.chair) loungeAudio.footstep(running, INTERIOR_SURFACE);
+      drawFigure(mine, t, changed || loco.footfall);
       if (follow(l.point, false, dt)) dirty = true;
       // Tell the server where I am (throttled, and once more when I stop) —
       // only once it has me in this place, so a move never lands in the village.
@@ -1233,13 +1231,14 @@ export function Interior3D({
           gy = goal.y - f.pos.y,
           d = Math.hypot(gx, gy);
         let step = 0;
-        if (d > 30) f.pos = { ...goal };
+        const snapped = d > 30;
+        if (snapped) f.pos = { ...goal };
         else if (d > 0.1) {
-          step = Math.min(d, (d > 8 ? WALK_SPEED * RUN_SPEED_MULTIPLIER : WALK_SPEED) * dt);
+          step = remoteStepDistance(d, dt, WALK_SPEED);
           f.pos = { x: f.pos.x + (gx / d) * step, y: f.pos.y + (gy / d) * step };
         }
-        const fl = advanceLocomotion(f.locomotion, { distance: step, horizontal: floorToScreenX(gx, gy) }, d > 8 ? 'run' : 'walk', WALK_SPEED);
-        const fc = fl.motion !== f.motion || fl.state.facing !== f.locomotion.facing;
+        const fl = advanceRemoteLocomotion(f.locomotion, { distance: step, horizontal: gx, vertical: gy }, dt, WALK_SPEED, snapped);
+        const fc = locomotionChanged(f, fl);
         f.locomotion = fl.state;
         f.motion = fl.motion;
         // Arrived at a seat: sit on its chair.
@@ -1247,7 +1246,7 @@ export function Interior3D({
         if (seatFigure(f, chair && Math.hypot(goal.x - f.pos.x, goal.y - f.pos.y) <= 0.1 ? chair : null)) dirty = true;
         placeFigure(f);
         drawFigure(f, t, fc);
-        if (step) dirty = true;
+        if (step || snapped) dirty = true;
       }
       for (const table of current.tables) hostTables.set(table.game, { phase: table.state.phase, seats: table.seats.length });
       if (t - lastDuty > 1000) {
@@ -1319,6 +1318,9 @@ export function Interior3D({
         host.dataset.avatarX = l.point.x.toFixed(2);
         host.dataset.avatarY = l.point.y.toFixed(2);
         host.dataset.walking = String(l.moving);
+        host.dataset.motion = mine.motion;
+        host.dataset.direction = mine.locomotion.direction;
+        host.dataset.facing = String(mine.locomotion.facing);
         host.dataset.paused = String(l.paused || current.sheetOpen);
         host.dataset.others = String(others.size);
         // Cost of the last frame, for the UI harness (games audit).

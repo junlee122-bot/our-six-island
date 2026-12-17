@@ -48,14 +48,14 @@ import {
 } from './lounge-npc-data.ts';
 import { GAME_MINUTE_MS, birthdayActors, gameHour, hash32 } from './lounge-calendar.ts';
 import { ACTORS } from './lounge-roster.ts';
-import { npcSpot, type NpcWorld } from './lounge-npc-schedule.ts';
+import { npcSpot, npcWorldFromFlags, type NpcWorld } from './lounge-npc-schedule.ts';
 import { npcSocialOf, npcSocialSpot } from './lounge-npc-social.ts';
 import { addTiesSeen } from './lounge-npc-social-ties.ts';
 import { isDistrictArea, regionFromNetwork } from './lounge-areas.ts';
 import { villageFromNetwork, VILLAGE_PLACES } from './lounge-village-layout.ts';
 import { josa } from './lounge-text.ts';
 import { SHOP_AREAS, SHOP_INTERIORS, isShopArea, shopWorld } from './lounge-shop-interiors.ts';
-import { readMemories, talkDays } from './lounge-npc-talk.ts';
+import { forget, readMemories, talkDays } from './lounge-npc-talk.ts';
 
 /** More chapters than any resident has (a saved `ch` / `vis` above this is clipped). */
 const TALK_CHAPTERS_MAX = 8;
@@ -122,6 +122,8 @@ export type NpcRelationView = NpcRelation & {
   level: string;
   talked: boolean;
   gifted: boolean;
+  /** Compared with my personal day, just like talking and giving a gift. */
+  joined?: boolean;
   dated: boolean;
   visiting: boolean;
   /** 0–10. */
@@ -165,8 +167,8 @@ export function readNpcRelations(value: unknown): NpcRelations | undefined {
   }
   return Object.keys(out).length ? out : undefined;
 }
-/** `pday`: my 나의 하루 (lounge-myday.ts) — talked, gifted and dated count on it. */
-export function npcRelationsView(relations: NpcRelations | undefined, now: number, pday = kstDay(now)): NpcRelationView[] {
+/** `pday`: my 나의 하루 (lounge-myday.ts) — talked, gifted, joined and dated count on it. */
+export function npcRelationsView(relations: NpcRelations | undefined, now: number, pday = kstDay(now), world?: NpcWorld): NpcRelationView[] {
   const day = kstDay(now);
   return NPC_IDS.map((npc) => {
     const relation = relations?.[npc] ?? { points: 0 };
@@ -176,10 +178,11 @@ export function npcRelationsView(relations: NpcRelations | undefined, now: numbe
       level: npcLevel(relation.points),
       talked: relation.talkedDay === pday,
       gifted: relation.giftedDay === pday,
+      ...(relation.joinedDay !== undefined ? { joined: relation.joinedDay === pday } : {}),
       dated: relation.datedDay === pday,
       visiting: (relation.invitedUntil ?? 0) > now,
       hearts: npcHeartsOf(relation.points),
-      ...(relation.love === 'married' ? { atHome: spouseAtHome(npc, now), homeGifted: relation.homeGiftDay === day } : {}),
+      ...(relation.love === 'married' ? { atHome: spouseAtHome(npc, now, world), homeGifted: relation.homeGiftDay === day } : {}),
     };
   });
 }
@@ -197,9 +200,9 @@ export function npcPartnerOf(relations: NpcRelations | undefined): { npc: NpcId;
  * sleep, and always 01:00–08:00 on the game clock. The rest of the day they
  * work and walk about as before (npcSpot is the same for everyone).
  */
-export function spouseAtHome(npc: NpcId, now: number) {
+export function spouseAtHome(npc: NpcId, now: number, world?: NpcWorld) {
   const h = gameHour(now);
-  return (h >= 1 && h < 8) || npcSpot(npc, now).activity === 'sleep';
+  return (h >= 1 && h < 8) || npcSpot(npc, now, world).activity === 'sleep';
 }
 /** Who (actor) an engaged or married resident belongs to, per resident. */
 export function npcSpouses(life: Pick<LifeState, 'ext' | 'actors'>): Partial<Record<NpcId, number>> {
@@ -220,17 +223,17 @@ export function spouseGiftOf(npc: NpcId, uid: string, day: number, salt = 'spous
   const list = pool.length ? [...new Set(pool)] : ['flowertea'];
   return list[hash32(`${salt}:${npc}:${uid}:${day}`) % list.length];
 }
-export function npcGuestOf(relations: NpcRelations | undefined, now: number): NpcGuest | undefined {
+export function npcGuestOf(relations: NpcRelations | undefined, now: number, world?: NpcWorld): NpcGuest | undefined {
   for (const npc of NPC_IDS) {
     const until = relations?.[npc]?.invitedUntil ?? 0;
     if (until > now) return { npc, until };
   }
   // The spouse, home for the night and the morning (until they leave for work).
   const partner = npcPartnerOf(relations);
-  if (partner?.love === 'married' && spouseAtHome(partner.npc, now)) {
+  if (partner?.love === 'married' && spouseAtHome(partner.npc, now, world)) {
     const step = 15 * GAME_MINUTE_MS;
     let until = (Math.floor(now / step) + 1) * step;
-    for (let i = 0; i < 96 && spouseAtHome(partner.npc, until); i++) until += step;
+    for (let i = 0; i < 96 && spouseAtHome(partner.npc, until, world); i++) until += step;
     return { npc: partner.npc, until, spouse: true };
   }
 }
@@ -269,7 +272,7 @@ export function assertNpcSocialContext(action: NpcSocialAction, relations: NpcRe
   if (action.op === 'dismiss' || action.op === 'breakup') return;
   const ownHome = ctx.area === 'home' && (ctx.home ?? ctx.actor) === ctx.actor;
   const relation = relations?.[action.npc];
-  const invited = (relation?.invitedUntil ?? 0) > now || (relation?.love === 'married' && spouseAtHome(action.npc, now));
+  const invited = (relation?.invitedUntil ?? 0) > now || (relation?.love === 'married' && spouseAtHome(action.npc, now, ctx));
   if (action.op === 'wedding') {
     if (ctx.area !== 'village') fail('결혼식은 마을 중심 광장에서 올려요.');
     return;
@@ -371,7 +374,7 @@ export function npcSocialAction(life: LifeState, uid: string, action: NpcSocialA
       add(NPC_TALK_POINTS);
       break;
     case 'join': {
-      // Both of them: a little each, once a KST day each (assertNpcSocialContext checked they are together).
+      // Both of them: a little each, once a personal day each.
       const other = (relations[action.with] ??= newNpcRelation());
       const fresh = [relation, other].filter((r) => r.joinedDay !== pday);
       if (!fresh.length) fail('오늘은 두 사람 이야기에 이미 끼어들었어요. 내일 또 함께해요.');
@@ -398,13 +401,13 @@ export function npcSocialAction(life: LifeState, uid: string, action: NpcSocialA
     }
     case 'invite': {
       if (relation.points < NPC_INVITE_POINTS) fail('조금 더 친해지면 내 방에 초대할 수 있어요.');
-      const guest = npcGuestOf(relations, now);
+      const guest = npcGuestOf(relations, now, npcWorldFromFlags(life.flags));
       if (guest && guest.npc !== action.npc) fail('지금 방문한 주민을 배웅한 뒤 초대해 주세요.');
       if (!guest) relation.invitedUntil = now + NPC_INVITE_MS;
       break;
     }
     case 'date':
-      if ((relation.invitedUntil ?? 0) <= now && !(relation.love === 'married' && spouseAtHome(action.npc, now))) fail('내 방에 초대한 주민과 시간을 보내 주세요.');
+      if ((relation.invitedUntil ?? 0) <= now && !(relation.love === 'married' && spouseAtHome(action.npc, now, npcWorldFromFlags(life.flags)))) fail('내 방에 초대한 주민과 시간을 보내 주세요.');
       if (relation.points < NPC_DATE_POINTS) fail('더 가까워지면 데이트를 제안할 수 있어요.');
       if (relation.datedDay === pday) fail('오늘 데이트는 함께했어요. 다음 약속은 내일 잡아요.');
       relation.datedDay = pday;
@@ -444,6 +447,8 @@ export function npcSocialAction(life: LifeState, uid: string, action: NpcSocialA
       if (day < (relation.weddingDay ?? day)) fail(`결혼식은 ${(relation.weddingDay ?? day) - day}일 뒤에 올려요.`);
       relation.love = 'married';
       relation.weddingDay = day;
+      // On a remarriage, let the couple make a new memory without erasing their other stories.
+      if (relation.mem?.includes('lv-our-vows')) relation.mem = forget(relation.mem, 'lv-our-vows');
       delete relation.invitedUntil;
       const actor = life.actors?.[uid];
       const me = typeof actor === 'number' ? ACTORS[actor] ?? '친구' : '친구';
@@ -477,7 +482,7 @@ export function npcSocialAction(life: LifeState, uid: string, action: NpcSocialA
     }
     case 'homeGift': {
       if (relation.love !== 'married') fail('결혼한 배우자만 아침 선물을 챙겨 줘요.');
-      if (!spouseAtHome(action.npc, now)) fail(`${josa(name, '은/는')} 지금 일하러 나갔어요. 밤이나 아침에 집에서 만나요.`);
+      if (!spouseAtHome(action.npc, now, npcWorldFromFlags(life.flags))) fail(`${josa(name, '은/는')} 지금 일하러 나갔어요. 밤이나 아침에 집에서 만나요.`);
       if (relation.homeGiftDay === day) fail('오늘 선물은 받았어요. 내일 아침에 또 챙겨 준대요.');
       relation.homeGiftDay = day;
       const item = spouseGiftOf(action.npc, uid, day);

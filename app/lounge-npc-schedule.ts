@@ -1458,6 +1458,10 @@ function route(id: NpcId, from: string, to: string, t: number, label: string, sp
 const timelines = new Map<string, Ev[]>();
 /** World facts a schedule depends on: whether ③ 언덕 주택가 is open. */
 export type NpcWorld = { hill?: boolean; ranch?: boolean; foothill?: boolean };
+/** Use the same unlocked districts for encounters, home visits and daily routines. */
+export function npcWorldFromFlags(flags: readonly string[] = []): NpcWorld {
+  return { hill: flags.includes('district-hillside'), ranch: flags.includes('district-ranch'), foothill: flags.includes('district-foothill') };
+}
 type OpenWorld = { hill: boolean; ranch: boolean; foothill: boolean };
 const openWorld = (w: NpcWorld): OpenWorld => ({ hill: !!w.hill, ranch: !!w.ranch, foothill: !!w.foothill });
 const worldKey = (w: OpenWorld) => `${w.hill ? 1 : 0}${w.ranch ? 1 : 0}${w.foothill ? 1 : 0}`;

@@ -11,6 +11,7 @@ import type { NpcTalkBook } from './types.ts';
 export const HIMMEL_TALK: NpcTalkBook = {
   npc: 'himmel',
   memories: {
+    'lv-our-vows': '식장에서 뒤집힌 망토를 펴 주며 속삭였어요',
     // Relationship choices and their later echoes.
     "lv-d1-a": "힘멜의 평범한 하루 이야기를 들었어요",
     "lv-d1-b": "용사 흉내 없이 나란히 쉬었어요",
@@ -643,6 +644,15 @@ export const HIMMEL_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '광장에서 망토가 뒤집혔을 때, 네가 펴 주면서 한 말… 박수 때문에 못 들었어.',
+      replies: [
+        { say: '내가 좋아하는 용사님이라고', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '한 번만 더 말해 줄래? 이번엔 멋있는 대답도 준비할게.' },
+        { say: '앞으로는 나랑 같이 걷자고', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '응. 앞장서던 버릇 때문에 한 발 먼저 나가면 소매를 당겨 줘.' },
+      ],
+    },
     {
       id: 'op-dawn',
       when: { time: 'dawn' },

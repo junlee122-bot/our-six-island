@@ -1,14 +1,17 @@
 import { LOUNGE_ASSETS } from './lounge-assets';
-import { gaitFrame, rigPoseIndex, RIG_POSES } from './lounge-gait';
+import { frontGait, gaitFrame, rigPoseIndex, RIG_POSES } from './lounge-gait';
 import {
   buildRigParts,
   drawRigPose,
   rigFrameMargins,
-  solveGait,
   type RigParts,
 } from './lounge-rig';
 import { RIG_CELLS } from './lounge-rig-data';
-import { YUCHAN_ACTOR, YUCHAN_ATLAS, YUCHAN_OUTFIT_CELL } from './lounge-yuchan';
+import {
+  YUCHAN_ACTOR,
+  YUCHAN_ATLAS,
+  YUCHAN_OUTFIT_CELL,
+} from './lounge-yuchan';
 import { motionSheetFor, type MotionSheet } from './lounge-rig-frames';
 import {
   dyePixel,
@@ -33,6 +36,15 @@ import {
   type SkinMask,
 } from './lounge-color';
 import { figureFrame, type FrameBox } from './lounge-figure-frame';
+import {
+  drawTurn,
+  prepareTurn,
+  turnSheets,
+  TURN_WIDTH,
+  TURN_FLOOR,
+  TURN_HEIGHT,
+  type Turn,
+} from './lounge-turn';
 type Piece = {
   c: HTMLCanvasElement;
   x: number;
@@ -93,7 +105,11 @@ const drawCanvas = (w: number, h: number) => {
   return c;
 };
 const placeholder = { width: 0, height: 0 } as HTMLCanvasElement;
-type RigFrame = Piece & { originX: number; originY: number; resolution: number };
+type RigFrame = Piece & {
+  originX: number;
+  originY: number;
+  resolution: number;
+};
 /** A dyed figure with its accessories; `body` is the bare figure's box (same space). */
 type Composite = Piece & { body: FrameBox };
 
@@ -379,6 +395,7 @@ function sheetFigure(
   bareLegs = false,
   bareShoulders = false,
   collared = false,
+  largestOnly = false,
 ) {
   const c = canvas(
     Math.floor(sheet.width / columns),
@@ -395,7 +412,8 @@ function sheetFigure(
     c.width,
     c.height,
   );
-  const cleaned = clean(c, true),
+  // Exclude detached registration marks before they can shift the body box.
+  const cleaned = largestOnly ? keepPieces(clean(c, true), 1) : clean(c, true),
     b = bounds(cleaned),
     f = canvas(400, 480),
     scale = Math.min(356 / b.w, 450 / b.h);
@@ -558,7 +576,20 @@ async function prepare() {
     async yuchan() {
       const sheet = await image(a.yuchan);
       yuchanFigures = Array.from({ length: YUCHAN_ATLAS.outfits }, (_, i) => {
-        const f = sheetFigure(sheet, YUCHAN_ATLAS.columns, YUCHAN_ATLAS.rows, i, undefined, false, false, true);
+        // The charcoal bangs otherwise win the dark-pixel eye scan. Pin
+        // eyewear and dye masks to the pupils on the 400 × 480 figures.
+        const eyeLine = [131, 132, 132, 128, 132][i];
+        const f = sheetFigure(
+          sheet,
+          YUCHAN_ATLAS.columns,
+          YUCHAN_ATLAS.rows,
+          i,
+          eyeLine,
+          false,
+          false,
+          true,
+          true,
+        );
         f.rig = `yuchan:${i}`;
         return f;
       });
@@ -631,7 +662,7 @@ async function prepare() {
       original[6] = [figure(h, ((356 - b.y) / b.h) * 450 + 15)];
       original[6][0].rig = 'hohyeon:0';
     },
-    ...Object.fromEntries(
+    ...(Object.fromEntries(
       (['classic', 'street', 'smart'] as const).map((key, sheetIndex) => [
         key,
         async () => {
@@ -650,7 +681,7 @@ async function prepare() {
           });
         },
       ]),
-    ) as Record<'classic' | 'street' | 'smart', () => Promise<void>>,
+    ) as Record<'classic' | 'street' | 'smart', () => Promise<void>>),
     async buns() {
       const bunSheet = await image(a.daowonBuns);
       bunFigures = Array.from({ length: 4 }, (_, i) => {
@@ -731,7 +762,16 @@ async function prepare() {
       // 도원, 민서, 도원 (만두머리). Measured eye lines, as for the other atlases.
       const sheet = await image(a.ladiesOutfits);
       ladiesFigures = Array.from({ length: 6 }, (_, i) => {
-        const f = sheetFigure(sheet, 3, 2, i, LADIES_EYES[i], i < 3, false, true);
+        const f = sheetFigure(
+          sheet,
+          3,
+          2,
+          i,
+          LADIES_EYES[i],
+          i < 3,
+          false,
+          true,
+        );
         f.rig = `ladies:${i}`;
         f.looseBlueHair = true;
         f.skinRegions.paleFaceHighlights = true;
@@ -805,6 +845,9 @@ async function prepare() {
     return spriteAtlasesFor(actor, look).every((key) => ready.has(key));
   }
   function ensure(actor: number, look: Look) {
+    // Start the optional side/back sheet in parallel. A missing sheet must
+    // never delay showing a friend, even on their first visit to a room.
+    void turns.prefetch(actor, look);
     return Promise.all(spriteAtlasesFor(actor, look).map(loadAtlas)).then(
       () => undefined,
     );
@@ -817,7 +860,9 @@ async function prepare() {
     if (stand === undefined) {
       stand = Math.max(
         1,
-        ...motionFigures.get(sheet.id)!.walk.map((f) => (f.body ??= bounds(f.c)).h),
+        ...motionFigures
+          .get(sheet.id)!
+          .walk.map((f) => (f.body ??= bounds(f.c)).h),
       );
       motionStands.set(sheet.id, stand);
     }
@@ -833,7 +878,9 @@ async function prepare() {
         sheet.id,
         image(sheet.url)
           .then((picture) => {
-            const frames = (rects: readonly { x: number; y: number; w: number; h: number }[]) =>
+            const frames = (
+              rects: readonly { x: number; y: number; w: number; h: number }[],
+            ) =>
               rects.map((rect) => {
                 const c = canvas(rect.w, rect.h);
                 c.getContext('2d')!.drawImage(
@@ -856,7 +903,11 @@ async function prepare() {
                   skin.collared,
                   true,
                 );
-                f.skinRegions = { ...skin, ...f.skinRegions, movingHands: true };
+                f.skinRegions = {
+                  ...skin,
+                  ...f.skinRegions,
+                  movingHands: true,
+                };
                 f.blueHairOnly = sheet.blueHairOnly;
                 return f;
               });
@@ -965,11 +1016,51 @@ async function prepare() {
   // Rig parts (one set per actor × look) and their posed frames. Frames are
   // rendered at the target's resolution bucket, so a village figure costs
   // ~0.4 MB per pose; a miss only re-runs a handful of drawImage calls.
-  const rigPartsCache = new ByteLru<{ c: HTMLCanvasElement; parts: RigParts | null }>(
-    24 * 1024 * 1024,
-    (value) => value.parts?.bytes ?? 4,
-  );
+  const rigPartsCache = new ByteLru<{
+    c: HTMLCanvasElement;
+    parts: RigParts | null;
+  }>(24 * 1024 * 1024, (value) => value.parts?.bytes ?? 4);
   const rigFrames = new ByteLru<RigFrame>(28 * 1024 * 1024);
+  const turns = turnSheets(image);
+  const turnCells = new ByteLru<{ c: HTMLCanvasElement }>(8 * 1024 * 1024);
+  function turnFrame(
+    actor: number,
+    look: Look,
+    view: Turn,
+    motion: Motion,
+    phase: number,
+    reduced: boolean,
+  ) {
+    const images = turns.read(actor, look, view);
+    if (!images) return;
+    const mode =
+      !reduced && (motion === 'run' || motion === 'walk') ? motion : 'idle';
+    const index = mode === 'idle' ? 0 : rigPoseIndex(mode, phase);
+    const id = JSON.stringify(['turn', actor, look, view]);
+    const key = id + mode + index;
+    const hit = rigFrames.get(key);
+    if (hit) return hit;
+    let cell = turnCells.get(id);
+    if (!cell) {
+      cell = { c: prepareTurn(canvas, images, actor, look, view, pieces[7]) };
+      turnCells.set(id, cell);
+    }
+    const c = drawCanvas(TURN_WIDTH, 320),
+      ctx = c.getContext('2d')!;
+    drawTurn(ctx, cell.c, actor, look, view, mode, index);
+    const frame: RigFrame = {
+      c,
+      x: 0,
+      y: 0,
+      w: c.width,
+      h: c.height,
+      originX: -TURN_WIDTH / 2,
+      originY: -TURN_FLOOR,
+      resolution: 1,
+    };
+    rigFrames.set(key, frame);
+    return frame;
+  }
   const rigScratch = drawCanvas(1, 1);
   const lastDraw = new WeakMap<
     HTMLCanvasElement,
@@ -977,7 +1068,8 @@ async function prepare() {
   >();
   /** The static figure a look shows (standing pose unless `frame` picks a legacy step). */
   function staticFigure(actor: number, look: Look, frame: number) {
-    if (actor === YUCHAN_ACTOR) return yuchanFigures[YUCHAN_OUTFIT_CELL[look.collection] ?? 0];
+    if (actor === YUCHAN_ACTOR)
+      return yuchanFigures[YUCHAN_OUTFIT_CELL[look.collection] ?? 0];
     const index = ['classic', 'street', 'smart'].indexOf(look.collection),
       newOutfit = ['wide-pants', 'denim', 'miku'].indexOf(look.collection),
       bun = actor === 0 && look.hairstyle === 'buns',
@@ -988,7 +1080,8 @@ async function prepare() {
     if (look.collection === 'maid') return maidFigures[bun ? 7 : actor];
     if (look.collection === 'gold-braid' || look.collection === 'cape-coat')
       return ladiesFigures[
-        (look.collection === 'cape-coat' ? 3 : 0) + (bun ? 2 : actor === 2 ? 1 : 0)
+        (look.collection === 'cape-coat' ? 3 : 0) +
+          (bun ? 2 : actor === 2 ? 1 : 0)
       ];
     return akatsuki
       ? akatsukiFigures[bun ? 7 : actor]
@@ -1012,7 +1105,13 @@ async function prepare() {
     frame: number,
     generated?: { sheet: MotionSheet; motion: 'walk' | 'run' },
   ): Composite {
-    const key = JSON.stringify([actor, look, frame, generated?.sheet.id, generated?.motion]);
+    const key = JSON.stringify([
+      actor,
+      look,
+      frame,
+      generated?.sheet.id,
+      generated?.motion,
+    ]);
     const hit = cache.get(key);
     if (hit) return hit;
     const bun = actor === 0 && look.hairstyle === 'buns',
@@ -1048,10 +1147,32 @@ async function prepare() {
             ...base.skinRegions,
           }))
         : null;
+    const dyeNaturalHair =
+      actor === YUCHAN_ACTOR && (look.hairColor || look.hair !== 'ink');
     for (let k = 0; k < p.data.length; k += 4) {
       const r = p.data[k],
         g = p.data[k + 1],
         b = p.data[k + 2];
+      // Yuchan's head is painted in charcoal, unlike the other blue-keyed
+      // sheets. Mask only the crown and sideburns, leaving the eyes intact.
+      if (
+        dyeNaturalHair &&
+        r < 148 &&
+        b >= r * 0.76 &&
+        Math.abs(g - r) < 30 &&
+        p.data[k + 3]
+      ) {
+        const y = Math.floor(k / (4 * base.c.width));
+        const distance = Math.abs(((k / 4) % base.c.width) - base.cx);
+        if (
+          y < base.eyes - base.head * 0.085 ||
+          (y < base.eyes + base.head * 0.085 && distance > base.head * 0.3)
+        ) {
+          const shade = Math.min(1.42, (0.25 * r + 0.65 * g + 0.1 * b) / 60);
+          for (let i = 0; i < 3; i++) p.data[k + i] = hair[i] * shade;
+          continue;
+        }
+      }
       if (skin && skinMask?.pixels[k / 4]) {
         const color = dyeSkinPixel(r, g, b, skin, skinMask.luminance);
         p.data[k] = color[0];
@@ -1164,7 +1285,7 @@ async function prepare() {
     drawRigPose(
       ctx,
       parts,
-      solveGait(motion, (pose + 0.5) / RIG_POSES, parts.geometry),
+      frontGait(motion, pose / RIG_POSES, parts.geometry),
       rigScratch,
     );
     const frame: RigFrame = {
@@ -1190,7 +1311,7 @@ async function prepare() {
     },
     async warmMotion(actor: number, input: Look) {
       const look = readLook(input, actor);
-      await ensure(actor, look);
+      await Promise.all([ensure(actor, look), turns.prefetch(actor, look)]);
       const sheet = motionSheetFor(actor, look);
       if (!sheet) {
         // Cut the rig parts while the scene loads; poses are cheap afterwards.
@@ -1218,6 +1339,7 @@ async function prepare() {
       reduced = false,
       options: {
         facing?: 1 | -1;
+        direction?: 'front' | 'side' | 'back';
       } = {},
     ) {
       const look = readLook(input, actor);
@@ -1234,7 +1356,11 @@ async function prepare() {
       // Real hand-drawn frames win whenever the manifest has a sheet for the
       // look; until it loads (or if it fails) the cut-out rig walks instead.
       const sheet = locomotion ? motionSheetFor(actor, look) : undefined;
-      if (sheet && !motionFigures.has(sheet.id) && !motionFailures.has(sheet.id))
+      if (
+        sheet &&
+        !motionFigures.has(sheet.id) &&
+        !motionFailures.has(sheet.id)
+      )
         void loadMotion(sheet, staticFigure(actor, look, 0).skinRegions).catch(
           () => {
             /* The rig remains available offline. */
@@ -1292,7 +1418,23 @@ async function prepare() {
         dy = frameBox.dy,
         dw = base.w * scale,
         dh = base.h * scale;
-      if (rigged) {
+      const view = portrait ? 'front' : options.direction;
+      const turned =
+        view && view !== 'front'
+          ? turnFrame(actor, look, view, motion, time, reduced)
+          : undefined;
+      const facing =
+        portrait || view === 'front' || (turned && view === 'back')
+          ? 1
+          : (options.facing ?? 1);
+      if (turned) {
+        const factor = (base.body.h * scale) / TURN_HEIGHT;
+        f = turned;
+        dx = turned.originX * factor;
+        dy = turned.originY * factor;
+        dw = turned.w * factor;
+        dh = turned.h * factor;
+      } else if (rigged) {
         const resolution = Math.min(1, Math.ceil(scale * 4) / 4);
         const frame = rigFrame(
           actor,
@@ -1325,7 +1467,7 @@ async function prepare() {
         target.width,
         target.height,
         portrait,
-        options.facing ?? 1,
+        facing,
         pose.lift,
         pose.tilt,
         pose.scaleX,
@@ -1340,10 +1482,7 @@ async function prepare() {
         frameBox.anchorY - (portrait ? 0 : pose.lift * scale),
       );
       ctx.rotate(pose.tilt);
-      ctx.scale(
-        pose.scaleX * (portrait ? 1 : (options.facing ?? 1)),
-        pose.scaleY,
-      );
+      ctx.scale(pose.scaleX * facing, pose.scaleY);
       ctx.drawImage(f.c, f.x, f.y, f.w, f.h, dx, dy, dw, dh);
       ctx.restore();
       const bodyTop = portrait

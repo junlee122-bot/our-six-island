@@ -11,6 +11,7 @@ import type { NpcTalkBook } from './types.ts';
 export const LUMI_TALK: NpcTalkBook = {
   npc: 'lumi',
   memories: {
+    'lv-our-vows': '박수 속에서 들린 서로의 목소리를 기억해요',
     'lv-plain-voice': '노래하지 않는 미쿠의 목소리도 듣고 싶다고 했어요',
     'lv-quiet-rest': '지친 날에는 노래 없이 함께 쉬기로 했어요',
     'sing-along': '노래를 같이 부르자고 했어요',
@@ -564,6 +565,15 @@ export const LUMI_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '우리 식이 끝났는데도 자꾸 들려. 박수 사이로 네가 내 이름 부르던 소리.',
+      replies: [
+        { say: '미쿠, 한 번 더 불러 줄까?', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '응. 그다음은 내 차례야. {me}, 좋아해.' },
+        { say: '그 소리로 노래를 만들까?', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '좋아! 첫 소절은 네 목소리로 비워 둘게.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: ['rain', 'storm'] },

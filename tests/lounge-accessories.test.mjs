@@ -52,6 +52,19 @@ test('portraits frame the face at the same place whatever is worn', () => {
   }
 });
 
+test('portrait zoom follows standing height rather than long hair or sleeve width', () => {
+  const target = { width: 200, height: 200 };
+  const narrow = { x: 180, y: 20, w: 150, h: 450 };
+  const longHair = { x: 105, y: 20, w: 300, h: 450 };
+  const a = figureFrame(target, narrow, narrow, { portrait: true });
+  const b = figureFrame(target, longHair, longHair, { portrait: true });
+  assert.equal(a.scale, b.scale, 'same-height friends keep the same portrait zoom');
+  assert.equal(a.anchorY + a.dy, b.anchorY + b.dy, 'their hair tops share one margin');
+  // The upper 40% includes the chin in these full-body drawings, even for
+  // the narrow figure whose old width-based crop enlarged it past the frame.
+  assert.ok(a.anchorY + narrow.h * 0.4 * a.scale < target.height);
+});
+
 test('a walk strip drawn at a fixed scale keeps it (no size jump at walk start)', () => {
   const target = { width: 256, height: 320 };
   const strip = { x: 40, y: 20, w: 240, h: 380 };

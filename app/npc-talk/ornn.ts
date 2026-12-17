@@ -8,6 +8,7 @@ import type { NpcTalkBook } from './types.ts';
 export const ORNN_TALK: NpcTalkBook = {
   npc: 'ornn',
   memories: {
+    'lv-our-vows': '결혼반지 안쪽에 남은 작은 자국을 살펴봤어요',
     "lv-d1-a": "오른이 가까운 자리가 좋다고 솔직하게 말했어요",
     "lv-d1-b": "연장을 내려놓은 오른이 내 손을 따뜻하게 잡았어요",
     "lv-d1-c": "오른과 각자 충분히 쉬기로 했어요",
@@ -634,6 +635,15 @@ export const ORNN_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '반지 안쪽에 작은 자국이 하나 있지. 마지막 망치질에 네 이름을 듣고 힘이 풀렸다.',
+      replies: [
+        { say: '그 자국은 그대로 두자', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '…그래. 망치가 내 마음을 먼저 새겨 놨군.' },
+        { say: '어디야? 가까이 보여 줘', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '여기다. 손 펴 봐라. 오늘은 내가 다시 끼워 주마.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: 'rain' },

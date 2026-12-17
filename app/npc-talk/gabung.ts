@@ -10,6 +10,7 @@ import type { NpcTalkBook } from './types.ts';
 export const GABUNG_TALK: NpcTalkBook = {
   npc: 'gabung',
   memories: {
+    'lv-our-vows': '등대지기에게 길을 밝혀 준 결혼식 날을 기억해요',
     // Relationship choices and their later echoes.
     "lv-d1-a": "가붕과 앞뒤 대신 나란히 걷기로 했어요",
     "lv-d1-b": "혼자 걷는 시간도 지켜 주기로 했어요",
@@ -631,6 +632,15 @@ export const GABUNG_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '광장에서 네 얼굴을 보자마자 방향을 잃었다! 등대지기가 말이다!',
+      replies: [
+        { say: '어떻게 제게 오셨어요?', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '네가 손을 흔들었다! 내 쪽에 불빛이 생긴 건 처음이었다!' },
+        { say: '집까지 제가 안내할게요', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '좋다! …이번엔 손을 놓지 마라. 한 바퀴 돌 것 같으니까!' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: 'rain' },

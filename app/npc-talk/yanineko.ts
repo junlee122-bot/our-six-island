@@ -12,6 +12,7 @@ import type { NpcTalkBook } from './types.ts';
 export const YANINEKO_TALK: NpcTalkBook = {
   npc: 'yanineko',
   memories: {
+    'lv-our-vows': '서약 사이로 들린 작은 숨소리까지 기억해요',
     "lv-d1-a": "방파제에서 야니네코와 어깨를 맞대고 볕을 쬐었어요",
     "lv-d1-b": "야니네코가 내 옆이 더 따뜻하다며 시선을 피했어요",
     "lv-d1-c": "쉬고 싶다는 말을 야니네코가 부담 없이 받아 줬어요",
@@ -625,6 +626,15 @@ export const YANINEKO_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '다 들었어. 내가 서약할 때 네가 작게 숨 들이마신 소리. 귀가 좋다니까.',
+      replies: [
+        { say: '울 것 같아서 그랬어', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '…그럴 줄 알았어. 나도 귀 끝까지 떨렸거든.' },
+        { say: '그럼 내가 지금 하는 말도 들어 봐', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '잠깐. 귀 이쪽으로 기울일게. 오늘은 나만 듣게 해 줘.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: ['rain', 'storm'] },

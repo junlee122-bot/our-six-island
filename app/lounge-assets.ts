@@ -2,6 +2,13 @@
 // WebP copies (exact RGB for dye/keying) and reactions to 256px WebP, both made by
 // scripts/optimize-assets.mjs from the PNG originals kept next to them.
 export const LOUNGE_ASSETS = {
+  turnClassic: '/assets/lounge/motion/turn-classic.webp',
+  turnStreet: '/assets/lounge/motion/turn-street.webp',
+  turnSmart: '/assets/lounge/motion/turn-smart.webp',
+  turnMaid: '/assets/lounge/motion/turn-maid.webp',
+  turnCoat: '/assets/lounge/motion/turn-coat.webp',
+  turnMix: '/assets/lounge/motion/turn-mix.webp',
+  turnBuns: '/assets/lounge/motion/turn-buns.webp',
   yuchan: '/assets/lounge/yuchan-atlas.webp',
   locomotionDowon: '/assets/lounge/motion/dowon.webp',
   locomotionGangjae: '/assets/lounge/motion/gangjae.webp',

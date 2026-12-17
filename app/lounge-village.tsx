@@ -48,6 +48,8 @@ import { loungeSprites } from './lounge-sprites';
 import { reactionInfo, REACTION_TTL } from './lounge-reactions';
 import {
   advanceLocomotion,
+  advanceRemoteLocomotion,
+  initialLocomotion,
   RUN_SPEED_MULTIPLIER,
   type LocomotionState,
 } from './lounge-locomotion';
@@ -84,7 +86,7 @@ import { VIEW_PITCH, VILLAGE_FIGURE_HEIGHT } from './lounge-village-camera';
 import { NPCS, type NpcId } from './lounge-npc-data';
 import { BUILT_DISTRICTS, DISTRICTS, DISTRICT_IDS, DISTRICT_PREFETCH_RADIUS, districtOpen, gateDistance, goalProgressText, type DistrictId } from './lounge-districts';
 import { REGIONS, VILLAGE_GATE } from './lounge-areas';
-import { LOCKED_NOTICE_MS, arrivalFacing, arrivalPoint, doorClock, routeGoesThrough, walksInto, type Doorway } from './lounge-map-doors';
+import { LOCKED_NOTICE_MS, arrivalPoint, doorClock, inward, routeGoesThrough, walksInto, type Doorway } from './lounge-map-doors';
 import { prefetchDistrict } from './lounge-district-models';
 import { weatherOf } from './lounge-calendar';
 // 낚시 FX8: the rod and its 꾸미기 in the hand of whoever is fishing.
@@ -954,9 +956,7 @@ export function Village3D(props: Props) {
       drawn: number;
       walking: boolean;
       motion: 'walk' | 'run' | 'idle';
-      phase: number;
-      facing: 1 | -1;
-      speed: number;
+      locomotion: LocomotionState;
       samples: Sample[];
       network: { x: number; y: number } | null;
       tag: HTMLElement | null;
@@ -1366,9 +1366,7 @@ export function Village3D(props: Props) {
         drawn: -1000,
         walking: false,
         motion: 'idle',
-        phase: 0,
-        facing: 1,
-        speed: 0,
+        locomotion: initialLocomotion(),
         samples: [{ t: performance.now(), ...point }],
         network: own || npc ? null : { x: p.x, y: p.y },
         tag,
@@ -1416,7 +1414,7 @@ export function Village3D(props: Props) {
       const a = arrivalPoint(gate);
       return Math.hypot(a.x - position.x, a.z - position.z) < 1.5;
     });
-    let locomotion: LocomotionState = { phase: 0, facing: cameThrough ? arrivalFacing(cameThrough.gate) : 1 };
+    let locomotion = initialLocomotion(cameThrough && inward(cameThrough.gate));
     /** Floor point under the mouse (or null off the village). */
     const floorAt = (clientX: number, clientY: number) => {
       const r = canvas.getBoundingClientRect();
@@ -1999,10 +1997,9 @@ export function Village3D(props: Props) {
         movedZ = position.z - before.z,
         moved = Math.hypot(movedX, movedZ),
         walking = moved > 0.0001,
-        horizontal = movedX,
         playerMotion = advanceLocomotion(
           locomotion,
-          { distance: moved, horizontal },
+          { distance: moved, horizontal: movedX, vertical: movedZ },
           run ? 'run' : 'walk',
           WALK_SPEED,
         );
@@ -2166,7 +2163,7 @@ export function Village3D(props: Props) {
           ),
         });
       }
-      if (walking) loungeAudio.footstep(run);
+      if (playerMotion.footfall) loungeAudio.footstep(run);
       const residentIds = new Set(residents.map((p) => p.id));
       for (const [id, figure] of figures)
         if (!residentIds.has(id)) removeFigure(id, figure);
@@ -2191,12 +2188,12 @@ export function Village3D(props: Props) {
           figures.set(p.id, figure);
         }
         const own = p.id === current.self;
+        const previousMotion = figure.motion;
         if (own) {
           figure.point = position;
           figure.walking = walking;
           figure.motion = walking ? playerMotion.motion : 'idle';
-          figure.phase = locomotion.phase;
-          figure.facing = locomotion.facing;
+          figure.locomotion = locomotion;
         } else if (p.id.startsWith('friend-')) {
           const pose = npcPose(p.actor, serverNow());
           const beforeNpc = figure.point;
@@ -2205,22 +2202,23 @@ export function Village3D(props: Props) {
             npcZ = pose.point.z - beforeNpc.z,
             npcDistance = Math.hypot(npcX, npcZ);
           const npcMotion = advanceLocomotion(
-            { phase: figure.phase, facing: figure.facing },
+            figure.locomotion,
             {
               // A teleport (first frame, clock jump) is not a stride.
               distance: npcDistance < 2 ? npcDistance : 0,
               horizontal: npcX,
+              vertical: npcZ,
             },
             'walk',
             WALK_SPEED,
           );
-          figure.phase = npcMotion.state.phase;
-          figure.facing = npcMotion.state.facing;
-          figure.walking = pose.walking;
-          figure.motion = pose.walking ? 'walk' : 'idle';
+          figure.locomotion = npcMotion.state;
+          figure.walking = pose.walking && npcDistance < 2;
+          figure.motion = figure.walking ? 'walk' : 'idle';
         } else if (figure.network) {
           // Remote: replay a timestamped buffer without collision (the sender
           // already walked a valid route), snapping only on teleports.
+          let snapped = false;
           if (figure.network.x !== p.x || figure.network.y !== p.y) {
             figure.network = { x: p.x, y: p.y };
             const next = villageFromNetwork(p);
@@ -2232,9 +2230,10 @@ export function Village3D(props: Props) {
               (jump > 3 &&
                 jump / Math.min(elapsed, 0.6) >
                   WALK_SPEED * RUN_SPEED_MULTIPLIER * 1.6)
-            )
+            ) {
+              snapped = true;
               figure.samples = [{ t: now - REMOTE_DELAY, ...next }];
-            else {
+            } else {
               // After a pause, start the new leg now rather than in the past.
               last.t = Math.max(last.t, now - 500);
               figure.samples.push({ t: now, ...next });
@@ -2257,30 +2256,16 @@ export function Village3D(props: Props) {
           const remoteX = figure.point.x - beforeRemote.x,
             remoteZ = figure.point.z - beforeRemote.z,
             remoteDistance = Math.hypot(remoteX, remoteZ);
-          // Smoothed speed with hysteresis avoids walk/run/idle flicker.
-          const instant = dt > 0 ? remoteDistance / dt : 0;
-          figure.speed += (instant - figure.speed) * Math.min(1, dt * 6);
-          const running =
-            figure.motion === 'run'
-              ? figure.speed > WALK_SPEED * 1.18
-              : figure.speed > WALK_SPEED * 1.32;
-          figure.motion =
-            figure.speed < (figure.motion === 'idle' ? 0.6 : 0.3)
-              ? 'idle'
-              : running
-                ? 'run'
-                : 'walk';
-          const remoteMotion = advanceLocomotion(
-            { phase: figure.phase, facing: figure.facing },
-            {
-              distance: remoteDistance,
-              horizontal: remoteX,
-            },
-            figure.motion === 'run' ? 'run' : 'walk',
+          const remoteMotion = advanceRemoteLocomotion(
+            figure.locomotion,
+            { distance: remoteDistance, horizontal: remoteX, vertical: remoteZ },
+            dt,
             WALK_SPEED,
+            snapped,
           );
-          figure.phase = remoteMotion.state.phase;
-          figure.facing = remoteMotion.state.facing;
+          figure.locomotion = remoteMotion.state;
+          figure.motion = remoteMotion.motion;
+          if (snapped) needsRender = true;
           figure.walking = figure.motion !== 'idle';
         }
         if (figure.walking) anyWalking = true;
@@ -2301,20 +2286,20 @@ export function Village3D(props: Props) {
         {
           const rodOn = own ? !!current.fishing : !p.id.startsWith('friend-') && fishers.has(p.actor);
           if (rodOn && !figure.rod) figure.group.add((figure.rod = makeRodHold()).group);
-          if (figure.rod && setRodHold(figure.rod, rodOn, current.life?.fishGear?.rods?.[p.actor], figure.facing)) needsRender = true;
+          if (figure.rod && setRodHold(figure.rod, rodOn, current.life?.fishGear?.rods?.[p.actor], figure.locomotion.facing)) needsRender = true;
         }
         // Redraw on the gait clock while moving (draw() skips unchanged
         // poses), and a few times a second at rest for idle breathing.
-        if (sprites && (figure.walking || now - figure.drawn > 140)) {
+        if (sprites && (figure.walking || previousMotion !== figure.motion || now - figure.drawn > 140)) {
           const changed = sprites.draw(
             figure.canvas,
             p.actor,
             p.look,
             figure.motion,
-            figure.phase,
+            figure.locomotion.phase,
             false,
             reduced.matches,
-            { facing: figure.facing },
+            figure.locomotion,
           );
           if (changed) {
             figure.texture.needsUpdate = true;
@@ -2620,6 +2605,7 @@ export function Village3D(props: Props) {
           walking: String(walking),
           motion: playerMotion.motion,
           facing: String(locomotion.facing),
+          direction: locomotion.direction,
           zoom: zoom.toFixed(2),
           targetX: target.x.toFixed(3),
           targetZ: target.z.toFixed(3),

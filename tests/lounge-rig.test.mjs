@@ -94,10 +94,10 @@ test('leg masks are separated, inside the box and cover the feet', () => {
   }
 });
 
-test('arms, when found, hang from a shoulder above the armpit', () => {
+test('each outfit has paired forearms or keeps both sleeves attached', () => {
   let armed = 0;
   for (const [key, cell] of Object.entries(RIG_CELLS)) {
-    assert.ok(cell.arms.length <= 2, key);
+    assert.ok(cell.arms.length === 0 || cell.arms.length === 2, key);
     for (const arm of cell.arms) {
       armed++;
       assert.ok([0, 1].includes(arm.side), key);
@@ -112,4 +112,43 @@ test('arms, when found, hang from a shoulder above the armpit', () => {
     assert.equal(new Set(cell.arms.map((a) => a.side)).size, cell.arms.length, key);
   }
   assert.ok(armed > 20, 'most short-haired figures get swinging forearms');
+});
+
+test('all eight signature looks and the formerly one-sided sleeves move on both sides', () => {
+  const signature = [...Array.from({ length: 7 }, (_, i) => `classic:${i}`), 'yuchan:0'];
+  const sleeves = ['street:1', 'street:3', 'street:4', 'street:6', 'buns:2'];
+  for (const key of [...signature, ...sleeves]) {
+    const { arms } = RIG_CELLS[key];
+    assert.deepEqual(arms.map((a) => a.side), [0, 1], key);
+    for (const arm of arms) {
+      const rows = bands(arm.span);
+      const pivot = rows.find((b) => b.top <= arm.shoulder[1] && arm.shoulder[1] < b.top + arm.span.step);
+      assert.ok(pivot && pivot.l <= arm.shoulder[0] && arm.shoulder[0] <= pivot.r, key);
+      assert.ok(rows.at(-1).top + arm.span.step > arm.armpit + 25, key);
+    }
+  }
+});
+
+test('guided wrists clear the hidden thigh cap so moving a hand leaves no duplicate thumb', () => {
+  for (const key of ['classic:2', 'classic:3', 'classic:6', 'yuchan:0',
+    'street:1', 'street:3', 'street:4', 'street:6', 'buns:2']) {
+    const { arms, legs } = RIG_CELLS[key];
+    for (const { span, side } of arms) {
+      const hand = bands(span).find((b) => b.top <= 690 && 690 < b.top + span.step);
+      const edge = legs[side].span.x[side];
+      const gap = side ? hand.l - edge : edge - hand.r;
+      assert.ok(gap >= 24, `${key} side ${side} has ${gap}‰ clearance`);
+    }
+  }
+});
+
+test("Minseo's front rig keeps the long hair outside the cuff and wrist masks", () => {
+  for (const { span, side } of RIG_CELLS['classic:2'].arms) {
+    assert.ok(span.y >= 600, 'the hair behind the upper sleeve stays attached');
+    for (const row of bands(span)) {
+      const inner = side ? 1000 - row.l : row.r;
+      const outer = side ? 1000 - row.r : row.l;
+      assert.ok(outer >= 230 && inner <= 305 && inner > outer);
+    }
+  }
 });

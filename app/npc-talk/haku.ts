@@ -11,6 +11,7 @@ import type { NpcTalkBook } from './types.ts';
 export const HAKU_TALK: NpcTalkBook = {
   npc: 'haku',
   memories: {
+    'lv-our-vows': '서약할 때 물결처럼 번진 목소리를 기억해요',
     "lv-d1-a": "개울가에서 하쿠와 손끝을 더 오래 맞대었어요",
     "lv-d1-b": "하쿠에게 풍경보다 하쿠를 보고 싶다고 전했어요",
     "lv-d1-c": "하쿠가 준비한 약속보다 내 휴식을 먼저 존중해 줬어요",
@@ -619,6 +620,15 @@ export const HAKU_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '서약을 하다 잠깐 눈을 감았어요. {me} 님 목소리가 물결처럼 번져서요.',
+      replies: [
+        { say: '무슨 말이 제일 또렷했어요?', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '제 이름이요. 오늘 불러 주신 그 소리를 오래 기억할 것 같아요.' },
+        { say: '강가를 돌아서 집에 갈까요?', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '좋아요. 오늘은 물소리 옆으로 두 사람 발소리가 나겠네요.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: 'rain' },

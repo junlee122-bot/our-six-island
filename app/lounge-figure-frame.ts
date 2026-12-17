@@ -38,9 +38,10 @@ export function figureFrame(
     centre = body.x + body.w / 2,
     above = Math.max(0, body.y - piece.y);
   if (options.portrait) {
-    // Head-and-shoulders: the body's width fills the frame and the hair top
-    // sits at 8%, so the face stays in round avatar crops.
-    const scale = W / (body.w * 0.94);
+    // Use the same upper-body height for every friend. Long hair or a wide
+    // sleeve must not make the face smaller; a narrow jacket must not zoom
+    // the chin out of the frame. The hair top stays at 8% in round avatars.
+    const scale = H / (body.h * 0.48);
     return {
       scale,
       anchorX: W / 2,

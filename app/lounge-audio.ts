@@ -27,7 +27,7 @@ import {
 } from './lounge-settings';
 import { NoirEngine } from './lounge-music-synth';
 import { SFX_FILES, type SfxId } from './lounge-sfx-files';
-import { STEP_GAP, STEP_SOUNDS, type Surface } from './lounge-footsteps';
+import { STEP_SOUNDS, type Surface } from './lounge-footsteps';
 import type { StingKind } from './lounge-music-score';
 import {
   MUSIC_PLACES,
@@ -110,7 +110,6 @@ class LoungeAudio {
   private step = 0;
   private phrase: number[] = [];
   private nextChirp = 0;
-  private lastStep = 0;
   private attached = 0;
   private gestured = false;
   private scene: Scene = {
@@ -697,15 +696,13 @@ class LoungeAudio {
   }
 
   /**
-   * One footstep (rate-limited) on `surface` (lounge-footsteps.ts); `run`
-   * makes it a little brighter. Same switches as before: 배경음 on, sfx level.
+   * Play once per heel strike from advanceLocomotion, using the surface at
+   * the player's feet. Running makes the sound a little brighter.
    */
   footstep(run = false, surface: Surface = 'dirt') {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || !getSettings().music || !this.noise) return;
     const now = ctx.currentTime;
-    if (now - this.lastStep < (run ? STEP_GAP.run : STEP_GAP.walk)) return;
-    this.lastStep = now;
     const sound = STEP_SOUNDS[surface] ?? STEP_SOUNDS.dirt;
     sound.layers.forEach((layer, i) => {
       const source = ctx.createBufferSource();

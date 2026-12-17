@@ -17,7 +17,7 @@ import { loungeSprites } from './lounge-sprites';
 import type { LoungePlayer } from './lounge-room';
 import type { Look } from './lounge-look';
 import { ACTORS } from './lounge-roster';
-import { advanceLocomotion, RUN_SPEED_MULTIPLIER, type LocomotionState } from './lounge-locomotion';
+import { advanceLocomotion, advanceRemoteLocomotion, initialLocomotion, locomotionChanged, remoteStepDistance, RUN_SPEED_MULTIPLIER, type LocomotionState } from './lounge-locomotion';
 import { ActionButton } from './lounge/ActionButton';
 import { boundAction, boundDirection, sceneKeyTarget } from './lounge-scene-keys';
 import { getSettings, onSettingsChange, qualityProfile, useSettings } from './lounge-settings';
@@ -64,7 +64,7 @@ import { FrameCost, fishingFrameDue, type FishingFramePhase } from './lounge-fis
 import { DistrictMinimap } from './lounge/DistrictMinimap';
 import { loungeAudio } from './lounge-audio';
 import { areaSurface } from './lounge-footsteps';
-import { LOCKED_NOTICE_MS, arrivalFacing, arrivalPoint, doorClock, routeGoesThrough, walksInto } from './lounge-map-doors';
+import { LOCKED_NOTICE_MS, arrivalPoint, doorClock, inward, routeGoesThrough, walksInto } from './lounge-map-doors';
 // 먼바다 낚싯배 (design-sea-fishing.md): the rails to fish from and the swell.
 import { DECK_RAILS, RAIL_REACH } from './lounge-voyage-data';
 import { SWELL_AMP, boatMotion } from './lounge-boat-model';
@@ -586,7 +586,7 @@ export function AreaScene({
       const shadow = new THREE.Mesh(shadowGeo, shadowMat);
       shadow.rotation.x = -Math.PI / 2;
       carrier.add(mesh, shadow);
-      return { canvas: c, texture, mesh, shadow, actor, look: lk, pos: { ...at }, locomotion: { phase: 0, facing: 1 }, motion: 'idle', drawnAt: -1000 };
+      return { canvas: c, texture, mesh, shadow, actor, look: lk, pos: { ...at }, locomotion: initialLocomotion(), motion: 'idle', drawnAt: -1000 };
     };
     const dropFigure = (f: Figure) => {
       carrier.remove(f.mesh, f.shadow);
@@ -599,7 +599,10 @@ export function AreaScene({
       const p = arrivalPoint(e);
       return Math.hypot(p.x - l.point.x, p.z - l.point.z) < 1.5;
     });
-    if (cameThrough) mineFig.locomotion = { phase: 0, facing: arrivalFacing(cameThrough) };
+    if (cameThrough) mineFig.locomotion = initialLocomotion(inward(cameThrough));
+    host.dataset.direction = mineFig.locomotion.direction;
+    host.dataset.facing = String(mineFig.locomotion.facing);
+    host.dataset.motion = mineFig.motion;
     host.dataset.walking = 'false';
     host.dataset.avatarX = l.point.x.toFixed(2);
     host.dataset.avatarZ = l.point.z.toFixed(2);
@@ -617,7 +620,7 @@ export function AreaScene({
     const draw = (f: Figure, t: number, force = false) => {
       if (!sprites || (!force && t - f.drawnAt < (f.motion === 'idle' ? 90 : 40))) return;
       f.drawnAt = t;
-      if (sprites.draw(f.canvas, f.actor, f.look, f.motion, f.locomotion.phase, false, reduced.matches, { facing: f.locomotion.facing })) {
+      if (sprites.draw(f.canvas, f.actor, f.look, f.motion, f.locomotion.phase, false, reduced.matches, f.locomotion)) {
         f.texture.needsUpdate = true;
         dirty = true;
       }
@@ -833,8 +836,8 @@ export function AreaScene({
         mz = l.point.z - before.z,
         moved = Math.hypot(mx, mz);
       if (len > 0) l.face = { x: dx / len, z: dz / len };
-      const loco = advanceLocomotion(mineFig.locomotion, { distance: moved, horizontal: mx }, l.shift ? 'run' : 'walk', WALK_SPEED);
-      const changed = loco.motion !== mineFig.motion || loco.state.facing !== mineFig.locomotion.facing;
+      const loco = advanceLocomotion(mineFig.locomotion, { distance: moved, horizontal: mx, vertical: mz }, l.shift ? 'run' : 'walk', WALK_SPEED);
+      const changed = locomotionChanged(mineFig, loco);
       mineFig.locomotion = loco.state;
       mineFig.motion = loco.motion;
       mineFig.pos = l.point;
@@ -844,7 +847,7 @@ export function AreaScene({
         mineFig.drawnAt = -1000;
       }
       place(mineFig);
-      draw(mineFig, t, changed);
+      draw(mineFig, t, changed || loco.footfall);
       if (moved > 0) dirty = true;
       lantern.position.set(l.point.x, 1.8, l.point.z + 0.4);
       if (follow(l.point, false, dt)) dirty = true;
@@ -869,7 +872,7 @@ export function AreaScene({
         if (quality.effects || t - lastRender > 33) dirty = true;
       }
       const moving = moved > 0.0005;
-      if (moving && !s.paused) loungeAudio.footstep(l.shift, areaSurface(s.area, l.point));
+      if (loco.footfall && !s.paused) loungeAudio.footstep(l.shift, areaSurface(s.area, l.point));
       if ((moving && t - lastSend > 180) || (!moving && wasMoving)) {
         if (Math.hypot(l.point.x - l.lastSent.x, l.point.z - l.lastSent.z) > 0.01 || Number.isNaN(l.lastSent.x)) {
           const net = regionToNetwork(s.area, l.point);
@@ -879,8 +882,11 @@ export function AreaScene({
         }
       }
       wasMoving = moving;
-      if ((moving || moving !== (host.dataset.walking === 'true')) && t - lastData > 120) {
+      if (changed || ((moving || moving !== (host.dataset.walking === 'true')) && t - lastData > 120)) {
         lastData = t;
+        host.dataset.direction = mineFig.locomotion.direction;
+        host.dataset.facing = String(mineFig.locomotion.facing);
+        host.dataset.motion = mineFig.motion;
         host.dataset.walking = String(moving);
         host.dataset.avatarX = l.point.x.toFixed(2);
         host.dataset.avatarZ = l.point.z.toFixed(2);
@@ -900,14 +906,15 @@ export function AreaScene({
           gz = goal.z - f.pos.z,
           gd = Math.hypot(gx, gz);
         let stepped = 0;
-        if (gd > 8) f.pos = goal;
+        const snapped = gd > 8;
+        if (snapped) f.pos = goal;
         else if (gd > 0.02) {
           // Catch up with a running friend instead of trailing until the 8-unit snap.
-          stepped = Math.min(gd, WALK_SPEED * (gd > 1.2 ? 1.9 : 1.1) * dt);
+          stepped = remoteStepDistance(gd, dt, WALK_SPEED);
           f.pos = { x: f.pos.x + (gx / gd) * stepped, z: f.pos.z + (gz / gd) * stepped };
         }
-        const fl = advanceLocomotion(f.locomotion, { distance: stepped, horizontal: gx }, 'walk', WALK_SPEED);
-        const ch = fl.motion !== f.motion;
+        const fl = advanceRemoteLocomotion(f.locomotion, { distance: stepped, horizontal: gx, vertical: gz }, dt, WALK_SPEED, snapped);
+        const ch = locomotionChanged(f, fl);
         f.locomotion = fl.state;
         f.motion = fl.motion;
         if (p.look !== f.look) {
@@ -916,7 +923,7 @@ export function AreaScene({
         }
         place(f);
         draw(f, t, ch);
-        if (stepped) dirty = true;
+        if (stepped || snapped) dirty = true;
       }
       for (const [id, f] of others)
         if (!seen.has(id)) {

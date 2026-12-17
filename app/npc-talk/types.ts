@@ -57,6 +57,8 @@ export type TalkCond = {
   news?: string;
   /** Today's village news about another friend has a line of this kind. */
   friendNews?: string;
+  /** This resident and the player held their ceremony today. */
+  weddingToday?: true;
   /** What I did lately (lounge-npc-recent.ts). */
   recent?: NpcRecentKind;
   /** I talked to this resident today (one of their NPC_BONDS); {other} is their name. */

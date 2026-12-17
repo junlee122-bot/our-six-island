@@ -26,6 +26,7 @@ import { Modal } from './Modal';
 import { ItemIcon } from './ItemIcon';
 import { NpcPortrait } from './NpcPortrait';
 import { giftOptions } from './npc-gifts';
+import { npcInteractionContext } from './npc-interaction';
 import type { Notify } from './Toast';
 import { useNow } from './use-now';
 import { NPC_FRIEND_TIES, npcTiesOf, npcTieWord, NPC_TIES } from '../lounge-npc-social-ties';
@@ -55,7 +56,7 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
   const seenTies = new Set(view.life?.me.npcTiesSeen ?? []);
   const gifts = giftOptions(view.life);
   const myName = me ? ACTORS[me.actor] ?? '친구' : '친구';
-  const context = { area: me?.area ?? '', home: me?.home, actor: me?.actor ?? -1, fishing: !!view.life?.me.fishing.pending, x: me?.x, y: me?.y };
+  const context = npcInteractionContext(me, view.life);
   const blocked = (action: NpcSocialAction) => {
     if (!me) return '마을에 연결되면 만날 수 있어요.';
     try { assertNpcSocialContext(action, relations, context, now); return ''; }
@@ -76,8 +77,9 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
   };
   const row = byId[selected] ?? { npc: selected, points: 0, level: '인사하는 사이', talked: false, gifted: false, dated: false, visiting: false };
   const info = NPCS[selected];
-  const spot = npcSpot(selected, now);
+  const spot = npcSpot(selected, now, context);
   const visiting = (row.invitedUntil ?? 0) > now;
+  const atHome = row.love === 'married' && row.atHome;
   const chosen = gifts.find((g) => g.key === giftKey) ?? gifts[0];
   const action = (op: Exclude<NpcSocialAction['op'], 'gift' | 'join' | 'overhear'>): NpcSocialAction => ({ kind: 'npcSocial', npc: selected, op });
   const location = blocked(action('talk'));
@@ -115,14 +117,14 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
         <ul className="l-npc-list" aria-label="주민 목록">
           {NPC_IDS.map((id) => {
             const r = byId[id];
-            const s = npcSpot(id, now);
+            const s = npcSpot(id, now, context);
             return (
               <li key={id}>
                 <button type="button" className="l-npc-row" aria-pressed={id === selected} onClick={() => setSelected(id)} data-testid={`npc-${id}`}>
                   <NpcPortrait npc={id} />
                   <span>
                     <strong>{NPCS[id].name}</strong>
-                    <small>{s.label}</small>
+                    <small>{r?.atHome ? '내 방에 있어요' : s.label}</small>
                   </span>
                   <em>{storyShort(id, r)}</em>
                 </button>
@@ -135,7 +137,7 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
             <NpcPortrait npc={selected} mood={visiting ? 'smile' : 'calm'} className="is-large" />
             <div>
               <h3>{info.name} <small>{info.age}세 · {info.role}</small></h3>
-              <p>{visiting ? `내 방에 방문 중 · ${Math.max(1, Math.ceil(((row.invitedUntil ?? now) - now) / 60000))}분 남음` : `지금 · ${spot.label}`}</p>
+              <p>{atHome ? '지금 · 내 방에 있어요' : visiting ? `내 방에 방문 중 · ${Math.max(1, Math.ceil(((row.invitedUntil ?? now) - now) / 60000))}분 남음` : `지금 · ${spot.label}`}</p>
             </div>
           </header>
           <p>{info.intro}</p>
@@ -149,9 +151,9 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
           <div className="l-npc-actions">
             {/* A resident with a talk book is talked to where they stand (the choice talk). */}
             {button(hasBook ? '곁에서 말을 걸면 이야기해요' : row.talked ? '오늘 대화 완료' : '이야기 나누기', 'talk', row.talked || hasBook)}
-            {button(visiting ? '방문 중' : '내 방에 초대하기', 'invite', row.points < NPC_INVITE_POINTS || visiting)}
+            {button(atHome ? '집에 있어요' : visiting ? '방문 중' : '내 방에 초대하기', 'invite', row.points < NPC_INVITE_POINTS || visiting || !!atHome)}
             {visiting && button('배웅하기', 'dismiss')}
-            {button(row.dated ? '오늘 데이트 완료' : '데이트 제안하기', 'date', row.points < NPC_DATE_POINTS || row.dated || !visiting)}
+            {button(row.dated ? '오늘 데이트 완료' : '데이트 제안하기', 'date', row.points < NPC_DATE_POINTS || row.dated)}
           </div>
           <NpcLoveActions
             love={row.love}

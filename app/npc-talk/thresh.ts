@@ -9,6 +9,7 @@ import type { NpcTalkBook } from './types.ts';
 export const THRESH_TALK: NpcTalkBook = {
   npc: 'thresh',
   memories: {
+    'lv-our-vows': '결혼식에서 꽃잎 한 장을 가져왔어요',
     'lv-no-price': '쓰레쉬에게 칭찬을 흥정으로 바꾸지 않아도 된다고 했어요',
     'lv-empty-shelf': '추억을 남길지 말지는 함께 고르기로 했어요',
     'night-owl': '밤이 좋다고 했어요',
@@ -532,6 +533,15 @@ export const THRESH_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '광장에 떨어진 꽃잎을 전부 주우려다 하나만 가져왔어요. 당신 어깨에 남았던 거예요.',
+      replies: [
+        { say: '우리 책에 끼워 둘까?', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '첫 장이 좋겠어요. 열 때마다 오늘을 먼저 보도록.' },
+        { say: '한 장이면 충분했어?', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '네. 당신이 그 옆에 서 있던 장면까지 따라왔거든요.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: ['rain', 'storm'] },

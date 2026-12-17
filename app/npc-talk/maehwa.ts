@@ -9,6 +9,7 @@ import type { NpcTalkBook } from './types.ts';
 export const MAEHWA_TALK: NpcTalkBook = {
   npc: 'maehwa',
   memories: {
+    'lv-our-vows': '광장에서 둘 다 긴장했던 얘기를 나눴어요',
     'lv-no-reading': '예림이의 마음을 짐작하지 않고 물어보기로 했어요',
     'lv-wait-tea': '말하기 어려운 날에는 차를 마시며 기다리기로 했어요',
     'honest-hand': '정직하게 치는 게 좋다고 했어요',
@@ -537,6 +538,15 @@ export const MAEHWA_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '자기, 아까 광장에서 내 손 본 거 아니지? 패 잡을 땐 한 번도 안 떨었거든.',
+      replies: [
+        { say: '봤어. 내 손도 떨렸잖아', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '어쩐지. 두 손이 꼭 붙어서 어느 쪽이 떨리는지 모르겠더라.' },
+        { say: '이번엔 손 펴 봐. 내가 잡게', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '자, 빈손이야. 오늘은 숨겨 둔 패 하나 없거든.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: ['rain', 'storm'] },

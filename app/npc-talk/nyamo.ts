@@ -11,6 +11,7 @@ import type { NpcTalkBook } from './types.ts';
 export const NYAMO_TALK: NpcTalkBook = {
   npc: 'nyamo',
   memories: {
+    'lv-our-vows': '예식 뒤에 둘만의 시간을 남겨 뒀어요',
     'lv-tail-permission': '나모가 먼저 괜찮다고 할 때만 귀를 만지기로 했어요',
     'lv-draft-page': '나모의 다 쓰지 않은 이야기도 읽어 주기로 했어요',
     'novel-pal': '소설 이야기를 같이 했어요',
@@ -512,6 +513,15 @@ export const NYAMO_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '식순 옆에 체크를 다 했는데, 한 칸이 비었어요. 둘이 조용히 기뻐할 시간이요.',
+      replies: [
+        { say: '그 칸은 조금 길게 잡자', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '그럼 퇴근 도장은 제가 찍을게요. 지금부터는 둘만이에요.' },
+        { say: '귀가 쫑긋한 거 보니 기쁘네', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '…벌써 들켰네요. 모자를 두고 오길 잘했어요.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: 'rain' },

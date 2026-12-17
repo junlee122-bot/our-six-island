@@ -9,6 +9,7 @@ import type { NpcTalkBook } from './types.ts';
 export const TSUNADE_TALK: NpcTalkBook = {
   npc: 'tsunade',
   memories: {
+    'lv-our-vows': '결혼반지를 끼우며 서로의 맥박을 느꼈어요',
     // Relationship choices and their later echoes.
     "lv-d1-a": "진맥 대신 그냥 손을 잡았어요",
     "lv-d1-b": "돌보기 전에 필요한지 묻기로 했어요",
@@ -631,6 +632,15 @@ export const TSUNADE_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '아까 반지 끼우면서 버릇처럼 네 맥을 짚었지 뭐냐. 나랑 꼭 같은 속도로 뛰더라.',
+      replies: [
+        { say: '이번엔 내가 짚어 봐도 돼?', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '자, 손목 여기. …방금부터 조금 더 빨라졌을 거다.' },
+        { say: '그럼 오늘 진찰은 끝이야?', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '그래. 이젠 그냥 손 잡고 집에 가자.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: ['rain', 'storm'] },

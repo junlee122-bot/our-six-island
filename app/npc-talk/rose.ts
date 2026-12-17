@@ -11,6 +11,7 @@ import type { NpcTalkBook } from './types.ts';
 export const ROSE_TALK: NpcTalkBook = {
   npc: 'rose',
   memories: {
+    'lv-our-vows': '식장에서 빠뜨린 서약 한 줄을 이야기했어요',
     'lv-no-ledger': '포츈의 마음을 빚으로 갚지 않아도 된다고 했어요',
     'lv-open-door': '서로의 시간을 허락받는 사이로 지내기로 했어요',
     'skill-over-luck': '운보다 실력을 믿는다고 했어요',
@@ -530,6 +531,15 @@ export const ROSE_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '서약할 때 네가 소매를 살짝 잡았지. 뱃머리에서도 안 흔들리던 내가 그만 한 줄을 빼먹었어.',
+      replies: [
+        { say: '지금 나한테만 들려줘', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '…다녀오겠다고 말한 날엔 꼭 네게 돌아오겠어.' },
+        { say: '우리끼리 그 줄을 새로 쓰자', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '좋아. 계약서 여백을 남겨 두길 잘했군.' },
+      ],
+    },
     {
       id: 'op-storm',
       when: { weather: 'storm' },

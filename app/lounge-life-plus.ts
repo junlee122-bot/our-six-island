@@ -13,6 +13,7 @@ import { noteLegendRumor } from './lounge-fish-legend.ts';
 import { readCraftTargets, type CraftTarget } from './lounge-craft-tracker.ts';
 import { cleanText, clipText } from './text-clean.ts';
 import { readNpcRelations, npcRelationsView, npcGuestOf, npcSocialAction, npcSpouses, type NpcId, type NpcRelations, type NpcRelationView, type NpcGuest, type NpcSocialAction } from './lounge-romance.ts';
+import { npcWorldFromFlags } from './lounge-npc-schedule.ts';
 import { npcBoardView, npcRequestAction, readNpcBoard, type NpcBoardState, type NpcBoardView, type NpcRequestAction } from './lounge-npc-requests.ts';
 import { addTiesSeen, readTiesSeen } from './lounge-npc-social-ties.ts';
 import { readTownUser, type TownUser } from './lounge-town.ts';
@@ -2414,9 +2415,10 @@ export function plusView(life: LifeState, uid: string, actor: number, now: numbe
   }
   const pending = raw.pending && now <= raw.pending.expiresAt ? raw.pending : null;
   const yesterday = life.news?.find((d) => d.day === day - 1);
+  const npcWorld = npcWorldFromFlags(life.flags);
   const me: PlusMe = {
     craftTargets: readCraftTargets(raw.craftTargets),
-    npcRelations: npcRelationsView(raw.npcRelations, now, myDay(life, uid, now)),
+    npcRelations: npcRelationsView(raw.npcRelations, now, myDay(life, uid, now), npcWorld),
     npcTiesSeen: [...(raw.npcTiesSeen ?? [])],
     npcBoard: npcBoardView(life, uid, now),
     plots: raw.plots ?? FARM_SIZES[0],
@@ -2480,7 +2482,7 @@ export function plusView(life: LifeState, uid: string, actor: number, now: numbe
     me,
     npcSpouses: npcSpouses(life),
     npcGuests: Object.fromEntries(Object.entries(life.actors).flatMap(([id, actor]) => {
-      const guest = npcGuestOf(life.ext?.[id]?.npcRelations, now);
+      const guest = npcGuestOf(life.ext?.[id]?.npcRelations, now, npcWorld);
       return guest ? [[String(actor), guest]] : [];
     })),
     calendar,

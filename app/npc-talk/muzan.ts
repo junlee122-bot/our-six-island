@@ -9,6 +9,7 @@ import type { NpcTalkBook } from './types.ts';
 export const MUZAN_TALK: NpcTalkBook = {
   npc: 'muzan',
   memories: {
+    'lv-our-vows': '종소리도 잊고 서로의 얼굴을 바라봤어요',
     "lv-d1-a": "무잔이 장갑을 벗고 내 손의 온기를 느꼈어요",
     "lv-d1-b": "무잔이 먼저 다가와 주기를 기다렸다고 고백했어요",
     "lv-d1-c": "약속을 미루어도 손실처럼 여기지 않기로 했어요",
@@ -603,6 +604,15 @@ export const MUZAN_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '식이 끝나고 시계를 보니 시간이 제법 흘렀군요. 당신 얼굴을 보느라 종이 울린 줄도 몰랐습니다.',
+      replies: [
+        { say: '시계는 잠깐 넣어 둬요', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '그러지요. 오늘 남은 시간은 당신과 쓰기로 했습니다.' },
+        { say: '저도 당신만 봤어요', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '…이런. 오늘 제가 놓친 것 중 가장 아까운 장면이군요.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: ['rain', 'storm'] },

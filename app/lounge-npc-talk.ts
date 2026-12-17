@@ -58,6 +58,9 @@ export type TalkFacts = {
   mood?: 'high' | 'mid' | 'low';
   news?: readonly string[];
   friendNews?: readonly string[];
+  /** Today is my wedding with this resident, not just news of a wedding in town. */
+  weddingToday?: boolean;
+  promisedToOther?: boolean;
   recent?: readonly NpcRecentKind[];
   /** Residents I talked to today. */
   talkedTo?: readonly NpcId[];
@@ -108,6 +111,11 @@ export function condHolds(c: TalkCond | undefined, f: TalkFacts): boolean {
   if (c.mood !== undefined && !known(f.mood, (m) => m === c.mood)) return false;
   if (c.news !== undefined && !known(f.news, (n) => n.includes(c.news!))) return false;
   if (c.friendNews !== undefined && !known(f.friendNews, (n) => n.includes(c.friendNews!))) return false;
+  if (c.weddingToday && !f.weddingToday) return false;
+  // Wedding openers speak as guests and can ask if the resident has a partner.
+  // The village feed includes my own ceremony. Only a friend's wedding suits these lines.
+  if ((c.news === 'wedding' || c.friendNews === 'wedding') &&
+      (f.love || f.promisedToOther || !known(f.friendNews, (n) => n.includes('wedding')))) return false;
   if (c.recent !== undefined && !known(f.recent, (r) => r.includes(c.recent!))) return false;
   if (c.bond !== undefined && !known(f.talkedTo, (t) => t.includes(c.bond!))) return false;
   if (c.with !== undefined && !known(f.with, (w) => w === c.with)) return false;
@@ -140,6 +148,10 @@ export type TalkSeed = { who: string | number; /** 나의 하루. */ day: number
 export function pickTalk(book: NpcTalkBook, f: TalkFacts, seed: TalkSeed): NpcTalkEntry {
   const key = (k: string) => `${book.npc}:${seed.who}:${seed.day}:${k}`;
   const ok = (t: NpcTalkEntry) => condHolds(t.when, f);
+  if (f.weddingToday) {
+    const vows = book.openers.find((t) => t.when?.weddingToday && ok(t));
+    if (vows) return vows;
+  }
   const partner = f.love
     ? book.talks.filter((t) => t.when?.love && t.when.love !== 'none' && ok(t))
     : [];

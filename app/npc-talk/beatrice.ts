@@ -12,6 +12,7 @@ import type { NpcTalkBook } from './types.ts';
 export const BEATRICE_TALK: NpcTalkBook = {
   npc: 'beatrice',
   memories: {
+    'lv-our-vows': '서약을 적은 종이를 반듯하게 간직했어요',
     // Relationship choices and their later echoes.
     "lv-d1-a": "오는 날을 알려 주고 각자 시간을 보내기로 했어요",
     "lv-d1-b": "베티 옆에서 말없이 책을 읽었어요",
@@ -621,6 +622,15 @@ export const BEATRICE_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '서약을 적은 종이를 접지 못하고 있는 거야. 네 이름이 접힌 자리에 걸리는 거야.',
+      replies: [
+        { say: '그럼 책 한 권을 다 쓰자', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '좋은 생각인 거야. 오늘부터 첫 장을 같이 쓰는 거야.' },
+        { say: '내 이름 옆에 네 이름을 써 줘', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '나란히… 이러면 한 장도 접을 수 없는 거야.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: ['rain', 'storm'] },

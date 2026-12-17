@@ -23,6 +23,7 @@ import { FACE_POSE, FACE_WORD, asLines, nextChapter, npcTalkBook, pickTalk, repl
 import { hash32 } from '../lounge-calendar';
 import type { LifeAction } from '../lounge-life';
 import { talkSceneOf } from './npc-talk-facts';
+import { npcInteractionContext } from './npc-interaction';
 import { useTalkBooks } from './npc-talk-books';
 import { kstDay } from '../lounge-economy';
 import { ACTORS } from '../lounge-roster';
@@ -59,14 +60,19 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
   const now = useNow(true, 5000) + view.clockOffset;
   const [opened] = useState(() => Date.now() + view.clockOffset);
   const me = view.players.find((p) => p.id === view.self);
+  const context = npcInteractionContext(me, view.life);
   const myName = me ? ACTORS[me.actor] ?? '친구' : '친구';
   const who = me?.actor ?? 0;
   const rows = view.life?.me.npcRelations ?? [];
-  const row = rows.find((r) => r.npc === npc) ?? { npc, points: 0, talked: false, gifted: false, level: '인사하는 사이', lastGift: undefined, love: undefined, since: undefined, weddingDay: undefined };
+  const resident = rows.find((r) => r.npc === npc);
+  const row = resident ?? { npc, points: 0, talked: false, gifted: false, level: '인사하는 사이', lastGift: undefined, love: undefined, since: undefined, weddingDay: undefined };
   const today = kstDay(now);
   const loveTalk = npcLoveTalk(rows, npc, kstDay(opened));
   const relations: NpcRelations = Object.fromEntries(rows.map((r) => [r.npc, r]));
-  const spot = npcSpot(npc, opened);
+  const inRoom = me?.area === 'home' && (me.home ?? who) === who && (resident?.atHome || (resident?.invitedUntil ?? 0) > now);
+  const spot = inRoom
+    ? { area: 'home' as const, activity: 'rest' as const, label: resident?.atHome ? '우리 집' : '내 방에 방문 중' }
+    : npcSpot(npc, opened, context);
   const lastGiftName = row.lastGift ? itemName(row.lastGift) : undefined;
   // What I did lately that they may bring up (lounge-npc-recent.ts).
   const recent = npcRecentKinds({
@@ -93,11 +99,14 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
   const book = npcTalkBook(npc);
   const [scene, setScene] = useState(() => (view.life ? talkSceneOf(view, npc, opened, myName) : null));
   const [sceneHasBook, setSceneHasBook] = useState(!!book);
-  if (book && !sceneHasBook) {
-    // The book came after the box opened: today's scene again, now with its chapters.
+  const weddingToday = row.love === 'married' && row.weddingDay === today;
+  if (book && view.life && (!sceneHasBook || !scene || scene.facts.love !== (row.love ?? null) || scene.facts.weddingToday !== weddingToday)) {
+    // A book can finish loading or a proposal/wedding can change the relationship in this box.
     setSceneHasBook(true);
-    setScene(view.life ? talkSceneOf(view, npc, opened, myName) : null);
+    setScene(talkSceneOf(view, npc, now, myName));
   }
+  // A chat earlier in the day must not consume the couple's one wedding conversation.
+  const vows = !!book && weddingToday && !resident?.mem?.includes('lv-our-vows');
   const [asking, setAsking] = useState<{ kind: 'talk'; entry: NpcTalkEntry } | { kind: 'story'; chapter: NpcChapter; n: number } | null>(null);
   const [face, setFace] = useState<TalkFace | null>(null);
   const [picking, setPicking] = useState(false);
@@ -105,7 +114,6 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const gifts = giftOptions(view.life);
-  const context = { area: me?.area ?? '', home: me?.home, actor: me?.actor ?? -1, fishing: !!view.life?.me.fishing.pending, x: me?.x, y: me?.y, companion: view.life?.companion?.me.out?.npc ?? null };
   const blocked = (action: NpcSocialAction) => {
     if (!me) return '마을에 연결되면 이야기할 수 있어요.';
     try {
@@ -142,24 +150,27 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
   const inv = view.life?.me.inv ?? {};
   const love = npcLoveChoices({ npc, rows, day: today, bouquets: inv.bouquet ?? 0, rings: inv['pledge-ring'] ?? 0, area: me?.area ?? '', birthday });
   // 주민끼리 어울리기: they are with another resident right now (lounge-npc-social.ts).
-  const meeting = npcSocialOf(npc, now);
+  const meeting = inRoom ? null : npcSocialOf(npc, now, context);
   const otherId = meeting ? (meeting.a === npc ? meeting.b : meeting.a) : null;
   const joinAction: NpcSocialAction | null = otherId ? { kind: 'npcSocial', npc, op: 'join', with: otherId } : null;
-  const otherJoined = otherId ? rows.find((r) => r.npc === otherId)?.joinedDay === today : false;
+  const joined = (id: NpcId) => {
+    const r = rows.find((entry) => entry.npc === id);
+    return r?.joined ?? r?.joinedDay === today;
+  };
   // 주민 동행: "같이 다닐래요?" with why not (hearts, their shop, another friend, my own companion).
   const companions = view.life?.companion;
   const holderUid = Object.entries(companions?.all ?? {}).find(([uid, c]) => c.npc === npc && uid !== view.self)?.[0];
   const holder = holderUid ? ACTORS[companions!.all[holderUid].actor] ?? '친구' : null;
   const mine = companions?.me.out?.npc ?? null;
-  const flags = view.life?.flags ?? [];
   const companionWhy = companions
-    ? companionWhyNot({ npc, points: row.points, mine, holder, now, world: { hill: flags.includes('district-hillside'), ranch: flags.includes('district-ranch'), foothill: flags.includes('district-foothill') } })
+    ? companionWhyNot({ npc, points: row.points, mine, holder, now, world: context })
     : '';
   const storyMe = view.life?.me;
   const story = book && storyMe ? nextChapter(book, row, (item) => needHave(storyMe, { item })) : null;
   const choices = npcTalkChoices({
     story: story?.open && story.chapter ? { label: `이야기 ${story.n}장 · ${story.chapter.title}` } : null,
     talked: row.talked,
+    vows,
     gifted: row.gifted,
     // "이야기하기" waits the moment its book is on the way.
     busy: busy || bookWaits,
@@ -169,7 +180,7 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
     shop: shop?.label ?? null,
     // 먼바다 낚싯배: 츠나데 (텃밭) and 메르시 (inside her 의원) sell the 멀미약 where they work.
     social: otherId && joinAction
-      ? { other: josa(NPCS[otherId].name, '과/와'), joined: (row as { joinedDay?: number }).joinedDay === today && otherJoined, joinOff: blocked(joinAction) }
+      ? { other: josa(NPCS[otherId].name, '과/와'), joined: joined(npc) && joined(otherId), joinOff: blocked(joinAction) }
       : null,
     companion: companions ? { why: companionWhyShort(companionWhy, npc, holder) } : null,
     pill:
@@ -198,7 +209,7 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
   const fill = (text: string, entry?: NpcTalkEntry) => (scene ? scene.fill(text, entry) : text);
   const talk = () => {
     // Later the same day: one line, nothing sent (today's talk already counted).
-    if (row.talked) {
+    if (row.talked && !vows) {
       const pool = book?.after;
       const line = pool?.length ? fill(pool[hash32(`${npc}:${who}:${today}:after:${said.current.length}`) % pool.length]) : npcTalkReply({ npc, me: myName, who, now, points: row.points, spot, lastGiftName, recent, ...loveTalk }, said.current);
       setFace(null);

@@ -20,7 +20,7 @@ import { shopOffer } from '../app/lounge-shops.ts';
 import { NPC_LOVE, NPC_LOVE_MARRIED, NPC_LOVE_BANTER, NPC_LOVE_TIERS, allNpcLoveLines, npcAnniversary, npcLoveLine, npcLovePools, npcLoveTier, npcWeddingLines } from '../app/lounge-npc-love.ts';
 import { npcTalk, npcBanter } from '../app/lounge-npc-dialog.ts';
 import { GAME_HOUR_MS, gameTimeOnDay } from '../app/lounge-calendar.ts';
-import { npcLoveChoices, npcLoveTalk, npcTalkChoices } from '../app/lounge-npc-speech.ts';
+import { npcLoveChoices, npcLoveStatus, npcLoveTalk, npcTalkChoices } from '../app/lounge-npc-speech.ts';
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -129,6 +129,9 @@ test('friend → 연인 → 약혼 → 결혼, with the ceremony in the news and
   const news = s.life.news.flatMap((d) => d.lines).find((l) => l.kind === 'wedding');
   assert.match(news.text, /잔나가 광장에서 결혼식을 올렸어요/);
   assert.deepEqual(news.actors, [0]);
+  assert.ok(s.view(m, at(6)).newsToday.all.includes('wedding'));
+  assert.ok(!s.view(m, at(6)).newsToday.others.includes('wedding'));
+  assert.ok(s.view(other, at(6)).newsToday.others.includes('wedding'));
   assert.deepEqual(s.ledger, ledger);
 });
 
@@ -139,6 +142,32 @@ test('the ceremony is at the plaza; asking and proposing happen where the reside
   assertNpcSocialContext({ kind: 'npcSocial', npc: 'janna', op: 'wedding' }, rel, ctx('village'), T0);
   assertNpcSocialContext({ kind: 'npcSocial', npc: 'janna', op: 'breakup' }, rel, ctx('mine'), T0);
   assert.throws(() => assertNpcSocialContext({ kind: 'npcSocial', npc: 'janna', op: 'ask' }, {}, ctx('mine'), T0));
+});
+
+test('engagement lines can be heard on the wedding day or later, without a fixed countdown', () => {
+  for (const [id, lines] of Object.entries(NPC_LOVE)) {
+    for (const line of lines.tier.engaged) assert.doesNotMatch(line, /사흘(?! 잔치)|이틀 남|모레 결혼|내일 결혼/, id);
+  }
+});
+
+test('a spouse working in an opened district comes home at night and can date without an invitation', () => {
+  const s = world(1), [m] = s.members;
+  s.life.flags = ['district-hillside', 'district-ranch', 'district-foothill'];
+  s.set(m, 'mercy', { points: 120, love: 'married', weddingDay: kstDay(T0) });
+  const day = kstDay(Date.UTC(2026, 11, 17, 3));
+  const noon = gameTimeOnDay(day, 12), night = gameTimeOnDay(day, 3);
+  const home = { area: 'home', actor: m.actor, fishing: false, hill: true, ranch: true, foothill: true };
+  const date = { kind: 'npcSocial', npc: 'mercy', op: 'date' };
+  const check = (now) => assertNpcSocialContext(date, s.life.ext[m.id].npcRelations, home, now);
+  const row = (view) => view.me.npcRelations.find((r) => r.npc === 'mercy');
+  assert.equal(row(s.view(m, noon)).atHome, false);
+  assert.equal(s.view(m, noon).npcGuests[m.actor], undefined);
+  assert.throws(() => check(noon), /초대한/);
+  s.fails(m, date, /초대한/, noon);
+  assert.equal(row(s.view(m, night)).atHome, true);
+  assert.equal(s.view(m, night).npcGuests[m.actor].spouse, true);
+  assert.doesNotThrow(() => check(night));
+  assert.equal(row(s.act(m, date, night)).dated, true);
 });
 
 test('a spouse sleeps in my room, hands over one present a day there, and works by day', () => {
@@ -265,6 +294,11 @@ test('the box offers a bouquet, a ring, the ceremony and the morning present whe
   const engaged = [{ npc: 'lumi', points: 120, love: 'engaged', weddingDay: 100 }];
   assert.deepEqual(npcLoveChoices({ npc: 'lumi', rows: engaged, day, bouquets: 0, rings: 0, area: 'village' }), ['wedding']);
   const married = [{ npc: 'lumi', points: 120, love: 'married', weddingDay: 60, atHome: true }];
+  assert.equal(npcLoveStatus(married[0], 60), '결혼 · 오늘 결혼식을 올렸어요');
+  assert.deepEqual(npcLoveChoices({ npc: 'lumi', rows: married, day, bouquets: 0, rings: 0, area: 'village' }), []);
+  const vows = npcTalkChoices({ talked: true, vows: true, busy: false, blocked: '', gifted: false }).find((c) => c.id === 'talk');
+  assert.equal(vows.label, '우리 결혼식 이야기');
+  assert.ok(!vows.disabled && !vows.done);
   assert.deepEqual(npcLoveChoices({ npc: 'lumi', rows: married, day, bouquets: 0, rings: 0, area: 'home' }), ['homeGift']);
   assert.deepEqual(npcLoveTalk(married, 'lumi', day), { love: 'married', days: 40, atHome: true });
   assert.deepEqual(npcLoveTalk(married, 'gwen', day), { otherPartner: NPCS.lumi.name, otherNpc: 'lumi', otherLove: 'married' });

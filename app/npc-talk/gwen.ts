@@ -8,6 +8,7 @@ import type { NpcTalkBook } from './types.ts';
 export const GWEN_TALK: NpcTalkBook = {
   npc: 'gwen',
   memories: {
+    'lv-our-vows': '결혼식 옷깃의 실 한 올을 소중히 간직했어요',
     'lv-not-pretty': '예쁘게 웃지 못하는 날의 그웬도 만나고 싶다고 했어요',
     'lv-own-ribbon': '서로 다른 취향의 리본을 그대로 두기로 했어요',
     'scissors-name': '가위 싹둑이에게 인사했어요',
@@ -583,6 +584,15 @@ export const GWEN_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '예식 때 옷깃에서 실밥이 하나 풀렸어요. 이상하죠? 오늘은 자르기 아까워요.',
+      replies: [
+        { say: '오늘 날짜를 수놓을까?', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '네! 당신 옷깃 안쪽에도 똑같이 새겨 드릴게요.' },
+        { say: '둘이 나눠 가질까?', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '반씩 잘라서 작은 매듭을 지어요. 손가락 좀 빌려 주세요.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: 'rain' },

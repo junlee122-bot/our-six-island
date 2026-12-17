@@ -12,6 +12,7 @@ import type { NpcTalkBook } from './types.ts';
 export const MERCY_TALK: NpcTalkBook = {
   npc: 'mercy',
   memories: {
+    'lv-our-vows': '서약할 때 손을 맞잡고 긴장을 풀었어요',
     "lv-d1-a": "메르시가 컵 대신 내 손을 잡고 조용히 웃었어요",
     "lv-d1-b": "메르시가 내 눈을 더 보고 싶어 시선을 돌리지 못했어요",
     "lv-d1-c": "메르시가 데이트 대신 편히 휴식하기로 했어요",
@@ -635,6 +636,15 @@ export const MERCY_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '아까는 제가 떨고 있는데 {me} 씨가 먼저 손을 감싸 줬죠. 늘 제가 하던 일인데요.',
+      replies: [
+        { say: '이젠 제 손도 자주 빌려요', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '네. 그럼 지금 한 번 더 빌려 주실래요? 아직 조금 떨려요.' },
+        { say: '저도 손을 잡으니 안심됐어요', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '우리 둘 다 그랬군요. 이건 제가 처방전에 적어 두고 싶네요.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: 'rain' },

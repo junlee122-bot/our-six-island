@@ -13,6 +13,7 @@ import { pickName } from '../lounge-friend-tastes';
 import { NPCS, type NpcId } from '../lounge-npc-data';
 import { npcRecentKinds } from '../lounge-npc-recent';
 import { npcSocialOf, npcSulkingWith } from '../lounge-npc-social';
+import { npcWorldFromFlags } from '../lounge-npc-schedule';
 // 낚시 FX6: the rumor talks my 조합 rank opens (same rule as the server).
 import { legendViewRumorTags } from '../lounge-fish-legend-data';
 import { birthdaySoon, chaptersDone, fillTalk, npcTalkBook, talkDays, virtualMemories, type NpcTalkEntry, type TalkFacts } from '../lounge-npc-talk';
@@ -51,7 +52,8 @@ export function talkSceneOf(view: CloudRoomView, npc: NpcId, now: number, myName
   const caught = last?.ok && last.fish && kstDay(last.at) === day ? last.fish : null;
   const farmToday = (life?.growth?.skills.find((s) => s.id === 'farm')?.today ?? 0) > 0;
   const tier = life?.mood?.tier;
-  const meeting = npcSocialOf(npc, now);
+  const meeting = me?.area === 'home' ? null : npcSocialOf(npc, now, npcWorldFromFlags(life?.flags));
+  const takenBy = life?.npcSpouses?.[npc];
   const withOther = meeting ? (meeting.a === npc ? meeting.b : meeting.a) : null;
   const sulk = npcSulkingWith(npc, day);
   const taste = life?.tastes?.all[actor];
@@ -77,6 +79,8 @@ export function talkSceneOf(view: CloudRoomView, npc: NpcId, now: number, myName
     mood: tier === 'great' || tier === 'good' ? 'high' : tier === 'low' || tier === 'tired' ? 'low' : 'mid',
     news: life?.newsToday?.all ?? [],
     friendNews: life?.newsToday?.others ?? [],
+    weddingToday: row?.love === 'married' && row.weddingDay === day,
+    promisedToOther: takenBy !== undefined && takenBy !== actor,
     recent,
     talkedTo: rows.filter((r) => r.talked && r.npc !== npc).map((r) => r.npc),
     with: withOther,

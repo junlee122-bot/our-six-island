@@ -37,6 +37,8 @@ export type NpcTalkChoice = { id: NpcTalkChoiceId; label: string; disabled: bool
  */
 export function npcTalkChoices(o: {
   talked: boolean;
+  /** The couple still has their private conversation after today's ceremony. */
+  vows?: boolean;
   gifted: boolean;
   /** A talk or gift is on its way to the server. */
   busy: boolean;
@@ -68,7 +70,7 @@ export function npcTalkChoices(o: {
   const loveLabel: Record<NpcLoveChoice, string> = { ask: '꽃다발 건네기', propose: '청혼 반지 건네기', wedding: '결혼식 올리기', homeGift: '아침 선물 받기', bdayGift: '생일 선물 받기' };
   return [
     ...(o.story ? [{ id: 'story' as const, label: o.story.label, disabled: off }] : []),
-    { id: 'talk', label: o.talked ? '가볍게 한마디' : '이야기 나누기', disabled: off, ...(o.talked ? { done: true } : {}) },
+    { id: 'talk', label: o.vows ? '우리 결혼식 이야기' : o.talked ? '가볍게 한마디' : '이야기 나누기', disabled: off, ...(o.talked && !o.vows ? { done: true } : {}) },
     { id: 'gift', label: o.gifted ? '오늘 선물 완료' : '선물 주기', disabled: off || o.gifted },
     ...(o.social
       ? [
@@ -116,7 +118,7 @@ export function npcLoveChoices(o: { npc: NpcId; rows: readonly LoveRow[]; day: n
   if (!partner && o.bouquets > 0) out.push('ask');
   if (row?.love === 'dating' && o.rings > 0) out.push('propose');
   if (row?.love === 'engaged' && o.day >= (row.weddingDay ?? o.day) && o.area === 'village') out.push('wedding');
-  if (row?.love === 'married' && row.atHome && !row.homeGifted) out.push('homeGift');
+  if (row?.love === 'married' && row.atHome && o.area === 'home' && !row.homeGifted) out.push('homeGift');
   // 생일 잔치: my partner has a present for me, once on my birthday.
   if (o.birthday && row?.love && row.bdayGiftDay !== o.day) out.push('bdayGift');
   return out;
@@ -167,5 +169,6 @@ export function npcLoveStatus(row: LoveRow | undefined, day: number): string | n
     const left = (row.weddingDay ?? day) - day;
     return left > 0 ? `약혼 · 결혼식까지 ${left}일` : '약혼 · 오늘 광장에서 결혼식을 올릴 수 있어요';
   }
+  if (row.weddingDay === day) return '결혼 · 오늘 결혼식을 올렸어요';
   return `결혼 · 함께한 지 ${Math.max(0, day - (row.weddingDay ?? day))}일`;
 }

@@ -8,6 +8,7 @@ import type { NpcTalkBook } from './types.ts';
 export const NILAH_TALK: NpcTalkBook = {
   npc: 'nilah',
   memories: {
+    'lv-our-vows': '결혼식에서 웃다가 함께 눈시울을 붉혔어요',
     "lv-d1-a": "닐라와 손을 잡자 큰 웃음이 다정한 목소리로 바뀌었어요",
     "lv-d1-b": "닐라가 붉어진 얼굴로 나를 더 바라봐 달라고 했어요",
     "lv-d1-c": "기운이 없는 날에는 닐라와 함께 쉬기로 했어요",
@@ -649,6 +650,15 @@ export const NILAH_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '식장에서 웃다가 눈물이 났어! 기쁜데 물이 자꾸 넘쳐서 네 손등까지 젖었지?',
+      replies: [
+        { say: '이번엔 내 어깨를 빌려줄게', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '하하! 그럼 잠깐만. …오늘 진짜 너랑 결혼했네.' },
+        { say: '나도 눈물이 났는걸', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '그래서 둘 다 앞이 안 보였구나! 손 잡고 나오길 잘했네!' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: 'rain' },

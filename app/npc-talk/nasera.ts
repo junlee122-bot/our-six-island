@@ -8,6 +8,7 @@ import type { NpcTalkBook } from './types.ts';
 export const NASERA_TALK: NpcTalkBook = {
   npc: 'nasera',
   memories: {
+    'lv-our-vows': '결혼식 날 행복하다는 말을 나눴어요',
     'lv-unwritten': '나세라가 정리하지 못한 마음도 들어 주기로 했어요',
     'lv-leave-margin': '함께할 계획에 각자의 빈 시간을 남기기로 했어요',
     'stack-daily': '매일 조금씩 쌓는 게 좋다고 했어요',
@@ -521,6 +522,15 @@ export const NASERA_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '식장에서 한마디를 빼먹었습니다. 평생 잘하겠다는 말은 했는데, 오늘 행복하다는 말은 못 했군요.',
+      replies: [
+        { say: '지금 제게 해 주세요', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '당신과 결혼해서 행복합니다. …얼굴을 보고 말하니 더 좋군요.' },
+        { say: '저도 오늘 참 행복합니다', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '다행입니다. 오늘 일지에는 그 한 줄만 적겠습니다.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: ['rain', 'storm'] },

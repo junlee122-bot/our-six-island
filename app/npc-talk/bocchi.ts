@@ -11,6 +11,7 @@ import type { NpcTalkBook } from './types.ts';
 export const BOCCHI_TALK: NpcTalkBook = {
   npc: 'bocchi',
   memories: {
+    'lv-our-vows': '작은 목소리로 건넨 서약을 가까이서 들었어요',
     // Relationship choices and their later echoes.
     "lv-d1-a": "봇치와 침묵을 메우지 않고 걸었어요",
     "lv-d1-b": "하고 싶은 말은 늦게라도 해 보기로 했어요",
@@ -635,6 +636,15 @@ export const BOCCHI_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '아, 아까 사람들 앞에서 서약할 때요… 제가 마지막 말을 너무 작게 했죠…?',
+      replies: [
+        { say: '조금 더 가까이서 듣고 싶어요', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '…좋아해요. 아, 이번에는 떨리는 소리까지 들리셨겠다…' },
+        { say: '저는 다 들었어요', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '다행이다… 오늘 제일 들려드리고 싶은 분이 들으셨어요…' },
+      ],
+    },
     {
       id: 'op-dawn',
       when: { time: 'dawn' },

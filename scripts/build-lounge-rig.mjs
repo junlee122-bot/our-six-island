@@ -351,6 +351,89 @@ function segment(img, name, hint, forcedCrotch) {
   return { name, box, mask, hem, forced: forcedCrotch !== undefined, measuredHem, crotch, waist, legs, arms, img, cx };
 }
 
+// The detector needs daylight between body and sleeve. When a cuff, finger
+// or lock of hair closes that gap, trace both forearms in body-box permille.
+// Left and right: [pivotX, pivotY, startOfCut, capEdge, [y, left, right], ...].
+// The renderer pads this outline by ~8‰ of body height on all sides.
+const ARM_GUIDES = {
+  // The automatic scan stops at the gap between the thumb and fingers.
+  // Keep the rounded fingertips attached through the full hand silhouette.
+  'classic:0': [
+    [240, 564, 601, 266, [534, 176, 268], [570, 195, 272], [594, 174, 271], [619, 163, 252], [641, 152, 227], [680, 133, 228], [700, 139, 223], [728, 175, 212]],
+    [746, 564, 601, 716, [534, 718, 810], [570, 714, 791], [594, 715, 812], [619, 734, 823], [641, 754, 834], [680, 749, 853], [700, 755, 847], [728, 768, 815]],
+  ],
+  'classic:1': [
+    [284, 481, 539, 274, [465, 229, 297], [505, 205, 299], [540, 184, 299], [560, 163, 285], [585, 155, 272], [610, 152, 255], [640, 141, 234], [671, 128, 242], [692, 125, 238], [706, 138, 231], [730, 177, 212]],
+    [738, 481, 539, 748, [465, 725, 793], [505, 723, 817], [540, 728, 838], [560, 738, 858], [585, 752, 866], [610, 768, 869], [640, 780, 878], [671, 775, 886], [692, 779, 890], [706, 787, 883], [730, 809, 844]],
+  ],
+  // Minseo's hair sits behind the sleeves. Pivot just below each rolled
+  // cuff and keep the upper sleeve and the long hair with the body.
+  'classic:2': [
+    [273, 653, 686, 320, [613, 268, 300], [642, 262, 287], [660, 255, 287], [683, 238, 293], [710, 244, 287], [730, 263, 275]],
+    [730, 653, 686, 684, [613, 703, 735], [642, 716, 741], [660, 716, 748], [683, 710, 765], [710, 716, 759], [730, 728, 740]],
+  ],
+  'classic:3': [
+    [254, 577, 586, 295, [562, 222, 289], [592, 205, 291], [622, 194, 276], [649, 176, 263], [681, 163, 267], [694, 167, 265], [708, 171, 250], [729, 203, 233]],
+    [765, 577, 586, 720, [562, 730, 797], [592, 728, 814], [622, 743, 825], [649, 756, 843], [681, 749, 856], [694, 753, 852], [708, 764, 848], [729, 783, 814]],
+  ],
+  'classic:6': [
+    [188, 597, 653, 255, [566, 145, 234], [603, 121, 233], [628, 109, 231], [667, 116, 230], [705, 115, 227], [735, 154, 202]],
+    [833, 597, 653, 761, [566, 787, 876], [603, 788, 900], [628, 790, 912], [667, 791, 905], [705, 794, 906], [735, 819, 867]],
+  ],
+  'yuchan:0': [
+    [151, 630, 654, 240, [613, 94, 197], [629, 57, 205], [667, 71, 210], [698, 74, 210], [710, 83, 205], [739, 117, 182]],
+    [865, 630, 654, 778, [613, 819, 922], [629, 811, 959], [667, 806, 945], [698, 806, 942], [710, 811, 933], [739, 834, 899]],
+  ],
+  'street:1': [
+    [200, 624, 652, 280, [592, 131, 241], [641, 142, 245], [686, 141, 249], [710, 148, 246], [730, 193, 223]],
+    [829, 624, 652, 748, [592, 788, 898], [641, 784, 887], [686, 783, 888], [710, 786, 881], [730, 806, 836]],
+  ],
+  'street:3': [
+    [194, 624, 652, 270, [592, 129, 236], [641, 129, 235], [685, 126, 237], [710, 136, 231], [730, 177, 212]],
+    [817, 624, 652, 741, [592, 775, 882], [641, 776, 882], [685, 774, 885], [710, 780, 875], [730, 799, 834]],
+  ],
+  'street:4': [
+    [166, 618, 641, 244, [582, 98, 217], [632, 101, 214], [679, 103, 214], [697, 109, 208], [719, 145, 181]],
+    [826, 618, 641, 750, [582, 777, 896], [632, 780, 893], [679, 780, 891], [697, 785, 883], [719, 813, 849]],
+  ],
+  'street:6': [
+    [178, 616, 647, 260, [585, 120, 232], [634, 111, 226], [681, 113, 226], [702, 124, 219], [724, 166, 197]],
+    [850, 616, 647, 760, [585, 795, 907], [634, 801, 916], [681, 801, 914], [702, 808, 903], [724, 830, 861]],
+  ],
+  'buns:2': [
+    [212, 627, 650, 277, [592, 162, 248], [640, 150, 247], [693, 133, 244], [719, 142, 234], [737, 170, 212]],
+    [769, 627, 650, 705, [592, 733, 819], [640, 734, 831], [693, 737, 848], [719, 747, 839], [737, 769, 811]],
+  ],
+};
+
+function applyArmGuides(s) {
+  const guides = ARM_GUIDES[s.name];
+  if (!guides) return;
+  const X = (x) => s.box.x + (x * s.box.w) / 1000;
+  const Y = (y) => s.box.y + (y * s.box.h) / 1000;
+  s.arms = guides.map(([x, y, cut, capEdge, ...points], side) => {
+    const rows = [];
+    for (let i = 1; i < points.length; i++) {
+      const [a, left, right] = points[i - 1];
+      const [b, endLeft, endRight] = points[i];
+      for (let row = Math.round(Y(a)); row < Math.round(Y(b)); row++) {
+        const t = Math.max(0, (row - Y(a)) / (Y(b) - Y(a)));
+        rows.push([row, X(left + (endLeft - left) * t), X(right + (endRight - right) * t) - 1]);
+      }
+    }
+    // The thigh cap can copy a thumb touching the trousers. On Dowon and
+    // Gangjae the fingertips reach the shorts seam, so include that band.
+    const seam = s.name === 'classic:0' || s.name === 'classic:1';
+    const end = s.crotch + (seam ? s.box.h * 0.005 : 0);
+    for (const row of s.legs[side].rows) {
+      if (row[0] >= end) break;
+      if (side) row[2] = Math.min(row[2], X(capEdge) - 1);
+      else row[1] = Math.max(row[1], X(capEdge));
+    }
+    return { side, rows, shoulder: [X(x), Y(y)], armpit: Y(cut) };
+  });
+}
+
 // ---- row bands (source pixels → body-box permille) ---------------------------
 const STEP = 10; // permille of the body height per band
 function serialize(s) {
@@ -487,7 +570,8 @@ async function hohyeonCell() {
 
 const atlases = [
   ['yuchan', () => sheetCells('/assets/lounge/yuchan-atlas.webp', 3, 2, 5), (i) => i >= 3 ? 'hem' : 'legs', (i) => i >= 3 ? 'none' : undefined],
-  ['original', originalCells, 'legs'],
+  // One legacy drawing holds its right hand against the body throughout.
+  ['original', originalCells, 'legs', 'pair'],
   ['hohyeon', async () => [await hohyeonCell()], 'legs'],
   ['classic', () => sheetCells('/assets/lounge/club-friends-classic.webp', 4, 2, 7), 'legs'],
   ['street', () => sheetCells('/assets/lounge/club-friends-street.webp', 4, 2, 7), 'legs'],
@@ -524,6 +608,7 @@ for (const [atlas, load, hint, armRule] of atlases) {
     if (arms === 'none' || (arms === 'pair' && s.arms.length !== 2)) s = { ...s, arms: [] };
     if (!s.hem && fraction(s) > Math.max(0.88, median + 0.08))
       s = segment(list[i], name, hintOf(i), s.box.y + s.box.h * median);
+    applyArmGuides(s);
     cells[name] = serialize(s);
     await debugOverlay(s);
     report.push(

@@ -11,6 +11,7 @@ import type { NpcTalkBook } from './types.ts';
 export const FRIEREN_TALK: NpcTalkBook = {
   npc: 'frieren',
   memories: {
+    'lv-our-vows': '결혼식에서 서로의 얼굴을 오래 바라봤어요',
     'lv-not-later': '프리렌에게 하고 싶은 말을 오늘 듣고 싶다고 했어요',
     'lv-sleep-space': '같이 사는 날에도 각자 쉬는 자리를 남기기로 했어요',
     'morning-person': '아침형이라고 했어요',
@@ -548,6 +549,15 @@ export const FRIEREN_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '꽃이 시들지 않는 마법은 아는데… 오늘 네 표정도 남겨 둘 수 있으면 좋겠어.',
+      replies: [
+        { say: '내가 어떤 얼굴이었어?', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '지금이랑 같아. 너 웃을 때 눈가가 먼저 접히거든.' },
+        { say: '나도 네 얼굴을 그려 볼게', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '응. 천천히 그려. 이렇게 마주 앉아 있는 거 좋네.' },
+      ],
+    },
     {
       id: 'op-dawn',
       when: { time: 'dawn' },

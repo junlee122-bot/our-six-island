@@ -55,6 +55,10 @@ import {
 } from './lounge-bedroom-editor';
 import {
   advanceLocomotion,
+  advanceRemoteLocomotion,
+  initialLocomotion,
+  locomotionChanged,
+  remoteStepDistance,
   RUN_SPEED_MULTIPLIER,
   type LocomotionState,
 } from './lounge-locomotion';
@@ -553,7 +557,6 @@ export function Bedroom3D({
       camera.updateMatrixWorld();
     };
     frameCamera();
-    const cameraRight = new THREE.Vector3(1, 0, 0);
     const quality = qualityProfile(getSettings().quality);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.pixelRatio));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -638,7 +641,7 @@ export function Bedroom3D({
       const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
       shadow.rotation.x = -Math.PI / 2;
       scene.add(mesh, shadow);
-      return { canvas: c, texture, mesh, shadow, actor, look, pos: { ...at }, target: { ...at }, locomotion: { phase: 0, facing: 1 }, motion: 'idle', drawnAt: -1000 };
+      return { canvas: c, texture, mesh, shadow, actor, look, pos: { ...at }, target: { ...at }, locomotion: initialLocomotion(), motion: 'idle', drawnAt: -1000 };
     };
     const dropFigure = (f: Figure) => {
       scene.remove(f.mesh, f.shadow);
@@ -661,7 +664,7 @@ export function Bedroom3D({
     });
     const drawFigure = (f: Figure, t: number, force = false) => {
       if (!sprites || (!force && t - f.drawnAt < (f.motion === 'idle' ? 90 : 40))) return;
-      if (sprites.draw(f.canvas, f.actor, f.look, f.motion, f.locomotion.phase, false, reduced.matches, { facing: f.locomotion.facing })) {
+      if (sprites.draw(f.canvas, f.actor, f.look, f.motion, f.locomotion.phase, false, reduced.matches, f.locomotion)) {
         f.texture.needsUpdate = true;
         dirty = true;
       }
@@ -1090,9 +1093,9 @@ export function Bedroom3D({
         movedZ = position.z - before.z,
         moved = Math.hypot(movedX, movedZ);
       const walking = moved > 0.0001;
-      if (moved > 0.004) loungeAudio.footstep(running, INTERIOR_SURFACE);
-      const motion = advanceLocomotion(me.locomotion, { distance: moved, horizontal: movedX * cameraRight.x + movedZ * cameraRight.z }, running ? 'run' : 'walk', VIEW_WALK_SPEED);
-      const changed = motion.motion !== me.motion || motion.state.facing !== me.locomotion.facing;
+      const motion = advanceLocomotion(me.locomotion, { distance: moved, horizontal: movedX, vertical: movedZ }, running ? 'run' : 'walk', VIEW_WALK_SPEED);
+      if (motion.footfall) loungeAudio.footstep(running, INTERIOR_SURFACE);
+      const changed = locomotionChanged(me, motion);
       me.locomotion = motion.state;
       me.motion = motion.motion;
       me.pos = position;
@@ -1101,7 +1104,7 @@ export function Bedroom3D({
       me.look = current.looks[current.actor];
       me.mesh.position.set(position.x, 0.065, position.z);
       me.shadow.position.set(position.x, 0.066, position.z);
-      drawFigure(me, t, changed);
+      drawFigure(me, t, changed || motion.footfall);
       // Tell the room where I am (throttled), and once more when I stop.
       const net = latest.current.presence;
       if (net && (walking ? t - lastSent > 220 : sentAt && (sentAt.x !== position.x || sentAt.z !== position.z))) {
@@ -1135,20 +1138,21 @@ export function Bedroom3D({
           dz = f.target.z - f.pos.z,
           d = Math.hypot(dx, dz);
         let fm = 0;
-        if (d > 3.5) f.pos = { ...f.target };
+        const snapped = d > 3.5;
+        if (snapped) f.pos = { ...f.target };
         else if (d > 0.02) {
-          const step = Math.min(d, (d > 1.2 ? VIEW_WALK_SPEED * 1.4 : VIEW_WALK_SPEED) * dt);
+          const step = remoteStepDistance(d, dt, VIEW_WALK_SPEED);
           f.pos = { x: f.pos.x + (dx / d) * step, z: f.pos.z + (dz / d) * step };
           fm = step;
         }
-        const m = advanceLocomotion(f.locomotion, { distance: fm, horizontal: (dx / (d || 1)) * fm * cameraRight.x + (dz / (d || 1)) * fm * cameraRight.z }, d > 1.2 ? 'run' : 'walk', VIEW_WALK_SPEED);
-        const fc = m.motion !== f.motion || m.state.facing !== f.locomotion.facing;
+        const m = advanceRemoteLocomotion(f.locomotion, { distance: fm, horizontal: dx, vertical: dz }, dt, VIEW_WALK_SPEED, snapped);
+        const fc = locomotionChanged(f, m);
         f.locomotion = m.state;
         f.motion = m.motion;
         f.mesh.position.set(f.pos.x, 0.065, f.pos.z);
         f.shadow.position.set(f.pos.x, 0.066, f.pos.z);
         drawFigure(f, t, fc);
-        if (fm) dirty = true;
+        if (fm || snapped) dirty = true;
       }
       if (t - lastData > 150) {
         // Screen position of the selected item (tests and assistive overlays).
@@ -1186,6 +1190,8 @@ export function Bedroom3D({
         host.dataset.avatarZ = position.z.toFixed(3);
         host.dataset.walking = String(walking);
         host.dataset.motion = me.motion;
+        host.dataset.direction = me.locomotion.direction;
+        host.dataset.facing = String(me.locomotion.facing);
         host.dataset.others = String(others.size);
         lastData = t;
       }

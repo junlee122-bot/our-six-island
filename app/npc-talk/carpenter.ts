@@ -10,6 +10,7 @@ import type { NpcTalkBook } from './types.ts';
 export const CARPENTER_TALK: NpcTalkBook = {
   npc: 'carpenter',
   memories: {
+    'lv-our-vows': '반지를 끼워 준 손의 온기를 기억해요',
     "lv-d1-a": "발키리와 어깨가 닿는 벤치에 오래 앉아 있었어요",
     "lv-d1-b": "발키리가 붉어진 얼굴을 내 탓이라고 솔직히 말했어요",
     "lv-d1-c": "데이트 날에는 둘 다 일을 쉬기로 했어요",
@@ -631,6 +632,15 @@ export const CARPENTER_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '니 손에 반지 끼우는데 굳은살이 걸리더라. 나무 만진 손이라 좀 거칠제?',
+      replies: [
+        { say: '이 손이 우리 집도 고쳐 주겠네', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '그래. 니랑 살 집인데 문짝 하나도 대충 못 달지.' },
+        { say: '내 손에 꼭 맞는데?', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '…말은 잘한다. 그라믄 집까지 이래 가자.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: ['rain', 'storm'] },

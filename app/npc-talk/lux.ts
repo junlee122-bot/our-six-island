@@ -10,6 +10,7 @@ import type { NpcTalkBook } from './types.ts';
 export const LUX_TALK: NpcTalkBook = {
   npc: 'lux',
   memories: {
+    'lv-our-vows': '결혼반지에 비친 빛을 함께 봤어요',
     // Relationship choices and their later echoes.
     "lv-d1-a": "럭스와 흥정 없이 메뉴를 함께 골랐어요",
     "lv-d1-b": "조용한 데이트 장소를 골랐어요",
@@ -619,6 +620,15 @@ export const LUX_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '아까 우리 반지에서 빛이 튀었죠? 제가 낸 빛 아닌데, 다들 저인 줄 알아요!',
+      replies: [
+        { say: '둘이 손을 잡아서 그런가 봐요', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '그럼 다시 해 봐요! …어라, 이번엔 제가 빛나네요.' },
+        { say: '그 빛이 눈에 아직도 남아요', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '저도요! 눈을 감으니까 당신 웃는 얼굴까지 같이 남았어요.' },
+      ],
+    },
     {
       id: 'op-dawn',
       when: { time: 'dawn' },

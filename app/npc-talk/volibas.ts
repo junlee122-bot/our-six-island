@@ -10,6 +10,7 @@ import type { NpcTalkBook } from './types.ts';
 export const VOLIBAS_TALK: NpcTalkBook = {
   npc: 'volibas',
   memories: {
+    'lv-our-vows': '광장에서 천둥처럼 뛴 심장 소리를 기억해요',
     // Relationship choices and their later echoes.
     "lv-d1-a": "볼리바스의 작은 목소리도 든든하다고 했어요",
     "lv-d1-b": "말없이 함께 쉬는 시간을 정했어요",
@@ -621,6 +622,15 @@ export const VOLIBAS_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '광장 한복판에서 천둥이 들렸다. 아무도 안 놀라더군. …내 심장 소리였다.',
+      replies: [
+        { say: '제 손바닥에도 느껴졌어요', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '네 손을 잡은 뒤로 더 커졌지. 참 든든한 소리였다.' },
+        { say: '이젠 좀 진정됐어요?', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '너랑 눈이 마주쳤다. 다시 시작이다.' },
+      ],
+    },
     {
       id: 'op-rain',
       when: { weather: 'rain' },

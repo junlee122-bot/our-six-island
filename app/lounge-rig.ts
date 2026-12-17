@@ -69,7 +69,8 @@ export function spanOutline(
   for (let i = 0; i < n; i++) {
     const l = Math.min(at(i - 1, 0), at(i, 0), at(i + 1, 0)),
       r = Math.max(at(i - 1, 1), at(i, 1), at(i + 1, 1));
-    const y = i === 0 ? top : i === n - 1 ? bottom : Y(span.y + (i + 0.5) * span.step);
+    const y =
+      i === 0 ? top : i === n - 1 ? bottom : Y(span.y + (i + 0.5) * span.step);
     if (i === 0) {
       left.push([X(at(0, 0)) - pad, top]);
       right.push([X(at(0, 1)) + pad, top]);
@@ -191,8 +192,17 @@ export function buildRigParts(
     const knee = leg.knee && cell.mode === 'legs' ? Y(leg.knee[1]) : null;
     const top = Y(leg.span.y) - 3 * px,
       bottom = area.y + area.h;
-    const thigh = cutLayer(make, source, clip, top, knee ? knee + overlap : bottom, area);
-    const shin = knee ? cutLayer(make, source, clip, knee - overlap * 0.7, bottom, area) : null;
+    const thigh = cutLayer(
+      make,
+      source,
+      clip,
+      top,
+      knee ? knee + overlap : bottom,
+      area,
+    );
+    const shin = knee
+      ? cutLayer(make, source, clip, knee - overlap * 0.7, bottom, area)
+      : null;
     return { thigh, shin };
   });
   const arms = cell.arms.map((arm, i) => ({
@@ -202,7 +212,8 @@ export function buildRigParts(
   }));
   const gaitLegs = cell.legs.map((leg) => {
     const feet = leg.span.x.slice(-6);
-    const half = ((Math.max(...feet) - Math.min(...feet)) / 1000) * body.w * 0.5;
+    const half =
+      ((Math.max(...feet) - Math.min(...feet)) / 1000) * body.w * 0.5;
     // Pivots sit on the foot's vertical axis: splayed chibi legs rotated about
     // their own slanted axis would bob unevenly (a limp) between steps.
     const foot = P(leg.foot);
@@ -212,7 +223,10 @@ export function buildRigParts(
     if (leg.knee) {
       const i = Math.max(
         0,
-        Math.min(bands(leg.span) - 1, Math.floor((leg.knee[1] - leg.span.y) / leg.span.step)),
+        Math.min(
+          bands(leg.span) - 1,
+          Math.floor((leg.knee[1] - leg.span.y) / leg.span.step),
+        ),
       );
       const l = X(leg.span.x[i * 2]),
         r = X(leg.span.x[i * 2 + 1]);
@@ -220,7 +234,10 @@ export function buildRigParts(
     }
     return {
       hip: [foot[0], P(leg.hip)[1]] as RigPoint,
-      knee: leg.knee && cell.mode === 'legs' ? ([kneeX, P(leg.knee)[1]] as RigPoint) : null,
+      knee:
+        leg.knee && cell.mode === 'legs'
+          ? ([kneeX, P(leg.knee)[1]] as RigPoint)
+          : null,
       foot,
       footHalf: half * 0.8,
     };
@@ -236,7 +253,10 @@ export function buildRigParts(
     legs,
     arms,
     geometry: { legs: gaitLegs, height: body.h, hem: cell.mode === 'hem' },
-    hipCentre: [(hips[0][0] + hips[1][0]) / 2, Math.min(hips[0][1], hips[1][1])],
+    hipCentre: [
+      (hips[0][0] + hips[1][0]) / 2,
+      Math.min(hips[0][1], hips[1][1]),
+    ],
     waist: Y(cell.waist),
     area,
     body,
@@ -247,10 +267,18 @@ export function buildRigParts(
 /** Margins a posed frame needs around the idle composite (source pixels). */
 export function rigFrameMargins(parts: Pick<RigParts, 'body'>) {
   const h = parts.body.h;
-  return { side: Math.round(h * 0.14), top: Math.round(h * 0.06), bottom: Math.round(h * 0.02) };
+  return {
+    side: Math.round(h * 0.14),
+    top: Math.round(h * 0.06),
+    bottom: Math.round(h * 0.02),
+  };
 }
 
-const at = (ctx: CanvasRenderingContext2D, [x, y]: readonly number[], angle: number) => {
+const at = (
+  ctx: CanvasRenderingContext2D,
+  [x, y]: readonly number[],
+  angle: number,
+) => {
   ctx.translate(x, y);
   ctx.rotate(angle);
   ctx.translate(-x, -y);
@@ -287,7 +315,11 @@ export function drawRigPose(
       target.setTransform(ctx.getTransform());
     }
     target.save();
-    target.translate(0, -p.lift);
+    if (pose.reach) {
+      target.translate(0, g.hip[1]);
+      target.scale(1, 1 - p.lift / (g.foot[1] - g.hip[1]));
+      target.translate(0, -g.hip[1]);
+    } else target.translate(0, -p.lift);
     at(target, g.hip, p.thigh);
     if (leg.shin && g.knee) {
       target.save();
@@ -318,13 +350,23 @@ export function drawRigPose(
   // that is zero at the waist line, so the two halves meet without a seam.
   ctx.save();
   ctx.beginPath();
-  ctx.rect(area.x - area.w, area.y - area.h, area.w * 3, parts.waist + 1 - (area.y - area.h));
+  ctx.rect(
+    area.x - area.w,
+    area.y - area.h,
+    area.w * 3,
+    parts.waist + 1 - (area.y - area.h),
+  );
   ctx.clip();
   blit(ctx, parts.torso);
   ctx.restore();
   ctx.save();
   ctx.beginPath();
-  ctx.rect(area.x - area.w, parts.waist, area.w * 3, area.y + area.h * 2 - parts.waist);
+  ctx.rect(
+    area.x - area.w,
+    parts.waist,
+    area.w * 3,
+    area.y + area.h * 2 - parts.waist,
+  );
   ctx.clip();
   ctx.transform(1, 0, pose.hem, 1, -pose.hem * parts.waist, 0);
   blit(ctx, parts.torso);
@@ -332,6 +374,11 @@ export function drawRigPose(
   for (const arm of parts.arms) {
     ctx.save();
     at(ctx, arm.shoulder, pose.arms[arm.side] ?? 0);
+    if (pose.reach) {
+      ctx.translate(0, arm.shoulder[1]);
+      ctx.scale(1, pose.reach[arm.side]);
+      ctx.translate(0, -arm.shoulder[1]);
+    }
     blit(ctx, arm.layer);
     ctx.restore();
   }

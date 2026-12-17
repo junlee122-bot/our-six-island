@@ -31,6 +31,26 @@ export function gaitFrame(
 /** Cut-out rig poses per cycle (each is cached as one composed frame). */
 export const RIG_POSES = 8;
 
+// Project the steps toward the camera instead of swinging both feet outward.
+// The same weight transfer drives the front and the back. Phase zero is the
+// near leg's contact. A lifted shoe shrinks slightly away from the camera.
+export function depthStep(
+  mode: 'walk' | 'run' | 'idle',
+  u: number,
+  side: number,
+) {
+  if (mode === 'idle') return { rise: 0, arm: 0, shade: 0, bob: 0 };
+  const a = (u + 0.5 * side) * Math.PI * 2;
+  const pass = Math.max(0, -Math.sin(a));
+  const run = mode === 'run';
+  return {
+    rise: (run ? 0.066 : 0.034) * pass * pass,
+    arm: Math.cos(a) * (run ? 0.05 : 0.026),
+    shade: Math.max(0, -Math.cos(a)),
+    bob: (run ? 0.013 : 0.007) * Math.sin(a) ** 2,
+  };
+}
+
 export function rigPoseIndex(motion: Motion, phase: number, reduced = false) {
   if (reduced || (motion !== 'walk' && motion !== 'run')) return -1;
   return Math.floor(gaitCycle(motion, phase) * RIG_POSES) % RIG_POSES;
@@ -133,6 +153,8 @@ export type GaitGeometry = {
   hem: boolean;
 };
 export type GaitSolution = {
+  /** Vertical arm motion when seen head-on. */
+  reach?: number[];
   legs: {
     /** Canvas rotation of the thigh about the hip (clockwise positive). */
     thigh: number;
@@ -192,7 +214,10 @@ export function solveGait(
       shin = -(a.thigh - a.knee) * k;
       const knee = rotate(leg.knee, leg.hip, thigh);
       foot = rotate(
-        [knee[0] + leg.foot[0] - leg.knee[0], knee[1] + leg.foot[1] - leg.knee[1]],
+        [
+          knee[0] + leg.foot[0] - leg.knee[0],
+          knee[1] + leg.foot[1] - leg.knee[1],
+        ],
         knee,
         shin,
       );
@@ -228,5 +253,37 @@ export function solveGait(
     arms: [swing, -swing],
     hem: -Math.sin(2 * Math.PI * u) * style.hem * k * (geometry.hem ? 1 : 0.3),
     order,
+  };
+}
+
+/** Use foreshortening for the front sprite. A profile's knee rotation
+ * on a frontal view makes shoes scissor across the centre line. */
+export function frontGait(
+  motion: 'walk' | 'run',
+  u: number,
+  geometry: GaitGeometry,
+): GaitSolution {
+  const pair = [depthStep(motion, u, 0), depthStep(motion, u, 1)];
+  const drop = -pair[0].bob * geometry.height;
+  const legs = geometry.legs.map((leg, i) => {
+    const lift = pair[i].rise * geometry.height + drop;
+    return {
+      thigh: 0,
+      shin: 0,
+      lift,
+      shade: pair[i].shade,
+      foot: [leg.foot[0], leg.foot[1] - lift] as GaitPoint,
+    };
+  });
+  const angle = (i: number) =>
+    (i === 0 ? 1 : -1) * Math.max(0, pair[i].arm) * 2.7;
+  return {
+    legs,
+    drop,
+    lean: 0,
+    order: pair[0].shade > 0 ? [0, 1] : [1, 0],
+    arms: [angle(0), angle(1)],
+    reach: pair.map((s) => 1 - Math.max(0, -s.arm) * 3),
+    hem: Math.sin(u * Math.PI * 2) * (motion === 'run' ? 0.042 : 0.024),
   };
 }

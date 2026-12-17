@@ -9,6 +9,7 @@ import type { NpcTalkBook } from './types.ts';
 export const CAPTAIN_TALK: NpcTalkBook = {
   npc: 'captain',
   memories: {
+    'lv-our-vows': '결혼식 날 둘만의 건배를 했어요',
     'lv-plain-return': '샹크스가 무서웠던 항해도 이야기해 주기로 했어요',
     'lv-own-shore': '서로 다른 곳에 있어도 각자 하루를 챙기기로 했어요',
     'lighthouse-walk': '노을 질 때 등대까지 같이 걷자고 했어요',
@@ -595,6 +596,15 @@ export const CAPTAIN_TALK: NpcTalkBook = {
     },
   ],
   openers: [
+    {
+      id: 'op-our-vows',
+      when: { love: 'married', weddingToday: true, noMem: 'lv-our-vows' },
+      open: '광장에선 축하주 따르느라 네 잔에 한 번도 못 부었네. 우리끼리 건배할까?',
+      replies: [
+        { say: '우리 둘이 돌아갈 집을 위해', tier: 'great', face: 'shy', remember: 'lv-our-vows', answer: '좋다. 이제 귀항할 곳이 딱 정해졌구먼.' },
+        { say: '오늘은 우유로 건배하자', tier: 'great', face: 'smile', remember: 'lv-our-vows', answer: '하하! 너랑 한 첫 건배는 맨정신으로 기억해야지.' },
+      ],
+    },
     {
       id: 'op-lighthouse-dusk',
       when: { time: 'evening', weather: ['sunny', 'cloudy'] },
