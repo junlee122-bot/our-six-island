@@ -60,6 +60,7 @@ const GAIN_ITEMS = [
 
 export function useOutdoor({
   room,
+  act,
   notify,
   fade,
   onVillage,
@@ -72,6 +73,7 @@ export function useOutdoor({
   onPortal,
 }: {
   room: CloudRoom;
+  act: (action: Parameters<CloudRoom['life']>[0]) => Promise<boolean>;
   notify: Notify;
   /** The scene fade (plays `then` at the dark moment). */
   fade: (then: () => void) => void;
@@ -119,8 +121,6 @@ export function useOutdoor({
     },
     [fade, tell],
   );
-  /** Server rejections come back as the room's error toast; this only runs on success. */
-  const act = (a: Parameters<CloudRoom['life']>[0]) => room.life(a);
   const regions = () => room.snapshot().life?.growth?.regions ?? null;
 
   /** The village's north gate: up to 뒷산 once 산길 정비 is done. */

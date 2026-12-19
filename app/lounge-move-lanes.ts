@@ -11,10 +11,27 @@
 import { hubCounterFor } from './lounge-hub-counters.ts';
 import { fishxActionPlace, isFishxAction } from './lounge-fish-together-data.ts';
 
+// The Worker also charges socket moves to its 300 requests/minute budget.
+// 220 ms allows at most 273 regular moves; HTTP shares its budget with
+// revision reads (up to 120/min) so it stays below 134 moves/min.
+export const SOCKET_MOVE_GAP_MS = 220;
+export const HTTP_MOVE_GAP_MS = 450;
+
+/** The position lane already serialises writes. Measure from SEND to SEND
+ * so slow replies use up the interval instead of adding another full wait.
+ * Briefly coalesce the first HTTP sample after a pause (often a tiny step). */
+export function moveWaitMs(live: boolean, lastSentAt: number, now: number): number {
+  const gap = live ? SOCKET_MOVE_GAP_MS : HTTP_MOVE_GAP_MS;
+  // Scene samples are 150–220 ms apart. Include the second one rather
+  // than publish a single pixel and leave a friend frozen for a full gap.
+  if (!lastSentAt || now < lastSentAt || now - lastSentAt >= 2000) return live ? 0 : 240;
+  return Math.max(0, gap - (now - lastSentAt));
+}
+
 /**
  * Actions the server checks against where I stand (x/y, not only the area):
- * these first flush the latest walking sample and wait for it to land, like
- * the portal always did. Area-only checks need nothing: moves never change
+ * these carry the latest sample in the action. Only older servers need a
+ * separate move first. Area-only checks need nothing: moves never change
  * the area ('area' and 'portal' do, and they cancel pending movement).
  * tests/lounge-move-lanes-engine.test.mjs checks this against every
  * coordinate check in lounge-cloud-engine.ts (both ways).
@@ -46,7 +63,7 @@ export function needsPosition(action: unknown): boolean {
 export const CAS_ATTEMPTS = 12;
 /**
  * A move tries only this often: a lost race means a newer write (often my own
- * action) just landed, and the next walking sample follows within 500 ms.
+ * action) just landed, and the next sample carries the current position.
  */
 export const MOVE_CAS_ATTEMPTS = 3;
 

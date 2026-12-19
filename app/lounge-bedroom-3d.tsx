@@ -58,10 +58,10 @@ import {
   advanceRemoteLocomotion,
   initialLocomotion,
   locomotionChanged,
-  remoteStepDistance,
   RUN_SPEED_MULTIPLIER,
   type LocomotionState,
 } from './lounge-locomotion';
+import { RemoteTrack } from './lounge-remote-track';
 import { applyTalkPose, facePartner, talkPose, talkStance } from './lounge-talk-stance';
 import type { Look, LoungeSave } from './lounge-look';
 import type { ChatLine, LoungePlayer } from './lounge-room';
@@ -620,7 +620,7 @@ export function Bedroom3D({
       actor: number;
       look: Look;
       pos: WalkPoint;
-      target: WalkPoint;
+      remote?: RemoteTrack;
       locomotion: LocomotionState;
       motion: 'walk' | 'run' | 'idle';
       drawnAt: number;
@@ -642,7 +642,7 @@ export function Bedroom3D({
       const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
       shadow.rotation.x = -Math.PI / 2;
       scene.add(mesh, shadow);
-      return { canvas: c, texture, mesh, shadow, actor, look, pos: { ...at }, target: { ...at }, locomotion: initialLocomotion(), motion: 'idle', drawnAt: -1000 };
+      return { canvas: c, texture, mesh, shadow, actor, look, pos: { ...at }, locomotion: initialLocomotion(), motion: 'idle', drawnAt: -1000 };
     };
     const dropFigure = (f: Figure) => {
       scene.remove(f.mesh, f.shadow);
@@ -1142,19 +1142,10 @@ export function Bedroom3D({
           void sprites?.ensure(o.actor, o.look).catch(() => {});
         }
         f.look = o.look;
-        f.target = target;
-        const dx = f.target.x - f.pos.x,
-          dz = f.target.z - f.pos.z,
-          d = Math.hypot(dx, dz);
-        let fm = 0;
-        const snapped = d > 3.5;
-        if (snapped) f.pos = { ...f.target };
-        else if (d > 0.02) {
-          const step = remoteStepDistance(d, dt, VIEW_WALK_SPEED);
-          f.pos = { x: f.pos.x + (dx / d) * step, z: f.pos.z + (dz / d) * step };
-          fm = step;
-        }
-        const m = advanceRemoteLocomotion(f.locomotion, { distance: fm, horizontal: dx, vertical: dz }, dt, VIEW_WALK_SPEED, snapped);
+        f.remote ??= new RemoteTrack(f.pos.x, f.pos.z, VIEW_WALK_SPEED, 3.5);
+        const travel = f.remote.step(target.x, target.z, t);
+        if (travel.distance || travel.snapped) f.pos = { x: travel.x, z: travel.z };
+        const m = advanceRemoteLocomotion(f.locomotion, travel, dt, VIEW_WALK_SPEED, travel.snapped);
         const fc = locomotionChanged(f, m);
         f.locomotion = m.state;
         f.motion = m.motion;
@@ -1164,7 +1155,7 @@ export function Bedroom3D({
         const pose = answering ? talkPose(stance, t, position.x - f.pos.x, reduced.matches) : undefined;
         if (applyTalkPose(f.mesh, pose)) dirty = true;
         drawFigure(f, t, fc, answering ? facePartner(f.locomotion, f.pos, position, stance.reaction) : f.locomotion);
-        if (fm || snapped) dirty = true;
+        if (travel.distance || travel.snapped) dirty = true;
       }
       if (t - lastData > 150) {
         // Screen position of the selected item (tests and assistive overlays).

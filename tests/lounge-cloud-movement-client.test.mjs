@@ -11,7 +11,7 @@ import { portalNetwork } from '../app/lounge-portals.ts';
 const NOW=Date.UTC(2026,10,25,4);
 let serial=0;
 const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
-async function fixture(t) {
+async function fixture(t, {legacy=false}={}) {
   t.mock.timers.enable({apis:['setTimeout','Date'],now:NOW});
   const member={id:crypto.randomUUID(),actor:3,username:ACCOUNT_IDS[3]};
   let world={schema:1,ledger:newLoungeLedger(),rooms:{},receipts:{}},revision=0;
@@ -32,11 +32,18 @@ async function fixture(t) {
   const {CloudRoom}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
   const room=new CloudRoom({...member,save:null,revision:0,updatedAt:''});
   t.after(()=>{room.dispose();delete globalThis[key];t.mock.timers.reset();});
-  async function reply(index) {
+  async function reply(index, loseAck=false) {
     const c=calls[index];assert.ok(c&&!c.settled,`pending call ${index}`);
     const next=cloudTransition(world,member,c.command,await commandHash(c.command),Date.now());
     world=next.state;if(next.changed)revision++;
-    validateLedger(world.ledger);c.settled=true;c.resolve({...next.response,revision});await flush();
+    validateLedger(world.ledger);
+    const response={...next.response,revision};
+    if(legacy)delete response.arrivalV1;
+    c.settled=true;
+    if(loseAck){
+      const error=new globalThis[key].AccountError('ack lost');error.status=503;c.reject(error);
+    }else c.resolve(response);
+    await flush();
     return next.response;
   }
   const joining=room.start('host','BEMTADUVLY',defaultLook(3));await flush();
@@ -82,8 +89,8 @@ test('retry freezes the first sent body while newer movement stays coalesced for
   await h.reply(4);
 });
 
-test('E at a portal flushes the latest pad position before travel and never sends an old-area move afterward',async t=>{
-  const h=await fixture(t),pad=portalNetwork('village');
+test('a legacy endpoint still receives a separate pad position before travel and no old-area move afterward',async t=>{
+  const h=await fixture(t,{legacy:true}),pad=portalNetwork('village');
   const village=h.room.area('village');await flush();await h.reply(2);assert.equal(await village,true);
   await h.room.action({kind:'move',...pad});
   const travel=h.room.action({kind:'portal',to:'farm'});await flush();
@@ -112,12 +119,13 @@ test('an area transition invalidates an older movement queue slot without breaki
 test('a refused portal keeps the source position and releases the movement lock without a delayed old move',async t=>{
   const h=await fixture(t),village=h.room.area('village');await flush();await h.reply(2);await village;
   await h.room.action({kind:'move',...portalNetwork('village')});
-  const travel=h.room.action({kind:'portal',to:'mine'});await flush();await h.reply(3);await flush();
-  assert.equal((await h.reply(4)).ok,false,'the actual server rejects a non-portal destination');
+  const travel=h.room.action({kind:'portal',to:'mine'});await flush();
+  assert.equal(h.calls[3].command.action.kind,'portal');
+  assert.equal((await h.reply(3)).ok,false,'the actual server rejects a non-portal destination');
   assert.equal(await travel,false);assert.equal(h.self().area,'village');
   assert.equal(h.self().x,portalNetwork('village').x);
   assert.equal(await h.room.action({kind:'move',x:60,y:65}),true,'failure releases the portal pending guard');
-  await h.tick(500);assert.equal(h.calls[5].command.action.kind,'move');await h.reply(5);
+  await h.tick(500);assert.equal(h.calls[4].command.action.kind,'move');await h.reply(4);
   assert.equal(h.self().area,'village');assert.equal(h.self().x,60);
 });
 
@@ -130,4 +138,114 @@ test('a server refusal restores authoritative position, and disposing cancels al
   assert.deepEqual({x:h.self().x,y:h.self().y},before);
   await h.room.action({kind:'move',x:70,y:70});h.room.dispose();await h.tick(1000);
   assert.equal(h.calls.length,4,'no queued movement survives disposal');
+});
+
+async function inVillage(t) {
+  const h=await fixture(t);
+  const village=h.room.area('village',50,50);
+  await flush();await h.reply(2);assert.equal(await village,true);
+  return h;
+}
+
+const pad=portalNetwork('village');
+const arrive=h=>h.room.action({kind:'move',...pad});
+const portal=h=>h.room.action({kind:'portal',to:'farm'});
+
+test('a portal sends one frozen transaction even when a previous move is still in flight',async t=>{
+  const h=await inVillage(t);
+  await h.room.action({kind:'move',x:51,y:56});await h.tick(500);
+  assert.equal(h.calls[3].command.action.kind,'move');
+  await arrive(h);
+  const travel=portal(h);await flush();
+  assert.equal(h.calls[4].command.action.kind,'portal');
+  assert.deepEqual(h.calls[4].command.arrival,{...pad,area:'village'});
+  assert.equal(await portal(h),false,'no duplicate teleport');
+  assert.equal(await arrive(h),false,'no old scene coordinates while travelling');
+  await h.rejectTransport(4);
+  assert.deepEqual(h.calls[5].command,h.calls[4].command);
+  const result=await h.reply(5);assert.equal(await travel,true,result.error);
+  assert.equal(h.self().area,'farm');
+  await h.rejectTransport(3);await flush();
+  assert.equal(h.room.snapshot().link.state,'ok','an obsolete failure cannot mark the new map offline');
+  await h.tick(1600);
+  assert.equal(h.self().area,'farm');
+  assert.equal(h.calls.length,6,'no retry after changing maps');
+});
+
+test('a location check on arrival takes one round trip, with or without a recent move',async t=>{
+  const h=await inVillage(t);
+  await arrive(h);
+  const start=Date.now(),travel=portal(h);
+  await flush();
+  assert.equal(h.calls.length,4);
+  assert.equal(h.calls[3].command.action.kind,'portal');
+  await h.tick(250);
+  const result=await h.reply(3);assert.equal(await travel,true,result.error);
+  assert.equal(Date.now()-start,250);
+  const back= h.room.action({kind:'portal',to:'village'});await flush();
+  assert.equal(h.calls[4].command.arrival,undefined,'already standing on the pad');
+  await h.reply(4);assert.equal(await back,true);
+});
+
+async function failMove(h,lostAck=false){
+  await arrive(h);await h.tick(500);
+  if(lostAck)await h.reply(3,true);else await h.rejectTransport(3);
+  await h.rejectTransport(4);
+  assert.equal(h.room.snapshot().link.state,'retrying');
+  await h.tick(1000);
+  assert.equal(h.calls[5].command.op,'read');
+}
+test('a recovered link resends an uncommitted last move once without walking again',async t=>{
+  const h=await inVillage(t);await failMove(h);
+  const rr=await h.reply(5);assert.equal(rr.packet.players.find(p=>p.id===h.self().id).x,50);
+  assert.equal(h.calls[6].command.action.kind,'move');
+  assert.deepEqual(h.calls[6].command.action,{kind:'move',...pad});
+  assert.equal(h.room.snapshot().link.state,'ok');
+  assert.ok(h.calls[6].command.sequence>h.calls[4].command.sequence);
+  await h.reply(6);await h.tick(8000);await h.reply(7);
+  await arrive(h);await h.tick(600);
+  assert.equal(h.calls.length,8);
+  const travel=portal(h);await flush();
+  assert.equal(h.calls[8].command.arrival,undefined,'the server has the pad coordinates');
+  await h.reply(8);assert.equal(await travel,true);assert.equal(h.self().area,'farm');
+});
+
+test('a lost acknowledgment does not send an already committed movement again',async t=>{
+  const h=await inVillage(t);await failMove(h,true);
+  await h.reply(5);await arrive(h);await h.tick(1100);
+  assert.equal(h.calls.length,6);
+  assert.equal(h.self().x,pad.x);
+  assert.equal(h.room.snapshot().link.state,'ok');
+});
+
+test('recovery never replays a portal whose result was lost or applies the source coordinates in the new district',async t=>{
+  const h=await inVillage(t);await arrive(h);
+  const travel=portal(h);await flush();
+  const result=await h.reply(3,true);assert.equal(result.ok,true);
+  await h.rejectTransport(4);
+  assert.equal(await travel,false);
+  await h.tick(1000);await h.reply(5);await h.tick(2000);
+  assert.equal(h.calls.length,6);
+  assert.equal(h.self().area,'farm');
+  assert.equal(h.self().x,portalNetwork('farm').x);
+});
+
+test('a failed combined request recovers the walk but never repeats the interaction',async t=>{
+  const h=await inVillage(t);await arrive(h);
+  const travel=portal(h);await flush();
+  await h.rejectTransport(3);await h.rejectTransport(4);assert.equal(await travel,false);
+  await h.tick(1000);await h.reply(5);
+  assert.deepEqual(h.calls[6].command.action,{kind:'move',...pad});
+  await h.reply(6);await h.tick(1000);
+  assert.equal(h.calls.length,7);
+  assert.equal(h.self().area,'village');assert.equal(h.self().x,pad.x);
+});
+
+test('a newer sample takes precedence over a failed position as the read returns',async t=>{
+  const h=await inVillage(t);await failMove(h);
+  await h.room.action({kind:'move',x:60,y:66});
+  await h.reply(5);await h.tick(500);
+  assert.deepEqual(h.calls[6].command.action,{kind:'move',x:60,y:66});
+  await h.reply(6);await h.tick(1000);
+  assert.equal(h.calls.length,7);
 });

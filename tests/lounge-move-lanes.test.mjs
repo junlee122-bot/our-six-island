@@ -138,16 +138,16 @@ test('a move never leaves while an action is on the wire', async (t) => {
   assert.ok(h.calls[3].command.sequence > h.calls[2].command.sequence);
 });
 
-test('an action the server checks against my position waits for the last sample', async (t) => {
+test('a position-checked interaction carries the latest sample, with no separate move', async (t) => {
   const h = await fixture(t);
   await h.room.action({ kind: 'move', x: 52, y: 61 });
   const talk = h.room.life({ kind: 'npcSocial', npc: 'nana', op: 'talk' }); await flush();
-  assert.equal(h.calls.length, 3, 'the pending sample was flushed at once, the talk waits');
-  assert.equal(kind(h.calls[2]), 'move');
-  await h.serve(2); await flush();
-  assert.equal(kind(h.calls[3]), 'npcSocial');
-  assert.ok(h.calls[3].command.sequence > h.calls[2].command.sequence);
-  await h.serve(3); await talk;
+  assert.equal(h.calls.length, 3);
+  assert.equal(kind(h.calls[2]), 'npcSocial');
+  assert.deepEqual(h.calls[2].command.arrival, { area: h.self().area, x: 52, y: 61 });
+  await h.serve(2); await talk;
+  await h.tick(1000);
+  assert.equal(h.calls.length, 3, 'the old timer never sends the bundled sample again');
 });
 
 test('any interleaving and any server order: no action is ever turned away for its sequence', async (t) => {

@@ -12,6 +12,7 @@ import { MessageCircle } from '../ui/icons';
 import { actionForCode } from '../lounge-keybinds';
 import { getSettings } from '../lounge-settings';
 import { Hearts } from './Hearts';
+import { WaitText } from './ActionFeedback';
 import { restoreFocus } from './Modal';
 import './speech-box.css';
 
@@ -46,6 +47,7 @@ export function SpeechBox({
   hearts,
   level,
   status,
+  pending,
   pages,
   page,
   choices,
@@ -72,6 +74,8 @@ export function SpeechBox({
   level?: string;
   /** Small status on the right ("쉬는 중 · NPC"). */
   status: string;
+  /** Only while a reply, gift or invitation is awaiting confirmation. */
+  pending?: string;
   pages: readonly string[];
   page: number;
   /** Offered once the last page has typed out. */
@@ -94,6 +98,7 @@ export function SpeechBox({
   const choiceRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [typed, setTyped] = useState({ text: '', n: 0 });
   const [instant] = useState(reducedMotion);
+  const [pressed, setPressed] = useState<number>();
   const text = pages[Math.min(page, pages.length - 1)] ?? '';
   const shown = typed.text === text ? typed.n : 0;
   const typing = !instant && shown < Array.from(text).length;
@@ -143,7 +148,9 @@ export function SpeechBox({
   });
 
   const pick = (i: number) => {
-    if (pickable(i)) onChoose?.(i);
+    if (!pickable(i) || pending) return;
+    setPressed(i);
+    onChoose?.(i);
   };
   /** The next choice that can be picked from `from`, wrapping around (-1: none). */
   const step = (from: number, dir: 1 | -1) => {
@@ -226,7 +233,7 @@ export function SpeechBox({
             <strong>{name}</strong>
             <Hearts level={hearts} size={12} />
             {level && <small className="l-talk-level">{level}</small>}
-            <small className="l-talk-away">{status}</small>
+            <small className="l-talk-away"><WaitText pending={pending}>{status}</WaitText></small>
           </header>
           <button type="button" className="l-talk-text" onClick={advance} aria-live="polite" data-testid={textTestId} data-typing={typing || undefined}>
             <span aria-hidden={typing || undefined}>{visible}</span>
@@ -244,7 +251,8 @@ export function SpeechBox({
                       choiceRefs.current[i] = el;
                     }}
                     onClick={() => pick(i)}
-                    aria-disabled={c.disabled || undefined}
+                    aria-disabled={!!pending || c.disabled || undefined}
+                    data-responding={(!!pending && pressed === i) || undefined}
                     data-kind={c.kind}
                     data-testid={c.testId}
                   >

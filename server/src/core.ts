@@ -730,7 +730,11 @@ export class VillageCore {
         this.markDirty();
         this.changedLocally(command.op !== 'read' && command.op !== 'wallet');
         this.throttledHint(t.notifications);
-        if (command.op === 'action' && command.action?.kind === 'move' && command.code) this.pushPosition(command.code, m.user_id, ctx.origin);
+        // A valid arrival may be the only change if the counter or portal
+        // refused the action. Deliver the final step to peers in that case.
+        if (command.op === 'action' && command.code &&
+          (command.action?.kind === 'move' || (command.arrival && t.notifications.includes(command.code))))
+          this.pushPosition(command.code, m.user_id, ctx.origin);
         return { ...t.response, revision: this.clientRevision() };
       }
       // Durable: stored in the row before we answer.

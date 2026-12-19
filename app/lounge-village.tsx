@@ -205,7 +205,7 @@ import './lounge-village.css';
 import './lounge/birthday.css';
 import './lounge/day-end.css';
 import { ZZZ_MS } from './lounge-myday';
-import { realtime } from './lounge-village-socket';
+import { RemoteTrack } from './lounge-remote-track';
 import { WorldPops, useWorldPops, type WorldPopBirth } from './lounge/WorldPops';
 
 type ChatLine = { id: string; actor: number; text: string };
@@ -340,10 +340,6 @@ function goalText(id: DistrictId, life: LifeView | null | undefined) {
 type Direction = 'up' | 'down' | 'left' | 'right';
 const WALK_SPEED = 5.2;
 const CAMERA_OFFSET = VILLAGE_CAMERA_OFFSET;
-/** Remote samples are replayed this far behind real time (cloud writes land ~every 500 ms). */
-const REMOTE_DELAY = 550;
-/** Over the village socket samples arrive every ~220 ms (server M2): replay closer to now. */
-const REMOTE_DELAY_LIVE = 360;
 const BUBBLE_MS = 5000;
 
 /* ------------------------------------------------------------------ */
@@ -651,7 +647,6 @@ function npcPoint(actor: number): VillagePoint {
   return { ...place.entry };
 }
 
-type Sample = { t: number; x: number; z: number };
 
 /** Village presence uses the 'village' area; its coordinates map onto the island. */
 export function Village3D(props: Props) {
@@ -959,8 +954,8 @@ export function Village3D(props: Props) {
       walking: boolean;
       motion: 'walk' | 'run' | 'idle';
       locomotion: LocomotionState;
-      samples: Sample[];
-      network: { x: number; y: number } | null;
+      remote?: RemoteTrack;
+      network: { x: number; y: number; point: VillagePoint } | null;
       tag: HTMLElement | null;
       bubble: HTMLElement;
       bubbleText: string;
@@ -1370,8 +1365,7 @@ export function Village3D(props: Props) {
         walking: false,
         motion: 'idle',
         locomotion: initialLocomotion(),
-        samples: [{ t: performance.now(), ...point }],
-        network: own || npc ? null : { x: p.x, y: p.y },
+        network: own || npc ? null : { x: p.x, y: p.y, point },
         tag,
         bubble,
         bubbleText: '',
@@ -2226,56 +2220,19 @@ export function Village3D(props: Props) {
           figure.walking = pose.walking && npcDistance < 2;
           figure.motion = figure.walking ? 'walk' : 'idle';
         } else if (figure.network) {
-          // Remote: replay a timestamped buffer without collision (the sender
-          // already walked a valid route), snapping only on teleports.
-          let snapped = false;
           if (figure.network.x !== p.x || figure.network.y !== p.y) {
-            figure.network = { x: p.x, y: p.y };
-            const next = villageFromNetwork(p);
-            const last = figure.samples.at(-1)!;
-            const jump = Math.hypot(next.x - last.x, next.z - last.z);
-            const elapsed = Math.max(0.001, (now - last.t) / 1000);
-            if (
-              jump > 12 ||
-              (jump > 3 &&
-                jump / Math.min(elapsed, 0.6) >
-                  WALK_SPEED * RUN_SPEED_MULTIPLIER * 1.6)
-            ) {
-              snapped = true;
-              figure.samples = [{ t: now - REMOTE_DELAY, ...next }];
-            } else {
-              // After a pause, start the new leg now rather than in the past.
-              last.t = Math.max(last.t, now - 500);
-              figure.samples.push({ t: now, ...next });
-              if (figure.samples.length > 12) figure.samples.shift();
-            }
+            figure.network = { x: p.x, y: p.y, point: villageFromNetwork(p) };
           }
-          const renderAt = now - (realtime.live ? REMOTE_DELAY_LIVE : REMOTE_DELAY);
-          const samples = figure.samples;
-          while (samples.length > 1 && samples[1].t <= renderAt) samples.shift();
-          const a = samples[0],
-            b = samples[1];
-          const beforeRemote = figure.point;
-          figure.point =
-            b && renderAt > a.t
-              ? {
-                  x: a.x + (b.x - a.x) * ((renderAt - a.t) / (b.t - a.t)),
-                  z: a.z + (b.z - a.z) * ((renderAt - a.t) / (b.t - a.t)),
-                }
-              : { x: a.x, z: a.z };
-          const remoteX = figure.point.x - beforeRemote.x,
-            remoteZ = figure.point.z - beforeRemote.z,
-            remoteDistance = Math.hypot(remoteX, remoteZ);
+          const goal = figure.network.point;
+          figure.remote ??= new RemoteTrack(figure.point.x, figure.point.z, WALK_SPEED, 12);
+          const travel = figure.remote.step(goal.x, goal.z, now);
+          if (travel.distance || travel.snapped) figure.point = { x: travel.x, z: travel.z };
           const remoteMotion = advanceRemoteLocomotion(
-            figure.locomotion,
-            { distance: remoteDistance, horizontal: remoteX, vertical: remoteZ },
-            dt,
-            WALK_SPEED,
-            snapped,
+            figure.locomotion, travel, dt, WALK_SPEED, travel.snapped,
           );
           figure.locomotion = remoteMotion.state;
           figure.motion = remoteMotion.motion;
-          if (snapped) needsRender = true;
+          if (travel.snapped) needsRender = true;
           figure.walking = figure.motion !== 'idle';
         }
         if (figure.walking) anyWalking = true;

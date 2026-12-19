@@ -20,6 +20,8 @@ import {
 } from './ui/icons';
 import { AvatarView } from './avatar-view';
 import { Glyph } from './ui/Glyph';
+import { FieldActions } from './lounge-field-actions';
+import { FieldFeedback } from './lounge/ActionFeedback';
 import {
   villageFromNetwork,
   villageToNetwork,
@@ -661,8 +663,10 @@ function AccountLounge({
   const [farmPage, setFarmPage] = useState<FarmPage>('ledger');
   /** 우리 농장 F3: the site / 공동 밭 / 공동 창고 window E opened. */
   const [siteTarget, setSiteTarget] = useState<SiteTarget | null>(null);
+  const fields = useMemo(() => new FieldActions((action) => room.life(action)), [room]);
   const outdoorApi = useOutdoor({
     room,
+    act: fields.run,
     notify,
     fade: playFade,
     onResident: (npc) => setResidentTalk(npc),
@@ -1320,7 +1324,7 @@ function AccountLounge({
     gathering.current = true;
     try {
     const before = room.snapshot().life?.me.bag.fruit ?? 0;
-    if (await room.life({ kind: 'pick', tree })) {
+    if (await fields.run({ kind: 'pick', tree })) {
       const after = room.snapshot().life?.me.bag.fruit ?? before;
       const got = Math.max(0, after - before);
       if (!got) { notify('가방에 더 담을 공간이 없어요.'); return; }
@@ -1335,7 +1339,7 @@ function AccountLounge({
     done: string,
     sfx?: Parameters<typeof lifeSfx>[0],
   ) => {
-    const ok = await room.life(action);
+    const ok = await fields.run(action);
     if (ok) {
       if (done) notify(done);
       if (sfx) lifeSfx(sfx);
@@ -1456,7 +1460,7 @@ function AccountLounge({
     if (drilling.current || fishing) return;
     drilling.current = true;
     try {
-      if (await room.life({ kind: 'iceDrill' })) {
+      if (await fields.run({ kind: 'iceDrill' })) {
         notify('얼음 구멍을 뚫었어요! 오늘 하루 친구들도 여기서 낚을 수 있어요.');
         lifeSfx('pickup');
       }
@@ -1473,7 +1477,7 @@ function AccountLounge({
     gathering.current = true;
     try {
     const before = room.snapshot().life?.me.inv?.[item] ?? 0;
-    const ok = await room.life({ kind: mode === 'bug' ? 'catch' : 'forage', spot });
+    const ok = await fields.run({ kind: mode === 'bug' ? 'catch' : 'forage', spot });
     if (!ok) return;
     const got = Math.max(0, (room.snapshot().life?.me.inv?.[item] ?? before) - before);
     if (!got) { notify('가방에 더 담을 공간이 없어요.'); return; }
@@ -1488,7 +1492,7 @@ function AccountLounge({
     try {
     const inv = () => room.snapshot().life?.me.inv ?? {};
     const before = { ...inv() };
-    const ok = await room.life({ kind: kind === 'rock' ? 'smash' : 'chop', node: id });
+    const ok = await fields.run({ kind: kind === 'rock' ? 'smash' : 'chop', node: id });
     if (!ok) return;
     const after = inv();
     const got = ['wood', 'stone', 'copper']
@@ -1507,7 +1511,7 @@ function AccountLounge({
     ).then((ok) => ok && loungeAudio.chime('water'));
   const wish = async () => {
     const before = room.snapshot().wallet.balance;
-    if (await room.life({ kind: 'wish' })) {
+    if (await fields.run({ kind: 'wish' })) {
       const got = room.snapshot().wallet.balance - before;
       notify(`분수에 소원을 빌었어요${got > 0 ? ` · ${formatBeom(got)}이 반짝!` : ''}`);
       lifeSfx('donate');
@@ -2572,6 +2576,9 @@ function AccountLounge({
         <div className="l-life-hud" data-place={(tab === 'village' && visiting === null) || interior3d ? 'village' : 'interior'}>
           <CalendarChip life={view.life} clockOffset={view.clockOffset} onOpen={() => setModal('digest')} />
         </div>
+      )}
+      {!inGame && tab === 'village' && visiting === null && connected && !modal && !residentTalk && !fishing && (
+        <FieldFeedback actions={fields} />
       )}
       {!inGame && tab === 'village' && visiting === null && !settings.simpleGraphics && connected && view.life && (
         <div className="l-village-hotbar">

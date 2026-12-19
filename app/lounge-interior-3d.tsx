@@ -96,7 +96,8 @@ import { CASINO_LENDER_FRONT, LENDER_NAME, nearCasinoLender } from './lounge-cas
 import { BANKER_FRONT, BANKER_NAME, nearBanker } from './lounge-bank-layout';
 import { SALON_FRONT, SALON_STYLIST_NAME, nearSalon } from './lounge-salon-layout';
 import type { TablePhase } from './lounge-table-state';
-import { advanceLocomotion, advanceRemoteLocomotion, initialLocomotion, locomotionChanged, remoteStepDistance, RUN_SPEED_MULTIPLIER, type LocomotionState } from './lounge-locomotion';
+import { advanceLocomotion, advanceRemoteLocomotion, initialLocomotion, locomotionChanged, RUN_SPEED_MULTIPLIER, type LocomotionState } from './lounge-locomotion';
+import { RemoteTrack } from './lounge-remote-track';
 import { facePartner, talkStance } from './lounge-talk-stance';
 import { advanceWalkRoute, walkFrameSeconds } from './lounge-walk-route';
 import { ActionButton } from './lounge/ActionButton';
@@ -229,6 +230,7 @@ type Figure = {
   actor: number;
   look: Look;
   pos: ScenePoint;
+  remote?: RemoteTrack;
   locomotion: LocomotionState;
   motion: 'walk' | 'run' | 'idle';
   drawnAt: number;
@@ -1233,17 +1235,10 @@ export function Interior3D({
           f.drawnAt = -1000;
           f.rows = null;
         }
-        const gx = goal.x - f.pos.x,
-          gy = goal.y - f.pos.y,
-          d = Math.hypot(gx, gy);
-        let step = 0;
-        const snapped = d > 30;
-        if (snapped) f.pos = { ...goal };
-        else if (d > 0.1) {
-          step = remoteStepDistance(d, dt, WALK_SPEED);
-          f.pos = { x: f.pos.x + (gx / d) * step, y: f.pos.y + (gy / d) * step };
-        }
-        const fl = advanceRemoteLocomotion(f.locomotion, { distance: step, horizontal: gx, vertical: gy }, dt, WALK_SPEED, snapped);
+        f.remote ??= new RemoteTrack(f.pos.x, f.pos.y, WALK_SPEED, 30);
+        const travel = f.remote.step(goal.x, goal.y, t);
+        if (travel.distance || travel.snapped) f.pos = { x: travel.x, y: travel.z };
+        const fl = advanceRemoteLocomotion(f.locomotion, travel, dt, WALK_SPEED, travel.snapped);
         const fc = locomotionChanged(f, fl);
         f.locomotion = fl.state;
         f.motion = fl.motion;
@@ -1252,7 +1247,7 @@ export function Interior3D({
         if (seatFigure(f, chair && Math.hypot(goal.x - f.pos.x, goal.y - f.pos.y) <= 0.1 ? chair : null)) dirty = true;
         placeFigure(f);
         drawFigure(f, t, fc);
-        if (step || snapped) dirty = true;
+        if (travel.distance || travel.snapped) dirty = true;
       }
       for (const table of current.tables) hostTables.set(table.game, { phase: table.state.phase, seats: table.seats.length });
       if (t - lastDuty > 1000) {

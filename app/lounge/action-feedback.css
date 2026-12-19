@@ -1,0 +1,50 @@
+/* Only the control that was actually pressed stays highlighted. This
+   survives focus changes, native disabled buttons, and keyboard shortcuts. */
+.l-app button[data-responding],
+.l-talk .l-talk-box button[data-responding] {
+  cursor: progress;
+  color: var(--text);
+  background: var(--note-50);
+  box-shadow: var(--edge-highlight);
+}
+
+.l-field-pulse {
+  position: fixed;
+  z-index: var(--z-hud-pop);
+  inset-inline-start: 50%;
+  top: 60%;
+  transform: translateX(-50%);
+  padding: var(--sp-2);
+  border-radius: var(--r-round);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text);
+  background: var(--surface-raised);
+  box-shadow: var(--edge-line), var(--lift-1);
+  font-size: var(--fs-body-s);
+  font-weight: var(--fw-bold);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.l-field-pulse [data-wait-text] {
+  padding-inline-end: var(--sp-1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .l-app button[data-responding],
+  .l-talk .l-talk-box button[data-responding] {
+    animation: l-input-press var(--dur-ui) var(--ease-out);
+  }
+  .l-field-pulse svg {
+    animation: l-field-swing 680ms var(--ease-out) infinite;
+    transform-origin: 50% 80%;
+  }
+  @keyframes l-input-press {
+    0% { transform: translateY(2px) scale(.97); }
+    100% { transform: none; }
+  }
+  @keyframes l-field-swing {
+    0%, 100% { transform: rotate(-10deg); }
+    35% { transform: translateY(-2px) rotate(14deg); }
+  }
+}

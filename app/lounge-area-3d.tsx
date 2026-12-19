@@ -17,7 +17,8 @@ import { loungeSprites } from './lounge-sprites';
 import type { LoungePlayer } from './lounge-room';
 import type { Look } from './lounge-look';
 import { ACTORS } from './lounge-roster';
-import { advanceLocomotion, advanceRemoteLocomotion, initialLocomotion, locomotionChanged, remoteStepDistance, RUN_SPEED_MULTIPLIER, type LocomotionState } from './lounge-locomotion';
+import { advanceLocomotion, advanceRemoteLocomotion, initialLocomotion, locomotionChanged, RUN_SPEED_MULTIPLIER, type LocomotionState } from './lounge-locomotion';
+import { RemoteTrack } from './lounge-remote-track';
 import { facePartner, talkStance } from './lounge-talk-stance';
 import { ActionButton } from './lounge/ActionButton';
 import { boundAction, boundDirection, sceneKeyTarget } from './lounge-scene-keys';
@@ -130,6 +131,7 @@ type Figure = {
   actor: number;
   look: Look;
   pos: WalkPoint;
+  remote?: RemoteTrack;
   locomotion: LocomotionState;
   motion: 'idle' | 'walk' | 'run';
   drawnAt: number;
@@ -908,18 +910,10 @@ export function AreaScene({
           others.set(p.id, f);
           void sprites?.ensure(p.actor, p.look).catch(() => {});
         }
-        const gx = goal.x - f.pos.x,
-          gz = goal.z - f.pos.z,
-          gd = Math.hypot(gx, gz);
-        let stepped = 0;
-        const snapped = gd > 8;
-        if (snapped) f.pos = goal;
-        else if (gd > 0.02) {
-          // Catch up with a running friend instead of trailing until the 8-unit snap.
-          stepped = remoteStepDistance(gd, dt, WALK_SPEED);
-          f.pos = { x: f.pos.x + (gx / gd) * stepped, z: f.pos.z + (gz / gd) * stepped };
-        }
-        const fl = advanceRemoteLocomotion(f.locomotion, { distance: stepped, horizontal: gx, vertical: gz }, dt, WALK_SPEED, snapped);
+        f.remote ??= new RemoteTrack(f.pos.x, f.pos.z, WALK_SPEED, 8);
+        const travel = f.remote.step(goal.x, goal.z, t);
+        if (travel.distance || travel.snapped) f.pos = { x: travel.x, z: travel.z };
+        const fl = advanceRemoteLocomotion(f.locomotion, travel, dt, WALK_SPEED, travel.snapped);
         const ch = locomotionChanged(f, fl);
         f.locomotion = fl.state;
         f.motion = fl.motion;
@@ -929,7 +923,7 @@ export function AreaScene({
         }
         place(f);
         draw(f, t, ch);
-        if (stepped || snapped) dirty = true;
+        if (travel.distance || travel.snapped) dirty = true;
       }
       for (const [id, f] of others)
         if (!seen.has(id)) {

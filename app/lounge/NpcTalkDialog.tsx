@@ -126,7 +126,8 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
   const [asking, setAsking] = useState<{ kind: 'talk'; entry: NpcTalkEntry } | { kind: 'story'; chapter: NpcChapter; n: number } | null>(null);
   const [picking, setPicking] = useState(false);
   const [focusAfter, setFocusAfter] = useState<'open' | 'reply' | 'picker'>('open');
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<LifeAction | null>(null);
+  const busy = !!pending;
   const busyRef = useRef(false);
   const gifts = giftOptions(view.life);
   const blocked = (action: NpcSocialAction) => {
@@ -141,7 +142,7 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
   const run = async (action: LifeAction, say: string[], direction?: Direction) => {
     if (busyRef.current) return false;
     busyRef.current = true;
-    setBusy(true);
+    setPending(action);
     try {
       const ok = await room.life(action);
       if (ok) {
@@ -152,7 +153,7 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
       return ok;
     } finally {
       busyRef.current = false;
-      setBusy(false);
+      setPending(null);
     }
   };
   const talkAction: NpcSocialAction = { kind: 'npcSocial', npc, op: 'talk' };
@@ -293,12 +294,13 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
     // Not now: their answer says why (a shopkeeper in character, the rest plainly).
     if (companionWhy) return answer([companionWhy === COMPANION_REJECT.shop || companionWhy === COMPANION_REJECT.night ? companionBusyLine(npc, myName, now) : companionWhy], { event: 'busy' });
     busyRef.current = true;
-    setBusy(true);
+    const action = { kind: 'companion', op: 'invite', npc } as const;
+    setPending(action);
     // A yes: the companion talk takes over at once and opens with their accept line.
-    void Promise.resolve(room.life({ kind: 'companion', op: 'invite', npc }))
+    void Promise.resolve(room.life(action))
       .finally(() => {
         busyRef.current = false;
-        setBusy(false);
+        setPending(null);
       });
   };
   const choose = (index: number) => {
@@ -343,6 +345,7 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
       hearts={npcHearts(active?.points ?? 0)}
       level={npcLoveStatus(active, today) ?? active?.level}
       status={speaker === npc ? npcTalkStatus(npc, spot) : `${josa(info.name, '과/와')} 대화 중`}
+      pending={busy ? (picking ? '선물 건네는 중…' : '대답 기다리는 중…') : undefined}
       pages={pages}
       page={page}
       choices={
@@ -362,6 +365,7 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
         <GiftPicker
           gifts={gifts}
           off={busy || row.gifted || !!talkBlock}
+          sending={pending?.kind === 'npcSocial' && pending.op === 'gift' ? pending : undefined}
           onGive={give}
           onBack={() => {
             setPicking(false);
@@ -374,7 +378,10 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
 }
 
 /** Inside the box: what is in my bag that they could get (icon, name, count). */
-function GiftPicker({ gifts, off, onGive, onBack }: { gifts: GiftOption[]; off: boolean; onGive: (gift: GiftOption) => void; onBack: () => void }) {
+function GiftPicker({ gifts, off, sending, onGive, onBack }: {
+  gifts: GiftOption[]; off: boolean; sending?: Extract<NpcSocialAction, { op: 'gift' }>;
+  onGive: (gift: GiftOption) => void; onBack: () => void;
+}) {
   const first = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const title = useId();
@@ -395,6 +402,7 @@ function GiftPicker({ gifts, off, onGive, onBack }: { gifts: GiftOption[]; off: 
                 ref={i === 0 ? first : undefined}
                 className="l-talk-item"
                 aria-disabled={off || undefined}
+                data-responding={(sending?.item === gift.item && (sending.q ?? 0) === gift.q) || undefined}
                 onClick={() => {
                   if (!off) onGive(gift);
                 }}
@@ -411,7 +419,7 @@ function GiftPicker({ gifts, off, onGive, onBack }: { gifts: GiftOption[]; off: 
         <p className="l-talk-empty">주머니에 선물할 물건이 없어요.</p>
       )}
       <div className="l-talk-pick-foot">
-        <button type="button" ref={back} className="l-talk-back" onClick={onBack} data-testid="npc-gift-back">
+        <button type="button" ref={back} className="l-talk-back" disabled={!!sending} onClick={onBack} data-testid="npc-gift-back">
           돌아가기
         </button>
         <p className="l-talk-hint">

@@ -34,6 +34,7 @@ import { useNow } from './use-now';
 import { NPC_FRIEND_TIES, npcTiesOf, npcTieWord, NPC_TIES } from '../lounge-npc-social-ties';
 import { npcSocialOf, npcSulkingWith, NPC_SOCIAL_WORD } from '../lounge-npc-social';
 import { npcTieKnown } from './npc-ties-seen';
+import { WaitText } from './ActionFeedback';
 import './npc-relations.css';
 
 const REACTION_WORD = { loved: '아주 좋아해요', liked: '좋아해요', neutral: '무난해요', disliked: '싫어해요' } as const;
@@ -43,7 +44,8 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
   /** Open on this resident (from a talk in the world). */
   initial?: NpcId;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<NpcSocialAction | null>(null);
+  const busy = !!pending;
   const busyRef = useRef(false);
   const [selected, setSelected] = useState<NpcId>(initial ?? 'nasera');
   const [giftKey, setGiftKey] = useState('');
@@ -76,7 +78,7 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
   const run = async (action: NpcSocialAction, say: () => string[]) => {
     if (busyRef.current) return;
     busyRef.current = true;
-    setBusy(true);
+    setPending(action);
     setResponse(null);
     const id = ++turn.current;
     try {
@@ -99,7 +101,7 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
         }
         notify(`${NPCS[action.npc].name}: ${lines[0] ?? npcReply(action.npc, action.op)}`);
       }
-    } finally { busyRef.current = false; setBusy(false); }
+    } finally { busyRef.current = false; setPending(null); }
   };
   const row = byId[selected] ?? { npc: selected, points: 0, level: '인사하는 사이', talked: false, gifted: false, dated: false, visiting: false };
   const info = NPCS[selected];
@@ -126,9 +128,11 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
   const loveStatus = npcLoveStatus(row, day);
   useTalkBooks([selected]);
   const hasBook = !!npcTalkBook(selected);
+  const waiting = pending?.npc === selected ? pending.op : undefined;
   const button = (label: string, op: 'talk' | 'date' | 'invite' | 'dismiss', off = false) => (
     <GameButton
       disabled={busy || off || !!blocked(action(op))}
+      data-responding={waiting === op || undefined}
       title={blocked(action(op)) || undefined}
       onClick={() => void run(action(op), () => (op === 'talk' ? talkLines() : [npcVisitLine(selected, op, { me: myName, who, now })]))}
     >
@@ -168,7 +172,9 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
             ) : <NpcPortrait npc={selected} mood={visiting ? 'smile' : 'calm'} className="is-large" />}
             <div>
               <h3>{info.name} <small>{info.age}세 · {info.role}</small></h3>
-              <p>{atHome ? '지금 · 내 방에 있어요' : visiting ? `내 방에 방문 중 · ${Math.max(1, Math.ceil(((row.invitedUntil ?? now) - now) / 60000))}분 남음` : `지금 · ${spot.label}`}</p>
+              <p><WaitText pending={waiting && (waiting === 'gift' ? '선물 건네는 중…' : '대답 기다리는 중…')}>
+                {atHome ? '지금 · 내 방에 있어요' : visiting ? `내 방에 방문 중 · ${Math.max(1, Math.ceil(((row.invitedUntil ?? now) - now) / 60000))}분 남음` : `지금 · ${spot.label}`}
+              </WaitText></p>
             </div>
           </header>
           <p>{info.intro}</p>
@@ -190,6 +196,7 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
             love={row.love}
             parting={parting === selected}
             busy={busy}
+            waiting={waiting}
             reasons={{
               ask: wed || (partner ? `${josa(NPCS[partner.npc].name, '과/와')} 함께하는 중이에요.` : taken ? '이미 다른 친구와 약속한 주민이에요.' : !inv.bouquet ? '꽃다발은 등불 잡화점에서 팔아요.' : row.points < NPC_DATING_POINTS ? '조금 더 가까워지면 꽃다발을 받아 줘요.' : blocked(action('ask'))),
               propose: wed || (taken ? '이미 다른 친구와 약속한 주민이에요.' : !inv['pledge-ring'] ? '청혼 반지는 등불 잡화점에서 팔아요.' : row.points < NPC_PROPOSE_POINTS ? '마음이 더 깊어지면 청혼할 수 있어요.' : day - (row.since ?? day) < NPC_DATING_DAYS ? `사귄 지 ${NPC_DATING_DAYS}일이 지나면 청혼할 수 있어요.` : blocked(action('propose'))),
@@ -213,6 +220,7 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
             </select></label>
             <GameButton
               disabled={busy || row.gifted || !chosen || !!location}
+              data-responding={waiting === 'gift' || undefined}
               onClick={() => chosen && void run({ kind: 'npcSocial', npc: selected, op: 'gift', item: chosen.item, ...(chosen.q ? { q: chosen.q } : {}) }, () => [npcGiftLine(selected, npcGiftReaction(selected, chosen.item, chosen.q), { me: myName, item: itemName(chosen.item), who, now })])}
             >
               {row.gifted ? '오늘 선물 완료' : '1개 선물하기'}
@@ -275,12 +283,12 @@ function NpcStory({ npc, row, me }: { npc: NpcId; row: NpcRelationView | { npc: 
 
 type LoveOp = 'ask' | 'propose' | 'wedding' | 'homeGift' | 'breakup';
 /** 연애·결혼 buttons of the notebook card; a disabled button says why in its tooltip. */
-function NpcLoveActions({ love, parting, busy, reasons, homeGifted, onPart, onLove }: {
-  love?: NpcLove; parting: boolean; busy: boolean; reasons: Record<LoveOp, string>; homeGifted: boolean;
+function NpcLoveActions({ love, parting, busy, waiting, reasons, homeGifted, onPart, onLove }: {
+  love?: NpcLove; parting: boolean; busy: boolean; waiting?: NpcSocialAction['op']; reasons: Record<LoveOp, string>; homeGifted: boolean;
   onPart: () => void; onLove: (op: LoveOp) => void;
 }) {
   const button = (label: string, op: LoveOp) => (
-    <GameButton disabled={busy || !!reasons[op]} title={reasons[op] || undefined} data-testid={`npc-love-${op}`} onClick={() => onLove(op)}>
+    <GameButton disabled={busy || !!reasons[op]} data-responding={waiting === op || undefined} title={reasons[op] || undefined} data-testid={`npc-love-${op}`} onClick={() => onLove(op)}>
       {label}
     </GameButton>
   );

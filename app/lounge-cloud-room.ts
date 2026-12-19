@@ -27,7 +27,7 @@ import {
   shouldRecover,
   type Link,
 } from './lounge-connection';
-import { needsPosition } from './lounge-move-lanes';
+import { moveWaitMs, needsPosition } from './lounge-move-lanes';
 
 /**
  * The always-on village: every friend joins this well-known room after login,
@@ -46,8 +46,7 @@ const HIDDEN_POLL_MS = 45000;
  * are pushed, so the 8 s poll is off and only this safety read is left.
  */
 export const SOCKET_POLL_MS = 45000;
-/** Walking samples over the socket: one per this many ms while moving (≈4.5/s), none when still. */
-export const SOCKET_MOVE_GAP_MS = 220;
+export { SOCKET_MOVE_GAP_MS } from './lounge-move-lanes';
 /** Friends' pushed positions are applied together at most this often. */
 const POS_BATCH_MS = 50;
 
@@ -87,6 +86,8 @@ type Response = {
   stocksHash?: string;
   /** A move's acknowledgement over the village socket (no packet). */
   slim?: boolean;
+  /** This backend accepts the final position with an interaction. */
+  arrivalV1?: boolean;
 };
 
 type Area = import('./lounge-games').Area;
@@ -143,6 +144,10 @@ export class CloudRoom {
   private moveTasks = 0;
   private moveEpoch = 0;
   private moveVersion = 0;
+  /** Unconfirmed local sample after transport failure. Never replay the action. */
+  private recoverVersion: number | null = null;
+  /** Bound to the endpoint so falling back from a Worker re-negotiates support. */
+  private arrivalServer: string | null = null;
   private predictedMove: { version: number; area: Area; home?: number; x: number; y: number } | null = null;
   private portalPending = false;
   private look: Look | null = null;
@@ -318,6 +323,7 @@ export class CloudRoom {
     };
     // Cloudflare server out (lounge-server-pick.ts): HTTP now goes to Supabase.
     const fallback = () => {
+      this.arrivalServer = null;
       this.stopSocket();
       if (!this.stopped) this.schedule();
     };
@@ -423,14 +429,20 @@ export class CloudRoom {
     )
       return;
     const moveReply = command.op === 'action' && command.action?.kind === 'move';
-    if (moveReply && !r.ok) this.cancelMovement();
-    else if (moveReply && this.predictedMove && (moveVersion ?? 0) >= this.predictedMove.version)
-      this.predictedMove = null;
-    else if (!r.ok || (command.op !== 'read' && command.op !== 'wallet' && !moveReply &&
-      // An action answered while my walking sample is still on the wire
-      // (위치 줄) knows only the older position: keep the prediction.
-      !(command.op === 'action' && this.moveTasks && !['area', 'portal'].includes(command.action?.kind ?? ''))))
-      this.predictedMove = null;
+    if (moveReply || command.arrival) {
+      // A rejected interaction can still have accepted its arrival. Always use
+      // the server's position for that sample, but don't rewind a later walk.
+      if (moveReply && !r.ok) this.cancelMovement();
+      else if (this.predictedMove && (moveVersion ?? 0) >= this.predictedMove.version) {
+        this.predictedMove = null;
+        this.recoverVersion = null;
+        if (!r.ok || command.action?.kind === 'portal') this.lastSentMove = null;
+      }
+    } else if (command.op === 'action' && (command.action?.kind === 'area' || command.action?.kind === 'portal')) {
+      this.cancelMovement();
+    } else if (command.op === 'open' || command.op === 'join' || command.op === 'leave') {
+      this.cancelMovement();
+    }
     this.revision = r.revision;
     this.epoch = r.epoch;
     this.lastOk = Date.now();
@@ -456,6 +468,8 @@ export class CloudRoom {
     if (r.tableStats && JSON.stringify(r.tableStats) !== JSON.stringify(this.view.tableStats))
       this.view = { ...this.view, tableStats: r.tableStats };
     if (r.packet && r.code) {
+      if (command.op === 'read' && r.ok && this.recoverVersion !== null)
+        this.reconcilePosition(r.packet, r.code);
       const packet =
         this.view.code === r.code ? keepUnchanged(this.view, r.packet) : r.packet;
       const localNow = Date.now();
@@ -501,6 +515,7 @@ export class CloudRoom {
         this.view.status === 'connected' &&
         (r.status === 409 || r.status === 404)
       ) {
+        this.cancelMovement();
         this.dropChannel();
         this.view = this.base({
           status: 'error',
@@ -583,6 +598,10 @@ export class CloudRoom {
   }
   private async send(command: CloudCommand, generation: number, background = false, moveVersion?: number) {
     let result: Response | undefined;
+    const endpoint = cfServer();
+    const epoch = this.moveEpoch;
+    const obsolete = () => this.stopped || generation !== this.generation ||
+      (command.action?.kind === 'move' && epoch !== this.moveEpoch);
     // Reads carry it; queued actions carry it from when they were queued (the
     // retry below reuses the same body, so its request hash stays the same).
     if (command.op === 'read' || command.op === 'wallet')
@@ -592,19 +611,21 @@ export class CloudRoom {
       try {
         // Over the socket when it is open; a drop or timeout falls through to
         // HTTP with the same body (same request id: the receipt answers it).
-        result =
-          (await this.viaSocket(command, background ? READ_TIMEOUT_MS : ACTION_TIMEOUT_MS)) ??
-          (await cloudCall<Response>(
+        result = await this.viaSocket(command, background ? READ_TIMEOUT_MS : ACTION_TIMEOUT_MS);
+        if (!result) {
+          if (obsolete()) throw new Error('이미 지나간 이동 요청입니다.');
+          result = await cloudCall<Response>(
             'hohyeon-api',
             { op: 'world', command },
             true,
             this.account.id,
             background ? READ_TIMEOUT_MS : ACTION_TIMEOUT_MS,
-          ));
+          );
+        }
         break;
       } catch (e) {
         if (
-          !(e instanceof AccountError) ||
+          obsolete() || !(e instanceof AccountError) ||
           e.status < 500 ||
           attempt === attempts - 1 ||
           (typeof navigator !== 'undefined' && navigator.onLine === false)
@@ -613,6 +634,10 @@ export class CloudRoom {
       }
     }
     if (!result) throw new Error('서버 응답이 없습니다.');
+    // An arrival or area change superseded this old walking sample in transit.
+    if (obsolete()) return result;
+    if (!result.slim && endpoint === cfServer())
+      this.arrivalServer = result.arrivalV1 ? endpoint : null;
     if (result.slim) this.applySlim(result, generation, moveVersion);
     else this.apply(result, generation, command, moveVersion);
     return result;
@@ -682,6 +707,7 @@ export class CloudRoom {
       if (this.stopped || g !== this.generation) return false;
       const moveVersion = prepare?.(body);
       if (moveVersion === false) return false;
+      const epoch = this.moveEpoch;
       body.sequence = ++this.sequence;
       onSend?.(performance.now());
       const sending = this.send(body, g, false, typeof moveVersion === 'number' ? moveVersion : undefined);
@@ -693,7 +719,7 @@ export class CloudRoom {
       try {
         return (await sending).ok;
       } catch (e) {
-        if (g !== this.generation) return false;
+        if (g !== this.generation || (lane === 'move' && epoch !== this.moveEpoch)) return false;
         if (lane === 'move' && e instanceof AccountError && e.status === 409) {
           // A newer write (usually my own action) got there first, or the
           // server gave the move up under contention: drop it quietly.
@@ -701,6 +727,14 @@ export class CloudRoom {
           return false;
         }
         if (isNetworkFailure(e)) {
+          if (typeof moveVersion === 'number' && this.predictedMove?.version === moveVersion &&
+            epoch === this.moveEpoch) {
+            // The write or only its acknowledgement may have been lost. The
+            // next successful room read distinguishes the two without replaying
+            // a purchase, gift, teleport or other non-repeatable interaction.
+            this.recoverVersion = moveVersion;
+            this.lastSentMove = null;
+          }
           const link = nextLink(this.view.link, { kind: 'fail', now: Date.now() });
           this.update({
             link,
@@ -871,6 +905,7 @@ export class CloudRoom {
       // Standing still sends nothing (the last sample already told the server).
       const last = this.lastSentMove;
       if (!this.movement && last && last.epoch === this.moveEpoch && last.x === action.x && last.y === action.y) return Promise.resolve(true);
+      this.recoverVersion = null;
       this.movement = action;
       const self = this.view.players.find((p) => p.id === this.account.id);
       if (self) this.predictedMove = { version: ++this.moveVersion, area: self.area ?? 'village',
@@ -887,34 +922,64 @@ export class CloudRoom {
     if (action.kind === 'portal') {
       if (this.portalPending) return Promise.resolve(false);
       this.portalPending = true;
-      // E at a pad must be checked against the final real walking position:
-      // the last sample goes out on the position line and the portal waits for it.
-      if (this.movement) void this.queueMovement();
-      return this.enqueue({ op: 'action', code: this.view.code, action }, onSend, () => {
-        this.cancelMovement();
-      }, 'position').finally(() => { this.portalPending = false; });
+      return this.atPosition(action, onSend).finally(() => { this.portalPending = false; });
     }
     if (action.kind === 'area') this.cancelMovement();
-    // FX1 and the like: the server checks these against where I last stood,
-    // so the final walking sample lands first (like a portal). Everything
-    // else (E 수확, 구매…) goes out at once, past any position write.
-    if (needsPosition(action)) {
-      if (this.movement) void this.queueMovement();
-      return this.enqueue({ op: 'action', code: this.view.code, action }, onSend, undefined, 'position');
-    }
+    if (needsPosition(action)) return this.atPosition(action, onSend);
     return this.enqueue({ op: 'action', code: this.view.code, action }, onSend);
+  }
+  private atPosition(action: LoungeAction, onSend?: (at: number) => void) {
+    const command = { op: 'action' as const, code: this.view.code, action };
+    if (this.arrivalServer !== cfServer()) {
+      // An older server cannot use a bundled location. Flush first as before.
+      if (this.movement) void this.queueMovement();
+      return this.enqueue(command, onSend, undefined, 'position');
+    }
+    return this.enqueue(command, onSend, (body) => {
+      // Freeze only when dispatched, after earlier actions. A lower-sequence
+      // move already in flight may finish in either order without a rewind.
+      const point = this.predictedMove;
+      if (!point) return;
+      const { version, ...arrival } = point;
+      body.arrival = arrival;
+      this.cancelMovement();
+      this.predictedMove = point;
+      this.lastSentMove = { x: point.x, y: point.y, epoch: this.moveEpoch };
+      return version;
+    });
+  }
+  private reconcilePosition(packet: LoungeWorld, code: string) {
+    const point = this.predictedMove;
+    const version = this.recoverVersion;
+    this.recoverVersion = null;
+    if (!point || point.version !== version || this.movement) return;
+    const self = packet.players.find((p) => p.id === this.account.id);
+    if (!self || code !== this.view.code || (self.area ?? 'village') !== point.area ||
+        (point.area === 'home' && (self.home ?? self.actor) !== point.home)) {
+      // A portal or an area change took effect before the connection dropped.
+      this.cancelMovement();
+      return;
+    }
+    if (self.x === point.x && self.y === point.y) {
+      this.predictedMove = null;
+      this.lastSentMove = { x: point.x, y: point.y, epoch: this.moveEpoch };
+      return;
+    }
+    this.movement = { kind: 'move', x: point.x, y: point.y };
+    void this.queueMovement();
   }
   private cancelMovement() {
     this.movement = null;
     this.predictedMove = null;
+    this.recoverVersion = null;
+    this.lastSentMove = null;
     this.moveEpoch++;
     if (this.moveTimer) clearTimeout(this.moveTimer);
     this.moveTimer = null;
   }
   private scheduleMovement() {
     if (this.moveTimer || this.moveTasks || !this.movement || this.stopped || this.view.status !== 'connected') return;
-    // Socket: a sample every SOCKET_MOVE_GAP_MS while walking. HTTP: 500 ms after the last answer.
-    const wait = this.socket?.live ? Math.max(0, this.lastMoveAt + SOCKET_MOVE_GAP_MS - Date.now()) : 500;
+    const wait = moveWaitMs(!!this.socket?.live, this.lastMoveAt, Date.now());
     this.moveTimer = setTimeout(() => { this.moveTimer = null; void this.queueMovement(); }, wait);
   }
   private queueMovement() {
@@ -930,6 +995,7 @@ export class CloudRoom {
       if (epoch !== this.moveEpoch || !this.movement || this.view.status !== 'connected') return false;
       body.action = sent = this.movement;
       this.movement = null;
+      this.recoverVersion = null;
       this.lastMoveAt = Date.now();
       const a = sent as unknown as { x: number; y: number };
       this.lastSentMove = { x: a.x, y: a.y, epoch };

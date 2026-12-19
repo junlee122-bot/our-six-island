@@ -4,6 +4,7 @@ import { PORTALS, portalAt, portalHint, portalOpen, type PortalArea, type Portal
 import { GameButton } from '../ui/GameButton';
 import { Glyph } from '../ui/Glyph';
 import { Modal } from './Modal';
+import { WaitText } from './ActionFeedback';
 import './portal.css';
 
 /** Only opened by E at a waystone. The server checks the pad again on departure. */
@@ -33,8 +34,13 @@ export function PortalPanel({ area, context, blockedReason, onTravel, onClose }:
           const here = p.area === area, open = portalOpen(p.area, context);
           const reason = here ? '지금 서 있는 곳이에요.' : !open ? portalHint(p.area) : blockedReason;
           return <li key={p.area} className="l-portal-stop" data-current={here || undefined}>
-            <div><strong>{p.name}</strong><span>{here ? '현재 위치' : open ? '포탈 앞에 도착해요.' : portalHint(p.area)}</span></div>
+            <div><strong>{p.name}</strong><span>
+              <WaitText pending={pending === p.area ? '도착지 확인 중…' : undefined}>
+                {here ? '현재 위치' : open ? '포탈 앞에 도착해요.' : portalHint(p.area)}
+              </WaitText>
+            </span></div>
             <GameButton data-testid={`portal-to-${p.area}`} glyph={here ? 'check' : 'compass'}
+              data-responding={pending === p.area || undefined}
               disabled={!!pending || here || !open || !!blockedReason} disabledReason={reason}
               variant={!here && open ? 'primary' : 'secondary'} onClick={() => void travel(p.area)}>
               {pending === p.area ? '이동 중…' : here ? '여기' : open ? '이동하기' : '아직 닫힘'}

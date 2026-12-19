@@ -31,6 +31,7 @@ import {
   type LifeState,
 } from './lounge-life.ts';
 import { HOME_CLOSED, validHomeOwner } from './lounge-games.ts';
+import { needsPosition } from './lounge-move-lanes.ts';
 import { lifeWealth, recordTables, recordVisit } from './lounge-life-plus.ts';
 import { PARTY_REJECT, eatPartyItem, isPartyItem, partyCount, type PartyItem } from './lounge-party.ts';
 import { moodAfterCloud, moodWritesAnyway } from './lounge-mood.ts';
@@ -142,6 +143,8 @@ export type CloudCommand = {
   requestId?: string;
   epoch?: number;
   action?: LoungeAction;
+  /** Last walking sample with a position-checked action. Never changes area or room. */
+  arrival?: { x: number; y: number; area: string; home?: number };
   look?: Look;
   /**
    * `lifeHash` of the life view the client already holds: the response then
@@ -430,7 +433,37 @@ export function cloudTransition(
     throw new CloudError('이미 처리했거나 순서가 지난 요청입니다.', 409);
   const receipt = old ?? null;
   if (!receipt) {
+    const canWalk = () => {
+      if (fishingBusy(g.life, member.id, now))
+        throw new CloudError('낚시를 마치거나 취소한 뒤 움직일 수 있어요.', 409);
+    };
+    // Run only after the caller's lease and sequence were checked. A valid
+    // final step still stands if the interaction itself is refused, just as
+    // it would with two separate requests. Both share one CAS and receipt.
+    const arrive = (runtime?: LoungeRoom) => {
+      const a = command.arrival;
+      if (a === undefined) return;
+      if (!target || !g.rooms[target]?.leases[member.id])
+        throw new CloudError('이 방에 먼저 들어와 주세요.', 409);
+      if (!a || typeof a !== 'object' || Array.isArray(a) || !Number.isFinite(a.x) || !Number.isFinite(a.y))
+        throw new CloudError(REJECT.invalid, 400);
+      const entry = g.rooms[target];
+      const room = runtime ?? LoungeRoom.hosted(entry.snapshot, g.ledger);
+      const actor = room.hostedPlayer(member.id);
+      if (!actor || a.area !== actor.area ||
+        (actor.area === 'home'
+          ? (a.home === undefined ? member.actor : a.home) !== (actor.home ?? member.actor)
+          : a.home !== undefined))
+        throw new CloudError('장소가 바뀌었어요. 현재 위치에서 다시 시도해 주세요.', 409);
+      canWalk();
+      const reason = room.hostedAttempt(member.id, { kind: 'move', x: a.x, y: a.y }, now);
+      if (reason) throw new CloudError(reason, 409);
+      entry.snapshot = room.hostedSnapshot();
+      notifications.add(target);
+    };
     try {
+      if (command.arrival !== undefined && (command.op !== 'action' || !needsPosition(command.action)))
+        throw new CloudError(REJECT.invalid, 400);
       if (command.op === 'open' || command.op === 'join') {
         if (command.epoch !== (g.epochs[member.id] ?? 0))
           throw new CloudError(
@@ -528,6 +561,7 @@ export function cloudTransition(
           lease.sequence = command.sequence!;
           lease.seen = now;
         }
+        arrive();
         try {
           if (command.action.kind === 'npcSocial') {
             const player = entry?.snapshot.players.find((p) => p.id === member.id);
@@ -794,12 +828,12 @@ export function cloudTransition(
         if (command.op === 'action') {
           if (!command.action || typeof command.action !== 'object')
             throw new CloudError('요청 정보를 확인해 주세요.');
+          arrive(r);
           let resolvedAction = command.action;
           if (resolvedAction.kind === 'portal') {
             const player = r.hostedPlayer(member.id), life = readLife(g.life);
             if (!player || !nearPortal(player)) throw new CloudError('포탈 앞에서 이용해 주세요.', 409);
-            if (fishingBusy(life, member.id, now))
-              throw new CloudError('낚시를 마치거나 취소한 뒤 움직일 수 있어요.', 409);
+            canWalk();
             if (Object.values(entry.snapshot.seats).some((seats) => seats.includes(member.id)))
               throw new CloudError('자리에서 일어난 뒤 포탈을 이용해 주세요.', 409);
             const to = resolvedAction.to;
@@ -811,8 +845,7 @@ export function cloudTransition(
             resolvedAction = { kind: 'area', area: to, ...portalNetwork(to) };
           }
           const action = resolvedAction as { kind?: unknown; area?: unknown; home?: unknown };
-          if ((action.kind === 'move' || action.kind === 'area') && fishingBusy(g.life, member.id, now))
-            throw new CloudError('낚시를 마치거나 취소한 뒤 움직일 수 있어요.', 409);
+          if (action.kind === 'move' || action.kind === 'area') canWalk();
           // Walking into a friend's room ('home' + owner) honours their access setting.
           if (action.kind === 'area' && action.area === 'home') {
             const owner = action.home ?? member.actor;
@@ -997,6 +1030,7 @@ export function cloudTransition(
   const nextDue =
     entry && allowed ? snapshotNextDue(entry.snapshot) : Infinity;
   const response = {
+    arrivalV1: true,
     ok,
     error,
     status,

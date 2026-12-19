@@ -107,10 +107,12 @@ export function CompanionTalk({ npc, room, view, onClose, onUsual }: {
     else if (i === 2) {
       if (busy) return;
       setBusy(true);
-      const ok = await room.life({ kind: 'companion', op: 'dismiss' });
-      setBusy(false);
-      // Their parting line comes as the HUD's toast; the box closes.
-      if (ok) onClose();
+      try {
+        // Their parting line comes as the HUD's toast; the box closes.
+        if (await room.life({ kind: 'companion', op: 'dismiss' })) onClose();
+      } finally {
+        setBusy(false);
+      }
     } else onClose();
   };
   return (
@@ -124,6 +126,7 @@ export function CompanionTalk({ npc, room, view, onClose, onUsual }: {
       hearts={npcHearts(row?.points ?? 0)}
       level={out ? '같이 다니는 중' : '동행 끝'}
       status={`${COMPANION_EFFECTS[npc].activity}에 함께`}
+      pending={busy ? '인사하는 중…' : undefined}
       pages={pages}
       page={0}
       choices={out ? choices : [choices[3]]}
