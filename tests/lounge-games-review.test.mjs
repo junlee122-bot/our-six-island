@@ -8,6 +8,7 @@ import { ACCOUNT_IDS } from '../app/lounge-accounts.ts';
 import { keepUnchanged, sameTableProps } from '../app/lounge-view-share.ts';
 import { emptyTableStats, kstWeek, readTableStats, recordTableStats, tableStatsView } from '../app/lounge-table-stats.ts';
 import { newBlackjack, blackjackAction, blackjackDeal, blackjackLegal } from '../app/lounge-blackjack.ts';
+import { ALL_CARDS, cardInfo, goView, newGo } from '../app/lounge-gostop.ts';
 import { registerWallet, reserveGame, settleGame } from '../app/lounge-economy.ts';
 
 /** A 6-deck shoe whose top cards have these ranks (then the rest in order). */
@@ -154,6 +155,36 @@ async function packets(h, ps, kind) {
   return out;
 }
 
+function checkGoDeal(match, { revealed, ...view }, seat) {
+  // A deal can end immediately. Only the four matching cards per 총통
+  // are public, and only in revealed. Derive them from the actual hands.
+  const expected = [];
+  if (match.phase === 'over') {
+    match.hands.forEach((hand, i) => {
+      for (const cards of Map.groupBy(hand, (c) => cardInfo(c).month).values()) {
+        if (cards.length === 4) expected.push({ seat: i, cards });
+      }
+    });
+  }
+  assert.deepEqual(revealed, expected.length ? expected : undefined);
+  const text = JSON.stringify(view);
+  match.hands.forEach((hand, j) => {
+    if (j !== seat) for (const card of hand) assert.ok(!text.includes(card), `gostop: seat ${seat} must not see ${card}`);
+  });
+}
+
+test('고스톱 시작 시 참가자와 관전자에게 총통 네 장만 공개한다', () => {
+  const spread = [...ALL_CARDS].sort((a, b) => a.slice(4).localeCompare(b.slice(4)) || a.localeCompare(b));
+  const four = spread.filter((c) => cardInfo(c).month === 10);
+  const regular = newGo('regular', spread);
+  const instant = newGo('instant', [...four, ...spread.filter((c) => !four.includes(c))]);
+  assert.equal(regular.phase, 'play');
+  assert.equal(instant.winner, 0);
+  for (const match of [regular, instant]) {
+    for (const seat of [0, 1, 2, -1]) checkGoDeal(match, goView(match, seat), seat);
+  }
+});
+
 test('card games never send another seat\'s hand, the deck or the hole card', async () => {
   for (const [kind, n, stake] of [
     ['poker', 5, 10000],
@@ -166,8 +197,7 @@ test('card games never send another seat\'s hand, the deck or the hole card', as
       match = kind === 'gostop' ? snap.go : snap[kind];
     const views = await packets(h, ps, kind);
     views.forEach((v, i) => {
-      const seated = i < n,
-        text = JSON.stringify(v);
+      const seated = i < n;
       assert.equal(v.deck, undefined, `${kind}: no deck`);
       if (kind === 'blackjack') {
         // Hands are public at the blackjack table; the dealer's second card is not.
@@ -176,10 +206,7 @@ test('card games never send another seat\'s hand, the deck or the hole card', as
       }
       assert.equal(v.hands, undefined, `${kind}: no hands array`);
       assert.deepEqual(v.hand, seated ? match.hands[i] : [], `${kind}: seat ${i} sees only its own hand`);
-      if (kind === 'gostop')
-        match.hands.forEach((hand, j) => {
-          if (j !== i) for (const card of hand) assert.ok(!text.includes(card), `gostop: seat ${i} must not see ${card}`);
-        });
+      if (kind === 'gostop') checkGoDeal(match, v, i);
       else if (!match.reveal) assert.deepEqual(v.revealed, [], `${kind}: nothing revealed before the showdown`);
     });
   }
