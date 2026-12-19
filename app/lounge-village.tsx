@@ -68,6 +68,7 @@ import {
 import { VillageLifeLayer } from './lounge-village-life-3d';
 import { VillageWatersLayer } from './lounge-village-waters';
 import { VillageValleyLayer } from './lounge-village-valley';
+import { onVillageBridge, villageSurface } from './lounge-village-trail';
 import { VillageSeasonLayer } from './lounge-village-season-3d';
 import { VillageIceLayer } from './lounge-village-ice-3d';
 import { VillageBackdrop } from './lounge-village-backdrop';
@@ -126,9 +127,7 @@ import {
   CROP_INFO,
   FRUIT_TREES,
   plotStage,
-  type Crop,
   type LifeView,
-  type Quality,
 } from './lounge-life';
 // 텃밭 확장: growth stages and yard fixtures / machines for the 3D farm.
 import { growthStage } from './lounge-farm';
@@ -207,6 +206,7 @@ import './lounge/day-end.css';
 import { ZZZ_MS } from './lounge-myday';
 import { RemoteTrack } from './lounge-remote-track';
 import { WorldPops, useWorldPops, type WorldPopBirth } from './lounge/WorldPops';
+import { farmViewFx } from './lounge-world-pops';
 
 type ChatLine = { id: string; actor: number; text: string };
 
@@ -1082,7 +1082,7 @@ export function Village3D(props: Props) {
     };
     let lastFishKey = '',
       fishFrom: VillagePoint = { x: 0, z: 0 };
-    const lastRipe = new Map<number, { crop: Crop; quality: Quality }>();
+    let lastFarmMe: LifeView['me'] | null = null;
     let lastLife: LifeView | null | undefined = undefined,
       lastLight = -1e9,
       lastAudio = -1e9,
@@ -1164,29 +1164,26 @@ export function Village3D(props: Props) {
         renderer.shadowMap.needsUpdate = true;
         needsRender = true;
       }
-      // Harvest pops: a ripe plot of mine that is gone since the last update.
-      if (life?.me.farm) {
+      // Share the farm scene's confirmed yields and quality. A lighting
+      // refresh or the first snapshot after returning must not replay them.
+      const changes = life?.me && lastFarmMe && life.me !== lastFarmMe
+        ? farmViewFx(lastFarmMe, life.me, at)
+        : [];
+      lastFarmMe = life?.me ?? null;
+      if (changes.length) {
         const born: WorldPopBirth[] = [];
         const yard = villageYard(me);
-        for (const [i, was] of lastRipe) {
-          const now = life.me.farm[i];
-          if (now?.crop === was.crop && plotStage(now, at) === 3) continue;
-          if (!yard || !host.isConnected) continue;
-          const c = yardPlotCenter(yard, i);
+        for (const fx of changes) {
+          if (fx.kind !== 'harvest' || !yard || !host.isConnected) continue;
+          const c = yardPlotCenter(yard, fx.tile);
           const v = new THREE.Vector3(c.x, 0.7, c.z).project(camera);
           if (Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) continue;
           born.push({
-            kind: 'harvest',
-            crop: was.crop,
-            quality: was.quality,
+            ...fx,
             x: ((v.x + 1) / 2) * host.clientWidth,
             y: ((1 - v.y) / 2) * host.clientHeight,
           });
         }
-        lastRipe.clear();
-        life.me.farm.forEach((plot, i) => {
-          if (plot.crop && plotStage(plot, at) === 3) lastRipe.set(i, { crop: plot.crop, quality: plot.quality });
-        });
         if (born.length) uiFns.current.pushPops(born);
       }
       const sizes: Record<number, number> = {};
@@ -2160,7 +2157,7 @@ export function Village3D(props: Props) {
           ),
         });
       }
-      if (playerMotion.footfall) loungeAudio.footstep(run);
+      if (playerMotion.footfall) loungeAudio.footstep(run, villageSurface(position));
       const residentIds = new Set(residents.map((p) => p.id));
       for (const [id, figure] of figures)
         if (!residentIds.has(id)) removeFigure(id, figure);
@@ -2236,12 +2233,7 @@ export function Village3D(props: Props) {
           figure.walking = figure.motion !== 'idle';
         }
         if (figure.walking) anyWalking = true;
-        const onBridge =
-          VILLAGE_RIVER.bridges.some(
-            (bridge) => Math.abs(figure.point.x - bridge.x) < bridge.halfWidth,
-          ) &&
-          figure.point.z > VILLAGE_RIVER.minZ - 0.7 &&
-          figure.point.z < VILLAGE_RIVER.maxZ + 0.7;
+        const onBridge = onVillageBridge(figure.point);
         const elevation = onBridge
           ? Math.min(
               1,
@@ -2577,6 +2569,7 @@ export function Village3D(props: Props) {
           ).toFixed(1),
           avatarX: position.x.toFixed(3),
           avatarZ: position.z.toFixed(3),
+          surface: villageSurface(position),
           walking: String(walking),
           motion: playerMotion.motion,
           facing: String(gaze.facing),
@@ -2590,6 +2583,7 @@ export function Village3D(props: Props) {
           signsShown: signs.filter((l) => l.shown).map((l) => l.id).join(','),
           residents: String(residents.length),
           drawCalls: String(renderer.info.render.calls),
+          triangles: String(renderer.info.render.triangles),
         });
         lastData = now;
       }

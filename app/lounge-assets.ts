@@ -256,6 +256,8 @@ export const LOUNGE_ASSETS = {
   chibi_sinjjajang: '/assets/lounge/chibi/npc-sinjjajang.webp',
   chibi_volibas: '/assets/lounge/chibi/npc-volibas.webp',
   chibi_janna: '/assets/lounge/chibi/npc-janna.webp',
+  residentWalkVolibas: '/assets/lounge/motion/npc-volibas.webp',
+  residentWalkJanna: '/assets/lounge/motion/npc-janna.webp',
   chibi_gabung: '/assets/lounge/chibi/npc-gabung.webp',
   chibi_lux: '/assets/lounge/chibi/npc-lux.webp',
   chibi_himmel: '/assets/lounge/chibi/npc-himmel.webp',

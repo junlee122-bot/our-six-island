@@ -1,4 +1,4 @@
-// 우리 농장 손맛 (D4): world pops — a harvested crop rising "+1" from its
+// 우리 농장 손맛 (D4): world pops — a harvested crop rising from its
 // plot, earth puffs where the hoe bit, droplets where the can poured, and a
 // little sparkle (and shake) for a gold-star harvest. Pure helpers only (no
 // DOM, no three.js): what changed on my field between two snapshots, which
@@ -6,8 +6,18 @@
 // (lounge/WorldPops.tsx) draws. The hub (lounge-village.tsx) and the farm
 // district (lounge-area-3d.tsx) project the world point to screen px.
 
-/** What a pop shows: a harvest (+1 icon), hoe dust, or watering droplets. */
-export type WorldPopKind = 'harvest' | 'till' | 'water';
+import type { Crop, LifeView } from './lounge-life.ts';
+
+export type ImpactKind = 'chop' | 'smash';
+export type WorldPopKind = 'harvest' | 'till' | 'water' | ImpactKind;
+type HarvestLabel = {
+  crop?: string;
+  quality?: number;
+  count?: number;
+  /** Multiple grades in one harvest, in normal, silver, gold, star order. */
+  grades?: number[];
+};
+export type WorldPopBirth = HarvestLabel & { kind: WorldPopKind; x: number; y: number };
 
 /** The fields of a plot the diff reads (lounge-life PlotView). */
 export type FarmFxPlot = {
@@ -20,21 +30,16 @@ export type FarmFxPlot = {
 };
 
 /** Something that just happened on a field tile. */
-export type FarmFx = { kind: WorldPopKind; tile: number; crop?: string; quality?: number };
+export type FarmFx = HarvestLabel & { kind: WorldPopKind; tile: number };
 
 /** One particle: where it flies (px from the pop), how big, when and how long. */
 export type WorldParticle = { dx: number; dy: number; size: number; delay: number; ms: number };
 
 /** A pop on screen (px inside the scene). */
-export type WorldPop = {
+export type WorldPop = WorldPopBirth & {
   id: string;
-  kind: WorldPopKind;
-  x: number;
-  y: number;
   /** ms before it starts (several tiles at once ripple). */
   delay: number;
-  crop?: string;
-  quality?: number;
   /** Reduced motion: no particles, no shake; the pop only fades. */
   still: boolean;
   /** Gold star or better: sparkle and a small shake. */
@@ -57,10 +62,10 @@ const ripeAt = (p: FarmFxPlot | undefined, now: number) => !!p?.crop && p.readyA
 /**
  * What changed on my field from `prev` to `next` (same tile numbering):
  * a ripe crop gone or regrowing (harvest), bare soil now tilled (till), a
- * crop's soil wet again or wet longer (water). Locked or new tiles are
+ * crop's soil changing from dry to wet (water). Locked or new tiles are
  * skipped; at most FX_BATCH_MAX, harvests first.
  */
-export function farmFxDiff(prev: readonly FarmFxPlot[], next: readonly FarmFxPlot[], now: number): FarmFx[] {
+export function farmFxDiff(prev: readonly FarmFxPlot[], next: readonly FarmFxPlot[], now: number, limit = FX_BATCH_MAX): FarmFx[] {
   const harvests: FarmFx[] = [],
     rest: FarmFx[] = [];
   const n = Math.min(prev.length, next.length);
@@ -78,9 +83,50 @@ export function farmFxDiff(prev: readonly FarmFxPlot[], next: readonly FarmFxPlo
     }
     const wet = is.wateredAt ?? null,
       dry = was.wateredAt ?? null;
-    if (is.crop && is.crop === was.crop && wet !== null && (dry === null || wet > dry)) rest.push({ kind: 'water', tile });
+    if (is.crop && is.crop === was.crop && wet !== null && dry === null) rest.push({ kind: 'water', tile });
   }
-  return [...harvests, ...rest].slice(0, FX_BATCH_MAX);
+  return [...harvests, ...rest].slice(0, limit);
+}
+
+type FarmMe = Pick<LifeView['me'], 'farm' | 'bag'> & Partial<Pick<LifeView['me'], 'quality' | 'harvested'>>;
+function byGrade(me: FarmMe, crop: Crop) {
+  const silver = me.quality?.silver?.[crop] ?? 0,
+    gold = me.quality?.gold?.[crop] ?? 0,
+    star = me.quality?.star?.[crop] ?? 0;
+  return [me.bag.produce[crop] - silver - gold - star, silver, gold, star];
+}
+
+/**
+ * Both scenes read the same confirmed inventory. One pop per crop keeps a
+ * giant bed (+12) together, including when the crop ripens just before the
+ * action. A changed plot alone (e.g. withering) is not a reward. Plot quality
+ * is only a preview: 풍작 영감 can raise the grade at harvest time.
+ */
+export function farmViewFx(prev: FarmMe, next: FarmMe, now: number): FarmFx[] {
+  const changes = farmFxDiff(prev.farm, next.farm, now, Infinity);
+  const out: FarmFx[] = [];
+  const seen = new Set<Crop>();
+  for (const fx of changes) {
+    if (fx.kind !== 'harvest') out.push(fx);
+    else {
+      const crop = prev.farm[fx.tile].crop!;
+      if (seen.has(crop)) continue;
+      seen.add(crop);
+      const gain = (next.bag.produce[crop] ?? 0) - (prev.bag.produce[crop] ?? 0);
+      const earned = next.harvested && prev.harvested ? (next.harvested[crop] ?? 0) - (prev.harvested[crop] ?? 0) : gain;
+      const count = Math.min(earned, gain);
+      if (count <= 0) continue;
+      const before = byGrade(prev, crop);
+      const grades = byGrade(next, crop).map((n, q) => n - before[q]);
+      // If harvesting and spending/gifting overlap, don't guess the grades.
+      const known = !!prev.quality && !!next.quality && grades.every((n) => n >= 0) && grades.reduce((sum, n) => sum + n, 0) === count;
+      const mixed = known && grades.filter((n) => n > 0).length > 1;
+      const quality = grades.reduce((highest, n, q) => n > 0 ? q : highest, 0);
+      out.push({ ...fx, count, quality: known ? quality : 0, ...(mixed ? { grades } : {}) });
+    }
+    if (out.length >= FX_BATCH_MAX) break;
+  }
+  return out;
 }
 
 /** A small deterministic random (mulberry32) so a pop's particles are stable per id. */
@@ -104,6 +150,16 @@ export function particleSpec(kind: WorldPopKind, seed: number, opts: { gold?: bo
   if (opts.reduced) return [];
   const r = rng(seed);
   const round = (v: number) => Math.round(v * 10) / 10;
+  if (kind === 'chop' || kind === 'smash') {
+    const wood = kind === 'chop';
+    return Array.from({ length: wood ? 7 : 9 }, (_, i) => ({
+      dx: round((i % 2 ? 1 : -1) * (10 + r() * (wood ? 34 : 24))),
+      dy: round(-(8 + r() * (wood ? 26 : 19))),
+      size: Math.round((wood ? 7 : 4) + r() * 5),
+      delay: Math.round(r() * 55),
+      ms: Math.round(390 + r() * 160),
+    }));
+  }
   if (kind === 'till')
     return Array.from({ length: 6 }, (_, i) => {
       const side = i % 2 ? 1 : -1;
@@ -136,7 +192,7 @@ let popSeq = 0;
  * POP_STAGGER_MS.
  */
 export function makePops(
-  born: readonly { kind: WorldPopKind; x: number; y: number; crop?: string; quality?: number }[],
+  born: readonly WorldPopBirth[],
   reduced: boolean,
   stamp = Date.now(),
 ): WorldPop[] {
@@ -153,6 +209,8 @@ export function makePops(
       delay: out.length * POP_STAGGER_MS,
       ...(b.crop ? { crop: b.crop } : {}),
       ...(b.quality !== undefined ? { quality: b.quality } : {}),
+      ...(b.count !== undefined ? { count: b.count } : {}),
+      ...(b.grades ? { grades: b.grades } : {}),
       still: reduced,
       gold,
       parts: particleSpec(b.kind, stamp + seq * 7919, { gold, reduced }),

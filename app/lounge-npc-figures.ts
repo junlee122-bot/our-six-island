@@ -1,14 +1,14 @@
 // Residents drawn in a 3D scene (the hub, 시장 거리, the tavern): one
-// camera-facing sprite each (the pose sheet's calm cell or the single keyed
-// image), a soft shadow, a DOM name tag and speech bubble. Walking uses the
-// same procedural idea as the friends' gait (lounge-gait.ts) on a single
-// picture: a heel-strike bob, a small sway and a lean into the step, and the
-// sprite flips to face where they walk. Gestures from lounge-npc-behavior.ts
+// camera-facing sprite each, a soft shadow, a DOM name tag and speech bubble.
+// Directional residents share the friends' stride clock. A resident with
+// only one picture keeps a small sway and a lean into each step.
+// Gestures from lounge-npc-behavior.ts
 // (wave, nod, look, stretch, shiver, talk) are small hops, tilts and squashes.
 import * as THREE from 'three';
 import { HOST_CELL, HOST_SHEET, hostCell } from './lounge-host-sprites';
 import { NPCS, type NpcId } from './lounge-npc-data';
 import { npcChibi } from './lounge-npc-chibi';
+import { RESIDENT_WALKS, residentWalkPose, walkOffset } from './lounge-npc-walk';
 import type { ResidentFrame } from './lounge-npc-behavior';
 import { GAIT_CYCLES_PER_PHASE } from './lounge-gait';
 import { setNpcViewShift } from './lounge-npc-schedule';
@@ -45,6 +45,7 @@ type Figure = {
   pos: THREE.Vector3;
   phase: number;
   flip: number;
+  cell?: number;
   talkFrame?: 'moving' | 'held';
   last: { x: number; z: number };
   /** Height of the head top above the feet (tags and bubbles sit above it). */
@@ -135,6 +136,9 @@ export class ResidentLayer {
   private figures = new Map<NpcId, Figure>();
   private geos = new Map<string, THREE.PlaneGeometry>();
   private mats = new Map<NpcId, THREE.MeshBasicMaterial>();
+  // The cache owns each source, the scene owns its UV transform. Two
+  // overlapping scenes may draw the same resident from different angles.
+  private walks = new Map<NpcId, THREE.Texture>();
   private shadowGeo = new THREE.CircleGeometry(0.34, 20);
   private shadowMat = new THREE.MeshBasicMaterial({ color: '#2d2418', transparent: true, opacity: 0.26, depthWrite: false });
   private labels: HTMLElement;
@@ -214,7 +218,19 @@ export class ResidentLayer {
     const chibi = this.opts.chibi && npcChibi(id);
     // Residents without a picture yet are never drawn.
     if (art.kind === 'pending' && !chibi) return m;
-    void texture(chibi ? chibi.asset : art.kind === 'sheet' ? HOST_SHEET[art.host] : art.kind === 'image' ? art.asset : '').then(
+    const fallback = chibi ? chibi.asset : art.kind === 'sheet' ? HOST_SHEET[art.host] : art.kind === 'image' ? art.asset : '';
+    const sheet = chibi && RESIDENT_WALKS[id];
+    const load = sheet
+      ? texture(sheet).then((source) => {
+          if (this.disposed) return source;
+          const map = source.clone();
+          map.repeat.set(1 / 3, 1 / 3);
+          map.offset.set(1 / 3, 2 / 3);
+          this.walks.set(id, map);
+          return map;
+        }, () => texture(fallback))
+      : texture(fallback);
+    void load.then(
       (t) => {
         if (this.disposed) return;
         m!.map = t;
@@ -277,32 +293,47 @@ export class ResidentLayer {
       else fig.pos.lerp(new THREE.Vector3(f.x, this.opts.y, f.z), k);
       const moved = Math.hypot(fig.pos.x - fig.last.x, fig.pos.z - fig.last.z);
       fig.last = { x: fig.pos.x, z: fig.pos.z };
-      if (f.walking) fig.phase += moved / this.opts.speed;
-      // Facing: flip the picture when they face (or walk) left on screen.
-      const dir = new THREE.Vector3(Math.sin(f.facing), 0, Math.cos(f.facing));
-      const side = dir.dot(right);
+      if (f.walking && !jump) fig.phase += moved / this.opts.speed;
+      // Single-picture residents mirror only after a clear sideways turn.
+      const side = Math.sin(f.facing) * right.x + Math.cos(f.facing) * right.z;
       if (Math.abs(side) > 0.35) fig.flip = side < 0 ? -1 : 1;
       // Only override the rendered pose. The schedule and heading keep ticking
       // so the resident can resume without a position jump when the box closes.
       const speaking = stance?.npc === f.id;
       const towards = speaking ? (listener.x - fig.pos.x) * right.x + (listener.z - fig.pos.z) * right.z : 0;
-      const flip = !f.walking && Math.abs(towards) > 0.05 ? (towards < 0 ? -1 : 1) : fig.flip;
+      const walk = this.walks.get(f.id);
+      let flip = !f.walking && Math.abs(towards) > 0.05 ? (towards < 0 ? -1 : 1) : fig.flip;
+      if (walk) {
+        const pose = residentWalkPose(
+          f.facing, right, fig.phase, f.walking, reduced,
+          speaking ? { x: listener.x - fig.pos.x, z: listener.z - fig.pos.z } : undefined,
+        );
+        flip = pose.flip;
+        if (pose.cell !== fig.cell) {
+          const uv = walkOffset(pose.cell);
+          walk.offset.set(uv.x, uv.y);
+          fig.cell = pose.cell;
+          fig.tag.dataset.view = pose.direction;
+          fig.tag.dataset.step = String(pose.step);
+          moving = true;
+        }
+      }
       const beat = speaking ? talkPose(stance, t, towards, reduced) : undefined;
       const talkFrame = speaking ? (beat ? 'moving' : 'held') : undefined;
       if (beat || fig.talkFrame !== talkFrame || fig.sprite.scale.x !== flip) moving = true;
       fig.talkFrame = talkFrame;
-      // Gait on one picture: bob on each heel strike, sway, lean into the step.
-      const cyc = fig.phase * GAIT_CYCLES_PER_PHASE.walk * Math.PI * 2;
+      // Drawn steps already transfer the weight and plant the shoes.
       let bob = 0,
         tilt = 0,
         squash = 1;
-      if (f.walking) {
+      if (f.walking && !walk && !reduced) {
         // A resident in transit keeps a real stride even during a short reply.
+        const cyc = fig.phase * GAIT_CYCLES_PER_PHASE.walk * Math.PI * 2;
         bob = Math.abs(Math.sin(cyc)) * 0.045;
         tilt = Math.sin(cyc) * 0.035 - fig.flip * 0.05 + (beat?.tilt ?? 0) * 0.55;
         squash = beat?.height ?? 1;
-      } else if (speaking) {
-        tilt = beat?.tilt ?? 0;
+      } else if (f.walking || speaking || reduced) {
+        tilt = (beat?.tilt ?? 0) * (f.walking ? 0.55 : 1);
         squash = beat?.height ?? 1;
       } else {
         const breath = Math.sin(t / 900 + f.id.length);
@@ -338,7 +369,7 @@ export class ResidentLayer {
       else fig.sprite.rotation.set(0, Math.atan2(back.x, back.z), 0);
       fig.sprite.rotateZ(tilt);
       fig.sprite.scale.set(flip, squash, 1);
-      if (f.walking || (!speaking && f.gesture !== 'none') || moved > 1e-4) moving = true;
+      if (f.walking || (!reduced && !speaking && f.gesture !== 'none') || moved > 1e-4) moving = true;
       const text = speaking ? '' : (f.bubble ?? '');
       if (text !== fig.bubbleText) {
         fig.bubbleText = text;
@@ -392,6 +423,8 @@ export class ResidentLayer {
     this.root.removeFromParent();
     for (const g of this.geos.values()) g.dispose();
     for (const m of this.mats.values()) m.dispose();
+    for (const map of this.walks.values()) map.dispose();
+    this.walks.clear();
     this.shadowGeo.dispose();
     this.shadowMat.dispose();
   }

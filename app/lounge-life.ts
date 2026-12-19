@@ -11,7 +11,7 @@ import {
 } from './lounge-economy.ts';
 import { hash32, seasonOf, type Season } from './lounge-calendar.ts';
 import { isActor } from './lounge-roster.ts';
-import { GROW_WET, legacyWet, soilGrowth, soilReadyAt, soilWetBy, tilledMask } from './lounge-farm-soil.ts';
+import { GROW_WET, legacyWet, soilGrowth, soilReadyAt, soilWetBy, soilWetMarker, tilledMask } from './lounge-farm-soil.ts';
 import { cleanText, hasUnsafeText, textLength } from './text-clean.ts';
 import { ITEM_BY_ID, isItemId, PLUS_ACTION_KINDS } from './lounge-items.ts';
 import { craftTargetKey, readCraftTargets, type CraftTarget } from './lounge-craft-tracker.ts';
@@ -1810,8 +1810,8 @@ export type PlotView = Plot & {
   /** Rain keeps the soil wet right now (no watering can needed). */
   rained: boolean;
   /**
-   * F2 wet soil: watered by hand, a sprinkler or 보습 흙 and still wet now —
-   * until when (null: not wet that way). The name stays from before wet soil.
+   * Stable wet marker. Dry = null, hand/rain = expiry, automatic watering
+   * without an expiry = coverage or soil checkpoint.
    */
   wateredAt: number | null;
   /** F2: a growing crop whose soil is dry (it waits for water). */
@@ -2003,7 +2003,7 @@ export function lifeView(
           stage: plotStage(p, now),
           ready: now >= ready,
           rained: wet === 'rain',
-          wateredAt: wet === 'hand' ? p.wetUntil! : wet ? now : null,
+          wateredAt: soilWetMarker(p, wet, now),
           ...(!wet && now < ready ? { thirsty: true as const } : {}),
           ...(trellis !== null ? { trellis } : {}),
           quality: plotQuality(uid, i, p),

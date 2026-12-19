@@ -147,6 +147,23 @@ export function soilWetBy(p: SoilPlot, t: number): 'hand' | 'rain' | 'sprinkler'
   }
   return null;
 }
+/**
+ * The view uses null for dry soil. A wet tile's marker must not change on
+ * each read: that would invalidate the entire life view and replay drops.
+ * Rain runs through the next 06:00, including yesterday's rain before dawn.
+ */
+export function soilWetMarker(p: SoilPlot, wet: ReturnType<typeof soilWetBy>, t: number): number | null {
+  switch (wet) {
+    case 'hand': return p.wetUntil!;
+    case 'sprinkler': return p.sp!;
+    case 'soil': return p.wetUntil ?? p.plantedAt;
+    case 'rain': {
+      const today = kday(t);
+      return rainWindow(rainy(today) ? today : today - 1)[1];
+    }
+    default: return null;
+  }
+}
 /** Waters a plot by hand at `now`: wet until the next 06:00 KST. */
 export function soilWater(p: SoilPlot, now: number) {
   const until = nextWetEnd(now);

@@ -528,7 +528,14 @@ export const VILLAGE_FURNISHINGS = [
 
 /** Walking routes drawn by the world builder and the minimap: [x1, z1, x2, z2, width]. */
 export type VillagePathSegment = readonly [number, number, number, number, number];
+// A worn track follows the natural plaza → beach shortcut. The bridge and
+// camp lane stay put. These lines only paint the walk, never steer the player.
+export const VILLAGE_BEACH_TRAIL: readonly VillagePathSegment[] = [
+  [1.32, 16.3, 4, 29, 0.96],
+  [4, 29, 8, 33.2, 0.96],
+];
 export const VILLAGE_PATHS: readonly VillagePathSegment[] = [
+  ...VILLAGE_BEACH_TRAIL,
   // Three crossings fan the expanded valley out from the civic green.
   [-16, 10, -27, 10, 1.7],
   [-27, 10, -27, 17.5, 1.55],

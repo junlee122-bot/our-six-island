@@ -20,6 +20,7 @@ import {
   readLife,
 } from '../app/lounge-life.ts';
 import { legacyWet } from '../app/lounge-farm-soil.ts';
+import { farmViewFx } from '../app/lounge-world-pops.ts';
 import {
   BEE_MS,
   CROW_CHANCE,
@@ -277,7 +278,8 @@ test('placing: sprinklers sit on empty tiles, block planting, keep their tiles w
   assert.ok(farm.every((p, i) => !p.crop || (i % 10 < 6 && i < 40)));
   const v = s.view(m, t + 3 * MIN);
   assert.equal(v.me.farm[11].sprinkled, true);
-  assert.equal(v.me.farm[11].wateredAt, t + 3 * MIN);
+  assert.equal(v.me.farm[11].wateredAt, farm[11].sp);
+  assert.equal(s.view(m, t + 4 * MIN).me.farm[11].wateredAt, v.me.farm[11].wateredAt);
   assert.ok(!v.me.farm[3].sprinkled);
   assert.equal(v.me.farm[3].thirsty, true);
   assert.deepEqual(v.farmx.fixtures.map((f) => [f.tile, f.kind]), [[1, 'sprinkler']]);
@@ -455,8 +457,15 @@ test('giant crops: a full bed of one giant crop planted together may merge; one 
   assert.ok(GIANT_CROPS.includes('pumpkin'));
   assert.ok(s.view(m, ripe).farmx.giants.includes(0));
   const before = s.life.bag[m.id].produce.pumpkin;
+  const previous = s.view(m, ripe).me;
   s.act(m, { kind: 'harvest', plot: 2 }, ripe);
   assert.equal(s.life.bag[m.id].produce.pumpkin - before, 12);
+  const current = s.view(m, ripe).me;
+  const pops = farmViewFx(previous, current, ripe);
+  assert.equal(pops.length, 1);
+  assert.equal(pops[0].count, 12);
+  assert.equal(pops[0].crop, 'pumpkin');
+  assert.deepEqual(farmViewFx(current, current, ripe + 1), []);
   assert.ok(bedTiles(0).every((i) => !s.life.farms[m.id][i].crop));
   assert.deepEqual(bedTiles(0), [0, 1, 2, 10, 11, 12]);
   assert.deepEqual(bedTiles(1), [3, 4, 5, 13, 14, 15]);
@@ -513,7 +522,8 @@ test('soil items: 성장 촉진제 speeds up with a quality fertilizer; 보습 �
   assert.equal(plotReadyAt(p1, t + 2 * DAY), t + MIN + CROP_INFO.strawberry.growMs);
   const v = s.view(m, t + 2 * MIN).me.farm[1];
   assert.equal(v.thirsty, undefined);
-  assert.equal(v.wateredAt, t + 2 * MIN);
+  assert.equal(v.wateredAt, t + MIN);
+  assert.equal(s.view(m, t + 3 * MIN).me.farm[1].wateredAt, v.wateredAt);
   s.fails(m, { kind: 'water', plot: 1 }, t + 2 * MIN, LIFE_REJECT.retaining);
 });
 

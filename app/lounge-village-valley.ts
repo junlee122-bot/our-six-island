@@ -5,12 +5,12 @@
 // public/models/village/valley/assets.json.
 //
 // Memory: every model is one mesh with one baked texture, so a kind costs one
-// texture however often it repeats. Repeated props are one InstancedMesh per
-// kind; props that depend on a friend's farm size are separate objects that
+// texture however often it repeats. Repeated props share instanced geometry
+// and materials. Props that depend on a friend's farm size are objects that
 // toggle. Fishing-spot props (falls, lake, rapids, rocks, harbor, bridge, sea)
 // load only when the player first comes near that spot.
 import * as THREE from 'three';
-import { VALLEY_MODELS } from './lounge-model-assets';
+import { VALLEY_MODELS } from './lounge-model-assets.ts';
 import {
   VALLEY_CHAIR_OFFSET,
   VALLEY_MODEL_SIZE,
@@ -26,11 +26,11 @@ import {
   type ValleyProp,
   type ValleyZone,
   type VillagePoint,
-} from './lounge-village-layout';
-import { FISH_STAND, bobberPoint } from './lounge-village-spots';
+} from './lounge-village-layout.ts';
+import { FISH_STAND, bobberPoint } from './lounge-village-spots.ts';
 import type { Spot } from './lounge-items';
 import type { Season } from './lounge-calendar';
-import { villageFoliageTint } from './lounge-village-foliage';
+import { villageFoliageTint } from './lounge-village-foliage.ts';
 
 type Loader = (url: string) => Promise<THREE.Group>;
 const GROUND_Y = 0.03;
@@ -77,22 +77,38 @@ function matrixOf(p: ValleyProp) {
   );
 }
 const tmp = new THREE.Matrix4();
-/** Every copy of one kind as one InstancedMesh per mesh (one draw call each). */
+// Three culls a whole InstancedMesh at once. One village-wide sphere used to
+// submit ~956k triangles for these five models even when only a few were in view.
+const SPATIAL_MODELS = new Set<ValleyModelKey>(['broadleafTree', 'smallPine', 'cobbleWall', 'meadowGrass', 'shrub']);
+const CELL_SIZE = 16;
+
+/** Build once at load time. Each batch gets bounds from the actual transformed
+ * geometry (including overhang), shared by camera and shadow frustum culling. */
 function instanced(source: THREE.Group, props: readonly ValleyProp[], name: string, shadows: boolean) {
   const group = new THREE.Group();
   group.name = name;
   source.updateMatrixWorld(true);
-  const matrices = props.map(matrixOf);
+  const cells = new Map<string, THREE.Matrix4[]>();
+  for (const prop of props) {
+    const key = prop.zone === 'village' && SPATIAL_MODELS.has(prop.model)
+      ? `${Math.floor(prop.x / CELL_SIZE)},${Math.floor(prop.z / CELL_SIZE)}`
+      : 'all';
+    const cell = cells.get(key) ?? [];
+    cell.push(matrixOf(prop));
+    cells.set(key, cell);
+  }
   source.traverse((child) => {
     const mesh = child as THREE.Mesh;
     if (!mesh.isMesh) return;
-    const batch = new THREE.InstancedMesh(mesh.geometry, mesh.material, matrices.length);
-    matrices.forEach((m, i) => batch.setMatrixAt(i, tmp.multiplyMatrices(m, mesh.matrixWorld)));
-    batch.instanceMatrix.needsUpdate = true;
-    batch.computeBoundingSphere();
-    batch.castShadow = shadows;
-    batch.receiveShadow = true;
-    group.add(batch);
+    for (const matrices of cells.values()) {
+      const batch = new THREE.InstancedMesh(mesh.geometry, mesh.material, matrices.length);
+      matrices.forEach((m, i) => batch.setMatrixAt(i, tmp.multiplyMatrices(m, mesh.matrixWorld)));
+      batch.instanceMatrix.needsUpdate = true;
+      batch.computeBoundingSphere();
+      batch.castShadow = shadows;
+      batch.receiveShadow = true;
+      group.add(batch);
+    }
   });
   return group;
 }

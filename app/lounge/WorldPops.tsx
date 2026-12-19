@@ -1,28 +1,31 @@
 'use client';
 // 우리 농장 손맛 (D4): the world-pop overlay shared by the hub and the
-// districts — "+1" crops rising from their plot, hoe dust, watering
+// districts — collected crops rising from their plot, hoe dust, watering
 // droplets, a gold-star sparkle. The scene projects the world point and
 // calls push(); the pops clean themselves up (lounge-world-pops.ts).
-import { useCallback, useState, type CSSProperties } from 'react';
+import { useCallback, useMemo, useState, type CSSProperties } from 'react';
 import { ItemIcon } from './ItemIcon';
-import type { Quality } from '../lounge-life';
-import { makePops, popLifetime, prefersReducedMotion, queuePops, type WorldPop, type WorldPopKind } from '../lounge-world-pops';
+import { QUALITY_NAME, type Quality } from '../lounge-life';
+import { makePops, popLifetime, prefersReducedMotion, queuePops, type WorldPop, type WorldPopBirth } from '../lounge-world-pops';
 import './world-pops.css';
 
-export type WorldPopBirth = { kind: WorldPopKind; x: number; y: number; crop?: string; quality?: number };
+export type { WorldPopBirth };
 
 /** The pops on screen and push() for a scene (stable; safe from a frame loop). */
-export function useWorldPops(): [WorldPop[], (born: readonly WorldPopBirth[]) => void] {
-  const [pops, setPops] = useState<WorldPop[]>([]);
+export function useWorldPops(scene?: string): [WorldPop[], (born: readonly WorldPopBirth[]) => void] {
+  // An area/floor change may keep this component mounted. Keep bursts
+  // local to the originating scene, even during a rapid round trip.
+  const scope = useMemo(() => ({ scene }), [scene]);
+  const [batch, setBatch] = useState<{ scope: typeof scope; list: WorldPop[] }>({ scope, list: [] });
   const push = useCallback((born: readonly WorldPopBirth[]) => {
     const made = makePops(born, prefersReducedMotion());
     if (!made.length) return;
-    setPops((list) => queuePops(list, made));
+    setBatch((last) => ({ scope, list: queuePops(last.scope === scope ? last.list : [], made) }));
     const ids = new Set(made.map((p) => p.id));
     // Each batch clears itself (after unmount this is a no-op).
-    setTimeout(() => setPops((list) => list.filter((p) => !ids.has(p.id))), Math.max(...made.map(popLifetime)));
-  }, []);
-  return [pops, push];
+    setTimeout(() => setBatch((last) => last.scope === scope ? { scope, list: last.list.filter((p) => !ids.has(p.id)) } : last), Math.max(...made.map(popLifetime)));
+  }, [scope]);
+  return [batch.scope === scope ? batch.list : [], push];
 }
 
 const at = (style: Record<string, string | number>) => style as CSSProperties;
@@ -38,12 +41,19 @@ export function WorldPops({ pops, className = '' }: { pops: readonly WorldPop[];
           data-q={p.quality ?? undefined}
           data-gold={p.gold || undefined}
           data-still={p.still || undefined}
-          style={{ left: p.x, top: p.y, animationDelay: `${p.delay}ms` }}
+          style={{
+            left: p.x,
+            // Anchor the bottom of the label above the farmer's head. Keep
+            // enough room for the icon and mixed grades near the top edge.
+            top: p.kind === 'harvest' ? `max(140px, ${p.y}px - clamp(60px, 9.5vh, 118px))` : p.y,
+            animationDelay: `${p.delay}ms`,
+          }}
         >
           {p.kind === 'harvest' && p.crop && (
             <span className="wp-pop-item" style={{ animationDelay: `${p.delay + 220}ms` }}>
-              <ItemIcon id={p.crop} size={44} quality={(p.quality || undefined) as Quality | undefined} />
-              <b>+1</b>
+              <ItemIcon id={p.crop} size={44} quality={p.grades ? undefined : (p.quality || undefined) as Quality | undefined} />
+              <b>+{p.count ?? 1}</b>
+              {p.grades && <small>{p.grades.map((n, q) => n ? `${QUALITY_NAME[q as Quality] || '보통'} ${n}` : '').filter(Boolean).join(' · ')}</small>}
             </span>
           )}
           {p.parts.map((q, i) => (

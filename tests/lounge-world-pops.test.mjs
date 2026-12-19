@@ -7,6 +7,7 @@ import {
   FX_BATCH_MAX,
   POP_MAX,
   farmFxDiff,
+  farmViewFx,
   isGoldHarvest,
   makePops,
   particleSpec,
@@ -47,6 +48,56 @@ test('bare soil tilled is dust; a crop wet again is droplets; nothing else pops'
     { kind: 'till', tile: 0 },
     { kind: 'water', tile: 1 },
   ]);
+});
+
+test('a wet tile stays quiet when its marker changes, including older automatic watering views', () => {
+  const wet = { crop: 'carrot', readyAt: NOW + 1, wateredAt: NOW };
+  assert.deepEqual(farmFxDiff([wet], [{ ...wet, wateredAt: NOW + 500 }], NOW), []);
+  assert.deepEqual(farmFxDiff([{ ...wet, wateredAt: null }], [wet], NOW), [{ kind: 'water', tile: 0 }]);
+});
+
+test('the awarded quality wins over the preview, duplicate snapshots and crop loss never award a pop', () => {
+  const field = (farm, n, gold) => ({
+    farm, harvested: { carrot: n }, bag: { produce: { carrot: n } }, quality: { silver: {}, gold: { carrot: gold } },
+  });
+  const crop = { crop: 'carrot', quality: 1, readyAt: NOW };
+  const prev = field([crop], 5, 1);
+  const next = field([bare()], 6, 2);
+  assert.deepEqual(farmViewFx(prev, next, NOW), [{ kind: 'harvest', tile: 0, count: 1, crop: 'carrot', quality: 2 }]);
+  assert.deepEqual(farmViewFx(next, next, NOW), []);
+  assert.deepEqual(farmViewFx(prev, field([bare()], 5, 1), NOW), []);
+  assert.deepEqual(farmViewFx(prev, { ...next, harvested: prev.harvested }, NOW), []);
+  const older = { ...prev, quality: undefined, harvested: undefined };
+  assert.equal(farmViewFx(older, next, NOW)[0].count, 1);
+  assert.equal(farmViewFx(older, next, NOW)[0].quality, 0);
+});
+
+test('mixed grades group before the visual cap and retain actual quantities in reduced motion', () => {
+  const n = FX_BATCH_MAX + 2;
+  const prev = {
+    farm: Array.from({ length: n }, () => ({ crop: 'pumpkin', quality: 0, readyAt: NOW })),
+    bag: { produce: { pumpkin: 5 } }, harvested: {}, quality: { silver: {}, gold: {} },
+  };
+  const next = {
+    farm: Array.from({ length: n }, bare), bag: { produce: { pumpkin: 5 + n } },
+    harvested: { pumpkin: n }, quality: { silver: { pumpkin: 2 }, gold: { pumpkin: 4 }, star: { pumpkin: 2 } },
+  };
+  const fx = farmViewFx(prev, next, NOW);
+  assert.equal(fx.length, 1);
+  const [pop] = makePops([{ ...fx[0], x: 20, y: 30 }], true);
+  assert.deepEqual(pop.grades, [n - 8, 2, 4, 2]);
+  assert.equal(pop.count, n);
+  assert.equal(pop.quality, 3);
+  assert.equal(pop.still, true);
+  assert.deepEqual(pop.parts, []);
+});
+
+test('wood chips and stone fragments use different bursts and respect reduced motion', () => {
+  const born = ['chop', 'smash'].map((kind) => ({ kind, x: 4, y: 7 }));
+  const pops = makePops(born, false);
+  assert.deepEqual(pops.map((p) => p.parts.length), [7, 9]);
+  assert.ok(pops.every((p) => p.parts.every((q) => q.dy < 0 && q.ms + q.delay < popLifetime(p))));
+  assert.deepEqual(makePops(born, true), []);
 });
 
 test('a big batch is capped, harvests first', () => {

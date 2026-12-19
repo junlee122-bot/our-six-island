@@ -75,7 +75,7 @@ import { farmReach, farmSceneState, type FarmTouch } from './lounge-farm-view';
 import type { LifeView } from './lounge-life';
 // 우리 농장 손맛 (D4): hoe dust, watering drops and harvest pops on my field.
 import { farmField, fieldTileCenter } from './lounge-farm-layout';
-import { farmFxDiff, type FarmFxPlot } from './lounge-world-pops';
+import { farmViewFx, type ImpactKind } from './lounge-world-pops';
 import { WorldPops, useWorldPops } from './lounge/WorldPops';
 import { portalAt } from './lounge-portals';
 import { addPortalStone, disposePortalStone } from './lounge-portal-3d';
@@ -166,7 +166,7 @@ export type AreaSceneProps = {
   /** 우리 농장 F2: the hotbar item in hand (what E does on the tile I face). */
   farmTool?: string;
   onMove: (x: number, y: number) => void;
-  onAction: (action: AreaAction) => void;
+  onAction: (action: AreaAction, onImpact?: () => void) => void;
 };
 
 export function AreaScene({
@@ -205,8 +205,6 @@ export function AreaScene({
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [action, setAction] = useState<AreaAction | null>(null);
-  const [pops, pushPops] = useWorldPops();
-  const pushPopsRef = useRef(pushPops);
   const region = REGIONS[area];
   const [day, setDay] = useState(() => kstDayOf(Date.now() + clockOffset));
   useEffect(() => {
@@ -215,6 +213,8 @@ export function AreaScene({
   }, [clockOffset]);
   const mine = regions?.mine;
   const floorNo = area === 'mine' ? Math.max(1, mine?.at ?? 1) : 0;
+  const [pops, pushPops] = useWorldPops(`${area}:${floorNo}:${day}`);
+  const impactRef = useRef<((kind: ImpactKind, point: WalkPoint) => void) | null>(null);
   const lift = !!mine?.lift;
   const floor: MineFloor | null = useMemo(() => (area === 'mine' ? mineFloor(day, floorNo, lift) : null), [area, day, floorNo, lift]);
   const logCleared = !!regions?.woods.cleared;
@@ -271,7 +271,14 @@ export function AreaScene({
     }
     const doorway = a.kind === 'exit' || a.kind === 'ladder' || (a.kind === 'counter' && !!a.enter) || (a.kind === 'farm' && a.touch.kind === 'home');
     if (doorway && !doors.current.ready()) return;
-    latest.current.onAction(a);
+    // Capture the target before it disappears. Only an accepted action
+    // triggers the effect, projected by this area's camera at reply time.
+    const s = latest.current;
+    const hit = a.kind === 'rock' ? s.floor?.rocks.find((r) => r.i === a.rock)
+      : a.kind === 'node' && a.node !== 'shroom' ? s.nodes.find((n) => n.id === a.id) : null;
+    const impact = impactRef.current;
+    const kind = a.kind === 'rock' || (a.kind === 'node' && a.node === 'rock') ? 'smash' : 'chop';
+    s.onAction(a, hit && impact ? () => impact(kind, hit) : undefined);
   };
   const actRef = useRef(act);
   useLayoutEffect(() => {
@@ -750,8 +757,14 @@ export function AreaScene({
       lastWalkInto = -1e9,
       stateKey = '';
     /** My field as last seen (우리 농장 손맛: what changed since becomes a pop). */
-    let fxFarm: readonly FarmFxPlot[] | null = null;
+    let fxFarm: LifeView['me'] | null = null;
     const fxAt = new THREE.Vector3();
+    impactRef.current = (kind, point) => {
+      if (disposed || !host.isConnected || reduced.matches) return;
+      fxAt.set(point.x, kind === 'chop' ? 0.9 : 0.5, point.z).project(camera);
+      if (Math.abs(fxAt.x) > 1 || Math.abs(fxAt.y) > 1) return;
+      pushPops([{ kind, x: ((fxAt.x + 1) / 2) * host.clientWidth, y: ((1 - fxAt.y) / 2) * host.clientHeight }]);
+    };
     const drawCost = new FrameCost();
     let fishKey: FishingFramePhase | null = null;
     const animate = (t: number) => {
@@ -950,17 +963,17 @@ export function AreaScene({
         residentsRef.current = residents.positions();
       }
       // 우리 농장 손맛 (D4): what changed on my field since the last snapshot pops at its tile.
-      const myFarm = s.area === 'farm' ? (s.life?.me.farm ?? null) : null;
+      const myFarm = s.area === 'farm' ? (s.life?.me ?? null) : null;
       if (myFarm !== fxFarm) {
         const field = fxFarm && myFarm ? farmField(s.me.actor) : null;
         if (field && fxFarm && myFarm) {
-          const born = farmFxDiff(fxFarm, myFarm, Date.now() + s.clockOffset).flatMap((fx) => {
+          const born = farmViewFx(fxFarm, myFarm, Date.now() + s.clockOffset).flatMap((fx) => {
             const c = fieldTileCenter(field, fx.tile);
             fxAt.set(c.x, fx.kind === 'harvest' ? 0.7 : 0.15, c.z).project(camera);
             if (Math.abs(fxAt.x) > 1.1 || Math.abs(fxAt.y) > 1.1) return [];
             return [{ ...fx, x: ((fxAt.x + 1) / 2) * host.clientWidth, y: ((1 - fxAt.y) / 2) * host.clientHeight }];
           });
-          if (born.length) pushPopsRef.current(born);
+          if (born.length) pushPops(born);
         }
         fxFarm = myFarm;
       }
@@ -998,6 +1011,7 @@ export function AreaScene({
 
     return () => {
       disposed = true;
+      impactRef.current = null;
       cancelAnimationFrame(frame);
       window.removeEventListener('keydown', keydown);
       window.removeEventListener('keyup', keyup);
@@ -1021,7 +1035,7 @@ export function AreaScene({
       canvas.remove();
     };
     // The scene is rebuilt per region / floor; everything else flows through refs.
-  }, [area, floorNo, day]);
+  }, [area, floorNo, day, pushPops]);
 
   const kind: ActionKind | null = !action
     ? null

@@ -33,6 +33,7 @@ import {
   soilReadyAt,
   soilWater,
   soilWetBy,
+  soilWetMarker,
   tilledMask,
   trellisOver,
   trellisTiles,
@@ -104,6 +105,29 @@ test('a watering lasts until the next 06:00 KST; rain wets its day until 06:00 t
   assert.deepEqual(rainWindow(d), [dayStart(d), dayStart(d + 1) + 6 * HOUR]);
   assert.equal(rainsOn(d), false);
   assert.equal(rainsOn(d + 1), true);
+});
+
+test('wet view markers stay fixed between reads and expire at 06:00 KST', () => {
+  const wet = (p, t) => soilWetMarker(p, soilWetBy(p, t), t);
+  const dryMorning = kst(2026, 10, 13, 6);
+  const hand = { plantedAt: dryMorning - HOUR };
+  soilWater(hand, hand.plantedAt);
+  assert.equal(wet(hand, dryMorning - 1), dryMorning);
+  assert.equal(wet(hand, dryMorning), null);
+  const d = kstDay(DRY) + 1;
+  const p = { plantedAt: DRY };
+  const [start, end] = rainWindow(d);
+  assert.equal(wet(p, start), end);
+  assert.equal(wet(p, start + 500), end);
+  assert.equal(wet(p, start + DAY - 1), end);
+  // Consecutive rainy days extend the expiry once, not on every read.
+  assert.equal(rainsOn(d + 1), true);
+  assert.equal(wet(p, start + DAY), end + DAY);
+  let lastRain = d + 1;
+  while (rainsOn(lastRain + 1)) lastRain++;
+  const [, expires] = rainWindow(lastRain);
+  assert.equal(wet(p, expires - 1), expires);
+  assert.equal(wet(p, expires), null);
 });
 
 test('wet soil: growth only while wet (hand, rain, sprinkler, 보습 흙); dry crops wait', () => {

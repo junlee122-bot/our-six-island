@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { pavedVillageRoad } from './lounge-village-trail';
 import {
+  VILLAGE_BEACH_TRAIL,
   VILLAGE_BOARDWALK,
   VILLAGE_BOUNDS,
   VILLAGE_DECOR,
@@ -726,6 +728,92 @@ function kitchenGarden(scene: THREE.Object3D) {
   return g;
 }
 
+/** Low, uneven earth with a darker shoulder. Both strips share the existing
+ * path and bank material batches. Small stones use the river pebble batches. */
+function beachTrail(scene: THREE.Object3D, set: Instancer) {
+  const dirt: number[] = [], edge: number[] = [], indices: number[] = [];
+  set.at(0, 0);
+  for (const [x0, z0, x1, z1, width] of VILLAGE_BEACH_TRAIL) {
+    const dx = x1 - x0, dz = z1 - z0, length = Math.hypot(dx, dz);
+    const nx = dz / length, nz = -dx / length, steps = Math.ceil(length / 0.55);
+    // Reuse the last cross-section at the bend so there is no seam.
+    for (let i = dirt.length ? 1 : 0; i <= steps; i++) {
+      const t = i / steps, j = dirt.length / 6, at = 2 * j;
+      const sway = Math.sin(t * Math.PI) * Math.sin(j * 0.57) * 0.12;
+      const x = x0 + dx * t + nx * sway, z = z0 + dz * t + nz * sway;
+      for (const side of [-1, 1]) {
+        const r = width / 2 + 0.065 * Math.cos(j * 1.63 + side);
+        const lip = r + 0.09 + 0.04 * Math.sin(j * 2.8 + side);
+        dirt.push(x + nx * side * r, 0.115, z + nz * side * r);
+        edge.push(x + nx * side * lip, 0.09, z + nz * side * lip);
+        if (j % 5 === side + 2)
+          set.add(sphereGeo, side > 0 ? M.cream : M.stone, x + nx * side * r, 0.116, z + nz * side * r, 0.11, 0.04, 0.07, 0, false, j);
+      }
+      if (at) indices.push(at - 2, at, at - 1, at - 1, at, at + 1);
+    }
+  }
+  for (const [vertices, material] of [[edge, M.bank], [dirt, M.path]] as const) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
+}
+
+/** At the south rail the plaza portal is northeast and the beach southeast.
+ * The camera faces north throughout the walk. Nothing new blocks the path. */
+function beachTrailSign(scene: THREE.Object3D) {
+  const bridge = VILLAGE_RIVER.bridges[1];
+  const x = bridge.x + bridge.halfWidth - 0.05, z = VILLAGE_RIVER.maxZ + 0.18;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 224;
+  const c = canvas.getContext('2d')!;
+  c.font = '800 65px "Malgun Gothic", sans-serif';
+  c.textBaseline = 'middle';
+  c.textAlign = 'center';
+  for (const [y, text, bg, ink, directionZ] of [
+    [55, '광장 포탈', '#fff0c2', '#573720', -1],
+    [169, '남쪽 해변', '#205c62', '#fff7d8', 1],
+  ] as const) {
+    c.fillStyle = '#593e2a';
+    c.beginPath();
+    c.roundRect(0, y - 55, 512, 110, 18);
+    c.fill();
+    c.fillStyle = bg;
+    c.beginPath();
+    c.roundRect(8, y - 47, 496, 94, 12);
+    c.fill();
+    c.fillStyle = ink;
+    c.fillText(text, 212, y + 4, 364);
+    c.save();
+    c.translate(440, y);
+    c.scale(1, directionZ);
+    c.strokeStyle = ink;
+    c.lineWidth = 13;
+    c.lineCap = c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(-22, -22);
+    c.lineTo(22, 22);
+    c.moveTo(-16, 22);
+    c.lineTo(22, 22);
+    c.lineTo(22, -16);
+    c.stroke();
+    c.restore();
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthWrite: false, toneMapped: false }));
+  sign.name = 'village-beach-wayfinder';
+  sign.scale.set(3.2, 1.4, 1);
+  sign.position.set(x + 1, 2.3, z + 0.18);
+  box(scene, M.wood, x, 1.88, z, 0.14, 1.3, 0.14);
+  scene.add(sign);
+}
+
 function waterTexture() {
   // A pale ripple strip multiplied by the water tint; its offset scrolls each frame.
   const canvas = document.createElement('canvas');
@@ -870,10 +958,14 @@ export function buildVillageWorld(scene: THREE.Object3D): VillageWorld {
     }
   }
   // Main walk network (shared with collision tests and the minimap).
-  for (const [x1, z1, x2, z2, w] of VILLAGE_PATHS) {
+  beachTrail(scene, set);
+  beachTrailSign(scene);
+  for (const segment of VILLAGE_PATHS) {
+    if (VILLAGE_BEACH_TRAIL.includes(segment)) continue;
+    const [x1, z1, x2, z2, w] = segment;
     line(scene, M.path, x1, z1, x2, z2, w, 0.105);
     // Broken light stone insets make the main routes read as hand-laid paving.
-    if (w > 1.6) {
+    if (pavedVillageRoad(w)) {
       const dx = x2 - x1,
         dz = z2 - z1,
         len = Math.hypot(dx, dz),

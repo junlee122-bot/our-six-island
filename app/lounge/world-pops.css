@@ -1,6 +1,6 @@
 /*
  * 우리 농장 손맛 (D4): world pops over a 3D scene (lounge/WorldPops.tsx) —
- * the hub's harvest "+1" (was .hv-pop in farm-fish.css), hoe dust, watering
+ * confirmed harvest totals, wood chips, rock fragments, hoe dust, watering
  * droplets and the gold-star sparkle. Only transform and opacity animate.
  */
 .wp-pops {
@@ -22,19 +22,31 @@
   height: auto;
   display: grid;
   justify-items: center;
-  transform: translate(-50%, -50%);
-  opacity: 0;
+  transform: translate(-50%, -100%);
+  /* The first keyframe hides it during the delay. Keep the reward visible
+     when reduced motion disables animations globally. */
   animation: wp-rise 1.25s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 .wp-pop-item {
   display: grid;
   justify-items: center;
 }
-.wp-pop-item b {
-  font-size: 12px;
+.wp-pop-item b,
+.wp-pop-item small {
+  position: relative;
+  z-index: var(--z-raised);
+  padding: 1px 6px;
+  border-radius: var(--r-s);
+  background: var(--wood-700);
+  white-space: nowrap;
+  font-size: 14px;
   font-weight: 900;
   color: var(--paper-50);
   text-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
+}
+.wp-pop-item small {
+  margin-top: 2px;
+  font-size: 12px;
 }
 .wp-harvest[data-gold] .wp-pop-item {
   animation: wp-shake 0.42s ease-in-out both;
@@ -73,6 +85,23 @@
 .wp-till .wp-part:nth-child(3n) {
   background: var(--wood-500);
 }
+.wp-chop .wp-part,
+.wp-smash .wp-part {
+  border-radius: 0;
+  background: var(--wood-300);
+  clip-path: polygon(0 32%, 85% 20%, 100% 58%, 15% 78%);
+  animation-name: wp-chip;
+}
+.wp-chop .wp-part:nth-child(2n) {
+  background: var(--wood-500);
+}
+.wp-smash .wp-part {
+  clip-path: polygon(0 40%, 30% 0, 94% 17%, 100% 77%, 40% 100%);
+  background: var(--pal-grey-96);
+}
+.wp-smash .wp-part:nth-child(2n) {
+  background: var(--pal-grey-63);
+}
 .wp-water .wp-part {
   border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
   background: var(--pal-cyan-85);
@@ -95,15 +124,15 @@
     opacity: 0;
   }
   18% {
-    transform: translate(-50%, -80%) scale(1.15);
+    transform: translate(-50%, -100%) scale(1.1);
     opacity: 1;
   }
   70% {
-    transform: translate(-50%, -150%) scale(1);
+    transform: translate(-50%, -122%) scale(1);
     opacity: 1;
   }
   100% {
-    transform: translate(-50%, -190%) scale(0.9);
+    transform: translate(-50%, -145%) scale(0.9);
     opacity: 0;
   }
 }
@@ -139,6 +168,21 @@
   }
   100% {
     transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.4);
+    opacity: 0;
+  }
+}
+@keyframes wp-chip {
+  0% {
+    transform: translate(-50%, -50%) scale(0.6);
+    opacity: 1;
+  }
+  38% {
+    transform: translate(calc(-50% + var(--dx) * 0.6), calc(-50% + var(--dy))) rotate(95deg);
+    opacity: 1;
+    animation-timing-function: ease-in;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), 24px) rotate(195deg) scale(0.55);
     opacity: 0;
   }
 }
@@ -181,7 +225,6 @@
 
 /* Reduced motion: no particles or shake; the pop only fades in place. */
 .wp-harvest[data-still] {
-  transform: translate(-50%, -120%);
   animation-name: wp-fade;
 }
 .wp-harvest[data-still]::after {
@@ -195,10 +238,11 @@
     display: none;
   }
   .wp-harvest {
-    transform: translate(-50%, -120%);
     animation-name: wp-fade;
   }
-  .wp-harvest::after,
+  .wp-harvest::after {
+    display: none;
+  }
   .wp-harvest .wp-pop-item {
     animation: none !important;
   }

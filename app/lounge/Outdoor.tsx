@@ -220,7 +220,7 @@ export function useOutdoor({
   };
   const say = (got: readonly (readonly [string, number])[]) => got.map(([id, n]) => `${itemName(id)} ${n}`).join(' · ');
 
-  const onAction = (a: AreaAction) => {
+  const onAction = (a: AreaAction, onImpact?: () => void) => {
     if (a.kind === 'portal') { onPortal?.(); return; }
     const o = ref.current;
     if (!o) return;
@@ -229,6 +229,7 @@ export function useOutdoor({
         const kind: NodeKind = a.node;
         void gain(() => act({ kind: kind === 'rock' ? 'smash' : 'chop', node: a.id })).then((got) => {
           if (!got) return;
+          if (ref.current === o) onImpact?.();
           notify(`${josa(NODE_INFO[kind].name, '을/를')} ${kind === 'shroom' ? '살폈어요' : kind === 'rock' ? '깼어요' : '베었어요'}! ${say(got)}`);
           lifeSfx(kind === 'rock' ? 'smash' : 'chop');
         });
@@ -239,6 +240,7 @@ export function useOutdoor({
           hadLadder = !!regions()?.mine.ladder;
         void gain(() => act({ kind: 'mineRock', floor, rock: a.rock })).then((got) => {
           if (!got) return;
+          if (ref.current === o && regions()?.mine.at === floor) onImpact?.();
           const fossil = got.find(([id]) => id.startsWith('fossil-'));
           const ladder = !hadLadder && regions()?.mine.ladder ? ' · 아래층으로 가는 사다리가 보여요!' : '';
           notify(
