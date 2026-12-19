@@ -214,7 +214,7 @@
   }
   @keyframes l-banner-in {
     from {
-      opacity: 0;
+      /* Keep the message and action legible on the first frame. */
       translate: 0 -8px;
     }
   }
