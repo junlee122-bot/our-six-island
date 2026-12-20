@@ -479,17 +479,35 @@ async function market() {
     const wait = new Promise((done) => { release = done; });
     const barrier = core.locked(() => wait);
     const pending = [];
+    // Hashing runs off-thread. A fixed number of event-loop turns can elapse
+    // before it finishes on a busy runner. Observe actual admission instead.
+    const locked = core.locked.bind(core), order = core.order.bind(core);
+    let admit;
+    core.locked = (...args) => {
+      const queued = locked(...args);
+      admit();
+      return queued;
+    };
+    core.order = (...args) => {
+      const queued = order(...args);
+      admit(); // joining an existing group doesn't acquire another lock
+      return queued;
+    };
     try {
       for (const command of commands) {
         const previous = core.chain;
         const count = core.waitingOrders?.items.length ?? 0;
-        pending.push(command());
-        for (let i = 0; core.chain === previous && core.waitingOrders?.items.length === (count || undefined); i++) {
-          assert.ok(i < 1000);
-          await new Promise((resolve) => setImmediate(resolve));
-        }
+        const admitted = new Promise((resolve) => { admit = resolve; });
+        const reply = command();
+        pending.push(reply);
+        await Promise.race([admitted, reply]);
+        assert.ok(core.chain !== previous || (core.waitingOrders?.items.length ?? 0) > count, 'command queued before releasing the lock');
       }
-    } finally { release(); }
+    } finally {
+      delete core.locked;
+      delete core.order;
+      release();
+    }
     await barrier;
     return Promise.all(pending);
   }
