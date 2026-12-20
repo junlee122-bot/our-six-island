@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { RESIDENT_WALKS, residentWalkPose, walkOffset } from '../app/lounge-npc-walk.ts';
 import { GAIT_CYCLES_PER_PHASE } from '../app/lounge-gait.ts';
+import { NPC_IDS } from '../app/lounge-npc-data.ts';
 
 const east = { x: 1, z: 0 };
 
@@ -42,8 +43,9 @@ test('a resting speaker faces the listener, then resumes the scheduled view; a p
   assert.deepEqual(pose(true, left), pose(true));
 });
 
-test('all 18 drawn views have distinct pixels, clear gutters and the common 97% foot line', async () => {
-  assert.deepEqual(Object.keys(RESIDENT_WALKS).sort(), ['janna', 'volibas']);
+test('every resident has nine distinct poses, clear gutters and the common 97% foot line', async () => {
+  assert.deepEqual(Object.keys(RESIDENT_WALKS).sort(), [...NPC_IDS].sort());
+  assert.equal(new Set(Object.values(RESIDENT_WALKS)).size, NPC_IDS.length);
   for (const [id, url] of Object.entries(RESIDENT_WALKS)) {
     const file = fileURLToPath(new URL('../public' + url, import.meta.url));
     const { data, info } = await sharp(file).extractChannel('alpha').raw().toBuffer({ resolveWithObject: true });

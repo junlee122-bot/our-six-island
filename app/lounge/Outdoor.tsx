@@ -8,6 +8,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { MessageCircle } from '../ui/icons';
 import type { CloudRoom, CloudRoomView } from '../lounge-cloud-room';
 import type { LoungePlayer } from '../lounge-room';
+import type { ToolActions } from '../lounge-tool-pose';
 import type { Look } from '../lounge-look';
 import { REGIONS, isDistrictArea, outdoorReturnPoint, regionToNetwork, type OutdoorArea } from '../lounge-areas';
 import { DISTRICTS, districtOpen, type DistrictId } from '../lounge-districts';
@@ -61,6 +62,7 @@ const GAIN_ITEMS = [
 export function useOutdoor({
   room,
   act,
+  tools,
   notify,
   fade,
   onVillage,
@@ -74,6 +76,7 @@ export function useOutdoor({
 }: {
   room: CloudRoom;
   act: (action: Parameters<CloudRoom['life']>[0]) => Promise<boolean>;
+  tools?: ToolActions;
   notify: Notify;
   /** The scene fade (plays `then` at the dark moment). */
   fade: (then: () => void) => void;
@@ -376,6 +379,7 @@ export function useOutdoor({
             // 낚시 FX7 also reads it at the harbor (표류물), on the deck (여섯섬) and in the mine (지하호수).
             life={outdoor.area === 'farm' || outdoor.area === 'harbor' || outdoor.area === 'offshore' || outdoor.area === 'mine' ? view.life : null}
             farmTool={outdoor.area === 'farm' ? farmTool : undefined}
+            tools={tools}
             onMove={(x, y) => {
               if (room.snapshot().status === 'connected') void room.action({ kind: 'move', x, y });
             }}

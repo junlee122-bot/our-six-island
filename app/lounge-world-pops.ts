@@ -44,6 +44,8 @@ export type WorldPop = WorldPopBirth & {
   still: boolean;
   /** Gold star or better: sparkle and a small shake. */
   gold: boolean;
+  /** Crop rarity is independent of the quality actually received. */
+  legendary: boolean;
   parts: WorldParticle[];
 };
 
@@ -122,11 +124,14 @@ export function farmViewFx(prev: FarmMe, next: FarmMe, now: number): FarmFx[] {
       const known = !!prev.quality && !!next.quality && grades.every((n) => n >= 0) && grades.reduce((sum, n) => sum + n, 0) === count;
       const mixed = known && grades.filter((n) => n > 0).length > 1;
       const quality = grades.reduce((highest, n, q) => n > 0 ? q : highest, 0);
-      out.push({ ...fx, count, quality: known ? quality : 0, ...(mixed ? { grades } : {}) });
+      const reward = { ...fx, count, quality: known ? quality : 0, ...(mixed ? { grades } : {}) };
+      // A large batch must not hide a rare crop at the far end of the bed.
+      if (crop === 'legendarytomato') out.unshift(reward);
+      else out.push(reward);
     }
-    if (out.length >= FX_BATCH_MAX) break;
+    if (fx.kind !== 'harvest' && out.length >= FX_BATCH_MAX) break;
   }
-  return out;
+  return out.slice(0, FX_BATCH_MAX);
 }
 
 /** A small deterministic random (mulberry32) so a pop's particles are stable per id. */
@@ -146,10 +151,24 @@ function rng(seed: number) {
  * splash up and fall, a gold harvest sparkles in a ring. None for a plain
  * harvest, and none at all with reduced motion.
  */
-export function particleSpec(kind: WorldPopKind, seed: number, opts: { gold?: boolean; reduced?: boolean } = {}): WorldParticle[] {
+export function particleSpec(kind: WorldPopKind, seed: number, opts: { gold?: boolean; legendary?: boolean; reduced?: boolean } = {}): WorldParticle[] {
   if (opts.reduced) return [];
   const r = rng(seed);
   const round = (v: number) => Math.round(v * 10) / 10;
+  if (kind === 'harvest' && opts.legendary) {
+    // Two alternating fans leave the count and mixed grade row unobstructed.
+    return Array.from({ length: 12 }, (_, i) => {
+      const angle = (Math.floor(i / 2) - 2.5) * 0.46;
+      const radius = 54 + r() * 17;
+      return {
+        dx: round((i % 2 ? 1 : -1) * (18 + Math.cos(angle) * radius)),
+        dy: round(Math.sin(angle) * radius * 0.78),
+        size: i % 3 === 0 ? 15 : 9,
+        delay: 110 + i * 31,
+        ms: 800 + Math.round(r() * 240),
+      };
+    });
+  }
   if (kind === 'chop' || kind === 'smash') {
     const wood = kind === 'chop';
     return Array.from({ length: wood ? 7 : 9 }, (_, i) => ({
@@ -179,8 +198,8 @@ export function particleSpec(kind: WorldPopKind, seed: number, opts: { gold?: bo
 }
 
 /** How long a pop stays mounted (its animation plus its delay and particles). */
-export function popLifetime(pop: Pick<WorldPop, 'kind' | 'delay' | 'parts'>): number {
-  const base = pop.kind === 'harvest' ? 1350 : 200;
+export function popLifetime(pop: Pick<WorldPop, 'kind' | 'delay' | 'parts' | 'legendary'>): number {
+  const base = pop.legendary ? 1850 : pop.kind === 'harvest' ? 1350 : 200;
   const tail = pop.parts.reduce((m, p) => Math.max(m, p.delay + p.ms), 0);
   return pop.delay + Math.max(base, tail) + 100;
 }
@@ -200,7 +219,8 @@ export function makePops(
   for (const b of born) {
     if (reduced && b.kind !== 'harvest') continue;
     const seq = ++popSeq,
-      gold = b.kind === 'harvest' && isGoldHarvest(b.quality);
+      gold = b.kind === 'harvest' && isGoldHarvest(b.quality),
+      legendary = b.kind === 'harvest' && b.crop === 'legendarytomato';
     out.push({
       id: `${stamp}-${seq}`,
       kind: b.kind,
@@ -213,7 +233,8 @@ export function makePops(
       ...(b.grades ? { grades: b.grades } : {}),
       still: reduced,
       gold,
-      parts: particleSpec(b.kind, stamp + seq * 7919, { gold, reduced }),
+      legendary,
+      parts: particleSpec(b.kind, stamp + seq * 7919, { gold, legendary, reduced }),
     });
   }
   return out;

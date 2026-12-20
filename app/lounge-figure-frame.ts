@@ -3,8 +3,8 @@
  *
  * The body (the figure without glasses or clip) alone sets the scale and the
  * anchor, so putting on an accessory never shrinks the character or slides it
- * sideways. Figures wear no hats, so no canvas keeps a band free above the
- * head: the body fills the canvas as it did before accessories existed.
+ * sideways. Crown accessories fit in the regular margin above the hair,
+ * so no additional space needs reserving in a bareheaded portrait.
  * Pure: unit-tested in tests/lounge-accessories.test.mjs.
  */
 export type FrameBox = { x: number; y: number; w: number; h: number };

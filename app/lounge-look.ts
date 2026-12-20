@@ -15,14 +15,12 @@ import {
 import { readColorHex } from './lounge-color.ts';
 import { ACTOR_COUNT, isActor } from './lounge-roster.ts';
 export { HAIR_COLORS, TOP_COLORS, GLASSES };
-/**
- * Headwear is only 도원's 응원 머리띠 now. The cap, straw hat, bucket hat,
- * beanie and 재민's own cap were removed: readLook reads those old values
- * (saves, remote players, old clients) as 'none'. The field is kept (not
- * dropped) so an old client or server never falls back to a default hat.
- */
+// New headwear has its own drawing layer and no atlas cell. Keep the old
+// cap, straw, bucket and beanie ids retired so old saves still open bareheaded.
 export const HATS = [
   ...ORIGINAL_HATS,
+  { id: 'berry-beret', name: '산딸기 베레모', cell: -1 },
+  { id: 'harbor-cap', name: '항구 모자', cell: -1 },
   { id: 'hachimaki', name: '응원 머리띠', cell: 9 },
 ] as const;
 

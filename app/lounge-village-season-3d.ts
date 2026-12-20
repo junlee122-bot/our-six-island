@@ -5,6 +5,7 @@
 // cheap weather particles (rain, snow, falling leaves, spring petals).
 // Everything is built from primitives; particles are one THREE.Points each.
 import * as THREE from 'three';
+import { WATER_SURFACE } from './lounge-shore-water';
 import {
   VILLAGE_BOARD,
   VILLAGE_GREENHOUSE,
@@ -250,6 +251,7 @@ export class VillageSeasonLayer {
     const { x, z, radius } = VILLAGE_POND;
     cyl(g, MAT.stone, x, 0.06, z, radius + 0.35, 0.12).castShadow = false;
     const water = cyl(g, MAT.pond, x, 0.14, z, radius, 0.06);
+    water.name = WATER_SURFACE.pond;
     water.castShadow = false;
     for (let i = 0; i < 22; i++) {
       const a = (i / 22) * Math.PI * 2;
@@ -275,7 +277,7 @@ export class VillageSeasonLayer {
       cyl(g, MAT.reed, x + dx, 0.45, z + dz, 0.035, 0.8);
     const sign = signSprite('연못 낚시터', 0.55);
     sign.position.set(x, 1.5, z + radius + 0.8);
-    batchDirectMeshes(g);
+    batchDirectMeshes(g, WATER_SURFACE.pond);
     g.add(sign);
     this.root.add(g);
   }

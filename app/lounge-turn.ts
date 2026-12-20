@@ -7,6 +7,7 @@ import {
   type Look,
 } from './lounge-look.ts';
 import { depthStep, RIG_POSES } from './lounge-gait.ts';
+import { crownFit, drawHeadwear, wearsHat } from './lounge-headwear.ts';
 
 export type Turn = 'side' | 'back';
 type Ctx = CanvasRenderingContext2D;
@@ -167,8 +168,9 @@ export function prepareTurn(
     look.collection === 'original'
       ? colorRgb(TOP_COLORS.find((t) => t.id === look.top)!.hex)
       : null;
-  if (skin || hair || top) {
-    const p = c.getImageData(0, 0, W, H);
+  const p =
+    skin || hair || top || wearsHat(look) ? c.getImageData(0, 0, W, H) : null;
+  if (p && (skin || hair || top)) {
     for (let i = 0; i < p.data.length; i += 4) {
       if (p.data[i + 3] < 8) continue;
       const r = p.data[i],
@@ -212,6 +214,16 @@ export function prepareTurn(
       }
     }
     c.putImageData(p, 0, 0);
+  }
+  if (p && wearsHat(look)) {
+    const fit = crownFit(
+      p,
+      TURN_FLOOR - TURN_HEIGHT,
+      TURN_HEIGHT,
+      look.hairstyle === 'buns',
+      view,
+    );
+    drawHeadwear(c, look, view, fit);
   }
   if (
     view === 'side' &&

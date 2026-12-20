@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ACTORS } from '../app/lounge-roster.ts';
 import { figureFrame } from '../app/lounge-figure-frame.ts';
-import { COLLECTIONS, GLASSES, HATS, collectionsFor, defaultLook, hatsFor, readLook, freshLounge, readLounge } from '../app/lounge-look.ts';
+import { COLLECTIONS, GLASSES, HATS, DEFAULT_SEPARATES, collectionsFor, defaultLook, hatsFor, readLook, freshLounge, readLounge, readLoungeStrict } from '../app/lounge-look.ts';
 import { cloudTransition, commandHash } from '../app/lounge-cloud-engine.ts';
 import { newLoungeLedger } from '../app/lounge-economy.ts';
 import { ACCOUNT_IDS, accountSave, friendVisitView } from '../app/lounge-accounts.ts';
@@ -93,29 +93,31 @@ function harness() {
 /** Every accessory/look combination a player can pick (pairwise over headwear × the rest). */
 function allLooks(actor) {
   const out = [];
-  const collections = collectionsFor(actor).map((c) => c.id);
+  const outfits = collectionsFor(actor).map((c) => ({ collection: c.id }));
+  outfits.push({ collection: 'classic', layers: DEFAULT_SEPARATES });
   const styles = actor === 0 ? ['signature', 'buns'] : ['signature'];
   let i = 0;
   for (const hat of hatsFor(actor).map((h) => h.id))
-    for (const collection of collections)
+    for (const outfit of outfits)
       for (const hairstyle of styles) {
         const glasses = GLASSES[i % GLASSES.length].id;
-        out.push({ collection, hairstyle, hair: 'honey', top: 'berry', hat, glasses, clip: i % 2 === 0, hairColor: '#d0407a', skinColor: '#8d5a3c' });
+        out.push({ ...outfit, hairstyle, hair: 'honey', top: 'berry', hat, glasses, clip: i % 2 === 0, hairColor: '#d0407a', skinColor: '#8d5a3c' });
         i++;
       }
   return out;
 }
 
-test('every current headband, glasses, clip, collection and colour is on the allowlist', () => {
-  assert.deepEqual(HATS.map((h) => h.id), ['none', 'hachimaki']);
+test('every current hat, headband, glasses, clip, collection and colour is on the allowlist', () => {
+  const shared = ['none', 'berry-beret', 'harbor-cap'];
+  assert.deepEqual(HATS.map((h) => h.id), [...shared, 'hachimaki']);
   assert.equal(COLLECTIONS.length, 12);
   for (let actor = 0; actor < ACTORS.length; actor++)
     for (const look of allLooks(actor)) assert.deepEqual(readLook(look, actor), look, JSON.stringify([actor, look]));
   // The headband belongs to 도원's wardrobe only; others read it as bare-headed.
   assert.equal(readLook({ hat: 'hachimaki' }, 1).hat, 'none');
   assert.equal(readLook({ hat: 'hachimaki' }, 5).hat, 'none');
-  assert.deepEqual(hatsFor(0).map((h) => h.id), ['none', 'hachimaki']);
-  for (let actor = 1; actor < ACTORS.length; actor++) assert.deepEqual(hatsFor(actor).map((h) => h.id), ['none']);
+  assert.deepEqual(hatsFor(0).map((h) => h.id), [...shared, 'hachimaki']);
+  for (let actor = 1; actor < ACTORS.length; actor++) assert.deepEqual(hatsFor(actor).map((h) => h.id), shared);
 });
 
 const REMOVED_HATS = ['cap', 'straw', 'bucket', 'beanie'];
@@ -170,12 +172,13 @@ test('saves and friend-visit views keep every accessory', () => {
       const back = readLounge(JSON.stringify(accountSave(save, actor)), actor);
       assert.deepEqual(back.looks[actor], look);
       assert.deepEqual(back.saved[0].look, look);
+      assert.deepEqual(readLoungeStrict(JSON.stringify(back), actor).saved[0].look, look);
       assert.deepEqual(friendVisitView(actor, save, {}).look, look);
     }
 });
 
 test('room packets show a friend every accessory they join with or change to', async () => {
-  for (let actor = 0; actor < 7; actor++) {
+  for (let actor = 0; actor < ACTORS.length; actor++) {
     const h = harness(),
       me = member(actor),
       friend = member(actor === 3 ? 4 : 3);

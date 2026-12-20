@@ -6,6 +6,7 @@
 // meshes are batched. `tick` scrolls the falling water and pulses the
 // "fish are here" rings; `setNight` lights the harbor lanterns.
 import * as THREE from 'three';
+import { ShoreWater, WATER_SURFACE } from './lounge-shore-water';
 import {
   VILLAGE_BEACH,
   VILLAGE_BOUNDS,
@@ -148,6 +149,7 @@ function discInside(radius: number, cz: number, zEdge: number, segments = 40) {
 
 export class VillageWatersLayer {
   readonly root = new THREE.Group();
+  private readonly shore: ShoreWater;
   private falling: THREE.Texture;
   private foam: THREE.MeshBasicMaterial;
   private rings: { mesh: THREE.Mesh; phase: number }[] = [];
@@ -170,6 +172,7 @@ export class VillageWatersLayer {
     this.buildRocks();
     this.buildHarbor();
     this.buildRings();
+    this.shore = new ShoreWater(parent);
     try {
       this.reducedQuery = matchMedia('(prefers-reduced-motion: reduce)');
     } catch {}
@@ -256,6 +259,7 @@ export class VillageWatersLayer {
     const g = this.group('village-lake');
     const { x, z, radius, dockZ } = VILLAGE_LAKE;
     const water = new THREE.Mesh(new THREE.CircleGeometry(radius, 48), MAT.lake);
+    water.name = WATER_SURFACE.lake;
     water.rotation.x = -Math.PI / 2;
     water.position.set(x, 0.15, z);
     water.receiveShadow = true;
@@ -387,8 +391,12 @@ export class VillageWatersLayer {
   }
 
   /** Animates falling water, foam and the fish rings (reduced motion: still). */
-  tick(now: number) {
-    if (this.reducedQuery?.matches) return;
+  tick(now: number, detailed = true, fishing = false) {
+    const reduced = !!this.reducedQuery?.matches;
+    this.shore.tick(now, detailed, reduced, fishing);
+    // The real float and bite rings must be the only cue during a cast.
+    for (const r of this.rings) r.mesh.visible = !fishing;
+    if (reduced || fishing) return;
     const t = now / 1000;
     this.falling.offset.y = (t * 0.9) % 1;
     this.foam.opacity = 0.45 + 0.15 * Math.sin(t * 2.1);

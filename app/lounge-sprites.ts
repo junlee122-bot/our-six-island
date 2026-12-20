@@ -46,6 +46,7 @@ import {
   type SkinMask,
 } from './lounge-color';
 import { figureFrame, type FrameBox } from './lounge-figure-frame';
+import { crownFit, drawHeadwear, wearsHat } from './lounge-headwear';
 import {
   drawTurn,
   prepareTurn,
@@ -1286,6 +1287,15 @@ async function prepare() {
       p.data[k + 2] = color[2];
     }
     ctx.putImageData(p, 60, 150);
+    if (wearsHat(look)) {
+      const body = (base.body ??= bounds(base.c));
+      const fit = crownFit(p, body.y, body.h, bun, 'front');
+      drawHeadwear(ctx, look, 'front', {
+        ...fit,
+        x: fit.x + 60,
+        y: fit.y + 150,
+      });
+    }
     for (const { piece, x, y, w, h } of attachments(
       base,
       look,
@@ -1339,10 +1349,19 @@ async function prepare() {
     if (cell) {
       const piece = composed(actor, look, 0),
         body = (base.body ??= bounds(base.c));
+      // The run cache uses quarter-resolution steps. Keep the torso on the
+      // same pixel grid even when a brim adds a few pixels above the hair.
+      const left = piece.body.x - Math.ceil((piece.body.x - piece.x) / 4) * 4;
+      const top = piece.body.y - Math.ceil((piece.body.y - piece.y) / 4) * 4;
       parts = buildRigParts(
         drawCanvas,
         piece.c,
-        { x: piece.x, y: piece.y, w: piece.w, h: piece.h },
+        {
+          x: left,
+          y: top,
+          w: piece.w + piece.x - left,
+          h: piece.h + piece.y - top,
+        },
         { x: body.x + 60, y: body.y + 150, w: body.w, h: body.h },
         cell,
       );

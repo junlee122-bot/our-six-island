@@ -40,19 +40,20 @@ export function WorldPops({ pops, className = '' }: { pops: readonly WorldPop[];
           className={`wp-pop wp-${p.kind}`}
           data-q={p.quality ?? undefined}
           data-gold={p.gold || undefined}
+          data-legendary={p.legendary || undefined}
           data-still={p.still || undefined}
           style={{
-            left: p.x,
+            left: p.legendary ? `clamp(96px, ${p.x}px, 100% - 96px)` : p.x,
             // Anchor the bottom of the label above the farmer's head. Keep
             // enough room for the icon and mixed grades near the top edge.
-            top: p.kind === 'harvest' ? `max(140px, ${p.y}px - clamp(60px, 9.5vh, 118px))` : p.y,
+            top: p.kind === 'harvest' ? `max(${p.legendary ? 165 : 140}px, ${p.y}px - clamp(60px, 9.5vh, 118px))` : p.y,
             animationDelay: `${p.delay}ms`,
           }}
         >
           {p.kind === 'harvest' && p.crop && (
             <span className="wp-pop-item" style={{ animationDelay: `${p.delay + 220}ms` }}>
               <ItemIcon id={p.crop} size={44} quality={p.grades ? undefined : (p.quality || undefined) as Quality | undefined} />
-              <b>+{p.count ?? 1}</b>
+              <b>{p.legendary && '전설의 토마토 '}+{p.count ?? 1}</b>
               {p.grades && <small>{p.grades.map((n, q) => n ? `${QUALITY_NAME[q as Quality] || '보통'} ${n}` : '').filter(Boolean).join(' · ')}</small>}
             </span>
           )}

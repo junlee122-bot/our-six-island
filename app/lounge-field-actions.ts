@@ -1,5 +1,6 @@
 import type { LifeAction } from './lounge-life.ts';
 import type { GlyphName } from './ui/Glyph';
+import { ToolActions } from './lounge-tool-pose.ts';
 
 // The picture acknowledges the input, never a result. Loot, sounds and
 // success messages still come from the caller after room.life returns true.
@@ -28,6 +29,7 @@ type Job = { kind: keyof typeof tasks; glyph: GlyphName; label: string };
 /** One per room. Only the little field icon subscribes, not the 3D scene.
  * A held action key can still work successive tiles while the first settles. */
 export class FieldActions {
+  readonly tools = new ToolActions();
   private requests = new Map<string, Job>();
   private listeners = new Set<() => void>();
   private readonly send: (action: LifeAction) => Promise<boolean>;
@@ -51,10 +53,14 @@ export class FieldActions {
     if (this.requests.has(key)) return false;
     const [glyph, label] = tasks[kind];
     this.requests.set(key, { kind, glyph, label });
+    const finish = this.tools.begin(action);
+    let accepted = false;
     try {
       this.listeners.forEach((notify) => notify());
-      return await this.send(action);
+      accepted = await this.send(action);
+      return accepted;
     } finally {
+      finish?.(accepted);
       this.requests.delete(key);
       this.listeners.forEach((notify) => notify());
     }

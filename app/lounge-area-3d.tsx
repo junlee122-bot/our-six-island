@@ -66,6 +66,9 @@ import { FrameCost, fishingFrameDue, type FishingFramePhase } from './lounge-fis
 import { DistrictMinimap } from './lounge/DistrictMinimap';
 import { loungeAudio } from './lounge-audio';
 import { areaSurface } from './lounge-footsteps';
+import { FootprintTrail } from './lounge-footprints';
+import { ToolLayer } from './lounge-tool-layer';
+import type { ToolActions } from './lounge-tool-pose';
 import { LOCKED_NOTICE_MS, arrivalPoint, doorClock, inward, routeGoesThrough, walksInto } from './lounge-map-doors';
 // 먼바다 낚싯배 (design-sea-fishing.md): the rails to fish from and the swell.
 import { DECK_RAILS, RAIL_REACH } from './lounge-voyage-data';
@@ -165,6 +168,7 @@ export type AreaSceneProps = {
   life?: LifeView | null;
   /** 우리 농장 F2: the hotbar item in hand (what E does on the tile I face). */
   farmTool?: string;
+  tools?: ToolActions;
   onMove: (x: number, y: number) => void;
   onAction: (action: AreaAction, onImpact?: () => void) => void;
 };
@@ -186,6 +190,7 @@ export function AreaScene({
   bigCatch = 0,
   life = null,
   farmTool = '',
+  tools,
   onMove,
   onAction,
 }: AreaSceneProps) {
@@ -423,6 +428,7 @@ export function AreaScene({
     host.insertBefore(canvas, host.firstChild);
 
     const scene = new THREE.Scene();
+    const prints = new FootprintTrail(scene, area);
     const region = REGIONS[area];
     scene.background = new THREE.Color(region.look.sky);
     // Only a far haze: the camera sits ~50 units away.
@@ -604,6 +610,7 @@ export function AreaScene({
       f.texture.dispose();
     };
     const mineFig = makeFigure(latest.current.me.actor, latest.current.me.look, l.point);
+    const toolLayer = new ToolLayer(host, tools);
     // In through an exit: face into the map.
     const cameThrough = region.exits.find((e) => {
       const p = arrivalPoint(e);
@@ -869,6 +876,7 @@ export function AreaScene({
       const turned = gaze.direction !== lastGaze.direction || gaze.facing !== lastGaze.facing;
       lastGaze = gaze;
       draw(mineFig, t, changed || loco.footfall || turned, gaze);
+      if (toolLayer.update(t, mineFig.mesh, mineFig.canvas, mineFig.look, gaze, reduced.matches || !!s.fishing)) dirty = true;
       if (moved > 0) dirty = true;
       lantern.position.set(l.point.x, 1.8, l.point.z + 0.4);
       if (follow(l.point, false, dt)) dirty = true;
@@ -893,7 +901,13 @@ export function AreaScene({
         if (quality.effects || t - lastRender > 33) dirty = true;
       }
       const moving = moved > 0.0005;
-      if (loco.footfall && !s.paused) loungeAudio.footstep(l.shift, areaSurface(s.area, l.point));
+      const settings = getSettings();
+      const trails = settings.quality !== 'low' && settings.seasonFx && !reduced.matches;
+      if (loco.footfall && !s.paused) {
+        const surface = areaSurface(s.area, l.point);
+        loungeAudio.footstep(l.shift, surface);
+        if (trails) prints.step(t, before, l.point, surface, season === 'winter');
+      }
       if ((moving && t - lastSend > 180) || (!moving && wasMoving)) {
         if (Math.hypot(l.point.x - l.lastSent.x, l.point.z - l.lastSent.z) > 0.01 || Number.isNaN(l.lastSent.x)) {
           const net = regionToNetwork(s.area, l.point);
@@ -998,6 +1012,8 @@ export function AreaScene({
       if (!dirty && t - lastRender < (lampOn ? 100 : 250)) return;
       lastRender = t;
       set.tick(t);
+      prints.tick(t, trails);
+      if (host.dataset.footprints !== String(prints.count)) host.dataset.footprints = String(prints.count);
       for (const [id, f] of others) project(id, f.pos);
       project('self', l.point);
       const portal = portalAt(area);
@@ -1021,6 +1037,7 @@ export function AreaScene({
       ro.disconnect();
       offSettings();
       for (const f of others.values()) dropFigure(f);
+      toolLayer.dispose();
       dropFigure(mineFig);
       residents?.dispose();
       residentsRef.current = [];
@@ -1028,6 +1045,7 @@ export function AreaScene({
       seaPod?.dispose();
       set.dispose();
       ambience?.dispose();
+      prints.dispose();
       figureGeo.dispose();
       shadowGeo.dispose();
       shadowMat.dispose();
@@ -1035,7 +1053,7 @@ export function AreaScene({
       canvas.remove();
     };
     // The scene is rebuilt per region / floor; everything else flows through refs.
-  }, [area, floorNo, day, pushPops]);
+  }, [area, floorNo, day, pushPops, tools]);
 
   const kind: ActionKind | null = !action
     ? null

@@ -667,6 +667,7 @@ function AccountLounge({
   const outdoorApi = useOutdoor({
     room,
     act: fields.run,
+    tools: fields.tools,
     notify,
     fade: playFade,
     onResident: (npc) => setResidentTalk(npc),
@@ -2693,6 +2694,7 @@ function AccountLounge({
                   >
                     <Village3D
                       save={save}
+                      tools={fields.tools}
                       players={players}
                       self={self}
                       initialPosition={villageSpawn}

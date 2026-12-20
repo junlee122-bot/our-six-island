@@ -16,6 +16,30 @@ import {
 } from '../app/lounge-world-pops.ts';
 
 const NOW = 1_000_000;
+test('legendary tomato has its own burst, even at ordinary quality and beyond the batch limit', () => {
+  const ids = [...Array.from({ length: FX_BATCH_MAX }, (_, i) => 'crop' + i), 'legendarytomato'];
+  const field = (n) => {
+    const produce = Object.fromEntries(ids.map((id) => [id, n]));
+    return { farm: ids.map((crop) => (n ? bare() : { crop, readyAt: NOW })), harvested: produce, bag: { produce }, quality: {} };
+  };
+  const before = field(0), after = field(2);
+  const fx = farmViewFx(before, after, NOW);
+  assert.equal(fx.length, FX_BATCH_MAX);
+  assert.equal(fx[0].crop, 'legendarytomato');
+  const [rare, ordinary] = makePops(fx.map((e) => ({ ...e, x: 42, y: 106 })), false);
+  assert.equal(rare.count, 2);
+  assert.equal(rare.gold, false);
+  assert.equal(rare.legendary, true);
+  assert.equal(rare.parts.length, 12);
+  assert.ok(rare.parts.every((p) => p.ms + p.delay < popLifetime(rare)));
+  assert.equal(ordinary.parts.length, 0);
+  const [still] = makePops([{ ...fx[0], x: 0, y: 0, quality: 3 }], true);
+  assert.ok(still.legendary && still.gold && still.still);
+  assert.deepEqual(still.parts, []);
+  assert.deepEqual(farmViewFx(before, { ...after, harvested: before.harvested }, NOW), []);
+  assert.deepEqual(farmViewFx(after, after, NOW), []);
+});
+
 const bare = () => ({ crop: null, readyAt: null, wateredAt: null, quality: 0 });
 
 test('a ripe crop gone (or regrowing) is a harvest with its crop and quality', () => {

@@ -118,6 +118,55 @@
   animation-name: wp-twinkle;
 }
 
+/* Keep rarity separate from the actual star on the inventory icon. */
+.wp-harvest[data-legendary] {
+  z-index: var(--z-raised);
+  animation-duration: 1.8s;
+}
+.wp-harvest[data-legendary] .wp-pop-item {
+  position: relative;
+  z-index: var(--z-raised);
+  background: radial-gradient(ellipse 41px 34px at 50% 22px, var(--pal-amber-91), transparent);
+  animation: none;
+}
+.wp-harvest[data-legendary] b {
+  padding: 3px 8px;
+  border: 2px solid var(--gold-400);
+  background: var(--wood-700);
+  color: var(--pal-amber-91);
+}
+.wp-harvest[data-legendary]::after {
+  display: none;
+}
+.wp-harvest[data-legendary] .wp-part {
+  top: 22px;
+  border-radius: 0;
+  clip-path: polygon(40% 0,60% 0,60% 30%,70% 30%,70% 40%,100% 40%,100% 60%,70% 60%,70% 70%,60% 70%,60% 100%,40% 100%,40% 70%,30% 70%,30% 60%,0 60%,0 40%,30% 40%,30% 30%,40% 30%);
+  background: radial-gradient(circle, var(--paper-50) 0 22%, var(--gold-400) 24%);
+  animation-name: wp-legend;
+}
+.wp-harvest[data-legendary] .wp-part:nth-child(3n) {
+  background: var(--pal-red-53);
+}
+.wp-harvest[data-legendary] .wp-part:nth-of-type(3n + 1) {
+  clip-path: polygon(0 100%, 10% 40%, 38% 14%, 100% 0, 88% 60%, 60% 88%);
+  background: linear-gradient(135deg, var(--pal-amber-91) 48%, var(--gold-400) 52%);
+}
+@keyframes wp-legend {
+  0% {
+    transform: translate(-50%, -50%) scale(0.35);
+    opacity: 0;
+  }
+  35%, 65% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) - 18px)) scale(0.3);
+    opacity: 0;
+  }
+}
+
 @keyframes wp-rise {
   0% {
     transform: translate(-50%, -30%) scale(0.4);

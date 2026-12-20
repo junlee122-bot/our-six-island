@@ -46,7 +46,18 @@ import {
 } from './lounge-color';
 import { loungeSprites } from './lounge-sprites';
 import type { Motion } from './character-style';
+import type { Reaction } from './lounge-reaction';
 import './lounge-wardrobe-club.css';
+
+// Only the mirror and the exported photo pose. Dialogue is still free to
+// choose its own expression when a player puts on a bookmarked outfit.
+const PHOTO_FACES = [
+  ['평소대로', undefined],
+  ['미소', { face: 'smile', gesture: 'nod', warmth: 1 }],
+  ['활짝', { face: 'laugh', gesture: 'laugh', warmth: 2 }],
+  ['수줍게', { face: 'shy', gesture: 'shy', warmth: 2 }],
+  ['깜짝', { face: 'wow', gesture: 'recoil', warmth: 0 }],
+] as const satisfies readonly (readonly [string, Reaction | undefined])[];
 
 const WARDROBE_CATEGORIES = [
   ['outfit', '옷'],
@@ -239,6 +250,8 @@ export function Wardrobe({
     [outfitGroup, setOutfitGroup] = useState(look.layers ? 'layers' : 'all'),
     [direction, setDirection] = useState<LocomotionState['direction']>('front'),
     [motion, setMotion] = useState<Motion>('idle'),
+    [photoFace, setPhotoFace] = useState<Reaction>(),
+    reaction = direction === 'front' && motion === 'idle' ? photoFace : undefined,
     visibleOutfitGroup =
       (actor !== 0 && outfitGroup === 'pants') ||
       (outfitGroup === 'layers' && !look.layers)
@@ -350,6 +363,7 @@ export function Wardrobe({
       await sprites.warmMotion(actor, look);
       sprites.draw(a, actor, look, motion, 0, false, false, {
         direction,
+        reaction,
         blink: false,
       });
       ctx.drawImage(a, 110, 95);
@@ -457,6 +471,7 @@ export function Wardrobe({
               look={look}
               motion={motion}
               direction={direction}
+              reaction={reaction}
               animated
             />
           </div>
@@ -491,7 +506,10 @@ export function Wardrobe({
             <GameButton
               title="이 친구의 기본 모습"
               aria-label="이 친구의 기본 모습"
-              onClick={() => replaceLook(defaultLook(actor))}
+              onClick={() => {
+                setPhotoFace(undefined);
+                replaceLook(defaultLook(actor));
+              }}
             >
               <RotateCcw size={16} />
               기본 모습
@@ -774,42 +792,66 @@ export function Wardrobe({
             )}
             {category === 'extras' && (
               <div className="l-extra-options">
-                {/* Headwear is only 도원's 응원 머리띠; other friends have no hats. */}
-                {hatsFor(actor).length > 1 && (
-                  <>
-                    <h3>머리띠</h3>
-                    <div>
-                      {hatsFor(actor).map((c) => (
-                        <button
-                          key={c.id}
-                          aria-pressed={look.hat === c.id}
-                          onClick={() => change({ hat: c.id })}
-                        >
-                          {c.name}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-                <h3>안경</h3>
+                {/* Headwear previews include the current hair, glasses and clip. */}
+                <h3>{actor === 0 ? '모자와 머리띠' : '모자'}</h3>
+                <fieldset className="l-hat-picker" aria-label="모자">
+                  {hatsFor(actor).map(({ id, name }) => (
+                    <button
+                      key={id}
+                      aria-label={id === 'none' ? '모자 벗기' : name}
+                      aria-pressed={look.hat === id}
+                      onClick={() => change({ hat: id })}
+                    >
+                      <span aria-hidden="true">
+                        <AvatarView
+                          actor={actor}
+                          look={{ ...look, hat: id }}
+                          portrait
+                        />
+                      </span>
+                      {name}
+                    </button>
+                  ))}
+                </fieldset>
+                <h3>안경과 머리핀</h3>
                 <div>
                   {GLASSES.map((c) => (
                     <button
                       key={c.id}
+                      aria-label={c.id === 'none' ? '안경 벗기' : c.name}
                       aria-pressed={look.glasses === c.id}
                       onClick={() => change({ glasses: c.id })}
                     >
                       {c.name}
                     </button>
                   ))}
+                  <button
+                    aria-pressed={look.clip}
+                    onClick={() => change({ clip: !look.clip })}
+                  >
+                    꽃 머리핀 {look.clip ? '✓' : ''}
+                  </button>
                 </div>
-                <h3>작은 포인트</h3>
-                <button
-                  aria-pressed={look.clip}
-                  onClick={() => change({ clip: !look.clip })}
-                >
-                  꽃 머리핀 {look.clip ? '✓' : ''}
-                </button>
+                <h3>사진 표정</h3>
+                <fieldset aria-label="사진 표정">
+                  {PHOTO_FACES.map(([label, face]) => (
+                    <button
+                      key={label}
+                      aria-pressed={reaction === face}
+                      onClick={() => {
+                        setDirection('front');
+                        setMotion('idle');
+                        setPhotoFace(face);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </fieldset>
+                <p className="l-help-text">
+                  표정을 고르면 정면으로 서요. ‘사진 저장’으로 지금 모습을 남겨
+                  보세요. 보관한 코디에는 표정이 남지 않아요.
+                </p>
               </div>
             )}
             {category === 'saved' && (

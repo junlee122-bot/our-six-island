@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { WATER_SURFACE } from './lounge-shore-water';
 import { pavedVillageRoad } from './lounge-village-trail';
 import {
   VILLAGE_BEACH_TRAIL,
@@ -844,15 +845,12 @@ function waterTexture() {
 }
 
 export type VillageWorld = {
-  /** Scroll these offsets over time to animate the stream. */
-  water: THREE.Texture[];
   decorations: THREE.Object3D[];
 };
 
 /** Builds the static village into `scene` (any Object3D root). */
 export function buildVillageWorld(scene: THREE.Object3D): VillageWorld {
-  const water: THREE.Texture[] = [],
-    decorations: THREE.Object3D[] = [];
+  const decorations: THREE.Object3D[] = [];
   const set = new Instancer();
   const bw = VILLAGE_BOUNDS.width,
     bd = VILLAGE_BOUNDS.depth;
@@ -867,7 +865,6 @@ export function buildVillageWorld(scene: THREE.Object3D): VillageWorld {
   const riverDepth = VILLAGE_RIVER.maxZ - VILLAGE_RIVER.minZ;
   box(scene, M.bank, 0, 0.09, riverCenterZ, bw - 0.6, 0.15, riverDepth + 1.7);
   if (!M.water.map) M.water.map = waterTexture();
-  water.push(M.water.map);
   const stream = box(
     scene,
     M.water,
@@ -878,7 +875,7 @@ export function buildVillageWorld(scene: THREE.Object3D): VillageWorld {
     0.12,
     riverDepth + 0.25,
   );
-  stream.name = 'village-water';
+  stream.name = WATER_SURFACE.river;
   // Pebbles line both banks without touching the bridge decks.
   const pebbleStart = -bw / 2 + 1.5;
   for (const x of Array.from({ length: Math.floor((bw - 2) / 2) }, (_, index) => pebbleStart + index * 2)) {
@@ -1120,8 +1117,8 @@ export function buildVillageWorld(scene: THREE.Object3D): VillageWorld {
   // oxlint-disable-next-line unicorn/no-useless-spread -- Batching replaces some top-level children during this pass.
   for (const child of [...scene.children])
     if (child instanceof THREE.Group) batchDirectMeshes(child);
-  batchDirectMeshes(scene, 'village-water');
-  return { water, decorations };
+  batchDirectMeshes(scene, WATER_SURFACE.river);
+  return { decorations };
 }
 
 /**

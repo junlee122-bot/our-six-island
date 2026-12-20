@@ -69,6 +69,9 @@ import { VillageLifeLayer } from './lounge-village-life-3d';
 import { VillageWatersLayer } from './lounge-village-waters';
 import { VillageValleyLayer } from './lounge-village-valley';
 import { onVillageBridge, villageSurface } from './lounge-village-trail';
+import { FootprintTrail } from './lounge-footprints';
+import { ToolLayer } from './lounge-tool-layer';
+import type { ToolActions } from './lounge-tool-pose';
 import { VillageSeasonLayer } from './lounge-village-season-3d';
 import { VillageIceLayer } from './lounge-village-ice-3d';
 import { VillageBackdrop } from './lounge-village-backdrop';
@@ -265,6 +268,7 @@ const miniEdge = (p: { x: number; z: number }) => ({
 const LABEL_NEAR = 4.2,
   LABEL_HANDOFF = 0.8;
 type Props = {
+  tools?: ToolActions;
   save: LoungeSave;
   players: LoungePlayer[];
   self: string;
@@ -834,6 +838,7 @@ export function Village3D(props: Props) {
     const world = getVillageWorld();
     const scene = new THREE.Scene();
     scene.add(world.root);
+    const prints = new FootprintTrail(scene, 'village');
     renderer.shadowMap.needsUpdate = true;
     const syncLoaded = () => {
       if (disposed) return;
@@ -1893,6 +1898,7 @@ export function Village3D(props: Props) {
       lastData = -1000;
     let lastSent = { ...position },
       wasWalking = false;
+    const tools = new ToolLayer(host, latest.current.tools);
     let lastTick = 0;
     const drawCost = new FrameCost();
     const animate = (now: number) => {
@@ -2157,7 +2163,13 @@ export function Village3D(props: Props) {
           ),
         });
       }
-      if (playerMotion.footfall) loungeAudio.footstep(run, villageSurface(position));
+      const detailed = getSettings().quality !== 'low';
+      const trails = detailed && current.seasonFx !== false && !reduced.matches;
+      if (playerMotion.footfall) {
+        const surface = villageSurface(position);
+        loungeAudio.footstep(run, surface);
+        if (trails) prints.step(now, before, position, surface, current.life?.calendar?.season === 'winter');
+      }
       const residentIds = new Set(residents.map((p) => p.id));
       for (const [id, figure] of figures)
         if (!residentIds.has(id)) removeFigure(id, figure);
@@ -2274,6 +2286,8 @@ export function Village3D(props: Props) {
           }
           figure.drawn = now;
         }
+        if (own && tools.update(now, figure.bodyMesh, figure.canvas, p.look, gaze, reduced.matches || !!current.fishing))
+          needsRender = true;
         // Speech bubble: newest of chat line or sticker reaction.
         let text = '';
         let startedAt = 0;
@@ -2355,10 +2369,8 @@ export function Village3D(props: Props) {
         // Idle frames only move the river ripple; a slower tick saves battery.
         now - lastRender > 250;
       if (shouldRender) {
-        // Gentle stream: the ripple texture drifts downstream.
-        for (const texture of world.world.water)
-          texture.offset.x = (now / 1000) * -0.05;
-        world.waters.tick(now);
+        prints.tick(now, trails);
+        world.waters.tick(now, detailed, !!current.fishing);
         // Fishing-spot props stream in when I first come near a spot.
         for (const job of world.valley.near(position)) job.catch(() => {});
         host.dataset.valleyTextures = String(Math.round(world.valley.textureBytes() / 1048576));
@@ -2570,6 +2582,7 @@ export function Village3D(props: Props) {
           avatarX: position.x.toFixed(3),
           avatarZ: position.z.toFixed(3),
           surface: villageSurface(position),
+          footprints: String(prints.count),
           walking: String(walking),
           motion: playerMotion.motion,
           facing: String(gaze.facing),
@@ -2615,6 +2628,8 @@ export function Village3D(props: Props) {
       window.removeEventListener('keyup', keyup);
       window.removeEventListener('blur', blur);
       document.removeEventListener('visibilitychange', visibilityChanged);
+      tools.dispose();
+      prints.dispose();
       for (const [id, figure] of figures) removeFigure(id, figure);
       residentLayer.dispose();
       scene.remove(world.root);
