@@ -28,7 +28,7 @@ import {
   SAVE_TOO_LARGE,
   serverAccountSave,
 } from '../../app/lounge-accounts.ts';
-import { cloudTransition, stageCloudTransition, commandHash, CloudError, CLOUD_LEASE_MS, type CloudWorld, type CloudCommand } from '../../app/lounge-cloud-engine.ts';
+import { stageCloudTransition, commandHash, CloudError, CLOUD_LEASE_MS, type CloudWorld, type CloudCommand } from '../../app/lounge-cloud-engine.ts';
 import { roomScore } from '../../app/lounge-mood-room.ts';
 import { HttpError, errorReply, log as defaultLog, type LogFn } from './http.ts';
 
@@ -172,6 +172,16 @@ type Ctx = { requestId: string; fn: string; origin?: string; walletRead?: number
 type Order = { command: CloudCommand; hash: string; m: Member; ctx: Ctx };
 type OrderReply = ReturnType<ReturnType<typeof stageCloudTransition>['envelope']> & { revision: number };
 type OrderBatch = { items: Order[]; replies: Promise<PromiseSettledResult<OrderReply>[]> };
+type Walk = { item: Order; now: number; area: string; home?: number; epoch: number };
+type Trade = {
+  items: Order[];
+  // Only the active lock holder may expose either of these two windows.
+  collecting: boolean;
+  pending?: { state: CloudWorld; print?: string; steps: number };
+  walks: Walk[];
+};
+const isTrade = ({ command }: Order) => command.op === 'action' &&
+  ['harvest', 'buy', 'buyItem', 'buyFurniture'].includes(command.action?.kind ?? '');
 type AuthEntry = { m: Member; sid: string; until: number };
 
 export function sessionId(token: string) {
@@ -202,6 +212,8 @@ export class VillageCore {
   dirtySince = 0;
   private chain: Promise<unknown> = Promise.resolve();
   private waitingOrders?: OrderBatch;
+  private trade?: Trade;
+  private writing = new Set<Order>();
   private rowReads = 0;
   private auth = new Map<string, AuthEntry>();
   private rate = new Map<string, { count: number; until: number }>();
@@ -254,7 +266,7 @@ export class VillageCore {
     return Math.round((r + this.volatileSteps / 1000) * 1000) / 1000;
   }
 
-  /** One world operation at a time (fetches inside would otherwise interleave). */
+  /** Serialize writes. An active trade can also accept synchronous volatile walks. */
   private locked<T>(fn: () => Promise<T>): Promise<T> {
     // An intervening read, move, flush, etc. is an ordering barrier.
     this.waitingOrders = undefined;
@@ -396,7 +408,8 @@ export class VillageCore {
     return this.deps.setTimer ? this.deps.setTimer(fn, ms) : setTimeout(fn, ms);
   }
 
-  /** Takes the row as the truth (drops unflushed volatile changes). */
+  /** The row wins. Revalidate walks acknowledged during this order, both
+   * on a refresh after collecting and on a rejected compare-and-swap. */
   private adopt(row: Hot) {
     if (this.volatileSteps) this.log('warn', 'volatile_dropped', { steps: this.volatileSteps });
     this.hot = row;
@@ -404,17 +417,89 @@ export class VillageCore {
     this.volatileSteps = 0;
     this.dirtySince = 0;
     this.changedLocally();
+    // Do not copy a stale lease, wallet or coordinates from the old world.
+    for (const walk of this.trade?.walks ?? []) {
+      const hot: Hot = this.hot;
+      const step = this.walkStep(hot.state, walk, this.hotPrint ??= durableFingerprint(hot.state));
+      if (!step) continue;
+      this.hot = { ...hot, state: step.state };
+      this.volatileSteps++;
+      this.markDirty();
+      this.changedLocally();
+    }
+  }
+
+  /** A normal engine step must succeed without changing ANY durable field.
+   * An expired lease, due loan, table settlement, etc. needs the normal lock. */
+  private walkStep(state: CloudWorld, walk: Walk, print: string) {
+    const { item: { m, command, hash }, now, area, home, epoch } = walk;
+    const entry = state.rooms[command.code!];
+    const player = entry?.snapshot.players.find(p => p.id === m.user_id);
+    if (!player || (player.area ?? 'village') !== area || player.home !== home ||
+        (state.epochs?.[m.user_id] ?? 0) !== epoch ||
+        entry.leases[m.user_id]?.connection !== command.connection ||
+        state.receipts[m.user_id]?.some(r => r.id === command.requestId)) return;
+    const room = roomScore(protectProfileFurniture(m.save, state.life, m.user_id), m.actor);
+    try {
+      const t = stageCloudTransition(state, { id: m.user_id, actor: m.actor, username: m.username, room }, command, hash, now);
+      if (t.ok && t.changed && durableFingerprint(t.state) === print) return t;
+    } catch (e) {
+      if (!(e instanceof CloudError)) throw e;
+      // Let the ordered path handle normal rejection and receipt semantics.
+    }
+  }
+
+  /** During a friend's order, publish only a step valid in the visible
+   * world AND the prospective one. No await, no mutation of the RPC body,
+   * and no draft wallet, bag or receipt is ever exposed to a socket. */
+  private walkDuringTrade(item: Order) {
+    const lane = this.trade, hot = this.hot, { m, command, ctx } = item;
+    if (!lane || !hot || (!lane.collecting && !lane.pending) || !command.code || command.arrival ||
+        this.volatileSteps >= VOLATILE_STEPS || lane.items[0].command.code !== command.code ||
+        !lane.items.every(isTrade) || [...this.writing].some(w => w.m.user_id === m.user_id)) return;
+    const now = this.now();
+    if (this.opt.worldRefreshMs > 0 && now - hot.loadedAt >= this.opt.worldRefreshMs) return;
+    const player = hot.state.rooms[command.code]?.snapshot.players.find(p => p.id === m.user_id);
+    if (!player) return;
+    const walk = { item, now, area: player.area ?? 'village', home: player.home, epoch: hot.state.epochs?.[m.user_id] ?? 0 };
+    const step = this.walkStep(hot.state, walk, this.hotPrint ??= durableFingerprint(hot.state));
+    if (!step) return;
+    const pending = lane.pending;
+    if (pending) {
+      const next = this.walkStep(pending.state, walk, pending.print ??= durableFingerprint(pending.state));
+      if (!next) return;
+      pending.state = next.state;
+      pending.steps++;
+    }
+    lane.walks.push(walk);
+    this.hot = { ...hot, state: step.state };
+    this.volatileSteps++;
+    this.markDirty();
+    this.changedLocally();
+    this.throttledHint(step.notifications);
+    this.pushPosition(command.code, m.user_id, ctx.origin);
+    return { ...step.envelope(step.state), revision: this.clientRevision() };
   }
 
   /** CAS write; true on success, false on conflict (row re-read and adopted). Throws on network/DB failure. */
-  private async commit(state: CloudWorld): Promise<boolean> {
+  private async commit(state: CloudWorld, allowWalks = false): Promise<boolean> {
     const expected = this.hot!.revision;
-    const next = await this.deps.rpc('hh_world_commit', { p_expected: expected, p_state: state });
+    const lane = allowWalks ? this.trade : undefined;
+    const pending = { state, steps: 0 };
+    if (lane) lane.pending = pending;
+    let next;
+    try {
+      next = await this.deps.rpc('hh_world_commit', { p_expected: expected, p_state: state });
+    } finally {
+      if (lane) lane.pending = undefined;
+    }
     if (typeof next === 'number' && Number.isSafeInteger(next)) {
-      this.hot = { revision: next, state, loadedAt: this.now() };
+      // Only walks accepted after the RPC started still need a later flush.
+      this.hot = { revision: next, state: pending.state, loadedAt: this.now() };
       this.hotPrint = null;
-      this.volatileSteps = 0;
+      this.volatileSteps = pending.steps;
       this.dirtySince = 0;
+      if (pending.steps) this.markDirty();
       this.changedLocally();
       return true;
     }
@@ -731,13 +816,19 @@ export class VillageCore {
     const hash = await commandHash(command);
     const item = { command, hash, m, ctx };
     const kind = command.op === 'action' ? command.action?.kind : undefined;
-    if (kind === 'harvest' || kind === 'buy' || kind === 'buyItem' || kind === 'buyFurniture' ||
-      (ctx.origin && (kind === 'area' || (command.op === 'open' && !!command.code))))
-      return this.order(item);
-    // A move by a different player may share an already pending save. A
-    // walk on its own never starts a timer or forces a database write.
-    if (ctx.origin && kind === 'move' && this.canJoin(this.waitingOrders, item)) return this.order(item);
-    return this.locked(() => this.world(command, hash, m, ctx));
+    if (ctx.origin && kind === 'move') {
+      const reply = this.walkDuringTrade(item);
+      if (reply) return reply;
+    }
+    const writing = command.op !== 'wallet' && command.op !== 'read';
+    if (writing) this.writing.add(item);
+    try {
+      if (isTrade(item) || (ctx.origin && (kind === 'area' || (command.op === 'open' && !!command.code))))
+        return await this.order(item);
+      return await this.locked(() => this.world(command, hash, m, ctx));
+    } finally {
+      this.writing.delete(item);
+    }
   }
 
   private canJoin(batch: OrderBatch | undefined, item: Order) {
@@ -753,14 +844,20 @@ export class VillageCore {
       const items: Order[] = [];
       const start = this.now();
       const replies = this.locked(async () => {
-        if (this.opt.orderWindowMs && item.ctx.origin && this.waitingOrders?.items === items && items.length < 8) {
-          const peers = this.deps.peers?.().length ?? 0;
-          const windowMs = peers >= 4 ? this.opt.orderWindowMs : Math.min(12, this.opt.orderWindowMs);
-          const wait = windowMs - (this.now() - start);
-          if (peers > 1 && wait > 0) await new Promise<void>(resolve => this.timer(resolve, wait));
+        if (isTrade(item)) this.trade = { items, collecting: true, walks: [] };
+        try {
+          if (this.opt.orderWindowMs && item.ctx.origin && this.waitingOrders?.items === items && items.length < 8) {
+            const peers = this.deps.peers?.().length ?? 0;
+            const windowMs = peers >= 4 ? this.opt.orderWindowMs : Math.min(12, this.opt.orderWindowMs);
+            const wait = windowMs - (this.now() - start);
+            if (peers > 1 && wait > 0) await new Promise<void>(resolve => this.timer(resolve, wait));
+          }
+          if (this.waitingOrders?.items === items) this.waitingOrders = undefined;
+          if (this.trade) this.trade.collecting = false;
+          return await this.runOrders(items);
+        } finally {
+          this.trade = undefined;
         }
-        if (this.waitingOrders?.items === items) this.waitingOrders = undefined;
-        return this.runOrders(items);
       });
       this.waitingOrders = batch = { items, replies };
     }
@@ -777,7 +874,6 @@ export class VillageCore {
       let draft = this.hot!.state;
       const codes = new Set<string>();
       const views: ReturnType<typeof stageCloudTransition>['view'][] = [];
-      let replies: ReturnType<typeof cloudTransition>['response'][] | undefined;
       try {
         for (const { m, command, hash } of items) {
           if (draft.receipts[m.user_id]?.some((r) => r.id === command.requestId)) break;
@@ -788,23 +884,26 @@ export class VillageCore {
           for (const code of t.notifications) codes.add(code);
           views.push(t.view);
         }
-        if (views.length === items.length) replies = views.map((view) => view(draft));
       } catch (e) {
         // Isolate an invalid command below, including normal error reporting.
         if (!(e instanceof CloudError)) this.log('warn', 'order_batch_fallback', { count: items.length });
       }
       // A failed write throws for all callers without publishing the draft.
       // On conflict commit() adopted the latest row. Re-evaluate in order.
-      if (replies && await this.commit(draft)) {
+      if (views.length === items.length && await this.commit(draft, true)) {
+        // Format once, only after the final positions and revision are
+        // known. Failure to format one private packet can't reject peers.
+        const final = this.hot!.state, revision = this.clientRevision();
         this.sendHint([...codes]);
-        const answered: string[] = [];
-        for (const { command, m, ctx } of items) {
-          if (command.code && command.op === 'action' && command.action?.kind === 'move') {
-            this.pushPosition(command.code, m.user_id, ctx.origin);
-          } else if (ctx.origin) answered.push(ctx.origin);
-        }
+        const answered = items.flatMap(({ ctx }) => ctx.origin ? [ctx.origin] : []);
         this.schedulePush([...codes], answered);
-        return replies.map((reply) => ({ status: 'fulfilled', value: { ...reply, revision: this.clientRevision() } }));
+        return views.map(view => {
+          try {
+            return { status: 'fulfilled', value: { ...view(final), revision } };
+          } catch (reason) {
+            return { status: 'rejected', reason };
+          }
+        });
       }
     }
     const results: PromiseSettledResult<OrderReply>[] = [];
@@ -828,8 +927,8 @@ export class VillageCore {
       try {
         const staged = stageCloudTransition(hot.state, { id: m.user_id, actor: m.actor, username: m.username, room }, command, hash, now);
         const slim = ctx.origin && staged.ok && command.op === 'action' && command.action?.kind === 'move';
-        const response = slim ? staged.envelope(staged.state) : staged.view(staged.state);
-        t = { ...staged, response };
+        const format = slim ? staged.envelope : staged.view;
+        t = { ...staged, format };
       } catch (e) {
         if (e instanceof CloudError) throw new HttpError(e.message, e.status);
         const action = command?.action as { kind?: unknown } | undefined;
@@ -844,10 +943,11 @@ export class VillageCore {
         });
         throw e;
       }
-      if (!t.changed) return { ...t.response, revision: this.clientRevision() };
+      if (!t.changed) return { ...t.format(t.state), revision: this.clientRevision() };
       this.hotPrint ??= durableFingerprint(hot.state);
       if (this.volatileSteps < VOLATILE_STEPS && this.hotPrint === durableFingerprint(t.state)) {
         // Memory only: positions, heartbeats, move receipts.
+        const response = t.format(t.state);
         this.hot = { ...hot, state: t.state };
         this.volatileSteps++;
         this.markDirty();
@@ -858,15 +958,17 @@ export class VillageCore {
         if (command.op === 'action' && command.code &&
           (command.action?.kind === 'move' || (command.arrival && t.notifications.includes(command.code))))
           this.pushPosition(command.code, m.user_id, ctx.origin);
-        return { ...t.response, revision: this.clientRevision() };
+        return { ...response, revision: this.clientRevision() };
       }
       // Durable: stored in the row before we answer.
-      if (await this.commit(t.state)) {
+      const early = this.trade ? undefined : t.format(t.state);
+      if (await this.commit(t.state, !!this.trade)) {
         if (attempt) this.log('warn', 'cas_retried', { ...ctx, attempts: attempt + 1 });
         this.sendHint(t.notifications);
         const slim = command.op === 'action' && command.action?.kind === 'move';
         this.schedulePush(t.notifications, ctx.origin && !slim ? [ctx.origin] : []);
-        return { ...t.response, revision: this.clientRevision() };
+        const reply = early ?? t.format(this.hot!.state);
+        return { ...reply, revision: this.clientRevision() };
       }
     }
     this.log('warn', 'cas_exhausted', { ...ctx, attempts: CAS_ATTEMPTS });

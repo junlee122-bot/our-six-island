@@ -14,6 +14,15 @@ export type ChangeEntry = {
 
 export const CHANGELOG: readonly ChangeEntry[] = [
   {
+    id: '2026-12-21-walk-during-trades',
+    date: '12월 21일',
+    title: '친구가 장을 보는 동안에도 계속 걸어요',
+    items: [
+      '친구가 수확하거나 물건을 살 때, 저장을 기다리지 않고 내 발걸음을 다른 친구들에게 전해요.',
+      '가방과 잔액은 저장이 끝나면 갱신돼요. 뒤늦게 도착한 거래 내역 때문에 먼저 걸어간 친구가 뒤로 튀는 현상도 줄였어요.',
+    ],
+  },
+  {
     id: '2026-12-21-eight-together',
     date: '12월 21일',
     title: '여덟 명이 한 마을에서 더 가볍게',

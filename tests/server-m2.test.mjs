@@ -158,7 +158,7 @@ test('eight simultaneous wallets share an in-flight check, a later wallet checks
   assert.equal(reads(), before + 2);
 });
 
-test('eight live players share a save, including a concurrent walk, without waiting on solo moves', async () => {
+test('eight sockets: a walk finishes during the coalescing window, seven purchases share one save', async () => {
   const sb = fakeSupabase(), clock = { now: T0 };
   const players = Array.from({ length: 8 }, (_, i) => sb.addPlayer(i));
   const { core, timers, run } = village(sb, clock, players, undefined, { orderWindowMs: 36 });
@@ -171,7 +171,7 @@ test('eight live players share a save, including a concurrent walk, without wait
     return reply;
   };
   // Dispatch in a known order while only the fake coalescing timer is held.
-  async function wave(op, extra) {
+  async function wave(op, extra, buyers = 8) {
     const requests = [];
     for (const [i, p] of players.entries()) {
       const ready = Promise.withResolvers();
@@ -182,13 +182,19 @@ test('eight live players share a save, including a concurrent walk, without wait
     }
     const timer = timers.find(t => !t.done && t.at === clock.now + 36);
     assert.ok(timer);
+    if (buyers === 7) {
+      const early = await requests[7];
+      assert.ok(early.data.ok);
+      assert.equal(early.data.life, undefined);
+      assert.equal(early.data.revision, sb.row.revision + 0.001);
+    }
     timer.done = true;
     const before = commits();
     timer.fn();
     const replies = await Promise.all(requests);
     assert.ok(replies.every(r => r.status === 200 && r.data.ok));
     assert.equal(commits(), before + 1);
-    assert.ok(replies.every(r => r.data.revision === sb.row.revision));
+    assert.ok(replies.slice(0, buyers).every(r => r.data.revision === sb.row.revision));
     return replies;
   }
   await send(core, players[0], 'wallet');
@@ -197,18 +203,159 @@ test('eight live players share a save, including a concurrent walk, without wait
   await wave('action', () => ({ action: { kind: 'area', area: 'market', x: 0, y: 0 } }));
   const buying = await wave('action', i => ({ action: i < 7
     ? { kind: 'buy', item: 'seed-carrot', at: 'general', n: i + 1 }
-    : { kind: 'move', x: 45, y: 55 } }));
-  assert.deepEqual(buying.map(r => r.data.life.me.bag.seeds.carrot), [4,5,6,7,8,9,10,3]);
+    : { kind: 'move', x: 45, y: 55 } }), 7);
+  assert.deepEqual(buying.slice(0, 7).map(r => r.data.life.me.bag.seeds.carrot), [4,5,6,7,8,9,10]);
+  assert.equal(buying[0].data.packet.players.find(p => p.id === players[7].uid).x, 45);
   assert.ok(players[0].inbox.some(m => m.t === 'pos' && m.id === players[7].uid));
   await run(50);
   assert.ok(players.slice(0,7).every(p => !p.inbox.some(m => m.t === 'view')), 'buyers already have the final view');
-  assert.ok(players[7].inbox.some(m => m.t === 'view'), 'the mover got a slim ack and still needs the full view');
+  assert.ok(!players[7].inbox.some(m => m.t === 'view'), 'private seed purchases do not broadcast just because a friend walked');
+  const publicAction = send(core, players[0], 'action', { action: { kind: 'daily' } });
+  assert.ok((await publicAction).data.ok);
+  await run(50);
+  assert.ok(players[7].inbox.some(m => m.t === 'view' && m.data.life.me.bag.seeds.carrot === 3),
+    'public changes still deliver the walker’s own private view');
   const before = commits();
   const alone = await send(core, players[7], 'action', { action: { kind: 'move', x: 46, y: 55 } });
   assert.equal(alone.data.ok, true);
   assert.equal(alone.data.packet, undefined);
   assert.equal(alone.data.life, undefined);
   assert.equal(commits(), before);
+});
+
+// Hold just the next DB write. The promise cannot finish until we release
+// it, so an early receipt actually proves concurrency, regardless of CPU speed.
+async function heldPurchase() {
+  const v = await twoInVillage();
+  const { core, a, b, run } = v;
+  for (const p of [a,b]) {
+    const r = await send(core, p, 'action', { action: { kind: 'area', area: 'market', x: 0, y: 0 } });
+    assert.ok(r.data.ok);
+  }
+  await run(50);
+  a.inbox.length = b.inbox.length = 0;
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  const rpc = core.deps.rpc;
+  core.deps.rpc = async (name, args) => {
+    if (name === 'hh_world_commit') {
+      core.deps.rpc = rpc;
+      entered.resolve(args.p_state);
+      await release.promise;
+    }
+    return rpc(name, args);
+  };
+  const spot = state => state.rooms[b.code].snapshot.players.find(p => p.id === b.uid);
+  const order = { requestId: crypto.randomUUID(), sequence: a.sequence + 1,
+    action: { kind: 'buy', at: 'general', item: 'seed-carrot', n: 1 } };
+  const purchase = send(core, a, 'action', order);
+  const draft = await entered.promise;
+  return { ...v, spot, order, draft, release, purchase };
+}
+
+test('walks overtake a held purchase, never expose it and survive the next flush and retry', async () => {
+  const { a, b, core, sb, release, spot, purchase, draft, storage, run } = await heldPurchase();
+  const original = structuredClone(draft);
+  const revision = sb.row.revision;
+  assert.notDeepEqual(draft.ledger, sb.row.state.ledger);
+  const step = { requestId: crypto.randomUUID(), sequence: b.sequence + 2, action: { kind: 'move', x: 56, y: 68 } };
+  const one = await send(core, b, 'action', { action: { kind: 'move', x: 53, y: 66 } });
+  const two = await send(core, b, 'action', step);
+  assert.deepEqual([one.data.revision, two.data.revision], [revision + .001, revision + .002]);
+  assert.equal(two.data.wallet, undefined);
+  assert.equal(two.data.packet, undefined);
+  assert.deepEqual(a.inbox.filter(m => m.t === 'pos').map(m => m.x), [53, 56]);
+  assert.deepEqual(core.hot.state.ledger, sb.row.state.ledger);
+  assert.deepEqual(draft, original);
+  assert.equal(spot(core.hot.state).x, 56);
+  release.resolve();
+  const saved = await purchase;
+  assert.ok(saved.data.ok);
+  assert.equal(saved.data.life.me.bag.seeds.carrot, 4);
+  assert.equal(saved.data.packet.players.find(p => p.id === b.uid).x, 56);
+  assert.equal(saved.data.revision, revision + 1.002);
+  assert.deepEqual(sb.row.state, original, 'no change to the RPC body');
+  assert.equal(core.volatileSteps, 2);
+  assert.ok(core.dirtySince);
+  await run(3001);
+  assert.equal(spot(storage.get('snapshot').state).x, 56);
+  await core.flush();
+  assert.equal(spot(sb.row.state).x, 56);
+  assert.equal(sb.row.state.rooms[b.code].leases[b.uid].sequence, step.sequence);
+  const replay = await send(core, b, 'action', step);
+  assert.ok(replay.data.ok);
+  assert.equal(core.volatileSteps, 0);
+  assert.deepEqual(core.hot.state.ledger, original.ledger);
+});
+
+test('the buyer’s own movement stays ordered and an invalid lease never sends a position', async () => {
+  const { a, b, core, release, purchase } = await heldPurchase();
+  const ownWalk = send(core, a, 'action', { action: { kind: 'move', x: 50, y: 70 } });
+  const otherDevice = send(core, b, 'action', { connection: crypto.randomUUID(), action: { kind: 'move', x: 69, y: 80 } });
+  // Wait until both commands have reached the order barrier.
+  for (let i = 0; i < 100 && core.writing.size < 3; ++i) await new Promise(r => setTimeout(r, 2));
+  assert.equal(core.writing.size, 3);
+  assert.deepEqual([...a.inbox, ...b.inbox], []);
+  release.resolve();
+  const [saved, moved, invalid] = await Promise.all([purchase, ownWalk, otherDevice]);
+  assert.ok(saved.data.ok && moved.data.ok);
+  assert.ok(moved.data.revision > saved.data.revision);
+  assert.equal(invalid.data.ok, false);
+  assert.ok(!a.inbox.some(m => m.t === 'pos' && m.x === 69));
+});
+
+test('a refresh crossing the order timer preserves a walk even before the first CAS', async () => {
+  const { core, a, b, sb, clock, run } = await twoInVillage({ worldRefreshMs: 10000 });
+  for (const p of [a,b]) {
+    const r = await send(core, p, 'action', { action: { kind: 'area', area: 'market', x: 0, y: 0 } });
+    assert.ok(r.data.ok);
+  }
+  await run(50);
+  core.opt.orderWindowMs = 36;
+  clock.now = core.hot.loadedAt + 9995;
+  const timer = Promise.withResolvers(), set = core.deps.setTimer;
+  core.deps.setTimer = (fn, ms) => ms === 12 ? timer.resolve(fn) : set(fn, ms);
+  const order = send(core, a, 'action', { action: { kind: 'buy', at: 'general', item: 'seed-carrot', n: 1 } });
+  const finish = await timer.promise;
+  const walk = await send(core, b, 'action', { action: { kind: 'move', x: 44, y: 51 } });
+  assert.ok(walk.data.ok);
+  clock.now += 12;
+  sb.row.revision++;
+  finish();
+  const saved = await order;
+  assert.equal(saved.data.life.me.bag.seeds.carrot, 4);
+  assert.equal(saved.data.packet.players.find(p => p.id === b.uid).x, 44);
+  assert.equal(sb.row.state.rooms[b.code].leases[b.uid].sequence, b.sequence);
+});
+
+test('failed purchase leaves independent walk intact, retry buys once', async () => {
+  const { a, b, core, sb, release, spot, purchase, order } = await heldPurchase();
+  const wallet = structuredClone(sb.row.state.ledger);
+  assert.ok((await send(core, b, 'action', { action: { kind: 'move', x: 65, y: 49 } })).data.ok);
+  release.reject(new Error('simulated outage'));
+  assert.ok((await purchase).status >= 500);
+  assert.deepEqual(core.hot.state.ledger, wallet);
+  assert.equal(spot(core.hot.state).x, 65);
+  assert.ok(!core.hot.state.receipts[a.uid].some(r => r.id === order.requestId));
+  for (let i = 0; i < 2; ++i) {
+    const saved = await send(core, a, 'action', order);
+    assert.equal(saved.data.life.me.bag.seeds.carrot, 4);
+  }
+  assert.equal(spot(sb.row.state).x, 65);
+});
+
+for (const takeover of [false, true]) test('CAS conflict rechecks the walking lease, takeover=' + takeover, async () => {
+  const { b, core, sb, release, spot, purchase } = await heldPurchase();
+  assert.ok((await send(core, b, 'action', { action: { kind: 'move', x: 61, y: 53 } })).data.ok);
+  sb.row.revision++;
+  if (takeover) {
+    sb.row.state.rooms[b.code].leases[b.uid].connection = crypto.randomUUID();
+    spot(sb.row.state).x = 36;
+  }
+  release.resolve();
+  const saved = await purchase;
+  assert.equal(saved.data.life.me.bag.seeds.carrot, 4);
+  assert.equal(spot(sb.row.state).x, takeover ? 36 : 61);
+  assert.equal(spot(core.hot.state).x, takeover ? 36 : 61);
 });
 
 test('a move is pushed at once to a friend in the same place, never back to the mover', async () => {

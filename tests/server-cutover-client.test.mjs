@@ -47,7 +47,13 @@ async function client(t) {
     return {
       ok: true, status: 200, code, epoch: 1, host: account.id,
       revision: state.revision, serverNow: Date.now(),
-      packet: code ? { players: [{ id: 'friend', actor: 4, x: state.x, y: 50 }] } : null,
+      packet: code ? {
+        players: [
+          { id: 'friend', actor: 4, x: state.x, y: 50 },
+          { id: account.id, actor: account.actor, x: 50, y: 50 },
+        ],
+        wallet: { balance: state.balance ?? 100 },
+      } : null,
     };
   }
   const event = 'test-server-fallback';
@@ -195,7 +201,7 @@ test('CloudRoom: a pending push shares the next local move notification without 
   assert.equal(notices, count, 'no second batch and no stale full view from a movement response');
 });
 
-test('CloudRoom: a move acknowledgement cannot bury an earlier durable push for the entire safety poll', async (t) => {
+test('CloudRoom: a late full view from the same commit updates the wallet without replaying the walk or the read', async (t) => {
   const h = await client(t);
   await h.start();
   h.socket.open();
@@ -207,16 +213,47 @@ test('CloudRoom: a move acknowledgement cannot bury an earlier durable push for 
   assert.equal(h.sent.at(-1).action.kind, 'move');
   assert.equal(h.x(), 50, 'the slim acknowledgement carried no full view');
   const count = h.sent.length;
+  const me = h.room.snapshot().self;
+  h.push({ t: 'pos', code, id: 'friend', area: 'village', x: 75, y: 50, revision: 11.01 });
+  const oldTime = Date.now() - 400;
   for (let i = 0; i < 7; ++i) {
-    h.push({ t: 'view', data: { ok: true, revision: 11, code, packet: { players: [{ id: 'friend', actor: 4, x: 60, y: 50 }] } } });
+    h.push({ t: 'view', data: {
+      ok: true, revision: 11, code, epoch: 1, serverNow: oldTime,
+      packet: {
+        players: [{ id: 'friend', actor: 4, x: 60, y: 50 }, { id: me, actor: 3, x: 50, y: 50 }],
+        wallet: { balance: 120 },
+      },
+      life: { serverNow: oldTime, me: { bag: { seeds: { carrot: 4 } } } },
+    } });
   }
-  assert.equal(h.x(), 50, 'never roll back to the stale view');
+  assert.equal(h.room.snapshot().wallet.balance, 120);
+  assert.equal(h.room.snapshot().life.me.bag.seeds.carrot, 4);
+  assert.equal(h.room.snapshot().players.find(p => p.id === me).y, 51);
+  assert.equal(h.room.snapshot().clockOffset, 0);
+  assert.equal(h.room.snapshot().life.serverNow, Date.now());
+  assert.equal(h.x(), 75, 'a newer position was still in the burst queue');
+  h.hint(11);
+  await h.tick(600);
+  assert.equal(h.sent.length, count, 'no catch-up read for a commit already applied');
+});
+
+test('CloudRoom: an integer broadcast can recover a missed commit after a slim acknowledgement', async (t) => {
+  const h = await client(t);
+  await h.start();
+  h.socket.open();
+  await settle();
+  Object.assign(h.state, { x: 75, revision: 11.025, balance: 120 });
+  await h.room.action({ kind: 'move', x: 50, y: 51 });
+  await h.tick(1);
+  const count = h.sent.length;
+  for (let i = 0; i < 7; ++i) h.hint(11);
   await h.tick(600);
   assert.equal(h.x(), 75);
+  assert.equal(h.room.snapshot().wallet.balance, 120);
   assert.deepEqual(h.sent.slice(count).map(c => c.op), ['read']);
 });
 
-test('CloudRoom: a late HTTP read with a new commit also triggers catch-up when no duplicate view is pushed', async (t) => {
+test('CloudRoom: a superseded HTTP read still catches up to the newest commit after an intervening move', async (t) => {
   const h = await client(t);
   await h.start();
   h.socket.open();
@@ -226,14 +263,51 @@ test('CloudRoom: a late HTTP read with a new commit also triggers catch-up when 
   const reading = h.room.refresh();
   await settle();
   assert.equal(h.http.at(-1).command.op, 'read');
-  Object.assign(h.state, { x: 76, revision: 11.005, wsStatus: 200 });
+  Object.assign(h.state, { x: 76, revision: 12.005, wsStatus: 200 });
   await h.room.action({ kind: 'move', x: 52, y: 50 });
   await h.tick(1);
   assert.equal(h.sent.at(-1).action.kind, 'move');
   release();
   await reading;
+  assert.equal(h.x(), 50, 'do not apply the superseded commit');
   await h.tick(600);
   assert.equal(h.x(), 76);
+  assert.equal(h.sent.at(-1).hintRevision, 12);
+});
+
+test('CloudRoom: a slow purchase cannot freeze friends or local prediction, and retains sequence priority', async (t) => {
+  const h = await client(t);
+  await h.start();
+  h.socket.open();
+  await settle();
+  const code = h.room.snapshot().code;
+  const selfX = () => h.room.snapshot().players.find(p => p.id === h.room.snapshot().self).x;
+  const count = h.sent.length;
+  Object.assign(h.state, { revision: 11, balance: 70, wsStatus: 502 });
+  const release = h.pause('action');
+  const purchase = h.room.life({ kind: 'buy', item: 'seed-carrot', at: 'general', n: 1 });
+  await settle();
+  const order = h.http.at(-1).command;
+  assert.equal(order.action.kind, 'buy');
+  Object.assign(h.state, { revision: 11.03, wsStatus: 200 });
+  for (let i = 1; i <= 3; i++) {
+    await h.room.action({ kind: 'move', x: 50 + i, y: 50 });
+    h.push({ t: 'pos', code, id: 'friend', x: 60 + i, y: 50, area: 'village', revision: 11 + i / 1000 });
+    await h.tick(220);
+    assert.equal(h.x(), 60 + i);
+    assert.equal(selfX(), 50 + i);
+    assert.equal(h.room.snapshot().wallet.balance, 100, 'no premature credit');
+  }
+  assert.deepEqual(h.sent.slice(count).map(c => c.action?.kind), ['buy']);
+  release();
+  assert.equal(await purchase, true);
+  await settle();
+  assert.equal(h.room.snapshot().wallet.balance, 70);
+  assert.equal(h.x(), 63);
+  assert.equal(selfX(), 53);
+  assert.deepEqual(h.sent.slice(count).map(c => c.action?.kind), ['buy', 'move']);
+  assert.equal(h.sent.at(-1).sequence, order.sequence + 1);
+  assert.equal(h.sent.at(-1).action.x, 53);
 });
 
 test('CloudRoom: a live socket forwards the newest integer Realtime hint in one read', async (t) => {

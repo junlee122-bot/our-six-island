@@ -434,8 +434,9 @@ export class CloudRoom {
       const revision = Number(
         (message as { payload?: { revision?: unknown } }).payload?.revision,
       );
-      // Our own actions already returned the new packet; skip their echoes.
-      if (Number.isFinite(revision) && revision <= this.revision) return;
+      // Only a full view covers the change. My slim walking acknowledgement
+      // may already be several steps ahead of the latest wallet I received.
+      if (Number.isFinite(revision) && revision <= this.playersRevision) return;
       // Supabase fallback clients can also commit while our socket is open.
       if (this.socket?.live && !Number.isSafeInteger(revision)) return;
       this.hint(revision);
@@ -460,12 +461,16 @@ export class CloudRoom {
   }
   private apply(r: Response, generation: number, command: CloudCommand, moveVersion?: number) {
     if (this.stopped || generation !== this.generation) return;
-    if (r.revision < this.revision) {
-      // A slim move ack can overtake a purchase reply or its push. Refresh
-      // once for the missed commit without rolling back anyone's position.
-      if (r.code === this.view.code && Math.floor(r.revision) > Math.floor(this.playersRevision))
-        this.hint(r.revision);
-      return;
+    const behindStep = r.revision < this.revision;
+    if (behindStep) {
+      // A slim acknowledgement can overtake a full view. The integer is the
+      // durable commit, the fraction only orders positions and heartbeats.
+      const commit = Math.floor(r.revision);
+      if (r.code !== this.view.code || commit <= Math.floor(this.playersRevision)) return;
+      if (commit !== Math.floor(this.revision) || command.op !== 'read' || !r.ok || !r.packet) {
+        this.hint(Math.floor(this.revision));
+        return;
+      }
     }
     const moveReply = command.op === 'action' && command.action?.kind === 'move';
     if (moveReply || command.arrival) {
@@ -482,23 +487,24 @@ export class CloudRoom {
     } else if (command.op === 'open' || command.op === 'join' || command.op === 'leave') {
       this.cancelMovement();
     }
-    this.revision = r.revision;
+    if (!behindStep) this.revision = r.revision;
     this.epoch = r.epoch;
     this.lastOk = Date.now();
     if (this.view.link !== LINK_OK) this.view = { ...this.view, link: LINK_OK };
     this.activeRoom = r.activeRoom;
-    const clockOffset = Number.isFinite(r.serverNow)
-      ? r.serverNow - Date.now()
-      : this.view.clockOffset;
+    const clockOffset = behindStep
+      ? (this.slimClock?.clockOffset ?? this.view.clockOffset)
+      : Number.isFinite(r.serverNow) ? r.serverNow - this.lastOk : this.view.clockOffset;
+    const serverNow = behindStep ? this.lastOk + clockOffset : r.serverNow;
     setServerClockOffset(clockOffset);
     const life = r.life ?? (r.packet as { life?: LifeView } | null)?.life;
     if (life) {
-      this.view = { ...this.view, life };
+      this.view = { ...this.view, life: behindStep ? { ...life, serverNow } : life };
       // Residents sleep in their hillside houses once 언덕 주택가 is open.
       setNpcWorld({ hill: !!life.districts?.goals.hillside.open, ranch: !!life.districts?.goals.ranch?.open, foothill: !!life.districts?.goals.foothill?.open });
       this.lifeHash = r.lifeHash ?? '';
-    } else if (this.view.life && Number.isFinite(r.serverNow))
-      this.view = { ...this.view, life: { ...this.view.life, serverNow: r.serverNow } };
+    } else if (this.view.life && Number.isFinite(serverNow))
+      this.view = { ...this.view, life: { ...this.view.life, serverNow } };
     if (r.finance) this.view = { ...this.view, finance: r.finance };
     if (r.stocks) {
       this.view = { ...this.view, stocks: r.stocks };
@@ -515,18 +521,23 @@ export class CloudRoom {
       const packet =
         this.view.code === r.code ? keepUnchanged(this.view, r.packet) : r.packet;
       const localNow = Date.now();
+      // The slim ack may have cleared the local prediction already. Keep
+      // that confirmed point. mergePositions does the same for newer peers.
+      const point = this.predictedMove ?? (behindStep
+        ? this.view.players.find((p) => p.id === this.account.id)
+        : undefined);
       const players = packet.players.map((p) => ({
         ...p,
-        ...(p.id === this.account.id && this.predictedMove && r.ok &&
-          (p.area ?? 'village') === this.predictedMove.area &&
-          ((p.area ?? 'village') !== 'home' || (p.home ?? p.actor) === this.predictedMove.home)
-          ? { x: this.predictedMove.x, y: this.predictedMove.y } : {}),
+        ...(p.id === this.account.id && point && r.ok &&
+          (p.area ?? 'village') === (point.area ?? 'village') &&
+          ((p.area ?? 'village') !== 'home' || (p.home ?? p.actor) === (point.home ?? this.account.actor))
+          ? { x: point.x, y: point.y } : {}),
         reaction: receiveReaction(
           p.reaction,
           this.view.code === r.code
             ? this.view.players.find((old) => old.id === p.id)?.reaction
             : undefined,
-          r.serverNow,
+          serverNow,
           localNow,
         ),
       }));
@@ -581,7 +592,7 @@ export class CloudRoom {
     const poll = this.pollMs();
     this.schedule(
       r.nextDue
-        ? Math.min(poll, r.nextDue - r.serverNow + dueJitter())
+        ? Math.min(poll, r.nextDue - serverNow + dueJitter())
         : poll,
     );
   }
