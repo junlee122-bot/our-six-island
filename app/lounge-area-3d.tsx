@@ -62,7 +62,7 @@ import { josa } from './lounge-text';
 import { RESIDENT_SCALE, VIEW_DISTANCE, VIEW_PITCH, VIEW_WALK_SPEED, VILLAGE_FIGURE_HEIGHT, advanceCameraFocus, viewHalf } from './lounge-village-camera';
 import { advanceWalkRoute, walkFrameSeconds } from './lounge-walk-route';
 import { TravelResolution } from './lounge-travel-resolution';
-import { applyVillageLight, villageFigureTint } from './lounge-village-view';
+import { applyVillageLight, figureNearView, villageFigureTint } from './lounge-village-view';
 import { FrameCost, fishingFrameDue, type FishingFramePhase } from './lounge-fishing-frames';
 import { DistrictMinimap } from './lounge/DistrictMinimap';
 import { loungeAudio } from './lounge-audio';
@@ -967,7 +967,9 @@ export function AreaScene({
           f.drawnAt = -1000;
         }
         place(f);
-        draw(f, t, ch);
+        // At sea the mesh is in ship space, not world space.
+        if (set.offshore || figureNearView(camera, f.mesh.position, planeH)) draw(f, t, ch);
+        else f.drawnAt = -Infinity;
         if (travel.distance || travel.snapped) dirty = true;
       }
       for (const [id, f] of others)

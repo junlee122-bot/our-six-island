@@ -14,9 +14,9 @@ import {
   followEase,
   viewHalf,
   villageCameraFrame,
-} from './lounge-village-camera';
-import { VILLAGE_BOUNDS } from './lounge-village-layout';
-import { dayLighting, dayLightingAtHour } from './lounge-village-life';
+} from './lounge-village-camera.ts';
+import { VILLAGE_BOUNDS } from './lounge-village-layout.ts';
+import { dayLighting, dayLightingAtHour } from './lounge-village-life.ts';
 
 /** Camera offset from what it looks at. */
 export const VILLAGE_CAMERA_OFFSET = new THREE.Vector3(VIEW_DIR.x, VIEW_DIR.y, VIEW_DIR.z).multiplyScalar(VIEW_DISTANCE);
@@ -40,6 +40,19 @@ export const VILLAGE_RESIDENT_HEIGHT = (VILLAGE_FIGURE_HEIGHT * RESIDENT_SCALE) 
 export const VILLAGE_CHIBI = { plane: VILLAGE_FIGURE_UPRIGHT, upY: Math.cos(VIEW_PITCH) } as const;
 /** Grass top is ~0.026; props and figures rest on it. */
 export const VILLAGE_GROUND_Y = 0.03;
+
+// Only the canvas composition is culled. Keep the locomotion clock, map
+// coordinates and interaction targets current even for friends off camera.
+// In these two orthographic scenes the plane faces +z and its origin is
+// at the soles. Leave extra room for sway, tall hats and the next step.
+const cameraFoot = new THREE.Vector3();
+export function figureNearView(camera: THREE.OrthographicCamera, foot: THREE.Vector3, planeHeight = VILLAGE_FIGURE_PLANE) {
+  cameraFoot.copy(foot).applyMatrix4(camera.matrixWorldInverse);
+  const halfWidth = (camera.right - camera.left) / (2 * camera.zoom);
+  const halfHeight = (camera.top - camera.bottom) / (2 * camera.zoom);
+  return Math.abs(cameraFoot.x) <= halfWidth + planeHeight * 0.65 &&
+    cameraFoot.y >= -halfHeight - planeHeight * 1.25 && cameraFoot.y <= halfHeight + planeHeight * 0.25;
+}
 
 let figureGeometry: THREE.PlaneGeometry | null = null;
 /** The shared plane of a walking figure (soles at its origin). */

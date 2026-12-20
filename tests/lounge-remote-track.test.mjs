@@ -89,6 +89,49 @@ test('all scenes track walks and runs across frame rates, without pauses between
     }
 });
 
+test('uneven socket arrivals keep friends walking through short bursts without increasing delay indefinitely', () => {
+  const speed = VIEW_WALK_SPEED;
+  const shifts = [0, 26, -20, -10, 10, 60, -20, -30, 30, 20, -21, 5, 25, 110, -35, -17, 48, -34, 21, 35, -35, 38];
+  for (const pace of [speed, speed * RUN_SPEED_MULTIPLIER]) {
+    const track = new RemoteTrack(0, 0, speed, 12);
+    let n = 0, x = 0, stalls = 0, frames = 0, totalLag = 0, speedError = 0;
+    for (let frame = 0; frame < 1200; ++frame) {
+      const now = frame * 1000 / 60;
+      while (n < 80 && now >= n * SOCKET_MOVE_GAP_MS + shifts[n % shifts.length]) ++n;
+      const target = Math.max(0, n - 1) * SOCKET_MOVE_GAP_MS * pace / 1000;
+      const leg = track.step(target, 0, now, true);
+      assert.ok(leg.x >= x && leg.x <= target && !leg.snapped);
+      if (n > 4 && n < 80) {
+        if (x === leg.x) ++stalls;
+        totalLag += now - 1000 * leg.x / pace;
+        speedError += Math.abs((leg.x - x) * 60 / pace - 1);
+        ++frames;
+      }
+      x = leg.x;
+    }
+    assert.equal(x, 79 * SOCKET_MOVE_GAP_MS * pace / 1000);
+    assert.ok(stalls / frames < 0.02, 'short delays should rarely stop a stride');
+    assert.ok(totalLag / frames < 330, 'do not accumulate playback delay');
+    assert.ok(speedError / frames < 0.11, 'avoid accelerating and braking on every packet');
+  }
+});
+
+test('the socket replay cadence follows sustained 300 ms spacing after a quiet period', () => {
+  const speed = VIEW_WALK_SPEED;
+  const track = new RemoteTrack(0, 0, speed, 12);
+  let stalls = 0, behind = 0;
+  for (let t = 0; t <= 20_000; t += 10) {
+    const walking = Math.max(0, t - 5000);
+    const target = Math.floor(walking / 300) * speed * 0.3;
+    const leg = track.step(target, 0, t, true);
+    if (walking < 4000) continue;
+    if (leg.distance === 0) ++stalls;
+    behind = Math.max(behind, walking - leg.x * 1000 / speed);
+  }
+  assert.equal(stalls, 0);
+  assert.ok(behind < 390);
+});
+
 test('a transport switch, jitter, duplicates and a long outage never carry a player through their destination', () => {
   const track = new RemoteTrack(0, 0, 5.2, 8);
   const route = [

@@ -1029,15 +1029,25 @@ export function stageCloudTransition(
     for (const room of Object.values(g.rooms))
       for (const p of room.snapshot.players) p.balance = g.ledger.accounts['wallet-' + p.id] ?? 0;
   }
-  // Format a private reply only once the state to commit is known. The
-  // Worker may combine consecutive purchases/harvests in the same revision.
-  const view = (world: CloudWorld) => {
-    // No packet before the caller atomically commits world. A receipt returns a fresh
-    // authorized view, never another connection's historical private response.
+  // A successful socket move only carries this envelope. Avoid building
+  // a packet, bag, quotes and table history just to throw them all away.
+  const envelope = (world: CloudWorld) => {
     const entry = target ? world.rooms[target] : null,
       lease = entry?.leases[member.id];
     const allowed = !!entry && lease?.connection === command.connection;
-    const runtime = allowed ? LoungeRoom.hosted(entry.snapshot, world.ledger) : null;
+    const due = allowed ? snapshotNextDue(entry.snapshot) : Infinity;
+    return {
+      ok, error, status, code: allowed ? target : '',
+      host: allowed ? entry.snapshot.host : null,
+      activeRoom: current ?? null, epoch: world.epochs?.[member.id] ?? 0,
+      nextDue: Number.isFinite(due) ? due : null, serverNow: now,
+    };
+  };
+  // Format each private reply from the final state in the batch. Recheck
+  // the lease on replay, never return a previous connection's packet.
+  const view = (world: CloudWorld) => {
+    const head = envelope(world);
+    const runtime = head.code ? LoungeRoom.hosted(world.rooms[head.code].snapshot, world.ledger) : null;
     const lifeState = readLife(world.life),
       life = lifeView(lifeState, member.id, member.actor, now);
     // `life` travels once, at the top level (it used to be in the packet too).
@@ -1050,15 +1060,9 @@ export function stageCloudTransition(
       : null;
     const stocks = shown ? stocksView(shown, member.id, lifeState.actors, now) : null;
     const stocksHash = stocks ? viewHash(stocks) : '';
-    const nextDue =
-      entry && allowed ? snapshotNextDue(entry.snapshot) : Infinity;
     return {
       arrivalV1: true,
-      ok,
-      error,
-      status,
-      code: allowed ? target : '',
-      host: allowed ? entry.snapshot.host : null,
+      ...head,
       packet,
       wallet: wallet(world.ledger, member.id, now, lifeState, world.stocks),
       ...(command.lifeHash === lifeHash ? {} : { life }),
@@ -1072,10 +1076,6 @@ export function stageCloudTransition(
         (uid) => (Object.hasOwn(lifeState.actors, uid) ? lifeState.actors[uid] : null),
         now,
       ),
-      activeRoom: current ?? null,
-      epoch: world.epochs?.[member.id] ?? 0,
-      nextDue: Number.isFinite(nextDue) ? nextDue : null,
-      serverNow: now,
     };
   };
   validateLedger(g.ledger);
@@ -1100,6 +1100,7 @@ export function stageCloudTransition(
   return {
     state: g,
     ok,
+    envelope,
     view,
     notifications: [...notifications],
     changed,

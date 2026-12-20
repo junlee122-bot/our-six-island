@@ -73,6 +73,7 @@ export class Village extends DurableObject<Env> {
         volatileHintMs: num(env.VOLATILE_HINT_MS, 2000),
         worldRefreshMs: num(env.WORLD_REFRESH_MS, 0),
         authCacheMs: num(env.AUTH_CACHE_MS, 60000),
+        orderWindowMs: 36,
       },
     );
     // Sockets still open on construction = waking from hibernation.

@@ -48,8 +48,9 @@ const HIDDEN_POLL_MS = 45000;
  */
 export const SOCKET_POLL_MS = 45000;
 export { SOCKET_MOVE_GAP_MS } from './lounge-move-lanes';
-/** Friends' pushed positions are applied together at most this often. */
+/** Collect busy traffic, but spend only a frame waiting for the first friend. */
 const POS_BATCH_MS = 50;
+const POS_FIRST_MS = 16;
 
 /**
  * Every client at a table polls when the dealer's next step is due. Spread
@@ -159,7 +160,9 @@ export class CloudRoom {
   private socket: VillageSocket | null = null;
   private token: string | null = null;
   private authSub: { unsubscribe(): void } | null = null;
-  private posQueue = new Map<string, Extract<SocketPush, { t: 'pos' }>>();
+  /** Retain each friend's latest step until a full view covers it. */
+  private positions = new Map<string, Extract<SocketPush, { t: 'pos' }>>();
+  private lastPushAt = -Infinity;
   /** A slim acknowledgement advances revision, but contains no friend positions. */
   private playersRevision = -1;
   private slimClock: { clockOffset: number; serverNow: number } | null = null;
@@ -189,6 +192,10 @@ export class CloudRoom {
   snapshot = () => this.view;
   private update(p: Partial<CloudRoomView>) {
     const next = { ...this.view, ...p };
+    // Fold pending steps into a local move, action or incoming view. Even
+    // after a flush, a late full view can predate a friend's last step.
+    if (this.posTimer !== null || (p.status === 'connected' && this.positions.size))
+      next.players = this.mergePositions(next.players, next.code);
     // Fold a position ack's clock into the next visible change. Keep snapshot()
     // stable until we actually notify React, and prefer a full response's clock.
     if (this.slimClock && p.clockOffset === undefined) {
@@ -268,9 +275,13 @@ export class CloudRoom {
     this.socket = null;
     socket?.stop();
     realtime.live = false;
+    this.clearPositions();
+  }
+  private clearPositions() {
     if (this.posTimer) clearTimeout(this.posTimer);
     this.posTimer = null;
-    this.posQueue.clear();
+    this.positions.clear();
+    this.lastPushAt = -Infinity;
   }
   private onLive(socket: VillageSocket, live: boolean) {
     if (this.socket !== socket) return;
@@ -288,9 +299,16 @@ export class CloudRoom {
     if (this.stopped) return;
     if (m.t === 'pos') {
       if (m.code !== this.view.code || m.id === this.account.id) return;
-      if (m.revision < this.playersRevision || m.revision < (this.posQueue.get(m.id)?.revision ?? -1)) return;
-      this.posQueue.set(m.id, m);
-      if (!this.posTimer) this.posTimer = setTimeout(() => this.flushPositions(), POS_BATCH_MS);
+      if (m.revision < this.playersRevision || m.revision <= (this.positions.get(m.id)?.revision ?? -1)) return;
+      this.positions.set(m.id, m);
+      const now = Date.now();
+      const wait = now - this.lastPushAt > 150 ? POS_FIRST_MS : POS_BATCH_MS;
+      this.lastPushAt = now;
+      if (!this.posTimer) this.posTimer = setTimeout(() => {
+        if (this.stopped) return;
+        const players = this.mergePositions(this.view.players, this.view.code);
+        if (players !== this.view.players) this.update({ players });
+      }, wait);
     } else if (m.t === 'changed') {
       if (m.revision > this.playersRevision) this.hint(m.revision);
     } else if (m.t === 'view' && m.data && typeof m.data === 'object') {
@@ -300,20 +318,19 @@ export class CloudRoom {
     }
   }
   /** Friends who walked: only their spot changes (the scenes glide them there). */
-  private flushPositions() {
+  private mergePositions(players: LoungeWorld['players'], code: string) {
+    if (this.posTimer !== null) clearTimeout(this.posTimer);
     this.posTimer = null;
-    if (this.stopped || !this.posQueue.size) return;
-    const queue = this.posQueue;
-    this.posQueue = new Map();
-    let changed = false;
-    const players = this.view.players.map((p) => {
-      const m = queue.get(p.id);
-      if (!m || m.code !== this.view.code) return p;
-      if (p.x === m.x && p.y === m.y && (p.area ?? 'village') === m.area && (m.home === undefined || p.home === m.home)) return p;
-      changed = true;
-      return { ...p, x: m.x, y: m.y, area: m.area as Area, ...(m.home !== undefined ? { home: m.home } : {}) };
-    });
-    if (changed) this.update({ players });
+    let next = players;
+    for (let i = 0; i < players.length; ++i) {
+      const p = players[i];
+      const m = this.positions.get(p.id);
+      if (!m || m.code !== code) continue;
+      if (p.x === m.x && p.y === m.y && (p.area ?? 'village') === m.area && p.home === m.home) continue;
+      if (next === players) next = players.slice();
+      next[i] = { ...p, x: m.x, y: m.y, area: m.area as Area, home: m.home };
+    }
+    return next;
   }
   private listen() {
     if (this.detach || typeof document === 'undefined') return;
@@ -434,6 +451,7 @@ export class CloudRoom {
     else subscribe();
   }
   private dropChannel() {
+    this.clearPositions();
     if (this.hintTimer) clearTimeout(this.hintTimer);
     this.hintTimer = null;
     this.hintRevision = -1;
@@ -441,12 +459,14 @@ export class CloudRoom {
     this.channel = null;
   }
   private apply(r: Response, generation: number, command: CloudCommand, moveVersion?: number) {
-    if (
-      this.stopped ||
-      generation !== this.generation ||
-      r.revision < this.revision
-    )
+    if (this.stopped || generation !== this.generation) return;
+    if (r.revision < this.revision) {
+      // A slim move ack can overtake a purchase reply or its push. Refresh
+      // once for the missed commit without rolling back anyone's position.
+      if (r.code === this.view.code && Math.floor(r.revision) > Math.floor(this.playersRevision))
+        this.hint(r.revision);
       return;
+    }
     const moveReply = command.op === 'action' && command.action?.kind === 'move';
     if (moveReply || command.arrival) {
       // A rejected interaction can still have accepted its arrival. Always use
@@ -488,9 +508,8 @@ export class CloudRoom {
       this.view = { ...this.view, tableStats: r.tableStats };
     if (r.packet && r.code) {
       this.playersRevision = r.revision;
-      // Action and read replies, not just pushed views, supersede positions
-      // waiting for the 50 ms batch. Never snap a friend back on the next tick.
-      for (const [id, p] of this.posQueue) if (p.revision <= r.revision) this.posQueue.delete(id);
+      for (const [id, p] of this.positions)
+        if (p.code !== r.code || p.revision <= r.revision) this.positions.delete(id);
       if (command.op === 'read' && r.ok && this.recoverVersion !== null)
         this.reconcilePosition(r.packet, r.code);
       const packet =

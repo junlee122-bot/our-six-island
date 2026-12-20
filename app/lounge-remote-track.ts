@@ -22,6 +22,9 @@ export class RemoteTrack {
   private frameAt = -Infinity;
   private duration = 0;
   private period = 0;
+  /** Residual arrival error and a bounded cushion for irregular socket samples. */
+  private phase = 0;
+  private jitter = 0;
   private live = false;
   private readonly speed: number;
   private readonly snapDistance: number;
@@ -65,11 +68,20 @@ export class RemoteTrack {
       this.live = live;
       // Ease towards observed cadence. A single late packet shouldn't make
       // the next few seconds lag, and a burst shouldn't make avatars sprint.
-      const measured = Math.min(
-        expected * 1.2,
-        Math.max(expected * 0.55, elapsed),
-      );
-      this.period = restart ? expected : this.period * 0.7 + measured * 0.3;
+      if (restart) {
+        this.period = expected;
+        this.phase = this.jitter = 0;
+      } else if (live) {
+        // A packet arriving early should glide a little longer, a late one
+        // a little less. Adapt to sustained changes in RTT more slowly.
+        const error = Math.min(100, Math.max(-100, elapsed - this.period - this.phase));
+        this.period = Math.min(expected * 1.5, Math.max(expected * 0.95, this.period + error * 0.1));
+        this.phase = -0.7 * error;
+        this.jitter = Math.min(40, this.jitter * 0.7 + Math.abs(error) * 0.3);
+      } else {
+        const measured = Math.min(expected * 1.2, Math.max(expected * 0.55, elapsed));
+        this.period = this.period * 0.7 + measured * 0.3;
+      }
       this.sampledAt = now;
       this.goalX = x;
       this.goalZ = z;
@@ -87,7 +99,7 @@ export class RemoteTrack {
                 this.period + 20,
                 Math.max(70, (distance / this.speed) * 1100),
               )
-            : this.period + 20;
+            : Math.min(expected + 120, this.period + 20 + this.phase + this.jitter);
         // Cap catch-up speed for the whole leg. Recomputing it per frame
         // would make the very end of every stride slow down abruptly.
         const step = remoteStepDistance(distance, ms / 1000, this.speed);

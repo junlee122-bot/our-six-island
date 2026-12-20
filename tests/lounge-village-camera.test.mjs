@@ -2,6 +2,8 @@
 // for every outdoor map, the hub included.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OrthographicCamera, Vector3 } from 'three';
+import { VILLAGE_CAMERA_OFFSET, figureNearView, villageFigureGeometry } from '../app/lounge-village-view.ts';
 import { VIEW_DIR, VIEW_HALF, VIEW_PITCH, VILLAGE_FIGURE_HEIGHT, followEase, viewHalf, villageCameraFrame } from '../app/lounge-village-camera.ts';
 
 test('the camera never turns sideways and looks down at the market pitch', () => {
@@ -33,4 +35,32 @@ for (const [width, height] of [
 test('view half is the market value on wide screens', () => {
   assert.equal(viewHalf(16 / 9), VIEW_HALF);
   assert.equal(viewHalf(1), VIEW_HALF * 1.25);
+});
+
+test('a friend entering the camera is redrawn before even a corner of their sprite is visible', () => {
+  const center = new Vector3(13, 0, -4);
+  const plane = villageFigureGeometry();
+  plane.computeBoundingBox();
+  for (const aspect of [9 / 16, 16 / 9]) for (const zoom of [1, 3.5, 8]) {
+    const camera = new OrthographicCamera(-24 * aspect, 24 * aspect, 24, -24, 0.1, 180);
+    camera.position.copy(center).add(VILLAGE_CAMERA_OFFSET);
+    camera.lookAt(center);
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    for (const elevation of [0, 0.53]) {
+      let partial = 0, culled = 0;
+      for (let x = -50; x <= 50; x += 1.25) for (let z = -40; z <= 40; z += 0.75) {
+        const foot = new Vector3(x, elevation, z).add(center);
+        const a = plane.boundingBox.min.clone().add(foot).project(camera);
+        const b = plane.boundingBox.max.clone().add(foot).project(camera);
+        const near = figureNearView(camera, foot);
+        if (!near) culled++;
+        if (b.x < -1 || a.x > 1 || b.y < -1 || a.y > 1) continue;
+        if (a.x < -1 || b.x > 1 || a.y < -1 || b.y > 1) partial++;
+        assert.equal(near, true);
+      }
+      assert.ok(partial > 0 && culled > 0);
+    }
+  }
 });

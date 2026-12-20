@@ -91,6 +91,7 @@ async function client(t) {
       sent.push(command);
       const status = state.wsStatus;
       const data = status === 200 ? response(command) : { error: 'unavailable' };
+      if (status === 200 && command.action?.kind === 'move') Object.assign(data, { slim: true, packet: null });
       queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ t: 'r', id, status, data }) }));
     }
   };
@@ -106,6 +107,7 @@ async function client(t) {
   await settle();
   return {
     room, socket, state, http, sent, outages,
+    push: (data) => socket.onmessage({ data: JSON.stringify(data) }),
     start: (role = 'host') => room.start(role, VILLAGE_CODE, defaultLook(account.actor)),
     x: () => room.snapshot().players.find((p) => p.id === 'friend')?.x,
     hint: (revision) => broadcast({ payload: { revision } }),
@@ -121,6 +123,118 @@ async function client(t) {
     },
   };
 }
+
+test('CloudRoom: after idle a seven-friend burst costs one early update, with no redraw for duplicate positions', async (t) => {
+  const h = await client(t);
+  await h.start();
+  h.socket.open();
+  await settle();
+  const code = h.room.snapshot().code;
+  const players = Array.from({ length: 7 }, (_, i) => ({ id: 'friend' + i, x: 10, y: 20, actor: i }));
+  h.push({ t: 'view', data: { ok: true, revision: 11, code, packet: { players } } });
+  await h.tick(1500);
+  let notifications = 0;
+  h.room.subscribe(() => notifications++);
+  const burst = (start) => players.forEach(({ id }, i) => {
+    h.push({ t: 'pos', code, id, x: 60 + i, y: 20, area: 'village', revision: start + i / 1000 });
+  });
+  burst(11.1);
+  await h.tick(17);
+  assert.equal(notifications, 1);
+  assert.deepEqual(h.room.snapshot().players.map(p => p.x), [60,61,62,63,64,65,66]);
+  burst(11.2);
+  await h.tick(100);
+  assert.equal(notifications, 1);
+});
+
+test('CloudRoom: after a batch a late position or full view cannot rewind a friend, but a new durable view can', async (t) => {
+  const h = await client(t);
+  await h.start();
+  h.socket.open();
+  await settle();
+  const code = h.room.snapshot().code;
+  const pos = (x, revision) => h.push({ t: 'pos', code, id: 'friend', area: 'village', x, y: 50, revision });
+  pos(67, 10.25);
+  await h.tick(60);
+  assert.equal(h.x(), 67);
+  pos(40, 10.2);
+  await h.tick(60);
+  assert.equal(h.x(), 67);
+  Object.assign(h.state, { x: 64, revision: 10.24 });
+  await h.room.refresh();
+  assert.equal(h.x(), 67);
+  Object.assign(h.state, { x: 39, revision: 11 });
+  await h.room.refresh();
+  assert.equal(h.x(), 39);
+  pos(73, 11.15);
+  await h.tick(60);
+  assert.equal(h.x(), 73);
+  h.fallback();
+  Object.assign(h.state, { x: 30, revision: 11 });
+  await h.room.refresh();
+  assert.equal(h.x(), 30, 'switching to the original API clears any in-memory positions');
+});
+
+test('CloudRoom: a pending push shares the next local move notification without delaying a click', async (t) => {
+  const h = await client(t);
+  await h.start();
+  h.socket.open();
+  await settle();
+  const code = h.room.snapshot().code;
+  let notices = 0;
+  h.room.subscribe(() => notices++);
+  h.push({ t: 'pos', id: 'friend', code, area: 'village', x: 79, y: 50, revision: 10.3 });
+  assert.equal(await h.room.action({ kind: 'move', x: 50, y: 51 }), true);
+  assert.equal(h.x(), 79);
+  assert.equal(notices, 1);
+  assert.equal(await h.room.life({ kind: 'buy', item: 'seed-carrot', at: 'general', n: 1 }), true);
+  assert.equal(h.sent.filter(c => c.action?.kind === 'buy').length, 1);
+  assert.equal(h.x(), 79);
+  const count = notices;
+  await h.tick(60);
+  assert.equal(notices, count, 'no second batch and no stale full view from a movement response');
+});
+
+test('CloudRoom: a move acknowledgement cannot bury an earlier durable push for the entire safety poll', async (t) => {
+  const h = await client(t);
+  await h.start();
+  h.socket.open();
+  await settle();
+  const code = h.room.snapshot().code;
+  Object.assign(h.state, { x: 75, revision: 11.025 });
+  await h.room.action({ kind: 'move', x: 50, y: 51 });
+  await h.tick(1);
+  assert.equal(h.sent.at(-1).action.kind, 'move');
+  assert.equal(h.x(), 50, 'the slim acknowledgement carried no full view');
+  const count = h.sent.length;
+  for (let i = 0; i < 7; ++i) {
+    h.push({ t: 'view', data: { ok: true, revision: 11, code, packet: { players: [{ id: 'friend', actor: 4, x: 60, y: 50 }] } } });
+  }
+  assert.equal(h.x(), 50, 'never roll back to the stale view');
+  await h.tick(600);
+  assert.equal(h.x(), 75);
+  assert.deepEqual(h.sent.slice(count).map(c => c.op), ['read']);
+});
+
+test('CloudRoom: a late HTTP read with a new commit also triggers catch-up when no duplicate view is pushed', async (t) => {
+  const h = await client(t);
+  await h.start();
+  h.socket.open();
+  await settle();
+  Object.assign(h.state, { x: 61, revision: 11, wsStatus: 502 });
+  const release = h.pause('read');
+  const reading = h.room.refresh();
+  await settle();
+  assert.equal(h.http.at(-1).command.op, 'read');
+  Object.assign(h.state, { x: 76, revision: 11.005, wsStatus: 200 });
+  await h.room.action({ kind: 'move', x: 52, y: 50 });
+  await h.tick(1);
+  assert.equal(h.sent.at(-1).action.kind, 'move');
+  release();
+  await reading;
+  await h.tick(600);
+  assert.equal(h.x(), 76);
+});
 
 test('CloudRoom: a live socket forwards the newest integer Realtime hint in one read', async (t) => {
   const h = await client(t);

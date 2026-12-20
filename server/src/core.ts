@@ -125,6 +125,8 @@ export type VillageOptions = {
   snapshotQuietMs?: number;
   /** Coalesce pushes of durable changes over this window. */
   pushDelayMs?: number;
+  /** Maximum wait for same-room peers to join an order (live sockets only). */
+  orderWindowMs?: number;
 };
 
 const CAS_ATTEMPTS = 4;
@@ -166,9 +168,9 @@ export function durableFingerprint(w: CloudWorld): string {
 }
 
 type Hot = { revision: number; state: CloudWorld; loadedAt: number };
-type Ctx = { requestId: string; fn: string; origin?: string };
+type Ctx = { requestId: string; fn: string; origin?: string; walletRead?: number };
 type Order = { command: CloudCommand; hash: string; m: Member; ctx: Ctx };
-type OrderReply = ReturnType<typeof cloudTransition>['response'] & { revision: number };
+type OrderReply = ReturnType<ReturnType<typeof stageCloudTransition>['envelope']> & { revision: number };
 type OrderBatch = { items: Order[]; replies: Promise<PromiseSettledResult<OrderReply>[]> };
 type AuthEntry = { m: Member; sid: string; until: number };
 
@@ -200,6 +202,7 @@ export class VillageCore {
   dirtySince = 0;
   private chain: Promise<unknown> = Promise.resolve();
   private waitingOrders?: OrderBatch;
+  private rowReads = 0;
   private auth = new Map<string, AuthEntry>();
   private rate = new Map<string, { count: number; until: number }>();
   private hintLast = new Map<string, number>();
@@ -217,8 +220,8 @@ export class VillageCore {
   private snapSteps: number | null = null;
   private snapTimer: unknown = null;
   private pushCodes = new Set<string>();
-  /** Socket that caused every change in the pending push (gets its reply instead). */
-  private pushExclude: string | null | undefined = undefined;
+  /** Only full replies to the newest commit cover all earlier changes. */
+  private pushExclude = new Set<string>();
   private pushTimer: unknown = null;
   /** Restored from the local snapshot while sockets were still open (hibernation wake). */
   warmWake = false;
@@ -237,6 +240,7 @@ export class VillageCore {
       rateLimit: opt.rateLimit ?? 300,
       snapshotQuietMs: opt.snapshotQuietMs ?? 3000,
       pushDelayMs: opt.pushDelayMs ?? 40,
+      orderWindowMs: opt.orderWindowMs ?? 0,
     };
   }
 
@@ -264,6 +268,7 @@ export class VillageCore {
     const row = (await this.deps.rpc('hh_world_read')) as { revision?: number; state?: CloudWorld } | null;
     if (!row || !Number.isSafeInteger(row.revision) || !row.state)
       throw new HttpError('서버 저장 기록을 읽을 수 없습니다.', 503, 'world row missing');
+    this.rowReads++;
     return { revision: row.revision as number, state: row.state, loadedAt: this.now() };
   }
 
@@ -273,13 +278,16 @@ export class VillageCore {
    * clients drop answers older than what they hold, so a fresh instance must
    * start above every revision handed out before.
    */
-  private async ensureLoaded(command?: CloudCommand) {
+  private async ensureLoaded(command?: CloudCommand, walletRead?: number) {
     if (this.hot) {
       if (this.opt.worldRefreshMs <= 0) return;
       // The pre-join wallet supplies the epoch for open/join. Background
       // wallet polls include a connection and can share the normal cache.
       const now = this.now();
-      const entering = command?.op === 'wallet' && !command.connection;
+      // Callers that were already waiting when the row arrived can use
+      // that read. A wallet started later still forces a new DB check.
+      const entering = command?.op === 'wallet' && !command.connection &&
+        (walletRead === undefined || walletRead === this.rowReads);
       const hint = command?.op === 'read' ? command.hintRevision : undefined;
       const probe = typeof hint === 'number' && Number.isSafeInteger(hint) &&
         hint > this.hot.revision && now >= this.nextHintProbe;
@@ -499,17 +507,17 @@ export class VillageCore {
   }
 
   /** Durable change: push fresh views to the other sockets in those rooms (coalesced). */
-  private schedulePush(codes: string[], origin?: string) {
+  private schedulePush(codes: string[], answered: string[]) {
     if (!this.deps.peers || !codes.length) return;
     for (const c of codes) this.pushCodes.add(c);
-    this.pushExclude = this.pushExclude === undefined || this.pushExclude === (origin ?? null) ? (origin ?? null) : null;
+    this.pushExclude = new Set(answered);
     if (this.pushTimer !== null) return;
     this.pushTimer = this.timer(() => {
       this.pushTimer = null;
       const codes = new Set(this.pushCodes),
-        exclude = this.pushExclude ?? null;
+        exclude = this.pushExclude;
       this.pushCodes.clear();
-      this.pushExclude = undefined;
+      this.pushExclude = new Set();
       const task = this.pushViews(codes, exclude).catch((e) =>
         this.log('warn', 'push_failed', { message: e instanceof Error ? e.message : String(e) }),
       );
@@ -523,9 +531,9 @@ export class VillageCore {
    * read, so a lease refresh or a due table step it causes is kept. When the
    * member cannot be checked, the socket gets a "changed" signal and reads.
    */
-  async pushViews(codes: Set<string>, exclude: string | null) {
+  async pushViews(codes: Set<string>, exclude: ReadonlySet<string>) {
     for (const peer of this.deps.peers?.() ?? []) {
-      if (peer.key === exclude || !peer.code || !codes.has(peer.code) || !peer.connection) continue;
+      if (exclude.has(peer.key) || !peer.code || !codes.has(peer.code) || !peer.connection) continue;
       let m: Member;
       try {
         if (!peer.token) throw new HttpError('no token', 401);
@@ -719,20 +727,38 @@ export class VillageCore {
     if (code !== undefined && code !== null && (typeof code !== 'string' || code.length > 512))
       throw new HttpError('방 코드를 확인해 주세요.');
     const command = b.command as CloudCommand;
+    if (command.op === 'wallet' && !command.connection) ctx.walletRead = this.rowReads;
     const hash = await commandHash(command);
-    if (command.op === 'action' && (command.action?.kind === 'harvest' || command.action?.kind === 'buy' ||
-      command.action?.kind === 'buyItem' || command.action?.kind === 'buyFurniture'))
-      return this.order({ command, hash, m, ctx });
+    const item = { command, hash, m, ctx };
+    const kind = command.op === 'action' ? command.action?.kind : undefined;
+    if (kind === 'harvest' || kind === 'buy' || kind === 'buyItem' || kind === 'buyFurniture' ||
+      (ctx.origin && (kind === 'area' || (command.op === 'open' && !!command.code))))
+      return this.order(item);
+    // A move by a different player may share an already pending save. A
+    // walk on its own never starts a timer or forces a database write.
+    if (ctx.origin && kind === 'move' && this.canJoin(this.waitingOrders, item)) return this.order(item);
     return this.locked(() => this.world(command, hash, m, ctx));
   }
 
-  /** Join only consecutive orders already waiting for the lock. No delay on
-   * a single order. A second request by the same user starts a new batch. */
+  private canJoin(batch: OrderBatch | undefined, item: Order) {
+    return batch && batch.items.length < 8 && batch.items[0]?.command.code === item.command.code &&
+      !batch.items.some(other => other.m.user_id === item.m.user_id);
+  }
+
+  /** One command per player. Reads and repeated users separate batches.
+   * Only wait on a free lock for simultaneous online players. */
   private async order(item: Order): Promise<OrderReply> {
     let batch = this.waitingOrders;
-    if (!batch || batch.items.length >= 3 || batch.items.some((other) => other.m.user_id === item.m.user_id)) {
+    if (!batch || !this.canJoin(batch, item)) {
       const items: Order[] = [];
-      const replies = this.locked(() => {
+      const start = this.now();
+      const replies = this.locked(async () => {
+        if (this.opt.orderWindowMs && item.ctx.origin && this.waitingOrders?.items === items && items.length < 8) {
+          const peers = this.deps.peers?.().length ?? 0;
+          const windowMs = peers >= 4 ? this.opt.orderWindowMs : Math.min(12, this.opt.orderWindowMs);
+          const wait = windowMs - (this.now() - start);
+          if (peers > 1 && wait > 0) await new Promise<void>(resolve => this.timer(resolve, wait));
+        }
         if (this.waitingOrders?.items === items) this.waitingOrders = undefined;
         return this.runOrders(items);
       });
@@ -771,7 +797,13 @@ export class VillageCore {
       // On conflict commit() adopted the latest row. Re-evaluate in order.
       if (replies && await this.commit(draft)) {
         this.sendHint([...codes]);
-        this.schedulePush([...codes]);
+        const answered: string[] = [];
+        for (const { command, m, ctx } of items) {
+          if (command.code && command.op === 'action' && command.action?.kind === 'move') {
+            this.pushPosition(command.code, m.user_id, ctx.origin);
+          } else if (ctx.origin) answered.push(ctx.origin);
+        }
+        this.schedulePush([...codes], answered);
         return replies.map((reply) => ({ status: 'fulfilled', value: { ...reply, revision: this.clientRevision() } }));
       }
     }
@@ -787,14 +819,17 @@ export class VillageCore {
   }
 
   private async world(command: CloudCommand, hash: string, m: Member, ctx: Ctx) {
-    await this.ensureLoaded(command);
+    await this.ensureLoaded(command, ctx.walletRead);
     for (let attempt = 0; attempt < CAS_ATTEMPTS; attempt++) {
       const hot = this.hot!;
       const now = this.now();
       const room = roomScore(protectProfileFurniture(m.save, hot.state.life, m.user_id), m.actor);
       let t;
       try {
-        t = cloudTransition(hot.state, { id: m.user_id, actor: m.actor, username: m.username, room }, command, hash, now);
+        const staged = stageCloudTransition(hot.state, { id: m.user_id, actor: m.actor, username: m.username, room }, command, hash, now);
+        const slim = ctx.origin && staged.ok && command.op === 'action' && command.action?.kind === 'move';
+        const response = slim ? staged.envelope(staged.state) : staged.view(staged.state);
+        t = { ...staged, response };
       } catch (e) {
         if (e instanceof CloudError) throw new HttpError(e.message, e.status);
         const action = command?.action as { kind?: unknown } | undefined;
@@ -829,7 +864,8 @@ export class VillageCore {
       if (await this.commit(t.state)) {
         if (attempt) this.log('warn', 'cas_retried', { ...ctx, attempts: attempt + 1 });
         this.sendHint(t.notifications);
-        this.schedulePush(t.notifications, ctx.origin);
+        const slim = command.op === 'action' && command.action?.kind === 'move';
+        this.schedulePush(t.notifications, ctx.origin && !slim ? [ctx.origin] : []);
         return { ...t.response, revision: this.clientRevision() };
       }
     }

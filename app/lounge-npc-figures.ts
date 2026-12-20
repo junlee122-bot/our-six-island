@@ -376,7 +376,7 @@ export class ResidentLayer {
         fig.bubble.textContent = text;
         fig.bubble.hidden = !text;
       }
-      fig.tag.title = f.label;
+      if (fig.tag.title !== f.label) fig.tag.title = f.label;
     }
     for (const [id, fig] of this.figures)
       if (!seen.has(id)) {
@@ -397,10 +397,12 @@ export class ResidentLayer {
       const x = ((v.x + 1) / 2) * width,
         y = ((1 - v.y) / 2) * height;
       const off = v.z > 1 || v.z < -1;
+      if (fig.tag.hidden !== off) fig.tag.hidden = off;
+      const silence = off || !fig.bubbleText;
+      if (fig.bubble.hidden !== silence) fig.bubble.hidden = silence;
+      if (off) continue;
       fig.tag.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
-      fig.tag.hidden = off;
-      fig.bubble.style.transform = `translate(${x}px, ${y - 22}px) translate(-50%, -100%)`;
-      if (off) fig.bubble.hidden = true;
+      if (!silence) fig.bubble.style.transform = `translate(${x}px, ${y - 22}px) translate(-50%, -100%)`;
     }
   }
   /** Which resident a ray hits (for click-to-talk). */

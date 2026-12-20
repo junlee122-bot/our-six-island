@@ -132,6 +132,85 @@ async function twoInVillage(opt) {
   return { sb, clock, a, b, ...v };
 }
 
+test('eight simultaneous wallets share an in-flight check, a later wallet checks again', async () => {
+  const sb = fakeSupabase(), clock = { now: T0 };
+  const players = Array.from({ length: 8 }, (_, i) => sb.addPlayer(i));
+  const { core } = village(sb, clock, players, undefined, { worldRefreshMs: 10000 });
+  await send(core, players[0], 'wallet');
+  const reads = () => sb.calls.filter(c => c === 'hh_world_read').length;
+  const before = reads();
+  const gate = Promise.withResolvers(), queued = Promise.withResolvers();
+  const locked = core.locked.bind(core);
+  let waiting = 0;
+  const barrier = locked(() => gate.promise);
+  core.locked = fn => {
+    const pending = locked(fn);
+    if (++waiting === players.length) queued.resolve();
+    return pending;
+  };
+  const replies = Promise.all(players.map(p => send(core, p, 'wallet', { connection: undefined })));
+  await queued.promise;
+  gate.resolve();
+  await barrier;
+  assert.ok((await replies).every(r => r.status === 200));
+  assert.equal(reads(), before + 1);
+  await send(core, players[0], 'wallet', { connection: undefined });
+  assert.equal(reads(), before + 2);
+});
+
+test('eight live players share a save, including a concurrent walk, without waiting on solo moves', async () => {
+  const sb = fakeSupabase(), clock = { now: T0 };
+  const players = Array.from({ length: 8 }, (_, i) => sb.addPlayer(i));
+  const { core, timers, run } = village(sb, clock, players, undefined, { orderWindowMs: 36 });
+  const commits = () => sb.calls.filter(c => c === 'hh_world_commit').length;
+  const order = core.order.bind(core);
+  let admit;
+  core.order = item => {
+    const reply = order(item);
+    admit();
+    return reply;
+  };
+  // Dispatch in a known order while only the fake coalescing timer is held.
+  async function wave(op, extra) {
+    const requests = [];
+    for (const [i, p] of players.entries()) {
+      const ready = Promise.withResolvers();
+      admit = ready.resolve;
+      const request = send(core, p, op, extra(i));
+      requests.push(request);
+      await Promise.race([request, ready.promise]);
+    }
+    const timer = timers.find(t => !t.done && t.at === clock.now + 36);
+    assert.ok(timer);
+    timer.done = true;
+    const before = commits();
+    timer.fn();
+    const replies = await Promise.all(requests);
+    assert.ok(replies.every(r => r.status === 200 && r.data.ok));
+    assert.equal(commits(), before + 1);
+    assert.ok(replies.every(r => r.data.revision === sb.row.revision));
+    return replies;
+  }
+  await send(core, players[0], 'wallet');
+  const opened = await wave('open', () => ({ code: 'BEMTADUVLY' }));
+  assert.ok(opened.every(r => r.data.packet.players.length === 8));
+  await wave('action', () => ({ action: { kind: 'area', area: 'market', x: 0, y: 0 } }));
+  const buying = await wave('action', i => ({ action: i < 7
+    ? { kind: 'buy', item: 'seed-carrot', at: 'general', n: i + 1 }
+    : { kind: 'move', x: 45, y: 55 } }));
+  assert.deepEqual(buying.map(r => r.data.life.me.bag.seeds.carrot), [4,5,6,7,8,9,10,3]);
+  assert.ok(players[0].inbox.some(m => m.t === 'pos' && m.id === players[7].uid));
+  await run(50);
+  assert.ok(players.slice(0,7).every(p => !p.inbox.some(m => m.t === 'view')), 'buyers already have the final view');
+  assert.ok(players[7].inbox.some(m => m.t === 'view'), 'the mover got a slim ack and still needs the full view');
+  const before = commits();
+  const alone = await send(core, players[7], 'action', { action: { kind: 'move', x: 46, y: 55 } });
+  assert.equal(alone.data.ok, true);
+  assert.equal(alone.data.packet, undefined);
+  assert.equal(alone.data.life, undefined);
+  assert.equal(commits(), before);
+});
+
 test('a move is pushed at once to a friend in the same place, never back to the mover', async () => {
   const { core, a, b, clock } = await twoInVillage();
   clock.now += 1000;

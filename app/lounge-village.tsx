@@ -88,7 +88,7 @@ import { ResidentLayer } from './lounge-npc-figures';
 import { newBehaviorMemory, residentFrames } from './lounge-npc-behavior';
 import { companionBubbles, companionNpcs, companionSpots, companionStep } from './lounge-companion-scene';
 import { npcsIn, npcSpot } from './lounge-npc-schedule';
-import { VILLAGE_CAMERA_OFFSET, VILLAGE_CHIBI, VILLAGE_FIGURE_BODY, VILLAGE_RESIDENT_HEIGHT, applyVillageLight, clampFollowTarget, villageFigureGeometry, villageFigureTint, villageLightAt, villageSkyBackground } from './lounge-village-view';
+import { VILLAGE_CAMERA_OFFSET, VILLAGE_CHIBI, VILLAGE_FIGURE_BODY, VILLAGE_RESIDENT_HEIGHT, applyVillageLight, clampFollowTarget, figureNearView, villageFigureGeometry, villageFigureTint, villageLightAt, villageSkyBackground } from './lounge-village-view';
 import { VIEW_PITCH, VILLAGE_FIGURE_HEIGHT } from './lounge-village-camera';
 import { NPCS, type NpcId } from './lounge-npc-data';
 import { BUILT_DISTRICTS, DISTRICTS, DISTRICT_IDS, DISTRICT_PREFETCH_RADIUS, districtOpen, gateDistance, goalProgressText, type DistrictId } from './lounge-districts';
@@ -1770,6 +1770,7 @@ export function Village3D(props: Props) {
       ay: number;
       az: number;
       shown: boolean;
+      fadeUntil?: number;
       w: number;
       h: number;
     };
@@ -2274,7 +2275,10 @@ export function Village3D(props: Props) {
         }
         // Redraw on the gait clock while moving (draw() skips unchanged
         // poses), and a few times a second at rest for idle breathing.
-        if (sprites && (figure.walking || previousMotion !== figure.motion || now - figure.drawn > 140)) {
+        if (!own && !figureNearView(camera, figure.group.position)) {
+          // Refresh even a standing pose on the first frame back in view.
+          figure.drawn = -Infinity;
+        } else if (sprites && (figure.walking || previousMotion !== figure.motion || now - figure.drawn > 140)) {
           const changed = sprites.draw(
             figure.canvas,
             p.actor,
@@ -2458,6 +2462,11 @@ export function Village3D(props: Props) {
         for (const label of order) {
           const element = label.element;
           if (!element) continue;
+          const eligible = label.id === door || label.id === hoverPlace ||
+            (calm && ((overview && label.id !== 'farm') || label.id === heading || label.id === labelNearest));
+          // Hidden chips have no hit area. Keep projecting only through the
+          // CSS fade so the trailing chip doesn't freeze while walking.
+          if (!eligible && !label.shown && now >= (label.fadeUntil ?? 0)) continue;
           const at = project(label.ax, label.ay, label.az);
           const inView =
             at.inFront &&
@@ -2465,14 +2474,7 @@ export function Village3D(props: Props) {
             at.x < width + 20 &&
             at.y > topLimit &&
             at.y < height + 10;
-          let want =
-            inView &&
-            (label.id === door ||
-              label.id === hoverPlace ||
-              (calm &&
-                ((mode === 'overview' && label.id !== 'farm') ||
-                  label.id === heading ||
-                  label.id === labelNearest)));
+          let want = eligible && inView;
           // Keep the whole chip inside the scene (below the header card).
           const halfW = label.w / 2 + 6;
           let x = Math.min(Math.max(at.x, halfW), Math.max(halfW, rightLimit - halfW));
@@ -2513,8 +2515,10 @@ export function Village3D(props: Props) {
           }
           if (want !== label.shown) {
             label.shown = want;
+            if (!want) label.fadeUntil = now + 400;
             element.dataset.show = String(want);
           }
+          if (!want && now >= (label.fadeUntil ?? 0)) continue;
           element.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,${overview ? -50 : -100}%)`;
         }
         for (const sign of signs) {
@@ -2568,8 +2572,9 @@ export function Village3D(props: Props) {
           const show =
             at.inFront && at.x > -40 && at.x < width + 40 && at.y > -20 && at.y < height + 20;
           if (figure.tag) {
-            figure.tag.style.transform = `translate(${at.x}px,${at.y}px) translate(-50%,-100%)`;
-            figure.tag.style.visibility = show ? 'visible' : 'hidden';
+            if (show) figure.tag.style.transform = `translate(${at.x}px,${at.y}px) translate(-50%,-100%)`;
+            const visibility = show ? 'visible' : 'hidden';
+            if (figure.tag.style.visibility !== visibility) figure.tag.style.visibility = visibility;
           }
           if (!figure.bubble.hidden)
             figure.bubble.style.transform = `translate(${at.x}px,${at.y - (own ? 30 : 26)}px) translate(-50%,-100%)`;
