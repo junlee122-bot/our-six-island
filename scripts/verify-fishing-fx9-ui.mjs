@@ -149,6 +149,9 @@ async function run(view, scene) {
   };
   const toVillage = async () => {
     await closeDialogs();
+    // The header can precede the bedroom chunk. Identify the starting scene
+    // before deciding whether to walk out, even on a cold browser.
+    await wait(() => !!document.querySelector('[data-testid=bedroom-3d], [data-testid=area-3d], [data-testid=village-3d]'), null, 90_000);
     if (await page.getByTestId('bedroom-3d').count()) await page.getByTestId('village-return').click();
     await wait(() => {
       const d = document.querySelector('[data-testid=area-3d]')?.dataset;

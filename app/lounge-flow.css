@@ -757,6 +757,20 @@
   font-weight: 800;
   vertical-align: middle;
 }
+/* Both the festival buttons and transient notifications sit at the top
+   centre. Keep the buttons still and let the notice follow their height. */
+.l-fete-banner {
+  anchor-name: --village-festival;
+}
+.l-app:has(.l-fete-banner) .l-banner[popover] {
+  top: 158px;
+  top: calc(anchor(--village-festival bottom, 148px) + 10px);
+}
+.l-app:has(.l-fete-banner, .l-banner) .l-world-hint {
+  top: auto;
+  bottom: 128px;
+}
+
 /* While the first-day tutorial card is up (top centre), other banners
    (invites, turns) drop below it instead of covering its head (A-7). */
 .l-app:has(.l-tutorial) .l-banner,
