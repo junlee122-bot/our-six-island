@@ -50,6 +50,7 @@ import { GAME_MINUTE_MS, birthdayActors, gameHour, hash32 } from './lounge-calen
 import { ACTORS } from './lounge-roster.ts';
 import { npcSpot, npcWorldFromFlags, type NpcWorld } from './lounge-npc-schedule.ts';
 import { npcSocialOf, npcSocialSpot } from './lounge-npc-social.ts';
+import { readKeepsake, type Keepsake } from './lounge-keepsake.ts';
 import { addTiesSeen } from './lounge-npc-social-ties.ts';
 import { isDistrictArea, regionFromNetwork } from './lounge-areas.ts';
 import { villageFromNetwork, VILLAGE_PLACES } from './lounge-village-layout.ts';
@@ -112,6 +113,8 @@ export type NpcRelation = {
   ch?: number;
   /** Memory tags, oldest first (≤ 20). */
   mem?: string[];
+  /** Private scenes, separate from the rolling twenty daily memories. */
+  keepsake?: Keepsake;
   /** The chapter whose place-and-time visit is done. */
   vis?: number;
 };
@@ -163,6 +166,8 @@ export function readNpcRelations(value: unknown): NpcRelations | undefined {
     for (const field of ['ch', 'vis'] as const) if (safe(v[field])) relation[field] = Math.min(TALK_CHAPTERS_MAX, v[field]);
     const mem = readMemories(v.mem);
     if (mem) relation.mem = mem;
+    const keepsake = readKeepsake(v.keepsake, npc, relation.love);
+    if (keepsake) relation.keepsake = keepsake;
     out[npc] = relation;
   }
   return Object.keys(out).length ? out : undefined;
@@ -467,7 +472,7 @@ export function npcSocialAction(life: LifeState, uid: string, action: NpcSocialA
       addNews(life, now, `breakup:${uid}:${action.npc}:${day}`, 'breakup', breakupNewsText(relation.love!, me, name), typeof actor === 'number' ? [actor] : []);
       relation.points = Math.min(relation.points, cost.points);
       relation.coolUntil = day + cost.days;
-      for (const field of ['love', 'since', 'weddingDay', 'homeGiftDay', 'bdayGiftDay', 'invitedUntil', 'datedDay'] as const) delete relation[field];
+      for (const field of ['love', 'since', 'weddingDay', 'homeGiftDay', 'bdayGiftDay', 'invitedUntil', 'datedDay', 'keepsake'] as const) delete relation[field];
       break;
     }
     case 'bdayGift': {

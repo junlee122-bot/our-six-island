@@ -77,10 +77,14 @@ function matrixOf(p: ValleyProp) {
   );
 }
 const tmp = new THREE.Matrix4();
-// Three culls a whole InstancedMesh at once. One village-wide sphere used to
-// submit ~956k triangles for these five models even when only a few were in view.
-const SPATIAL_MODELS = new Set<ValleyModelKey>(['broadleafTree', 'smallPine', 'cobbleWall', 'meadowGrass', 'shrub']);
-const CELL_SIZE = 16;
+// Three culls a batch as one sphere. The scattered stumps, boulders and
+// pavers alone used to submit ~123k triangles even from the south beach.
+// Keep local clusters together and let the camera and sun cull independently.
+const SPATIAL_MODELS = new Set<ValleyModelKey>([
+  'broadleafTree', 'smallPine', 'cobbleWall', 'meadowGrass', 'shrub',
+  'treeStump', 'graniteBoulder', 'stonePaver',
+]);
+const CELL_SIZE = 8;
 
 /** Build once at load time. Each batch gets bounds from the actual transformed
  * geometry (including overhang), shared by camera and shadow frustum culling. */

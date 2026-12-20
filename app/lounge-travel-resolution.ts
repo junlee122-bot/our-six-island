@@ -1,0 +1,69 @@
+// The walking clock and picking stay in world / CSS units. Change only the
+// WebGL backing buffer. No GPU readback, React updates, timer or per-frame
+// allocations. One slow frame (e.g. first texture upload) is not a trend.
+const SCALES = [1, 0.86, 0.72] as const;
+const WINDOW_MS = 720;
+const STOP_MS = 1800;
+const RECOVERY_MS = 9000;
+const MIN_PIXELS = 1152 * 648;
+
+export class TravelResolution {
+  private base = 1;
+  private floor = 1;
+  private step = 0;
+  private lastMove = -Infinity;
+  private previous = -Infinity;
+  private elapsed = 0;
+  private missed = 0;
+  private good = 0;
+
+  reset(base: number, width: number, height: number) {
+    this.base = base;
+    this.floor = Math.min(base, Math.sqrt(MIN_PIXELS / Math.max(1, width * height)));
+    this.step = 0;
+    this.lastMove = this.previous = -Infinity;
+    this.clearWindow();
+    this.good = 0;
+  }
+
+  private clearWindow() {
+    this.elapsed = this.missed = 0;
+  }
+
+  sample(now: number, moving: boolean, cap: number, enabled: boolean): number {
+    const gap = now - this.previous;
+    this.previous = moving ? now : -Infinity;
+    if (!enabled || this.base === this.floor || !moving) {
+      if (!enabled || now - this.lastMove >= STOP_MS) {
+        this.step = 0;
+        this.good = 0;
+        this.clearWindow();
+      }
+      return Math.max(this.floor, this.base * SCALES[this.step]);
+    }
+    this.lastMove = now;
+    // Exclude entry, camera cuts, paused tabs and the first frame of a walk.
+    if (gap > 0 && gap <= 400) {
+      this.elapsed += gap;
+      const budget = cap > 0 && cap <= 30 ? 50 : 35;
+      if (gap > budget) this.missed++;
+      if (this.elapsed >= WINDOW_MS) {
+        if (this.missed >= 3) {
+          this.step = Math.min(SCALES.length - 1, this.step + (this.missed >= 6 ? 2 : 1));
+          this.good = 0;
+        } else if (this.missed === 0 && this.step > 0) {
+          this.good += this.elapsed;
+          if (this.good >= RECOVERY_MS) {
+            this.step--;
+            this.good = 0;
+          }
+        } else this.good = 0;
+        this.clearWindow();
+      }
+    } else if (gap > 400) {
+      this.clearWindow();
+      this.good = 0;
+    }
+    return Math.max(this.floor, this.base * SCALES[this.step]);
+  }
+}

@@ -13,6 +13,9 @@ import { itemName } from '../lounge-life-plus';
 import { needHave } from '../lounge-life-ui';
 import { NPCS, assertNpcSocialContext, birthdayGiftOf, npcGiftReaction, spouseGiftOf, type NpcId, type NpcRelations, type NpcSocialAction } from '../lounge-romance';
 import { npcSpouseOf } from '../lounge-npc-data';
+import { keepsakeStatus } from '../lounge-keepsake';
+import { DRAMA_INDEX, nextDrama, type DramaId } from '../lounge-town-drama';
+import { keepsakeScene } from '../lounge-keepsake-lines';
 import { fillLoveLine, npcLoveLine, npcWeddingLines } from '../lounge-npc-love';
 import { npcSpot } from '../lounge-npc-schedule';
 import { npcBirthdayGiftLine } from '../lounge-npc-birthday';
@@ -49,13 +52,14 @@ import './npc-relations.css';
 type Direction = Pick<ReactionInput, 'event' | 'face' | 'gift' | 'tier' | 'exchangeKind'> & { exchange?: readonly NpcSaid[] };
 type Turn = Direction & { lines: string[]; turn: number };
 
-export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop }: {
+export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, onDrama, shop }: {
   npc: NpcId;
   room: CloudRoom;
   view: CloudRoomView;
   onClose: () => void;
   /** Opens the residents' notebook on this resident. */
   onBook: () => void;
+  onDrama: (id: DramaId) => void;
   /** Opens the request board (when they have a request today). */
   onBoard?: () => void;
   /** Their counter opened from the talk (label and opener), e.g. 신이치's 운세 보기. */
@@ -123,7 +127,12 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
   }
   // A chat earlier in the day must not consume the couple's one wedding conversation.
   const vows = !!book && weddingToday && !resident?.mem?.includes('lv-our-vows');
-  const [asking, setAsking] = useState<{ kind: 'talk'; entry: NpcTalkEntry } | { kind: 'story'; chapter: NpcChapter; n: number } | null>(null);
+  const [asking, setAsking] = useState<
+    | { kind: 'talk'; entry: NpcTalkEntry }
+    | { kind: 'story'; chapter: NpcChapter; n: number }
+    | { kind: 'keepsake'; step: number; scene: ReturnType<typeof keepsakeScene> }
+    | null
+  >(null);
   const [picking, setPicking] = useState(false);
   const [focusAfter, setFocusAfter] = useState<'open' | 'reply' | 'picker'>('open');
   const [pending, setPending] = useState<LifeAction | null>(null);
@@ -181,7 +190,13 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
     : '';
   const storyMe = view.life?.me;
   const story = book && storyMe ? nextChapter(book, row, (item) => needHave(storyMe, { item })) : null;
+  const privateStory = keepsakeStatus(npc, row, today);
+  const episode = storyMe && nextDrama(storyMe.drama ?? {});
+  const memory = keepsakeScene(npc, privateStory.step, resident?.keepsake);
   const choices = npcTalkChoices({
+    drama: episode && DRAMA_INDEX[episode].cast.includes(npc) ? DRAMA_INDEX[episode].title : undefined,
+    keepsake: privateStory.open ? `${privateStory.label} · ${memory.title}`
+      : privateStory.complete && privateStory.later ? `그날의 기억 · ${memory.title}` : undefined,
     story: story?.open && story.chapter ? { label: `이야기 ${story.n}장 · ${story.chapter.title}` } : null,
     talked: row.talked,
     vows,
@@ -205,7 +220,7 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
     return run({ kind: 'pillBuy', from: npc }, [lines[today % lines.length]]);
   };
   // While they wait for my answer, the choices are my replies (keys 1·2·3).
-  const replies: readonly TalkReply[] = asking ? (asking.kind === 'talk' ? asking.entry.replies : asking.chapter.replies) : [];
+  const replies: readonly TalkReply[] = asking?.kind === 'talk' ? asking.entry.replies : asking?.kind === 'story' ? asking.chapter.replies : [];
   const fill = (text: string, entry?: NpcTalkEntry) => (scene ? scene.fill(text, entry) : text);
   const talk = () => {
     // Later the same day: one line, nothing sent (today's talk already counted).
@@ -232,6 +247,15 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
   };
   const reply = async (i: number) => {
     if (!asking || busyRef.current) return;
+    if (asking.kind === 'keepsake') {
+      const branch = asking.scene.replies?.[i];
+      if (!branch) return;
+      await run({ kind: 'npcChat', npc, op: 'keepsake', step: asking.step, pick: i }, [branch[1]], {
+        event: privateStory.friendly ? 'friend' : 'love',
+      });
+      setAsking(null);
+      return;
+    }
     const r = replies[i];
     if (!r) return;
     const action: LifeAction = asking.kind === 'talk' ? { kind: 'npcChat', npc, op: 'talk', id: asking.entry.id, pick: i } : { kind: 'npcChat', npc, op: 'story', pick: i };
@@ -308,6 +332,12 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
     const choice = choices[index];
     if (!choice || choice.disabled) return;
     if (choice.id === 'story') return playStory();
+    if (choice.id === 'keepsake') {
+      const direction = { event: privateStory.friendly ? 'friend' : 'love' } as const;
+      if (privateStory.complete) return answer(memory.lines, direction);
+      setAsking({ kind: 'keepsake', step: privateStory.step, scene: memory });
+      return present(memory.lines, direction);
+    }
     if (choice.id === 'companion') return invite();
     if (choice.id === 'talk') talk();
     else if (choice.id === 'gift') setPicking(true);
@@ -315,6 +345,7 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
     else if (choice.id === 'join') join();
     else if (choice.id === 'ask' || choice.id === 'propose' || choice.id === 'wedding' || choice.id === 'homeGift' || choice.id === 'bdayGift') doLove(choice.id);
     else if (choice.id === 'book') onBook();
+    else if (choice.id === 'drama' && episode) onDrama(episode);
     else if (choice.id === 'request') onBoard?.();
     else if (choice.id === 'shop') shop?.open();
     else if (choice.id === 'pill') void buyPill();
@@ -344,12 +375,14 @@ export function NpcTalkDialog({ npc, room, view, onClose, onBook, onBoard, shop 
       name={NPCS[speaker].name}
       hearts={npcHearts(active?.points ?? 0)}
       level={npcLoveStatus(active, today) ?? active?.level}
-      status={speaker === npc ? npcTalkStatus(npc, spot) : `${josa(info.name, '과/와')} 대화 중`}
+      status={asking?.kind === 'keepsake' ? `${asking.scene.title} · ${asking.step + 1}/3` : speaker === npc ? npcTalkStatus(npc, spot) : `${josa(info.name, '과/와')} 대화 중`}
       pending={busy ? (picking ? '선물 건네는 중…' : '대답 기다리는 중…') : undefined}
       pages={pages}
       page={page}
       choices={
-        asking
+        asking?.kind === 'keepsake'
+          ? asking.scene.replies?.map(([label], i) => ({ label, kind: 'reply', disabled: busy, testId: `npc-reply-${i}` }))
+          : asking
           ? replies.map((r, i) => ({ label: fill(r.say, asking.kind === 'talk' ? asking.entry : undefined), kind: 'reply', disabled: busy, testId: `npc-reply-${i}` }))
           : choices.map((c) => ({ label: c.label, kind: c.id, disabled: c.disabled, testId: `npc-choice-${c.id}` }))
       }

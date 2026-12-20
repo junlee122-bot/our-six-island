@@ -860,6 +860,7 @@ export const ACHIEVEMENT_BY_ID: Readonly<Record<string, AchievementDef>> = Objec
 export const PLUS_ACTION_KINDS = [
   'npcSocial',
   'npcTies',
+  'townDrama',
   'npcRequest',
   'fertilize',
   'expandFarm',

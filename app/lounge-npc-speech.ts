@@ -25,7 +25,7 @@ export function npcTalkStatus(npc: NpcId, spot: Pick<NpcSpot, 'label' | 'activit
   return spot.activity === 'work' || spot.activity === 'stall' ? `${role} · 일하는 중` : role;
 }
 
-export type NpcTalkChoiceId = 'talk' | 'story' | 'gift' | 'overhear' | 'join' | 'ask' | 'propose' | 'wedding' | 'homeGift' | 'bdayGift' | 'companion' | 'book' | 'request' | 'shop' | 'pill' | 'bye';
+export type NpcTalkChoiceId = 'talk' | 'story' | 'keepsake' | 'drama' | 'gift' | 'overhear' | 'join' | 'ask' | 'propose' | 'wedding' | 'homeGift' | 'bdayGift' | 'companion' | 'book' | 'request' | 'shop' | 'pill' | 'bye';
 export type NpcTalkChoice = { id: NpcTalkChoiceId; label: string; disabled: boolean; /** Today's talk is done (a later one is a single line). */ done?: boolean };
 
 /**
@@ -65,12 +65,16 @@ export function npcTalkChoices(o: {
   companion?: { why: string } | null;
   /** 주민과 진짜 대화: the next chapter is open ("이야기 2장 · 뒷산의 노을"). */
   story?: { label: string } | null;
+  /** A private scene never replaces the usual daily talk or wedding vows. */
+  keepsake?: string;
+  drama?: string;
 }): NpcTalkChoice[] {
   const off = o.busy || !!o.blocked;
   const loveLabel: Record<NpcLoveChoice, string> = { ask: '꽃다발 건네기', propose: '청혼 반지 건네기', wedding: '결혼식 올리기', homeGift: '아침 선물 받기', bdayGift: '생일 선물 받기' };
   return [
     ...(o.story ? [{ id: 'story' as const, label: o.story.label, disabled: off }] : []),
     { id: 'talk', label: o.vows ? '우리 결혼식 이야기' : o.talked ? '가볍게 한마디' : '이야기 나누기', disabled: off, ...(o.talked && !o.vows ? { done: true } : {}) },
+    ...(o.keepsake ? [{ id: 'keepsake' as const, label: o.keepsake, disabled: off }] : []),
     { id: 'gift', label: o.gifted ? '오늘 선물 완료' : '선물 주기', disabled: off || o.gifted },
     ...(o.social
       ? [
@@ -81,6 +85,7 @@ export function npcTalkChoices(o: {
     ...(o.love ?? []).map((id) => ({ id, label: loveLabel[id], disabled: o.busy || (id !== 'wedding' && !!o.blocked) })),
     ...(o.companion ? [{ id: 'companion' as const, label: o.companion.why ? `같이 다닐래요? · ${o.companion.why}` : '같이 다닐래요?', disabled: off }] : []),
     { id: 'book', label: '주민 수첩', disabled: false },
+    ...(o.drama ? [{ id: 'drama' as const, label: `마을 극장 · ${o.drama}`, disabled: o.busy }] : []),
     ...(o.request ? [{ id: 'request' as const, label: `부탁 보기 · ${o.request}`, disabled: false }] : []),
     ...(o.shop ? [{ id: 'shop' as const, label: o.shop, disabled: false }] : []),
     ...(o.pill ? [{ id: 'pill' as const, label: o.pill, disabled: o.busy }] : []),

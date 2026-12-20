@@ -1,0 +1,29 @@
+.l-keepsake.l-npc-story {
+  border-inline-start: 3px solid var(--wood-300);
+}
+.l-keepsake[data-ready].l-npc-story {
+  border-inline-start-color: var(--gold-400);
+}
+.l-keepsake h4 span {
+  float: right;
+  color: var(--text-soft);
+  font-size: var(--fs-body-s);
+}
+.l-keepsake details div {
+  margin-top: var(--sp-3);
+  padding: var(--sp-2);
+  background: var(--surface);
+  border-radius: var(--r-s);
+  font-size: var(--fs-body-s);
+}
+.l-keepsake details div p {
+  margin: var(--sp-1) 0;
+}
+.l-keepsake-me {
+  text-align: right;
+  font-weight: 700;
+}
+.l-talk-choices button[data-kind='keepsake'] {
+  border-color: var(--gold-400);
+  border-inline-start-width: 3px;
+}

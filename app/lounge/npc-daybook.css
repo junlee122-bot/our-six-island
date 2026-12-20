@@ -1,0 +1,54 @@
+.l-daybook {
+  background: var(--surface-sunken);
+  border-radius: var(--r-s);
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--text);
+  font-size: var(--fs-body-s);
+  min-width: 0;
+}
+.l-daybook summary {
+  cursor: pointer;
+  font-weight: 700;
+  line-height: 1.65;
+}
+.l-daybook summary:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-focus);
+}
+.l-daybook summary span {
+  margin-left: var(--sp-2);
+  color: var(--text-soft);
+  font-weight: 500;
+}
+.l-daybook[open] summary span {
+  display: none;
+}
+.l-daybook ol {
+  display: grid;
+  gap: var(--sp-2);
+  padding: 0;
+  margin: var(--sp-2) 0;
+  list-style: none;
+}
+.l-daybook li {
+  display: grid;
+  grid-template-columns: minmax(6em, 28%) 1fr;
+  gap: var(--sp-2);
+  align-items: start;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.l-daybook li > span {
+  color: var(--text-soft);
+  font-size: var(--fs-cap);
+  font-variant-numeric: tabular-nums;
+}
+.l-daybook li small {
+  display: block;
+}
+.l-daybook small[data-task] {
+  color: var(--text);
+}
+.l-daybook p {
+  padding: var(--sp-2) 0;
+}

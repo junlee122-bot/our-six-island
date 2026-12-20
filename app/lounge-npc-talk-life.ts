@@ -8,6 +8,7 @@
 // Points go through the same path as every talk (npcAddPoints: 친화력, the
 // 8-heart cap without dating), so hearts, presents and love stages are as before.
 import { myDay } from './lounge-myday.ts';
+import { keepsakeStatus } from './lounge-keepsake.ts';
 import { kstDay } from './lounge-economy.ts';
 import { gameHour } from './lounge-calendar.ts';
 import { LifeError, type LifeState } from './lounge-life.ts';
@@ -36,9 +37,10 @@ import {
 export type NpcTalkAction =
   | { kind: 'npcChat'; npc: NpcId; op: 'talk'; id: string; pick: number }
   | { kind: 'npcChat'; npc: NpcId; op: 'story'; pick: number }
+  | { kind: 'npcChat'; npc: NpcId; op: 'keepsake'; step: number; pick: number }
   /** `where` is set by the cloud engine from where I really stand. */
   | { kind: 'npcChat'; npc: NpcId; op: 'visit'; where?: string };
-export const NPC_TALK_OPS = ['talk', 'story', 'visit'] as const;
+export const NPC_TALK_OPS = ['talk', 'story', 'visit', 'keepsake'] as const;
 
 const fail = (text: string): never => {
   throw new LifeError(text);
@@ -76,6 +78,16 @@ export function npcTalkAction(life: LifeState, uid: string, a: NpcTalkAction, no
   const book = npcTalkBook(a.npc) ?? fail('이 주민과는 아직 이야기를 고를 수 없어요.');
   const user = ((life.ext ??= {})[uid] ??= {});
   const relation = ((user.npcRelations ??= {})[a.npc] ??= newNpcRelation());
+  // Do not grant another talk, an item, or points for sharing a private scene.
+  // Require the step shown in the dialog so stale clicks cannot answer a later scene.
+  if (a.op === 'keepsake') {
+    const day = kstDay(now);
+    const next = keepsakeStatus(a.npc, relation, day);
+    if (!next.open) fail(next.hint);
+    if (a.step !== next.step || (a.pick !== 0 && a.pick !== 1)) return fail('대답을 다시 골라 주세요.');
+    relation.keepsake = { picks: [...(relation.keepsake?.picks ?? []), a.pick], day };
+    return { presents: [] };
+  }
   // From here on this row keeps its own progress (an old row is placed by its points once).
   relation.ch = chaptersDone(book, relation);
   relation.tc = talkDays(relation);

@@ -20,6 +20,7 @@ import type { VillageSpot } from '../lounge-items';
 import { FishBossNotice } from './FishTogether';
 import { FishFestNotice } from './FishSeason';
 import { GuildTodayNotice } from './FishGuild';
+import { DRAMA_IDS, DRAMA_INDEX, nextDrama } from '../lounge-town-drama';
 
 const GLYPHS: Record<ReturnBoardItem['kind'], GlyphName> = {
   harvest: 'basket',
@@ -49,6 +50,7 @@ export type ReturnBoardProps = {
   onTargets?: () => void;
   onOrders?: () => void;
   onGatherings?: () => void;
+  onDrama?: () => void;
   /** FX3 협동 대물: walk to the boss round's water. */
   onFishBoss?: (spot: VillageSpot) => void;
   /** 낚시 FX2: open the 낚시조합 게시판 (today's requests). */
@@ -65,6 +67,7 @@ export function ReturnBoard({
   onTargets,
   onOrders,
   onGatherings,
+  onDrama,
   onFishBoss,
   onFishGuild,
 }: ReturnBoardProps) {
@@ -90,6 +93,7 @@ export function ReturnBoard({
   const running = gatherings.filter((g) => g.startsAt <= now).length;
   const mine = gatherings.filter((g) => g.participants.includes(actor));
   const nextGathering = mine.find((g) => g.startsAt <= now) ?? mine[0];
+  const next = nextDrama(life?.me.drama ?? {});
   return (
     <Panel
       variant="note"
@@ -124,6 +128,13 @@ export function ReturnBoard({
       </p>
       {/* 낚시 FX5: the fishing festival, a week ahead. */}
       <FishFestNotice life={life} clockOffset={clockOffset} />
+      {onDrama && life && (
+        <div className="l-return-board-community" data-testid="return-board-drama">
+          <GameButton size="s" glyph="book" onClick={onDrama}>마을 극장</GameButton>{' '}
+          <strong>{next ? `제${DRAMA_IDS.indexOf(next) + 1}화 · ${DRAMA_INDEX[next].title}` : '늦은 사람들의 축제 · 다시 보기'}</strong>{' '}
+          {next ? DRAMA_INDEX[next].hook : '다른 선택을 해 봐도 처음 남긴 기억은 바뀌지 않아요.'}
+        </div>
+      )}
       {onOrders && orders && <p className="l-return-board-community" data-testid="return-board-community">
         <strong>친구들과 함께</strong>{' '}
         {claimable > 0 ? `받을 기념품이 ${claimable}개 있어요.` : currentOrder?.completedAt ? `‘${currentOrder.order.title}’ 주문을 함께 마쳤어요.` : currentOrder && now < orders.endsAt ? `‘${currentOrder.order.title}’ · ${finishedLines}/${currentOrder.lines.length}품목을 모았어요.` : '이번 주에 함께 준비할 주문을 골라 보세요.'}

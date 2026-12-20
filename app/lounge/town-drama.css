@@ -1,0 +1,316 @@
+/* The wooden journal encloses a six-part, hand-lit village stage. */
+dialog.td-modal > .ui-dialog-page {
+  padding: clamp(var(--sp-2), 1.5vw, var(--sp-4));
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.td-modal :is(h3, p) {
+  margin: 0;
+}
+.td-modal small,
+.td-note {
+  color: var(--text-soft);
+  font-size: var(--fs-body-s);
+}
+.td-modal .ui-dialog-page button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--hit);
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--surface-raised);
+  color: var(--text);
+  border-radius: var(--r-m);
+  border: 0;
+  box-shadow: var(--edge-line);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semi);
+  cursor: pointer;
+}
+.td-modal .ui-dialog-page button:disabled {
+  cursor: default;
+}
+.td-modal .ui-dialog-page button:not(:disabled):hover {
+  box-shadow: var(--ring-line), var(--lift-1);
+}
+.td-modal .ui-dialog-page button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.td-modal .td-actions button[data-primary],
+.td-modal .td-choices button[data-primary] {
+  background: var(--accent);
+  color: var(--text-on-accent);
+  box-shadow: var(--edge-press);
+}
+.td-modal button[data-primary] small {
+  color: inherit;
+}
+
+.td-banner, .td-top, .td-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.td-banner {
+  color: var(--paper-50);
+  padding: var(--sp-4) var(--sp-5);
+  background:
+    radial-gradient(circle at 84% 12%, rgb(255 255 255 / 0.55) 1px, transparent 2px) 0 0 / 61px 45px,
+    radial-gradient(circle at 17% 35%, rgb(255 250 235 / 0.4) 1px, transparent 2px) 0 0 / 101px 63px,
+    linear-gradient(135deg, var(--pal-blue-16), var(--pal-teal-33));
+  border-radius: var(--r-m);
+}
+.td-banner h3, .td-banner b, .td-grid strong, .td-top b, .td-result strong {
+  font-family: var(--font-display);
+  font-weight: var(--fw-regular);
+}
+.td-banner h3 {
+  color: var(--pal-amber-89);
+  font-size: var(--fs-display);
+}
+.td-banner b {
+  color: var(--pal-amber-91);
+  white-space: nowrap;
+  font-size: var(--fs-title);
+}
+.td-modal .td-note {
+  margin: var(--sp-3) var(--sp-1);
+}
+.td-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+  padding: var(--sp-1);
+}
+.td-modal .td-grid button {
+  text-align: left;
+  justify-content: flex-start;
+  padding: var(--sp-3);
+  gap: var(--sp-3);
+  font-size: var(--fs-body-s);
+  line-height: 1.45;
+  font-weight: var(--fw-regular);
+}
+.td-modal .td-grid button[data-current] {
+  background: var(--accent-soft);
+  box-shadow: var(--ring-line), var(--lift-1);
+}
+.td-modal .td-grid button:disabled {
+  box-shadow: var(--edge-disabled);
+  background: var(--surface);
+  color: var(--text-soft);
+}
+.td-grid button:disabled img {
+  filter: saturate(0.5);
+}
+.td-ticket {
+  flex: 0 0 26%;
+  height: 96px;
+  position: relative;
+  border-right: 2px dashed var(--line);
+}
+.td-ticket img {
+  display: block;
+  position: absolute;
+  width: 64%;
+  height: 88%;
+  object-fit: contain;
+  left: -4%;
+  top: 0;
+}
+.td-ticket img + img {
+  top: auto;
+  bottom: 0;
+  left: 35%;
+}
+.td-grid strong {
+  display: block;
+  font-size: var(--fs-title-s);
+}
+.td-grid b, .td-result strong {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.td-grid b {
+  margin-top: var(--sp-1);
+}
+.td-episode {
+  padding: var(--sp-1);
+}
+.td-top {
+  margin-bottom: var(--sp-3);
+}
+.td-top b { font-size: var(--fs-title); }
+.td-stage {
+  height: clamp(130px, 30dvh, 255px);
+  overflow: hidden;
+  position: relative;
+  border-radius: var(--r-m) var(--r-m) 0 0;
+  background: linear-gradient(var(--pal-blue-16), var(--pal-blue-42) 60%, var(--pal-teal-51));
+}
+.td-stage[data-id="bell"] {
+  background: linear-gradient(var(--pal-blue-42), var(--pal-orange-79) 53%, var(--pal-amber-89));
+}
+.td-stage[data-id="orchard"] {
+  background: linear-gradient(var(--pal-teal-31), var(--pal-orange-71b) 60%);
+}
+.td-stage[data-id="stage"] {
+  background: linear-gradient(var(--pal-blue-24), var(--pal-red-66) 60%);
+}
+.td-stage[data-id="lights"] {
+  background: linear-gradient(var(--pal-blue-16), var(--pal-teal-31));
+}
+.td-stage[data-ending="1"] {
+  background: linear-gradient(var(--pal-blue-52), var(--pal-amber-91));
+}
+.td-stage[data-ending="0"] .td-garland {
+  opacity: 0;
+}
+.td-stage::before {
+  content: '';
+  position: absolute;
+  top: 12%;
+  left: 80%;
+  height: 25%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--pal-amber-95);
+  box-shadow: var(--ring-glow);
+}
+.td-stage > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.td-cast {
+  display: flex;
+  position: absolute;
+  inset: 0 8% 7%;
+  justify-content: center;
+  align-items: flex-end;
+}
+.td-cast img {
+  height: 82%;
+  width: 17%;
+  min-width: 0;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 5px 2px rgb(0 0 0 / 0.35));
+  transform-origin: bottom center;
+}
+.td-cast img[data-speaking="false"] {
+  filter: brightness(0.74) saturate(0.85) drop-shadow(0 4px 2px rgb(0 0 0 / 0.25));
+}
+.td-cast img[data-speaking="true"] {
+  position: relative;
+  z-index: var(--z-raised);
+  filter: drop-shadow(0 0 6px var(--pal-amber-91));
+  transform: scale(1.1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .td-cast img { transition: transform 180ms ease-out; }
+}
+.td-speech, .td-result {
+  background: var(--surface-raised);
+  box-shadow: var(--edge-line);
+  border-radius: 0 0 var(--r-m) var(--r-m);
+  padding: var(--sp-4);
+}
+.td-speech {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+}
+.td-face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: clamp(64px, 9vw, 100px);
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--surface-sunken);
+  border: 2px solid var(--gold-400);
+  border-radius: 50%;
+}
+.td-face .l-speaking-face,
+.td-face .l-speaking-face > :is(canvas:not([hidden]), .l-npc-figure),
+.td-face .l-npc-figure > :is(img,svg) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-position: top;
+  object-fit: cover;
+}
+.td-speech b {
+  display: inline-block;
+  margin-right: var(--sp-3);
+  font-size: var(--fs-title-s);
+}
+.td-modal .td-speech p, .td-modal .td-result p {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-title-s);
+  line-height: 1.6;
+}
+.td-modal .td-speech p { min-height: 3.2em; }
+.td-result strong { font-size: var(--fs-title); }
+.td-result small { display: block; margin-top: var(--sp-2); }
+.td-actions, .td-choices {
+  margin-top: var(--sp-3);
+  gap: var(--sp-3);
+}
+.td-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.td-choices b {
+  font-family: var(--font-display);
+  font-size: var(--fs-title-s);
+}
+.td-actions button { flex-shrink: 0; }
+.td-actions button:disabled { opacity: 0.6; }
+.td-actions small { text-align: right; }
+.td-episode [role="alert"] {
+  padding-top: var(--sp-2);
+  font-weight: var(--fw-bold);
+}
+@media (max-width: 750px) {
+  .td-stage { height: clamp(104px, 40vw, 200px); }
+  .td-stage::before { left: 78%; }
+  .td-grid, .td-choices { grid-template-columns: 1fr; }
+  .td-banner { padding: var(--sp-3); align-items: flex-start; }
+  .td-banner h3 { font-size: var(--fs-title); }
+  .td-banner p { font-size: var(--fs-body-s); }
+  .td-top { justify-content: flex-start; }
+  .td-top b, .td-banner b { font-size: var(--fs-title-s); }
+  .td-top small { display: none; }
+  .td-modal .td-episode button { padding: var(--sp-2); }
+  .td-cast { inset-inline: 0; }
+  .td-cast img { width: 21%; }
+  .td-speech { align-items: flex-start; gap: var(--sp-2); }
+  .td-speech, .td-result { padding: var(--sp-3); }
+  .td-modal .td-speech p, .td-modal .td-result p { font-size: var(--fs-body); }
+  .td-speech small { display: block; }
+  .td-actions { flex-wrap: wrap; }
+  .td-actions, .td-choices { gap: var(--sp-2); }
+}
+@media (max-width: 750px), (max-height: 760px) {
+  dialog.td-modal.ui-dialog[data-panel="journal"] {
+    padding: var(--sp-2);
+  }
+  dialog.td-modal.ui-dialog[data-panel="journal"] > header {
+    margin-bottom: var(--sp-2);
+  }
+  .td-ticket { height: 80px; }
+  .td-banner { padding-block: var(--sp-2); }
+}
+@media (max-height: 620px) {
+  .td-stage { height: 110px; }
+  .td-speech { padding: var(--sp-2); }
+}

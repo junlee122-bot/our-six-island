@@ -140,6 +140,7 @@ import { FinancePanel } from './lounge/FinancePanel';
 import { CasinoLenderPanel } from './lounge/CasinoLenderPanel';
 import { NpcRelationsPanel } from './lounge/NpcRelationsPanel';
 import { NpcTalkDialog } from './lounge/NpcTalkDialog';
+import type { DramaId } from './lounge-town-drama';
 import { CompanionHud } from './lounge/CompanionHud';
 import { FishFestHud } from './lounge/FishSeason';
 // 낚시 FX2: 낚시조합 게시판 window and 가붕 수료 lines in the 등대 일지.
@@ -244,6 +245,7 @@ const FestivalPanel = lazyRetry(() => import('./lounge/Festival').then((m) => ({
 // 성장 P1: the growth journal (T), the blacksmith and the level-up banner.
 const GrowthPanel = lazyRetry(() => import('./lounge/GrowthPanel').then((m) => ({ default: m.GrowthPanel })));
 const ReturnBoard = lazyRetry(() => import('./lounge/ReturnBoard').then((m) => ({ default: m.ReturnBoard })));
+const TownDrama = lazyRetry(() => import('./lounge/TownDrama').then((m) => ({ default: m.TownDrama })));
 const ForgePanel = lazyRetry(() => import('./lounge/Forge').then((m) => ({ default: m.ForgePanel })));
 // 부동산 · 가구점 counters and the shop upgrade board (lounge/ShopCounter.tsx).
 const loadCounter = () => import('./lounge/ShopCounter');
@@ -412,6 +414,7 @@ type ModalName =
   | 'bank'
   | 'lender'
   | 'npc'
+  | 'townDrama'
   | 'account'
   | 'menu'
   | 'chat'
@@ -580,6 +583,7 @@ function AccountLounge({
     /** 주민 동행: E on my companion opens the companion talk; their usual box once this names them. */
     [usualTalk, setUsualTalk] = useState<NpcId | null>(null),
     [npcBookAt, setNpcBookAt] = useState<NpcId | undefined>(undefined),
+    [dramaAt, setDramaAt] = useState<DramaId>(),
     [financeMode, setFinanceMode] = useState<'bank' | 'casino' | 'rob'>('bank'),
     [financePage, setFinancePage] = useState<'bank' | 'notes' | undefined>(undefined),
     [settingsTab, setSettingsTab] = useState<SettingsTab>('graphics'),
@@ -3140,6 +3144,7 @@ function AccountLounge({
                 { id: 'bonds', label: '친구 사이', glyph: 'heart', kbd: keyLabel(settings.keys.bonds), onClick: () => setModal('bonds') },
                 { id: 'tastes', label: '내 취향', glyph: 'gift', onClick: () => setModal('tastes') },
                 { id: 'npc', label: '주민 수첩', glyph: 'heart', onClick: () => { setNpcBookAt(undefined); setModal('npc'); } },
+                { id: 'townDrama', label: '마을 극장', glyph: 'book', onClick: () => setModal('townDrama') },
                 { id: 'invite', label: '게임 초대', glyph: 'dice', onClick: () => requestGame(null) },
                 { id: 'status', label: '오늘의 한마디', glyph: 'quote', onClick: () => setModal('status') },
               ],
@@ -3316,6 +3321,12 @@ function AccountLounge({
             setNpcBookAt(residentTalk);
             setResidentTalk(null);
             setModal('npc');
+          }}
+          onDrama={(id) => {
+            setResidentTalk(null);
+            setUsualTalk(null);
+            setDramaAt(id);
+            setModal('townDrama');
           }}
           onBoard={view.players.find((p) => p.id === view.self)?.area === 'market' ? () => { setResidentTalk(null); setModal('npcRequests'); } : undefined}
           // 신이치's tent travels to the plaza on festival days (lounge-stage3-data.ts): 운세 from the talk.
@@ -3568,8 +3579,16 @@ function AccountLounge({
       {modal === 'memories' && (
         <MemoriesAlbum view={view} selfActor={save.actor} onClose={() => setModal(null)} />
       )}
+      {modal === 'townDrama' && (
+        <TownDrama
+          initial={dramaAt}
+          record={view.life?.me.drama ?? {}}
+          onSave={(chapter, choice) => room.life({ kind: 'townDrama', chapter, choice })}
+          onClose={() => { setDramaAt(undefined); setModal(null); }}
+        />
+      )}
       {modal === 'digest' && <DigestCard view={view} onClose={() => setModal(null)}>
-        <ReturnBoard life={view.life} actor={save.actor} clockOffset={view.clockOffset} onOpen={openReturnItem} onNavigate={settings.simpleGraphics ? undefined : guideReturnItem} onTargets={() => { setGrowthTab('targets'); setGrowthSkill(undefined); setModal('growth'); }} onOrders={() => setModal('communityOrders')} onGatherings={() => setModal('gatherings')} onFishBoss={settings.simpleGraphics ? undefined : (fishSpot) => guideGatheringPlace({ fishSpot })} onFishGuild={() => setModal('fishGuild')} />
+        <ReturnBoard life={view.life} actor={save.actor} clockOffset={view.clockOffset} onOpen={openReturnItem} onDrama={() => setModal('townDrama')} onNavigate={settings.simpleGraphics ? undefined : guideReturnItem} onTargets={() => { setGrowthTab('targets'); setGrowthSkill(undefined); setModal('growth'); }} onOrders={() => setModal('communityOrders')} onGatherings={() => setModal('gatherings')} onFishBoss={settings.simpleGraphics ? undefined : (fishSpot) => guideGatheringPlace({ fishSpot })} onFishGuild={() => setModal('fishGuild')} />
       </DigestCard>}
       {modal === 'lifeRequest' && requestFrom !== null && (
         <RequestCard room={room} view={view} notify={notify} from={requestFrom} onClose={() => setModal(null)} />

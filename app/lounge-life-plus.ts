@@ -15,6 +15,7 @@ import { cleanText, clipText } from './text-clean.ts';
 import { readNpcRelations, npcRelationsView, npcGuestOf, npcSocialAction, npcSpouses, type NpcId, type NpcRelations, type NpcRelationView, type NpcGuest, type NpcSocialAction } from './lounge-romance.ts';
 import { npcWorldFromFlags } from './lounge-npc-schedule.ts';
 import { npcBoardView, npcRequestAction, readNpcBoard, type NpcBoardState, type NpcBoardView, type NpcRequestAction } from './lounge-npc-requests.ts';
+import { nextDrama, readDrama, type DramaChoice, type DramaId, type DramaRecord } from './lounge-town-drama.ts';
 import { addTiesSeen, readTiesSeen } from './lounge-npc-social-ties.ts';
 import { readTownUser, type TownUser } from './lounge-town.ts';
 import { isStockShop, readShopSales, recordShopSale, type ShopSales } from './lounge-shop-sales.ts';
@@ -287,6 +288,8 @@ export type UserExt = {
   npcRelations?: NpcRelations;
   /** 주민 관계도: pair keys (lounge-npc-social-ties.ts pairKey) I overheard or joined. */
   npcTiesSeen?: string[];
+  /** One choice per completed chapter, private to the reader. */
+  drama?: DramaRecord;
   /** The pairs this browser had noted before they were kept with the account were sent once. */
   npcTiesImported?: true;
   /** 의뢰 게시판 progress today (lounge-npc-requests.ts). */
@@ -396,6 +399,7 @@ export type PlusAction =
   | TastesAction
   /** 주민 관계도: pairs noted in this browser before they were kept with the account (sent once). */
   | { kind: 'npcTies'; pairs: string[] }
+  | { kind: 'townDrama'; chapter: DramaId; choice: DramaChoice }
   | { kind: 'fertilize'; plot: number; item: string }
   | { kind: 'expandFarm' }
   | { kind: 'waterFriend'; owner: number | string; plot: number }
@@ -604,6 +608,8 @@ function readUserExt(v: unknown): UserExt | undefined {
   if (npcRelations) out.npcRelations = npcRelations;
   const npcTiesSeen = readTiesSeen(x.npcTiesSeen);
   if (npcTiesSeen) out.npcTiesSeen = npcTiesSeen;
+  const drama = readDrama(x.drama);
+  if (nonEmpty(drama)) out.drama = drama;
   const craftTargets = readCraftTargets(x.craftTargets);
   if (craftTargets.length) out.craftTargets = craftTargets;
   if (x.npcTiesImported === true) out.npcTiesImported = true;
@@ -1568,6 +1574,17 @@ export function plusAction(
       setTastes(life, member, a, now);
       break;
     }
+    case 'townDrama': {
+      const record = readDrama(x.drama);
+      if (typeof a.chapter !== 'string' || (a.choice !== 0 && a.choice !== 1))
+        throw new LifeError('이야기와 선택지를 다시 확인해 주세요.');
+      // Another tab or a retried request may have completed the chapter.
+      // Replays are read-only and can never replace a saved outcome.
+      if (Object.hasOwn(record, a.chapter) && record[a.chapter] === a.choice) break;
+      if (nextDrama(record) !== a.chapter) throw new LifeError('마을 극장을 다시 열어 이어 볼 이야기를 확인해 주세요.');
+      x.drama = { ...record, [a.chapter]: a.choice };
+      break;
+    }
     case 'npcTies': {
       // Once per member: the pairs an older client kept in this browser. Only
       // real tie keys count (capped); a later send changes nothing.
@@ -2308,6 +2325,7 @@ export type PlusMe = {
   npcRelations: NpcRelationView[];
   /** 주민 관계도: the pairs I overheard or joined (pair keys). */
   npcTiesSeen: string[];
+  drama: DramaRecord;
   /** Residents' requests on today's board (시장 거리). */
   npcBoard: NpcBoardView;
   plots: FarmSize;
@@ -2420,6 +2438,7 @@ export function plusView(life: LifeState, uid: string, actor: number, now: numbe
     craftTargets: readCraftTargets(raw.craftTargets),
     npcRelations: npcRelationsView(raw.npcRelations, now, myDay(life, uid, now), npcWorld),
     npcTiesSeen: [...(raw.npcTiesSeen ?? [])],
+    drama: readDrama(raw.drama),
     npcBoard: npcBoardView(life, uid, now),
     plots: raw.plots ?? FARM_SIZES[0],
     inv: { ...raw.inv },

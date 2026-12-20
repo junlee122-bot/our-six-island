@@ -330,6 +330,12 @@ export function SettingsModal({
                 onChange={(fpsCap) => update({ fpsCap })}
               />
               <Toggle
+                label="이동 중 끊김 줄이기"
+                hint="이동이 자주 끊기면 야외 풍경의 해상도를 잠시 낮춰요. 글자와 메뉴는 그대로 두고, 멈추면 원래 화질로 돌아와요."
+                checked={settings.smoothTravel}
+                onChange={(smoothTravel) => update({ smoothTravel })}
+              />
+              <Toggle
                 label="계절 효과"
                 hint="마을에 비·눈이 내리고 가을엔 낙엽이, 봄엔 꽃잎이 날려요. 품질이 낮음이거나 동작 줄이기 설정이면 꺼져요."
                 checked={settings.seasonFx}

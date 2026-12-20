@@ -63,6 +63,7 @@ import { NPCS, STAGE2_NPCS, STAGE3_NPCS, VISIBLE_NPC_IDS, WALKING_NPCS, type Npc
 import type { WalkPoint } from './lounge-walk-world.ts';
 import { josa } from './lounge-text.ts';
 import { fortuneOpenOn } from './lounge-stage3-data.ts';
+import { ROUTINES, type NpcRoutine } from './lounge-npc-routines.ts';
 
 /** Fastest resident walking speed (world units / s); friends walk 5.2. */
 export const NPC_WALK_SPEED = 2.1;
@@ -138,6 +139,8 @@ export type NpcSpot = {
   label: string;
   /** The place they are at or heading to. */
   place: string;
+  /** A short task inside a real stop. Never set in transit. */
+  routine?: NpcRoutine;
 };
 
 // ---------------------------------------------------------------- places
@@ -1042,6 +1045,7 @@ function planOf(id: NpcId, k: DayKind): Seg[] {
       return [
         [0, 'furniture-in', 'work', '나무결 가구점'],
         [hm(18), k.rain ? 'v.plaza-e' : 'v.orchard', 'stroll', k.rain ? '광장에서 비 구경' : '과수원 나뭇결 구경'],
+        [hm(18, 40), k.rain ? 'v.hall-late' : seed('bench', 2) ? 'v.park' : 'v.park-2', 'stroll', '동네 벤치 살피는 중'],
         [hm(19, 10), 'furniture-in', 'work', '나무결 가구점'],
       ];
     case 'lumi':
@@ -1093,12 +1097,9 @@ function planOf(id: NpcId, k: DayKind): Seg[] {
       return [
         [0, 'hl.library-in', 'sleep', '도서관 안'],
         [hm(9), 'hl.library-in', 'work', '도서관 사서'],
-        ...(k.rain
-          ? ([
-              [hm(13), 'bakery.seat-cafe-3', 'eat', '빵집 카페에서 홍차 마시는 중'],
-              [hm(14), 'hl.library-in', 'work', '도서관 사서'],
-            ] as Seg[])
-          : []),
+        [hm(13), k.rain ? 'bakery.seat-cafe-3' : 'm.cafe-6', 'eat', '빵집 카페에서 홍차 마시는 중'],
+        // Two district gates back to the library. Reserve time for actual tea.
+        [hm(14, 50), 'hl.library-in', 'work', '도서관 사서'],
         ...(k.weekday === 3
           ? ([
               [hm(19), 'hl.library-steps', 'read', '도서관 독서 모임'],
@@ -1112,6 +1113,8 @@ function planOf(id: NpcId, k: DayKind): Seg[] {
       return [
         [0, 'home', 'sleep'],
         [hm(10), practice, 'work', '구석에서 혼자 기타 연습'],
+        [hm(13, 20), k.rain ? 'hb.shed' : 'hb.bench-w', 'rest', '항구에서 새 곡 구상 중'],
+        [hm(14, 30), practice, 'work', '새로 쓴 곡 연습 중'],
         ...(show
           ? ([
               [hm(19, 30), 't.stage', 'work', '주점 무대에서 공연 준비'],
@@ -1131,6 +1134,7 @@ function planOf(id: NpcId, k: DayKind): Seg[] {
         [hm(11, 20), 'coop.browse', 'stroll', '농협에서 씨앗 고르는 중'],
         [hm(12), 'm.cafe-7', 'eat', '빵집 카페에서 점심'],
         [hm(14), 'hl.garden-gate', 'work', '텃밭 앞에서 조언하는 중'],
+        [hm(15, 30), k.hill && !k.rain ? 'hl.garden-w' : 'm.bench-w', 'rest', '텃밭 씨앗 나누는 중'],
         [hm(17), 'home', 'rest', '언덕 집에서 쉬는 중'],
       ];
     case 'makima': {
@@ -1158,6 +1162,7 @@ function planOf(id: NpcId, k: DayKind): Seg[] {
         [0, 'home', 'sleep'],
         [hm(5), 'barn.owner', 'work', '축사 동물 돌보는 중'],
         [hm(7), 'rc.pasture', 'work', '초원에서 소 몰이 중'],
+        [hm(7, 40), k.rain ? 'rc.coop' : 'rc.stream-w', 'rest', '아침 휘파람 연습 중'],
         [hm(9), 'barn.owner', 'work', '닐라 목장'],
         [hm(12), 'rc.pavilion', 'eat', '원두막에서 점심'],
         [hm(13), 'barn.owner', 'work', '닐라 목장'],
@@ -1168,6 +1173,7 @@ function planOf(id: NpcId, k: DayKind): Seg[] {
       return [
         [0, 'home', 'sleep'],
         [hm(6), 'rc.orchard-row-a', 'patrol', '과수원 순찰 중'],
+        [hm(7, 20), k.rain ? 'rc.pavilion-2' : 'rc.orchard-row-b', 'work', '떨어진 사과 정리 중'],
         [hm(9), 'orchardShop.owner', 'work', '강물 과수원 창고'],
         [hm(12), 'rc.pavilion-2', 'eat', '원두막에서 점심'],
         [hm(14), 'rc.orchard-row-c', 'work', '과일나무 손질 중'],
@@ -1178,6 +1184,7 @@ function planOf(id: NpcId, k: DayKind): Seg[] {
       return [
         [0, 'home', 'sleep'],
         [hm(6), 'smithy.owner', 'work', '풀무에 불 지피는 중'],
+        [hm(11, 10), k.rain ? 'smithy.owner' : 'fh.smithy-yard', 'work', '새 종 소리 듣는 중'],
         [hm(12), 'fh.bench-forge', 'eat', '대장간 옆에서 점심'],
         [hm(13), 'smithy.owner', 'work', '오른의 대장간'],
         [hm(15), 'fh.mine-yard', 'work', '광산 입구에서 광석 감정 중'],
@@ -1189,6 +1196,7 @@ function planOf(id: NpcId, k: DayKind): Seg[] {
         [hm(9), 'clinic.owner', 'work', '메르시 의원 진료 중'],
         [hm(12), 'fh.bench-clinic', 'eat', '의원 앞에서 커피 한 잔'],
         [hm(13), 'clinic.owner', 'work', '메르시 의원 진료 중'],
+        [hm(15, 10), k.rain ? 'clinic.owner' : 'fh.board', 'work', '왕진 준비 중'],
         [hm(16, 30), k.rain ? 'clinic.owner' : 'v.housecall', 'work', k.rain ? '비 오는 날 의원 지키는 중' : '마을 광장 왕진 중'],
         [hm(18), 'clinic.owner', 'work', '저녁 진료 중'],
       ];
@@ -1204,6 +1212,7 @@ function planOf(id: NpcId, k: DayKind): Seg[] {
         [0, 'away', 'sleep', '마을 밖'],
         [hm(10), 'fh.tent', 'stall', '점집 천막에서 운세 보는 중'],
         [hm(13), 'fh.plaza-e', 'stroll', '산기슭 광장에서 단서 찾는 중'],
+        [hm(13, 30), k.rain ? 'fh.tent' : 'fh.bench-plaza', 'rest', '발견한 단서 정리 중'],
         [hm(14), 'fh.tent', 'stall', '점집 천막에서 운세 보는 중'],
       ];
     }
@@ -1212,6 +1221,7 @@ function planOf(id: NpcId, k: DayKind): Seg[] {
       return [
         [0, 'home', 'sleep'],
         [hm(11, 30), 'hl.library-steps', 'nap', '도서관에서 조는 중'],
+        [hm(13, 30), k.rain ? 'm.cafe-4' : 'hb.board', 'eat', '도시락 뒤지는 중'],
         // (Not the harbor shed: 봇치 may be practising there.)
         [hm(15), k.rain ? 'fishmarket.browse' : 'hb.pier-mid', 'rest', k.rain ? '어시장 처마 밑에서 생선 냄새 맡으며 비 피하는 중' : '선착장에서 해바라기 중'],
         [hm(18), 'v.plaza', 'rest', '광장에서 어슬렁거리는 중'],
@@ -1404,7 +1414,7 @@ function withNight(id: NpcId, plan: Seg[], day: number, w: OpenWorld): Seg[] {
 
 // ---------------------------------------------------------------- timeline
 type Ev =
-  | { k: 'stay'; t0: number; t1: number; place: string; act: NpcActivity; label: string }
+  | { k: 'stay'; t0: number; t1: number; place: string; act: NpcActivity; label: string; routine?: NpcRoutine }
   | { k: 'walk'; t0: number; t1: number; area: NpcArea; pts: WalkPoint[]; cum: number[]; speed: number; to: string; label: string; act: NpcActivity }
   | { k: 'hide'; t0: number; t1: number; area: NpcArea; at: string; to: string; label: string };
 
@@ -1466,6 +1476,7 @@ type OpenWorld = { hill: boolean; ranch: boolean; foothill: boolean };
 const openWorld = (w: NpcWorld): OpenWorld => ({ hill: !!w.hill, ranch: !!w.ranch, foothill: !!w.foothill });
 const worldKey = (w: OpenWorld) => `${w.hill ? 1 : 0}${w.ranch ? 1 : 0}${w.foothill ? 1 : 0}`;
 let worldDefault: NpcWorld = {};
+export const npcWorldKey = (world: NpcWorld = worldDefault) => worldKey(openWorld(world));
 /** The client's current world (the server always passes its own). */
 export const setNpcWorld = (w: NpcWorld) => {
   worldDefault = openWorld(w);
@@ -1484,6 +1495,32 @@ function dayPlan(id: NpcId, day: number, w: OpenWorld): Seg[] {
   if (shut && !w[shut.district]) return [[0, shut.stand, 'sleep', shut.label]];
   return homesOf(id, withNight(id, planOf(id, dayKind(day, w.hill)), day, w), w.hill);
 }
+// Apply tasks after routing so a late arrival, an early departure or a
+// festival can shorten or cancel a task, never delay the next appointment.
+function withRoutines(id: NpcId, start: number, events: Ev[]) {
+  const out: Ev[] = [];
+  for (const e of events) {
+    if (e.k !== 'stay' || e.act === 'sleep') {
+      out.push(e);
+      continue;
+    }
+    let cursor = e.t0;
+    for (const routine of ROUTINES[id]) {
+      if (!routine.places.includes(e.place)) continue;
+      const minute = start + routine.minute * GAME_MINUTE_MS;
+      const t0 = Math.max(cursor, minute);
+      const t1 = Math.min(e.t1, minute + 40 * GAME_MINUTE_MS);
+      if (t1 - t0 < 5 * GAME_MINUTE_MS) continue;
+      if (t0 > cursor) out.push({ ...e, t0: cursor, t1: t0 });
+      out.push({ ...e, t0, t1, label: `${NPC_PLACES[e.place].name} · ${routine.task}`, routine });
+      cursor = t1;
+    }
+    if (cursor === e.t0) out.push(e);
+    else if (cursor < e.t1) out.push({ ...e, t0: cursor });
+  }
+  return out;
+}
+
 /** Every event of a resident's game day `day` (cached). Times are real ms. */
 export function npcTimeline(id: NpcId, day: number, world: NpcWorld = worldDefault): Ev[] {
   const w = openWorld(world);
@@ -1527,8 +1564,9 @@ export function npcTimeline(id: NpcId, day: number, world: NpcWorld = worldDefau
   }
   ev.push({ k: 'stay', t0: t, t1: Math.max(t, end), place: cur, act: curAct, label: curLabel });
   if (timelines.size > 400) timelines.clear();
-  timelines.set(key, ev);
-  return ev;
+  const timeline = withRoutines(id, start, ev);
+  timelines.set(key, timeline);
+  return timeline;
 }
 
 function interp(e: Ev & { k: 'walk' }, now: number) {
@@ -1546,20 +1584,17 @@ function interp(e: Ev & { k: 'walk' }, now: number) {
   return { x: last.x, z: last.z, facing: 0 };
 }
 
-/** Where resident `id` is at `now` (ms, server clock). */
-export function npcSpot(id: NpcId, now: number, world: NpcWorld = worldDefault): NpcSpot {
-  const day = gameDay(now);
-  const ev = npcTimeline(id, day, world);
-  let e = ev[ev.length - 1];
-  for (const x of ev)
-    if (now >= x.t0 && now < x.t1) {
-      e = x;
-      break;
-    }
+function currentEvent(id: NpcId, now: number, world: NpcWorld): Ev {
+  const events = npcTimeline(id, gameDay(now), world);
+  for (const event of events) if (now >= event.t0 && now < event.t1) return event;
+  return events[events.length - 1];
+}
+
+function spotAt(id: NpcId, now: number, e: Ev): NpcSpot {
   if (e.k === 'stay') {
     const p = NPC_PLACES[e.place];
     const visible = NPC_WALK_AREAS.includes(p.area) && !isPostPlace(e.place) && !p.hidden;
-    return { id, area: p.area, x: p.x, z: p.z, facing: p.face, walking: false, visible, activity: e.act, label: e.label, place: e.place };
+    return { id, area: p.area, x: p.x, z: p.z, facing: p.face, walking: false, visible, activity: e.act, label: e.label, place: e.place, routine: e.routine };
   }
   if (e.k === 'walk') {
     const p = interp(e, now);
@@ -1567,6 +1602,21 @@ export function npcSpot(id: NpcId, now: number, world: NpcWorld = worldDefault):
   }
   const p = NPC_PLACES[e.at];
   return { id, area: e.area, x: p.x, z: p.z, facing: 0, walking: false, visible: false, activity: 'transit', label: e.label, place: e.to };
+}
+/** Where resident `id` is at `now` (ms, server clock). */
+export function npcSpot(id: NpcId, now: number, world: NpcWorld = worldDefault): NpcSpot {
+  return spotAt(id, now, currentEvent(id, now, world));
+}
+/** Stationary meeting candidates stay put only until the next arrival,
+ * departure or change of activity. Walking residents never hold a seat. */
+export function npcMeetingWindow(now: number, world: NpcWorld = worldDefault) {
+  let until = gameDayStart(gameDay(now) + 1);
+  const spots = VISIBLE_NPC_IDS.map((id) => {
+    const e = currentEvent(id, now, world);
+    until = Math.min(until, e.t1);
+    return spotAt(id, now, e);
+  });
+  return { spots, until };
 }
 /** Posts drawn by their own scenes (dealers, the captain, service desks). */
 const isPostPlace = (p: string) => /^(casino|lounge|bank|salon|tavern)\./.test(p);

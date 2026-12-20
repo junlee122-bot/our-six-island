@@ -9,7 +9,7 @@
 import { hash32 } from './lounge-calendar.ts';
 import { npcBond, NPCS, type NpcId } from './lounge-npc-data.ts';
 import { npcBanter, npcBubble } from './lounge-npc-dialog.ts';
-import type { NpcSpot } from './lounge-npc-schedule.ts';
+import { npcSpot, type NpcSpot } from './lounge-npc-schedule.ts';
 import { npcSocialExchange, npcSocialLabel, npcSocialScene, type NpcSocialEvent } from './lounge-npc-social.ts';
 
 export type ResidentGesture = 'none' | 'wave' | 'nod' | 'look' | 'stretch' | 'shiver' | 'talk';
@@ -148,7 +148,10 @@ export function residentFrames(
     }
   }
   // 3. People nearby: turn to the closest, greet on arrival.
-  for (const r of out) {
+  for (let i = 0; i < out.length; i++) {
+    const r = out[i];
+    // Indoor counters supply their own fixed position without schedule data.
+    const routine = ctx.social === false && !spots[i].place ? npcSpot(r.id, now).routine : spots[i].routine;
     // Residents in a meeting keep facing each other.
     if (inMeeting.has(r.id)) continue;
     let best: NearbyPerson | null = null,
@@ -173,6 +176,10 @@ export function residentFrames(
       if (since >= 0 && since < GREET_MS && !chatting.has(r.id) && best.name) {
         r.bubble = npcBubble(r.id, 'near', `${best.id}:${Math.floor((ctx.memory.greeted.get(greetKey) ?? 0) / 1000)}`, { me: best.name, now });
         r.gesture = r.walking ? 'nod' : 'wave';
+      } else if (routine && best.name && !chatting.has(r.id) && since >= GREET_MS + 700 && since < GREET_MS + 700 + BUBBLE_MS) {
+        // A visitor who lingers after the greeting gets a glimpse of the task.
+        r.bubble = routine.line;
+        r.gesture = routine.gesture;
       }
       continue;
     }
@@ -186,7 +193,10 @@ export function residentFrames(
     const look = Math.floor(into / 6_500) % 4;
     r.facing += look === 1 ? 0.7 : look === 3 ? -0.7 : 0;
     if (look === 1 || look === 3) r.gesture = 'look';
-    if (into < BUBBLE_MS && roll % 3 === 0) {
+    if (routine && into < BUBBLE_MS && window % 2 === 0) {
+      r.bubble = routine.line;
+      r.gesture = routine.gesture;
+    } else if (into < BUBBLE_MS && roll % 3 === 0) {
       const kind = ctx.rain ? 'rain' : ctx.night ? 'night' : 'idle';
       r.bubble = npcBubble(r.id, kind, String(window), { now });
       r.gesture = ctx.rain ? 'shiver' : 'nod';

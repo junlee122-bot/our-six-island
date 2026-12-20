@@ -25,6 +25,9 @@ import { GameButton } from '../ui/GameButton';
 import { Modal } from './Modal';
 import { ItemIcon } from './ItemIcon';
 import { NpcPortrait } from './NpcPortrait';
+import { NpcDaybook } from './NpcDaybook';
+import { KeepsakeLog } from './KeepsakeLog';
+import { dramaMemory } from '../lounge-town-drama';
 import { reactionFor, type Reaction } from '../lounge-reaction';
 import { ReactionPortrait } from './ReactionPortrait';
 import { giftOptions } from './npc-gifts';
@@ -105,9 +108,11 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
   };
   const row = byId[selected] ?? { npc: selected, points: 0, level: '인사하는 사이', talked: false, gifted: false, dated: false, visiting: false };
   const info = NPCS[selected];
+  const memory = dramaMemory(view.life?.me.drama ?? {}, selected);
   const spot = npcSpot(selected, now, context);
   const visiting = (row.invitedUntil ?? 0) > now;
   const atHome = row.love === 'married' && row.atHome;
+  const accompanying = selected === context.companion;
   const chosen = gifts.find((g) => g.key === giftKey) ?? gifts[0];
   const action = (op: Exclude<NpcSocialAction['op'], 'gift' | 'join' | 'overhear'>): NpcSocialAction => ({ kind: 'npcSocial', npc: selected, op });
   const location = blocked(action('talk'));
@@ -155,7 +160,7 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
                   <NpcPortrait npc={id} />
                   <span>
                     <strong>{NPCS[id].name}</strong>
-                    <small>{r?.atHome ? '내 방에 있어요' : s.label}</small>
+                    <small>{id === context.companion ? '나와 동행 중' : r?.atHome || (r?.invitedUntil ?? 0) > now ? '내 방에 있어요' : s.label}</small>
                   </span>
                   <em>{storyShort(id, r)}</em>
                 </button>
@@ -163,7 +168,7 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
             );
           })}
         </ul>
-        <article className="l-npc-card" data-testid={`npc-card-${selected}`}>
+        <article key={selected} className="l-npc-card" data-testid={`npc-card-${selected}`}>
           <header>
             {response ? (
               <span className="l-npc-face is-large" aria-hidden="true">
@@ -173,14 +178,17 @@ export function NpcRelationsPanel({ room, view, notify, onClose, initial }: {
             <div>
               <h3>{info.name} <small>{info.age}세 · {info.role}</small></h3>
               <p><WaitText pending={waiting && (waiting === 'gift' ? '선물 건네는 중…' : '대답 기다리는 중…')}>
-                {atHome ? '지금 · 내 방에 있어요' : visiting ? `내 방에 방문 중 · ${Math.max(1, Math.ceil(((row.invitedUntil ?? now) - now) / 60000))}분 남음` : `지금 · ${spot.label}`}
+                {accompanying ? '지금 · 나와 동행 중' : atHome ? '지금 · 내 방에 있어요' : visiting ? `내 방에 방문 중 · ${Math.max(1, Math.ceil(((row.invitedUntil ?? now) - now) / 60000))}분 남음` : `지금 · ${spot.label}`}
               </WaitText></p>
             </div>
           </header>
+          {!atHome && !visiting && !accompanying && <NpcDaybook npc={selected} now={now} world={context} />}
           <p>{info.intro}</p>
           {loveStatus && <p className="l-npc-love" data-testid="npc-love-status">{loveStatus}</p>}
-          <NpcTiesSection npc={selected} now={now} me={myName} seen={seenTies} points={(id) => byId[id]?.points ?? 0} onPick={select} />
+          <KeepsakeLog npc={selected} row={row} day={day} />
+          {memory && <blockquote data-testid="drama-memory"><strong>늦은 사람들의 축제</strong><span>{memory}</span></blockquote>}
           <NpcStory npc={selected} row={row} me={view.life?.me} />
+          <NpcTiesSection npc={selected} now={now} me={myName} seen={seenTies} points={(id) => byId[id]?.points ?? 0} onPick={select} />
           <small>좋아하는 것: {info.likesText} · 싫어하는 것: {info.dislikesText}</small>
           <small>친해지면 내 방에 초대하고, 더 가까워지면 데이트와 꽃다발을 건넬 수 있어요.{row.lastGift ? ` 지난 선물: ${itemName(row.lastGift)}` : ''}</small>
           {shown.length > 0 && <blockquote aria-live="polite">{shown.map((line, i) => <span key={i}>{line}</span>)}</blockquote>}
@@ -317,7 +325,7 @@ function NpcLoveActions({ love, parting, busy, waiting, reasons, homeGifted, onP
 /**
  * 관계: who this resident is to the others (lounge-npc-social-ties.ts). A tie
  * shows once found out (overheard or joined, or friends with either of them);
- * the rest are question marks. Today's quarrel or meeting is noted beside it.
+ * the rest share a single hint. Today's quarrel or meeting is noted beside it.
  */
 function NpcTiesSection({ npc, now, me, seen, points, onPick }: { npc: NpcId; now: number; me: string; seen: ReadonlySet<string>; points: (id: NpcId) => number; onPick: (id: NpcId) => void }) {
   const ties = npcTiesOf(npc);
@@ -340,24 +348,23 @@ function NpcTiesSection({ npc, now, me, seen, points, onPick }: { npc: NpcId; no
             <span>{t.note}</span>
           </li>
         ))}
-        {ties.map(({ other, tie }) =>
-          known.some((k) => k.other === other) ? (
-            <li key={other} data-kind={tie.kind}>
-              <button type="button" className="l-npc-tie-name" onClick={() => onPick(other)}>
-                {NPCS[other].name}
-              </button>
-              <em>{npcTieWord(tie, npc)}</em>
-              <span>
-                {tie.note}
-                {sulk === other ? ' · 오늘은 서먹한 사이' : meeting && (meeting.a === other || meeting.b === other) ? ` · 지금 ${NPC_SOCIAL_WORD[meeting.kind]}` : ''}
-              </span>
-            </li>
-          ) : (
-            <li key={other} className="is-unknown">
-              <strong>???</strong>
-              <span>둘이 이야기하는 걸 엿듣거나, 둘 중 한 명과 친구가 되면 알 수 있어요.</span>
-            </li>
-          ),
+        {known.map(({ other, tie }) => (
+          <li key={other} data-kind={tie.kind}>
+            <button type="button" className="l-npc-tie-name" onClick={() => onPick(other)}>
+              {NPCS[other].name}
+            </button>
+            <em>{npcTieWord(tie, npc)}</em>
+            <span>
+              {tie.note}
+              {sulk === other ? ' · 오늘은 서먹한 사이' : meeting && (meeting.a === other || meeting.b === other) ? ` · 지금 ${NPC_SOCIAL_WORD[meeting.kind]}` : ''}
+            </span>
+          </li>
+        ))}
+        {known.length < ties.length && (
+          <li className="is-unknown">
+            <strong>남은 관계 {ties.length - known.length}개</strong>
+            <span>둘이 이야기하는 걸 엿듣거나, 둘 중 한 명과 친구가 되면 알 수 있어요.</span>
+          </li>
         )}
       </ul>
     </section>

@@ -55,6 +55,7 @@ import {
 } from './lounge-locomotion';
 import { applyTalkPose, facePartner, talkPose, talkStance } from './lounge-talk-stance';
 import { walkFrameSeconds } from './lounge-walk-route';
+import { TravelResolution } from './lounge-travel-resolution';
 import { LOUNGE_MODELS } from './lounge-model-assets';
 import {
   VILLAGE_ACTOR_HEIGHT,
@@ -1671,6 +1672,7 @@ export function Village3D(props: Props) {
     window.addEventListener('keyup', keyup);
     window.addEventListener('blur', blur);
     document.addEventListener('visibilitychange', visibilityChanged);
+    const travel = new TravelResolution();
     const resize = () => {
       width = host.clientWidth;
       height = host.clientHeight;
@@ -1693,7 +1695,10 @@ export function Village3D(props: Props) {
         bottom: -half,
       });
       camera.updateProjectionMatrix();
-      renderer.setSize(width, height, false);
+      const ratio = Math.min(devicePixelRatio || 1, qualityProfile(getSettings().quality).pixelRatio);
+      travel.reset(ratio, width, height);
+      renderer.setDrawingBufferSize(width, height, ratio);
+      host.dataset.renderRatio = ratio.toFixed(2);
       needsRender = true;
     };
     const observer = new ResizeObserver(resize);
@@ -1701,8 +1706,6 @@ export function Village3D(props: Props) {
     // 설정 → 그래픽: pixel ratio and shadows follow the quality preset live.
     const applyQuality = () => {
       const q = qualityProfile(getSettings().quality);
-      const ratio = Math.min(devicePixelRatio || 1, q.pixelRatio);
-      if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
       if (renderer.shadowMap.enabled !== q.shadows) {
         renderer.shadowMap.enabled = q.shadows;
         // Shadow support is compiled into each material's program.
@@ -1906,7 +1909,8 @@ export function Village3D(props: Props) {
       frame = requestAnimationFrame(animate);
       drawCost.frame(now);
       // 프레임 제한: skip display frames; dt below still covers the whole gap.
-      const cap = getSettings().fpsCap;
+      const graphics = getSettings();
+      const cap = graphics.fpsCap;
       if (cap && now - lastTick < 1000 / cap - 2) return;
       lastTick = now;
       // Movement is substepped by villageStep, so a long frame (slow phone)
@@ -2163,7 +2167,13 @@ export function Village3D(props: Props) {
           ),
         });
       }
-      const detailed = getSettings().quality !== 'low';
+      const ratio = travel.sample(now, walking || cameraMoving, cap, graphics.smoothTravel && !current.fishing);
+      if (ratio !== renderer.getPixelRatio()) {
+        renderer.setPixelRatio(ratio);
+        host.dataset.renderRatio = ratio.toFixed(2);
+        needsRender = true;
+      }
+      const detailed = graphics.quality !== 'low';
       const trails = detailed && current.seasonFx !== false && !reduced.matches;
       if (playerMotion.footfall) {
         const surface = villageSurface(position);

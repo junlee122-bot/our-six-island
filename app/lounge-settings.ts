@@ -44,6 +44,8 @@ export type LoungeSettings = {
   seasonFx: boolean;
   /** Render quality preset: pixel ratio, shadows and particle effects. */
   quality: GraphicsQuality;
+  /** Adjust only the outdoor 3D canvas on devices missing movement frames. */
+  smoothTravel: boolean;
   /** Frame rate limit for the 3D scenes (0 = follow the display). */
   fpsCap: FpsCap;
   /** Start the desktop app in fullscreen (the last choice is kept). */
@@ -83,6 +85,7 @@ export const DEFAULT_SETTINGS: LoungeSettings = Object.freeze({
   dayNight: true,
   seasonFx: true,
   quality: 'mid',
+  smoothTravel: true,
   fpsCap: 0,
   fullscreen: false,
   uiScale: 100,
@@ -144,6 +147,7 @@ export function readSettings(raw: string | null | undefined): LoungeSettings {
     dayNight: bool('dayNight'),
     seasonFx: bool('seasonFx'),
     quality: oneOf('quality', ['low', 'mid', 'high'] as const),
+    smoothTravel: bool('smoothTravel'),
     fpsCap: oneOf('fpsCap', FPS_CAPS),
     fullscreen: bool('fullscreen'),
     uiScale: oneOf('uiScale', UI_SCALES),

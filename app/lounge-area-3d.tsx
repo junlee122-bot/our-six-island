@@ -61,6 +61,7 @@ import { lighthouseLampLit } from './lounge-lighthouse';
 import { josa } from './lounge-text';
 import { RESIDENT_SCALE, VIEW_DISTANCE, VIEW_PITCH, VIEW_WALK_SPEED, VILLAGE_FIGURE_HEIGHT, followEase, viewHalf } from './lounge-village-camera';
 import { advanceWalkRoute, walkFrameSeconds } from './lounge-walk-route';
+import { TravelResolution } from './lounge-travel-resolution';
 import { applyVillageLight, villageFigureTint } from './lounge-village-view';
 import { FrameCost, fishingFrameDue, type FishingFramePhase } from './lounge-fishing-frames';
 import { DistrictMinimap } from './lounge/DistrictMinimap';
@@ -729,20 +730,23 @@ export function AreaScene({
     window.addEventListener('keyup', keyup);
     window.addEventListener('blur', release);
 
+    const travel = new TravelResolution();
+    let w = 0, h = 0;
     const resize = () => {
-      const w = host.clientWidth,
-        h = host.clientHeight;
+      w = host.clientWidth;
+      h = host.clientHeight;
       if (!w || !h) return;
       frameCamera(w / h);
-      renderer.setSize(w, h, false);
+      const ratio = Math.min(window.devicePixelRatio || 1, qualityProfile(getSettings().quality).pixelRatio);
+      travel.reset(ratio, w, h);
+      renderer.setDrawingBufferSize(w, h, ratio);
+      host.dataset.renderRatio = ratio.toFixed(2);
       dirty = true;
     };
     const ro = new ResizeObserver(resize);
     ro.observe(host);
     resize();
     const offSettings = onSettingsChange(() => {
-      const q = qualityProfile(getSettings().quality);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatio));
       if (applyAmbience()) dirty = true;
       resize();
     });
@@ -753,7 +757,7 @@ export function AreaScene({
       if (!el) return;
       tag.set(p.x, 0, p.z).addScaledVector(cameraUp, FIGURE_HEIGHT + 0.3).project(camera);
       if (id === 'portal') el.hidden = Math.abs(tag.x) > 0.85 || Math.abs(tag.y) > 0.75 || tag.z > 1;
-      el.style.transform = `translate(${((tag.x + 1) / 2) * host.clientWidth}px, ${((1 - tag.y) / 2) * host.clientHeight}px) translate(-50%, -100%)`;
+      el.style.transform = `translate(${((tag.x + 1) / 2) * w}px, ${((1 - tag.y) / 2) * h}px) translate(-50%, -100%)`;
     };
     let previous = performance.now(),
       lastSend = 0,
@@ -779,6 +783,9 @@ export function AreaScene({
       frame = requestAnimationFrame(animate);
       drawCost.frame(t);
       const s = latest.current;
+      const settings = getSettings();
+      const cap = settings.fpsCap;
+      if (cap && t - previous < 1000 / cap - 2) return;
       // Behind the fishing overlay this scene draws (and updates) only now and then.
       if (s.fishing) {
         if (!fishingFrameDue(s.fishing, t, lastRender, drawCost.ms, s.fishing !== fishKey)) return;
@@ -787,7 +794,7 @@ export function AreaScene({
       fishKey = s.fishing;
       const dt = walkFrameSeconds(t, previous);
       previous = t;
-      if (document.hidden || !host.clientWidth) return;
+      if (document.hidden || !w || !h) return;
       // State from the server (nodes taken, rocks broken, ladder…).
       if (applyDay(t)) {
         dirty = true;
@@ -901,7 +908,12 @@ export function AreaScene({
         if (quality.effects || t - lastRender > 33) dirty = true;
       }
       const moving = moved > 0.0005;
-      const settings = getSettings();
+      const ratio = travel.sample(t, moving, cap, settings.smoothTravel && !s.fishing);
+      if (ratio !== renderer.getPixelRatio()) {
+        renderer.setPixelRatio(ratio);
+        host.dataset.renderRatio = ratio.toFixed(2);
+        dirty = true;
+      }
       const trails = settings.quality !== 'low' && settings.seasonFx && !reduced.matches;
       if (loco.footfall && !s.paused) {
         const surface = areaSurface(s.area, l.point);
@@ -1020,7 +1032,7 @@ export function AreaScene({
       if (portal) project('portal', portal.point);
       renderer.render(scene, camera);
       drawCost.drew(t);
-      residents?.project(camera, host.clientWidth, host.clientHeight);
+      residents?.project(camera, w, h);
       dirty = false;
     };
     frame = requestAnimationFrame(animate);

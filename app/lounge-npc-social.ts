@@ -26,7 +26,7 @@ import { GAME_HOUR_MS, SEASON_INFO, WEATHER_INFO, hash32, seasonOfDay, weatherOf
 import { kstDay } from './lounge-economy.ts';
 import { NPCS, NPC_IDS, VISIBLE_NPC_IDS, type NpcId } from './lounge-npc-data.ts';
 import { NPC_EXTRA } from './lounge-npc-extra.ts';
-import { NPC_WALK_AREAS, npcCanStand, npcSpot, type NpcArea, type NpcSpot, type NpcWorld } from './lounge-npc-schedule.ts';
+import { NPC_WALK_AREAS, npcCanStand, npcMeetingWindow, npcWorldKey, type NpcArea, type NpcSpot, type NpcWorld } from './lounge-npc-schedule.ts';
 import { NPC_TIES, npcTie, pairKey, type NpcTie, type NpcTieKind } from './lounge-npc-social-ties.ts';
 import { NPC_BANTER } from './lounge-npc-banter.ts';
 import { josa } from './lounge-text.ts';
@@ -218,20 +218,18 @@ function placeBeside(stay: NpcSpot, come: NpcSpot, tiles: Map<string, NpcId>): {
   return null;
 }
 
-const sceneCache = new Map<string, NpcSocialEvent[]>();
+const sceneCache = new Map<string, { from: number; until: number; events: NpcSocialEvent[] }>();
 /** Every meeting in the village right now (the server and the talk box use this). */
 export function npcSocialNow(now: number, world?: NpcWorld): NpcSocialEvent[] {
-  // Spots move only while walking, and walkers do not meet: a minute of cache is exact enough.
-  // No world: the schedule's own (the client's, setNpcWorld).
-  const key = `${Math.floor(now / 60_000)}:${world ? `${world.hill ? 1 : 0}${world.ranch ? 1 : 0}${world.foothill ? 1 : 0}` : 'd'}`;
+  // A real minute spans 24 game minutes. Meetings can start and finish
+  // inside it, so expire at a real schedule boundary or a new story slot.
+  const key = `${socialSlotOf(now)}:${npcWorldKey(world)}`;
   const hit = sceneCache.get(key);
-  if (hit) return hit;
-  const events = npcSocialScene(
-    VISIBLE_NPC_IDS.map((id) => npcSpot(id, now, world)),
-    now,
-  );
+  if (hit && hit.from <= now && now < hit.until) return hit.events;
+  const { spots, until } = npcMeetingWindow(now, world);
+  const events = npcSocialScene(spots, now);
   if (sceneCache.size > 32) sceneCache.clear();
-  sceneCache.set(key, events);
+  sceneCache.set(key, { from: now, until, events });
   return events;
 }
 /** The meeting `npc` is in right now, if any. */

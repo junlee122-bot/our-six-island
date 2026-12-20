@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { VillageValleyLayer } from '../app/lounge-village-valley.ts';
 import { VILLAGE_VALLEY_PROPS } from '../app/lounge-village-layout.ts';
 
-const clustered = ['broadleafTree', 'smallPine', 'cobbleWall', 'meadowGrass', 'shrub'];
+const clustered = ['broadleafTree', 'smallPine', 'cobbleWall', 'meadowGrass', 'shrub', 'stonePaver', 'treeStump', 'graniteBoulder'];
 async function village() {
   const layer = new VillageValleyLayer(new THREE.Scene());
   const load = async () => new THREE.Group().add(new THREE.Mesh(
@@ -17,7 +17,7 @@ const xy = (x, z) => [Math.fround(x), Math.fround(z)].join(',');
 
 test('every village instance is kept exactly once with its geometry inside its cell bounds', async () => {
   const { root } = await village();
-  for (const model of [...clustered, 'pavilion', 'stonePaver']) {
+  for (const model of [...clustered, 'pavilion']) {
     const expected = VILLAGE_VALLEY_PROPS
       .filter((p) => p.zone === 'village' && !p.yard && p.model === model && p.s !== 0)
       .map((p) => xy(p.x, p.z));
