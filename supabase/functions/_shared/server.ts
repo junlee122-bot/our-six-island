@@ -76,18 +76,23 @@ export function sessionId(token: string) {
   } catch {}
   throw new HttpError('로그인 세션을 확인할 수 없습니다.', 401);
 }
-export async function member(req: Request) {
+export async function member(req: Request, loadWorld = false) {
   const token =
     req.headers.get('Authorization')?.replace(/^Bearer /i, '') ?? '';
   const { data, error } = await admin.auth.getUser(token);
   if (error || !data.user) throw new HttpError('다시 로그인해 주세요.', 401);
   // Checks the app session exists and was used within the idle window
   // (SESSION_IDLE_DAYS); touches last_seen at most every few minutes.
-  const sid = sessionId(token),
-    m = await rpc('hh_session_member', { p_uid: data.user.id, p_session: sid });
+  const sid = sessionId(token);
+  const result = await rpc(loadWorld ? 'hh_world_begin' : 'hh_session_member', { p_uid: data.user.id, p_session: sid });
+  if (loadWorld && result?.limited === true)
+    throw new HttpError('시도가 너무 많아요. 잠시 후 다시 시도해 주세요.', 429);
+  const m = loadWorld ? result?.member : result;
   if (!m)
     throw new HttpError('로그인이 만료되었어요. 다시 로그인해 주세요.', 401);
-  return { m, sid, token };
+  if (loadWorld && (!result.row?.state || !Number.isSafeInteger(result.row.revision)))
+    throw new HttpError('서버 저장 기록을 읽을 수 없습니다.', 503);
+  return { m, sid, token, row: loadWorld ? result.row : undefined };
 }
 export async function rate(key: string, limit: number, seconds = 60) {
   if (

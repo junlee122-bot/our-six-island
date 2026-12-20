@@ -647,3 +647,48 @@ test('hibernation stays possible: lease-refreshing reads do not arm the snapshot
   await run(3000);
   assert.notEqual(storage.get('snapshot')?.at, saved);
 });
+
+test('CloudRoom: a walk publishes one predicted view per sample, without rendering the send or slim ack', async (t) => {
+  const h = await roomFixture(t);
+  h.ws.open();
+  await flush();
+  await h.serve();
+  let notices = 0;
+  const off = h.room.subscribe(() => { notices++; });
+  for (let i = 0; i < 12; i++) {
+    await h.room.action({ kind: 'move', x: 51 + i, y: 54 });
+    await h.tick(220);
+    assert.equal(await h.serve(), 1);
+  }
+  off();
+  assert.equal(notices, 12);
+  assert.equal(h.room.snapshot().pending, 0);
+  const action = h.room.life({ kind: 'status', text: '산책 중' });
+  assert.equal(h.room.snapshot().pending, 1);
+  await flush();
+  await h.serve();
+  assert.equal(await action, true);
+  assert.equal(h.room.snapshot().pending, 0);
+});
+
+test('CloudRoom: a delayed friend position cannot rewind a newer action reply', async (t) => {
+  const h = await roomFixture(t);
+  h.ws.open();
+  await flush();
+  await h.serve();
+  const friend = () => h.room.snapshot().players.find((p) => p.id === h.friend.id);
+  const step = await h.run(h.friend, { ...h.fr, op: 'action', requestId: crypto.randomUUID(), sequence: 2, action: { kind: 'move', x: 54, y: 64 } });
+  const pos = { t: 'pos', code: h.fr.code, id: h.friend.id, area: 'village', x: 54, y: 64, revision: step.data.revision };
+  h.ws.reply(pos);
+  await h.run(h.friend, { ...h.fr, op: 'action', requestId: crypto.randomUUID(), sequence: 3, action: { kind: 'move', x: 58, y: 64 } });
+  const action = h.room.life({ kind: 'status', text: '옆에 있어' });
+  await flush();
+  await h.serve();
+  assert.equal(await action, true);
+  assert.equal(friend().x, 58);
+  await h.tick(60);
+  assert.equal(friend().x, 58, 'discard a stale sample still waiting for the 50 ms batch');
+  h.ws.reply(pos);
+  await h.tick(60);
+  assert.equal(friend().x, 58, 'discard a late sample after the full packet');
+});

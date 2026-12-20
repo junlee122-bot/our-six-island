@@ -19,11 +19,13 @@ const HUB_COUNTER_KINDS = [...(await fs.readFile(new URL('../app/lounge-hub-coun
   .match(/export function hubCounterFor[\s\S]*?\n\}/)[0].matchAll(/kind === '(\w+)'/g)].map((m) => m[1]);
 assert.ok(HUB_COUNTER_KINDS.length >= 4 && HUB_COUNTER_KINDS.every((k) => hubCounterFor(k)), 'hub counter kinds read');
 
-/** cloudTransition's body: from its signature to the next top-level declaration. */
+/** Cover the single-request entry point and the shared transaction body. */
 function transitionRange() {
   const start = LINES.findIndex((l) => l.startsWith('export function cloudTransition('));
   assert.ok(start > 0, 'cloudTransition found');
-  let end = LINES.findIndex((l, i) => i > start && /^(export |function |const |\/\*\*)/.test(l));
+  const stage = LINES.findIndex((l) => l.startsWith('export function stageCloudTransition('));
+  assert.ok(stage > start, 'shared transaction follows cloudTransition');
+  let end = LINES.findIndex((l, i) => i > stage && /^(export |function |const |\/\*\*)/.test(l));
   if (end < 0) end = LINES.length;
   return [start, end];
 }

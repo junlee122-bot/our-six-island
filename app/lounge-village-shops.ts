@@ -164,7 +164,8 @@ export class VillageShopsLayer {
       this.lanterns.add(ball);
     }
     this.root.add(this.lanterns);
-    this.light = new THREE.PointLight('#ffb266', 0, 9, 1.8);
+    this.light = new THREE.PointLight('#ffb266', 6, 9, 1.8);
+    this.light.visible = false;
     this.light.position.set(SHOP_LOTS.tavern.x, 2.2, SHOP_LOTS.tavern.z + 3.2);
     this.root.add(this.light);
     // The grill stall's reserved lot on the beach: a sand patch and a small sign.
@@ -368,7 +369,7 @@ export class VillageShopsLayer {
       const m = (child as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
       if (m && 'emissiveIntensity' in m) m.emissiveIntensity = u.night ? 1.2 : 0.1;
     });
-    this.light.intensity = u.night ? 6 : 0;
+    this.light.visible = u.night;
     return true;
   }
 

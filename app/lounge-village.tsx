@@ -59,6 +59,7 @@ import { TravelResolution } from './lounge-travel-resolution';
 import { LOUNGE_MODELS } from './lounge-model-assets';
 import {
   VILLAGE_ACTOR_HEIGHT,
+  advanceCameraFocus,
   villageCameraFrame,
 } from './lounge-village-camera';
 import {
@@ -87,7 +88,7 @@ import { ResidentLayer } from './lounge-npc-figures';
 import { newBehaviorMemory, residentFrames } from './lounge-npc-behavior';
 import { companionBubbles, companionNpcs, companionSpots, companionStep } from './lounge-companion-scene';
 import { npcsIn, npcSpot } from './lounge-npc-schedule';
-import { VILLAGE_CAMERA_OFFSET, VILLAGE_CHIBI, VILLAGE_FIGURE_BODY, VILLAGE_RESIDENT_HEIGHT, applyVillageLight, clampFollowTarget, followEase, villageFigureGeometry, villageFigureTint, villageLightAt, villageSkyBackground } from './lounge-village-view';
+import { VILLAGE_CAMERA_OFFSET, VILLAGE_CHIBI, VILLAGE_FIGURE_BODY, VILLAGE_RESIDENT_HEIGHT, applyVillageLight, clampFollowTarget, villageFigureGeometry, villageFigureTint, villageLightAt, villageSkyBackground } from './lounge-village-view';
 import { VIEW_PITCH, VILLAGE_FIGURE_HEIGHT } from './lounge-village-camera';
 import { NPCS, type NpcId } from './lounge-npc-data';
 import { BUILT_DISTRICTS, DISTRICTS, DISTRICT_IDS, DISTRICT_PREFETCH_RADIUS, districtOpen, gateDistance, goalProgressText, type DistrictId } from './lounge-districts';
@@ -851,6 +852,7 @@ export function Village3D(props: Props) {
     world.listeners.add(syncLoaded);
     const camera = new THREE.OrthographicCamera(-36, 36, 24, -24, 0.1, 180);
     const target = new THREE.Vector3(0, 0, 0),
+      startTarget = target.clone(),
       desiredTarget = target.clone();
     let followZoom = villageCameraFrame(
       host.clientWidth,
@@ -861,6 +863,10 @@ export function Village3D(props: Props) {
     let zoom = followZoom,
       desiredZoom = zoom;
     let follow = true;
+    const aimAt = (out: THREE.Vector3, at: VillagePoint) => {
+      out.set(at.x, 0, at.z - 1.2);
+      clampFollowTarget(out, at, camera.right / desiredZoom, camera.top / desiredZoom);
+    };
     const zoomLimit = () => Math.max(8, followZoom * 1.7);
     const safePosition = (point: VillagePoint): VillagePoint =>
       villageCanWalk(point)
@@ -2093,22 +2099,15 @@ export function Village3D(props: Props) {
         }
       }
       // Camera: follow with a clamp so the island edge never fills half the view.
-      if (follow) {
-        desiredTarget.set(position.x, 0, position.z - 1.2);
-        clampFollowTarget(
-          desiredTarget,
-          position,
-          camera.right / desiredZoom,
-          camera.top / desiredZoom,
-        );
-      }
+      if (follow) aimAt(desiredTarget, position);
+      if (follow && walking) aimAt(startTarget, before);
       const cameraMoving =
         Math.abs(zoom - desiredZoom) > 0.002 ||
         target.distanceToSquared(desiredTarget) > 0.00001;
       const beforeX = target.x,
         beforeZ = target.z,
         beforeZoom = zoom;
-      target.lerp(desiredTarget, reduced.matches ? 1 : followEase(dt));
+      advanceCameraFocus(target, desiredTarget, dt, reduced.matches, follow && walking ? startTarget : desiredTarget);
       zoom +=
         (desiredZoom - zoom) * (reduced.matches ? 1 : Math.min(1, dt * 6));
       if (dt > 0) {

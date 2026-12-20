@@ -1,7 +1,7 @@
 // The walking clock and picking stay in world / CSS units. Change only the
 // WebGL backing buffer. No GPU readback, React updates, timer or per-frame
 // allocations. One slow frame (e.g. first texture upload) is not a trend.
-const SCALES = [1, 0.86, 0.72] as const;
+const SCALES = [1, 0.86, 0.72, 0.60] as const;
 const WINDOW_MS = 720;
 const STOP_MS = 1800;
 const RECOVERY_MS = 9000;
@@ -47,9 +47,13 @@ export class TravelResolution {
       this.elapsed += gap;
       const budget = cap > 0 && cap <= 30 ? 50 : 35;
       if (gap > budget) this.missed++;
-      if (this.elapsed >= WINDOW_MS) {
-        if (this.missed >= 3) {
-          this.step = Math.min(SCALES.length - 1, this.step + (this.missed >= 6 ? 2 : 1));
+      // Wait twice as long at 72% before lowering the buffer again. A
+      // transient stall just after a resize shouldn't trigger a second one.
+      const windows = this.step === 2 ? 2 : 1;
+      if (this.elapsed >= WINDOW_MS * windows) {
+        if (this.missed >= 3 * windows) {
+          const jump = this.step === 0 && this.missed >= 6 ? 2 : 1;
+          this.step = Math.min(SCALES.length - 1, this.step + jump);
           this.good = 0;
         } else if (this.missed === 0 && this.step > 0) {
           this.good += this.elapsed;

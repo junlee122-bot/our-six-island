@@ -28,7 +28,7 @@ import {
   SAVE_TOO_LARGE,
   serverAccountSave,
 } from '../../app/lounge-accounts.ts';
-import { cloudTransition, commandHash, CloudError, CLOUD_LEASE_MS, type CloudWorld, type CloudCommand } from '../../app/lounge-cloud-engine.ts';
+import { cloudTransition, stageCloudTransition, commandHash, CloudError, CLOUD_LEASE_MS, type CloudWorld, type CloudCommand } from '../../app/lounge-cloud-engine.ts';
 import { roomScore } from '../../app/lounge-mood-room.ts';
 import { HttpError, errorReply, log as defaultLog, type LogFn } from './http.ts';
 
@@ -167,6 +167,9 @@ export function durableFingerprint(w: CloudWorld): string {
 
 type Hot = { revision: number; state: CloudWorld; loadedAt: number };
 type Ctx = { requestId: string; fn: string; origin?: string };
+type Order = { command: CloudCommand; hash: string; m: Member; ctx: Ctx };
+type OrderReply = ReturnType<typeof cloudTransition>['response'] & { revision: number };
+type OrderBatch = { items: Order[]; replies: Promise<PromiseSettledResult<OrderReply>[]> };
 type AuthEntry = { m: Member; sid: string; until: number };
 
 export function sessionId(token: string) {
@@ -196,6 +199,7 @@ export class VillageCore {
   /** When the oldest unflushed volatile change happened (0 = none). */
   dirtySince = 0;
   private chain: Promise<unknown> = Promise.resolve();
+  private waitingOrders?: OrderBatch;
   private auth = new Map<string, AuthEntry>();
   private rate = new Map<string, { count: number; until: number }>();
   private hintLast = new Map<string, number>();
@@ -246,6 +250,8 @@ export class VillageCore {
 
   /** One world operation at a time (fetches inside would otherwise interleave). */
   private locked<T>(fn: () => Promise<T>): Promise<T> {
+    // An intervening read, move, flush, etc. is an ordering barrier.
+    this.waitingOrders = undefined;
     const run = this.chain.then(fn, fn);
     this.chain = run.catch(() => {});
     return run;
@@ -695,7 +701,70 @@ export class VillageCore {
       throw new HttpError('방 코드를 확인해 주세요.');
     const command = b.command as CloudCommand;
     const hash = await commandHash(command);
+    if (command.op === 'action' && (command.action?.kind === 'harvest' || command.action?.kind === 'buy' ||
+      command.action?.kind === 'buyItem' || command.action?.kind === 'buyFurniture'))
+      return this.order({ command, hash, m, ctx });
     return this.locked(() => this.world(command, hash, m, ctx));
+  }
+
+  /** Join only consecutive orders already waiting for the lock. No delay on
+   * a single order. A second request by the same user starts a new batch. */
+  private async order(item: Order): Promise<OrderReply> {
+    let batch = this.waitingOrders;
+    if (!batch || batch.items.length >= 3 || batch.items.some((other) => other.m.user_id === item.m.user_id)) {
+      const items: Order[] = [];
+      const replies = this.locked(() => {
+        if (this.waitingOrders?.items === items) this.waitingOrders = undefined;
+        return this.runOrders(items);
+      });
+      this.waitingOrders = batch = { items, replies };
+    }
+    const index = batch.items.push(item) - 1;
+    const result = (await batch.replies)[index];
+    if (result.status === 'rejected') throw result.reason;
+    return result.value;
+  }
+
+  private async runOrders(items: Order[]): Promise<PromiseSettledResult<OrderReply>[]> {
+    if (items.length > 1) {
+      await this.ensureLoaded();
+      const now = this.now();
+      let draft = this.hot!.state;
+      const codes = new Set<string>();
+      const views: ReturnType<typeof stageCloudTransition>['view'][] = [];
+      let replies: ReturnType<typeof cloudTransition>['response'][] | undefined;
+      try {
+        for (const { m, command, hash } of items) {
+          if (draft.receipts[m.user_id]?.some((r) => r.id === command.requestId)) break;
+          const room = roomScore(protectProfileFurniture(m.save, draft.life, m.user_id), m.actor);
+          const t = stageCloudTransition(draft, { id: m.user_id, actor: m.actor, username: m.username, room }, command, hash, now);
+          if (!t.changed || !t.ok) break;
+          draft = t.state;
+          for (const code of t.notifications) codes.add(code);
+          views.push(t.view);
+        }
+        if (views.length === items.length) replies = views.map((view) => view(draft));
+      } catch (e) {
+        // Isolate an invalid command below, including normal error reporting.
+        if (!(e instanceof CloudError)) this.log('warn', 'order_batch_fallback', { count: items.length });
+      }
+      // A failed write throws for all callers without publishing the draft.
+      // On conflict commit() adopted the latest row. Re-evaluate in order.
+      if (replies && await this.commit(draft)) {
+        this.sendHint([...codes]);
+        this.schedulePush([...codes]);
+        return replies.map((reply) => ({ status: 'fulfilled', value: { ...reply, revision: this.clientRevision() } }));
+      }
+    }
+    const results: PromiseSettledResult<OrderReply>[] = [];
+    for (const { command, hash, m, ctx } of items) {
+      try {
+        results.push({ status: 'fulfilled', value: await this.world(command, hash, m, ctx) });
+      } catch (reason) {
+        results.push({ status: 'rejected', reason });
+      }
+    }
+    return results;
   }
 
   private async world(command: CloudCommand, hash: string, m: Member, ctx: Ctx) {

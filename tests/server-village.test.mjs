@@ -365,3 +365,79 @@ test('usage: requests are counted per UTC day and stored in batches', async () =
   const u = await core.handle({ op: 'usage' }, a.auth);
   assert.equal(u.data.day, '2026-09-24');
 });
+
+async function market() {
+  const db = fakeSupabase();
+  const { core } = village(db, { now: T0 });
+  const players = [db.addPlayer(0), db.addPlayer(1), db.addPlayer(2)];
+  for (const p of players) {
+    const opened = await send(core, p, 'open', { code: 'BEMTADUVLY' });
+    assert.equal(opened.data.ok, true);
+    const moved = await send(core, p, 'action', { action: { kind: 'area', area: 'market', x: 0, y: 0 } });
+    assert.equal(moved.data.ok, true);
+  }
+  const buy = (p, n) => send(core, p, 'action', { action: { kind: 'buy', item: 'seed-carrot', at: 'general', n } });
+  // Hold the existing world lock as if a previous durable write were in flight.
+  // Admit each pending command in a known order, then let the lock drain.
+  async function burst(...commands) {
+    let release;
+    const wait = new Promise((done) => { release = done; });
+    const barrier = core.locked(() => wait);
+    const pending = [];
+    try {
+      for (const command of commands) {
+        const previous = core.chain;
+        const count = core.waitingOrders?.items.length ?? 0;
+        pending.push(command());
+        for (let i = 0; core.chain === previous && core.waitingOrders?.items.length === (count || undefined); i++) {
+          assert.ok(i < 1000);
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+      }
+    } finally { release(); }
+    await barrier;
+    return Promise.all(pending);
+  }
+  return { db, core, players, buy, burst };
+}
+
+test('consecutive waiting purchases commit once and return final, private player bags', async () => {
+  const { db, core, players: [a,b,c], buy, burst } = await market();
+  const before = db.commits();
+  const replies = await burst(() => buy(a,1), () => buy(b,2), () => buy(c,3));
+  assert.deepEqual(replies.map(r => r.data.ok), [true,true,true]);
+  assert.equal(db.commits(), before + 1);
+  assert.deepEqual(replies.map(r => r.data.life.me.bag.seeds.carrot), [4,5,6]);
+  for (const r of replies) assert.equal(r.data.revision, db.row.revision);
+  const replay = await resend(core,b,replies[1].command);
+  assert.equal(replay.data.life.me.bag.seeds.carrot,5);
+  assert.equal(db.commits(),before+1);
+});
+
+test('failed group write cannot leak a purchase, a lost reply can be safely replayed', async () => {
+  for (const lost of [false, true]) {
+    const { db, core, players: [a,b], buy, burst } = await market();
+    const prev = core.hot.state;
+    (lost ? db.lostReply : db.failNext).hh_world_commit = 1;
+    const replies = await burst(() => buy(a,1), () => buy(b,2));
+    assert.deepEqual(replies.map(r => r.status), [503,503]);
+    assert.equal(core.hot.state,prev);
+    const replay = await burst(() => resend(core,a,replies[0].command), () => resend(core,b,replies[1].command));
+    assert.deepEqual(replay.map(r => r.data.life.me.bag.seeds.carrot),[4,5]);
+    assert.equal(db.row.state.life.bag[a.uid].seeds.carrot,4);
+    assert.equal(db.row.state.life.bag[b.uid].seeds.carrot,5);
+  }
+});
+
+test('read barriers and invalid orders cannot reorder, mask or reject a neighbour’s purchase', async () => {
+  const {db,core,players:[a,b,c],buy,burst} = await market();
+  const replies = await burst(() => buy(a,1), () => send(core,b,'read'), () => buy(c,2),
+    () => send(core,b,'action',{action:{kind:'buy',item:'bad-item',at:'general',n:1}}), () => buy(a,1));
+  assert.equal(replies[0].data.ok,true);
+  assert.ok(replies[1].data.revision < replies[2].data.revision);
+  assert.equal(replies[2].data.ok,true);
+  assert.equal(replies[3].data.ok,false);
+  assert.equal(replies[4].data.ok,true);
+  assert.equal(db.row.state.life.bag[a.uid].seeds.carrot,5);
+  assert.equal(db.row.state.life.bag[c.uid].seeds.carrot,5);
+});

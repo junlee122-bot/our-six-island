@@ -13,6 +13,8 @@
  *
  * Pure numbers (no three.js): the server, tests and every renderer share them.
  */
+import { MAX_WALK_FRAME_SECONDS } from './lounge-walk-route.ts';
+
 export const VIEW_PITCH = (52 * Math.PI) / 180;
 /** Camera distance from what it looks at (orthographic: only the direction matters). */
 export const VIEW_DISTANCE = 50;
@@ -31,7 +33,30 @@ export const ROOM_VIEW_HALF = 7;
 export const viewHalf = (aspect: number, base = VIEW_HALF) => (aspect < 1.2 ? base * 1.25 : base);
 /** Camera follow: the gap closes by 1 − e^(−rate·dt) each frame. */
 export const VIEW_FOLLOW_RATE = 7;
-export const followEase = (dt: number) => 1 - Math.exp(-dt * VIEW_FOLLOW_RATE);
+export const followEase = (dt: number) => -Math.expm1(-dt * VIEW_FOLLOW_RATE);
+
+type Focus = { x: number; z: number };
+
+/**
+ * Integrate the same exponential chase along the walker's actual frame segment.
+ * Easing directly to the endpoint treats the whole step as an instantaneous jump,
+ * making the camera surge on a slow frame. Both ends use the current map clamp.
+ * For a still target (including a manual pan), omit the segment start.
+ */
+export function advanceCameraFocus(focus: Focus, aim: Focus, dt: number, snap: boolean, start: Focus = aim) {
+  if (snap) {
+    focus.x = aim.x;
+    focus.z = aim.z;
+    return;
+  }
+  if (!(dt > 0) || !Number.isFinite(dt)) return;
+  const seconds = Math.min(dt, MAX_WALK_FRAME_SECONDS);
+  const ease = followEase(seconds);
+  const step = 1 - ease / (VIEW_FOLLOW_RATE * seconds);
+  focus.x += (start.x - focus.x) * ease + (aim.x - start.x) * step;
+  focus.z += (start.z - focus.z) * ease + (aim.z - start.z) * step;
+}
+
 /** A walking friend's body height (world units), on a camera-facing plane. */
 export const VILLAGE_FIGURE_HEIGHT = 1.72;
 /**

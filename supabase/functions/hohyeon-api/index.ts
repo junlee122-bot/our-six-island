@@ -34,8 +34,11 @@ import {
 declare const EdgeRuntime: { waitUntil: (task: Promise<unknown>) => void };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 serve('hohyeon-api', async (b, req, ctx) => {
-  const { m } = await member(req);
-  await rate('api:' + m.user_id, 300);
+  const started = performance.now();
+  const isWorld = b.op === 'world' && !!b.command && typeof b.command === 'object' && !Array.isArray(b.command);
+  // A world read and the same session + per-user rate checks share a DB trip.
+  const { m, row: initial } = await member(req, isWorld);
+  if (!isWorld) await rate('api:' + m.user_id, 300);
   if (b.op === 'profile') {
     const world = await rpc('hh_world_read');
     return { profile: profile({ ...m, save: protectProfileFurniture(m.save, world?.state?.life, m.user_id) }) };
@@ -115,9 +118,23 @@ serve('hohyeon-api', async (b, req, ctx) => {
   // 위치 줄 (lounge-move-lanes.ts): a walking sample gives up after a few
   // lost races instead of twelve, so it never keeps my own action waiting.
   const attempts = casAttemptsFor(b.command);
+  const move = isMoveCommand(b.command);
+  const action = b.command.op === 'action' ? b.command.action?.kind : null;
+  const measured = action === 'harvest' || action === 'buy' || action === 'buyItem' || action === 'buyFurniture';
+  const ready = performance.now();
+  let pendingRow = initial;
   for (let attempt = 0; attempt < attempts; attempt++) {
-    if (attempt) await sleep(casBackoffMs(attempt - 1));
-    const row = await rpc('hh_world_read');
+    // Consume the supplied snapshot at once. On sustained contention stagger
+    // requests before a fresh read, never sleep on a stale revision.
+    if (!pendingRow) {
+      // Simultaneous walkers share the same revision. Spread the very last
+      // position retry across the roster, rotating priority every burst.
+      const delay = move ? ((m.actor + initial.revision) % ACCOUNT_IDS.length) * 25
+        : casBackoffMs(Math.min(2, attempt - 1));
+      if (delay) await sleep(delay);
+    }
+    const row = pendingRow ?? await rpc('hh_world_read');
+    pendingRow = undefined;
     // Evaluate the effective room inside each CAS attempt: stolen copies must
     // not keep contributing to mood through an older profile layout.
     const room = roomScore(protectProfileFurniture(m.save, row.state.life, m.user_id), m.actor);
@@ -150,13 +167,24 @@ serve('hohyeon-api', async (b, req, ctx) => {
       });
       throw e;
     }
-    const revision = transition.changed
-      ? await rpc('hh_world_commit', {
-          p_expected: row.revision,
-          p_state: transition.state,
-        })
-      : row.revision;
+    let revision = row.revision;
+    if (transition.changed) {
+      const args = { p_expected: row.revision, p_state: transition.state };
+      if (attempt < (move ? 1 : 7)) {
+        const result = await rpc('hh_world_apply', args);
+        if (result?.retry?.state && Number.isSafeInteger(result.retry.revision)) {
+          pendingRow = result.retry;
+          continue;
+        }
+        revision = result?.revision;
+      } else revision = await rpc('hh_world_commit', args);
+    }
     if (revision === null) continue;
+    if (!Number.isSafeInteger(revision)) throw new HttpError('서버 저장 결과를 확인할 수 없습니다.', 503);
+    if (measured) log('info', 'action_timing', {
+      action, ok: transition.response.ok, attempts: attempt + 1,
+      readyMs: Math.round(ready - started), totalMs: Math.round(performance.now() - started),
+    });
     if (attempt >= 3)
       log('warn', 'cas_contention', { ...ctx, attempts: attempt + 1 });
     if (transition.notifications.length) {

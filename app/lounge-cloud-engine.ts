@@ -299,6 +299,17 @@ export function cloudTransition(
   hash: string,
   now: number,
 ) {
+  const { state, view, notifications, changed } = stageCloudTransition(original, member, command, hash, now);
+  return { state, response: view(state), notifications, changed };
+}
+
+export function stageCloudTransition(
+  original: CloudWorld,
+  member: CloudMember,
+  command: CloudCommand,
+  hash: string,
+  now: number,
+) {
   if (
     !original ||
     original.schema !== 1 ||
@@ -1009,50 +1020,61 @@ export function cloudTransition(
       now,
     });
   }
-  // No packet before the caller atomically commits g. A receipt returns a fresh
-  // authorized view, never another connection's historical private response.
-  const entry = target ? g.rooms[target] : null,
-    lease = entry?.leases[member.id];
-  const allowed = !!entry && lease?.connection === command.connection;
-  const runtime = allowed ? LoungeRoom.hosted(entry.snapshot, g.ledger) : null;
-  const lifeState = readLife(g.life),
-    life = lifeView(lifeState, member.id, member.actor, now);
-  // `life` travels once, at the top level (it used to be in the packet too).
-  const packet = runtime ? runtime.hostedPacket(member.id) : null;
-  // serverNow ticks on every call; the client stamps it from the response.
-  const lifeHash = viewHash({ ...life, serverNow: 0 });
-  // 범마을 증권: a read shows the market caught up in memory only.
-  const shown = g.stocks
-    ? mutating ? g.stocks : materializeStocks(g.stocks, g.ledger, { ledger: g.ledger, casino: g.finance?.casino }, now).state
-    : null;
-  const stocks = shown ? stocksView(shown, member.id, lifeState.actors, now) : null;
-  const stocksHash = stocks ? viewHash(stocks) : '';
-  const nextDue =
-    entry && allowed ? snapshotNextDue(entry.snapshot) : Infinity;
-  const response = {
-    arrivalV1: true,
-    ok,
-    error,
-    status,
-    code: allowed ? target : '',
-    host: allowed ? entry.snapshot.host : null,
-    packet,
-    wallet: wallet(g.ledger, member.id, now, lifeState, g.stocks),
-    ...(command.lifeHash === lifeHash ? {} : { life }),
-    lifeHash,
-    ...(stocks && command.stocksHash !== stocksHash ? { stocks } : {}),
-    stocksHash,
-    finance: financeView(g.finance, g.ledger, lifeState, member.id, now),
-    tableStats: tableStatsView(
-      readTableStats(g.tableStats, now),
-      member.id,
-      (uid) => (Object.hasOwn(lifeState.actors, uid) ? lifeState.actors[uid] : null),
-      now,
-    ),
-    activeRoom: current ?? null,
-    epoch: g.epochs[member.id] ?? 0,
-    nextDue: Number.isFinite(nextDue) ? nextDue : null,
-    serverNow: now,
+  // A purchase can change the wallet after the room snapshot was taken.
+  // Persist the same balance LoungeRoom.hosted().sync() would otherwise
+  // discover (and need to commit again) on the next reader's turn.
+  if (mutating) {
+    for (const room of Object.values(g.rooms))
+      for (const p of room.snapshot.players) p.balance = g.ledger.accounts['wallet-' + p.id] ?? 0;
+  }
+  // Format a private reply only once the state to commit is known. The
+  // Worker may combine consecutive purchases/harvests in the same revision.
+  const view = (world: CloudWorld) => {
+    // No packet before the caller atomically commits world. A receipt returns a fresh
+    // authorized view, never another connection's historical private response.
+    const entry = target ? world.rooms[target] : null,
+      lease = entry?.leases[member.id];
+    const allowed = !!entry && lease?.connection === command.connection;
+    const runtime = allowed ? LoungeRoom.hosted(entry.snapshot, world.ledger) : null;
+    const lifeState = readLife(world.life),
+      life = lifeView(lifeState, member.id, member.actor, now);
+    // `life` travels once, at the top level (it used to be in the packet too).
+    const packet = runtime ? runtime.hostedPacket(member.id) : null;
+    // serverNow ticks on every call; the client stamps it from the response.
+    const lifeHash = viewHash({ ...life, serverNow: 0 });
+    // 범마을 증권: a read shows the market caught up in memory only.
+    const shown = world.stocks
+      ? mutating ? world.stocks : materializeStocks(world.stocks, world.ledger, { ledger: world.ledger, casino: world.finance?.casino }, now).state
+      : null;
+    const stocks = shown ? stocksView(shown, member.id, lifeState.actors, now) : null;
+    const stocksHash = stocks ? viewHash(stocks) : '';
+    const nextDue =
+      entry && allowed ? snapshotNextDue(entry.snapshot) : Infinity;
+    return {
+      arrivalV1: true,
+      ok,
+      error,
+      status,
+      code: allowed ? target : '',
+      host: allowed ? entry.snapshot.host : null,
+      packet,
+      wallet: wallet(world.ledger, member.id, now, lifeState, world.stocks),
+      ...(command.lifeHash === lifeHash ? {} : { life }),
+      lifeHash,
+      ...(stocks && command.stocksHash !== stocksHash ? { stocks } : {}),
+      stocksHash,
+      finance: financeView(world.finance, world.ledger, lifeState, member.id, now),
+      tableStats: tableStatsView(
+        readTableStats(world.tableStats, now),
+        member.id,
+        (uid) => (Object.hasOwn(lifeState.actors, uid) ? lifeState.actors[uid] : null),
+        now,
+      ),
+      activeRoom: current ?? null,
+      epoch: world.epochs?.[member.id] ?? 0,
+      nextDue: Number.isFinite(nextDue) ? nextDue : null,
+      serverNow: now,
+    };
   };
   validateLedger(g.ledger);
   // A life started in this very command is born after the reset.
@@ -1075,7 +1097,8 @@ export function cloudTransition(
   if (changed) g.receipts = trimReceipts(g.receipts, now);
   return {
     state: g,
-    response,
+    ok,
+    view,
     notifications: [...notifications],
     changed,
   };

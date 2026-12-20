@@ -59,7 +59,7 @@ import { WeatherParticles } from './lounge-season-world';
 import { districtCounters, type DistrictCounter, type EnterArea } from './lounge-district-counters';
 import { lighthouseLampLit } from './lounge-lighthouse';
 import { josa } from './lounge-text';
-import { RESIDENT_SCALE, VIEW_DISTANCE, VIEW_PITCH, VIEW_WALK_SPEED, VILLAGE_FIGURE_HEIGHT, followEase, viewHalf } from './lounge-village-camera';
+import { RESIDENT_SCALE, VIEW_DISTANCE, VIEW_PITCH, VIEW_WALK_SPEED, VILLAGE_FIGURE_HEIGHT, advanceCameraFocus, viewHalf } from './lounge-village-camera';
 import { advanceWalkRoute, walkFrameSeconds } from './lounge-walk-route';
 import { TravelResolution } from './lounge-travel-resolution';
 import { applyVillageLight, villageFigureTint } from './lounge-village-view';
@@ -484,8 +484,8 @@ export function AreaScene({
     sc.far = 80;
     scene.add(hemi, sun, sun.target);
     // My lantern (the mine is dark).
-    const lantern = new THREE.PointLight('#ffc27a', area === 'mine' ? 3.2 : 0, 10, 1.3);
-    scene.add(lantern);
+    const lantern = new THREE.PointLight('#ffc27a', 3.2, 10, 1.3);
+    if (area === 'mine') scene.add(lantern);
 
     const set = new RegionSet(area);
     // FX3 배 위 사건: dolphins, a whale, a turtle or a school past the boat (lounge-offshore-pod.ts).
@@ -552,20 +552,24 @@ export function AreaScene({
       camera.updateProjectionMatrix();
     };
     frameCamera(16 / 9);
-    const aim = new THREE.Vector3();
+    const aim = new THREE.Vector3(), startAim = new THREE.Vector3();
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     /** Follows me (time-based easing); true while the camera still moves. */
-    const follow = (p: WalkPoint, snap: boolean, dt = 0) => {
+    const follow = (p: WalkPoint, snap: boolean, dt = 0, before: WalkPoint = p) => {
       const b = region.bounds;
       const aspect = (camera.right - camera.left) / (camera.top - camera.bottom);
       // How much ground the view shows around its centre (x across, z in depth).
       const spanX = Math.max(0, b.w / 2 - camera.top * aspect * 0.8),
         spanZ = Math.max(0, b.d / 2 - (camera.top / Math.sin(PITCH)) * 0.72);
-      const tx = area === 'mine' ? 0 : Math.max(-spanX, Math.min(spanX, p.x)),
-        tz = area === 'mine' ? 0.4 : Math.max(-spanZ, Math.min(spanZ, p.z));
-      aim.set(tx, 0, tz);
+      if (area === 'mine') {
+        aim.set(0, 0, 0.4);
+        startAim.copy(aim);
+      } else {
+        aim.set(THREE.MathUtils.clamp(p.x, -spanX, spanX), 0, THREE.MathUtils.clamp(p.z, -spanZ, spanZ));
+        startAim.set(THREE.MathUtils.clamp(before.x, -spanX, spanX), 0, THREE.MathUtils.clamp(before.z, -spanZ, spanZ));
+      }
       const far = look.distanceTo(aim);
-      if (snap || far < 0.005) look.copy(aim);
-      else look.lerp(aim, followEase(dt));
+      advanceCameraFocus(look, aim, dt, snap || reduced.matches || far < 0.005, startAim);
       const moving = !snap && far >= 0.005;
       camera.position.copy(look).add(offset);
       camera.lookAt(look);
@@ -588,7 +592,6 @@ export function AreaScene({
     figureGeo.translate(0, (planeH / Math.cos(PITCH)) * 0.47, 0);
     const shadowGeo = new THREE.CircleGeometry(0.34, 20);
     const shadowMat = new THREE.MeshBasicMaterial({ color: '#2d2418', transparent: true, opacity: 0.28, depthWrite: false });
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const makeFigure = (actor: number, lk: Look, at: WalkPoint): Figure => {
       const c = document.createElement('canvas');
       c.width = FIGURE_W;
@@ -886,7 +889,7 @@ export function AreaScene({
       if (toolLayer.update(t, mineFig.mesh, mineFig.canvas, mineFig.look, gaze, reduced.matches || !!s.fishing)) dirty = true;
       if (moved > 0) dirty = true;
       lantern.position.set(l.point.x, 1.8, l.point.z + 0.4);
-      if (follow(l.point, false, dt)) dirty = true;
+      if (follow(l.point, false, dt, before)) dirty = true;
       if (set.offshore) {
         // The swell: the boat and everyone on it roll, pitch and heave; the camera
         // takes half (멀미 방지), nothing with a 멀미약 or reduced motion.
@@ -907,6 +910,9 @@ export function AreaScene({
         // The sea moves all the time (low graphics: about 30 frames a second).
         if (quality.effects || t - lastRender > 33) dirty = true;
       }
+      // Labels and farm effects project before renderer.render updates the camera.
+      // They must follow this frame's camera (including the boat's roll).
+      camera.updateMatrixWorld();
       const moving = moved > 0.0005;
       const ratio = travel.sample(t, moving, cap, settings.smoothTravel && !s.fishing);
       if (ratio !== renderer.getPixelRatio()) {

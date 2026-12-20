@@ -95,7 +95,7 @@ export type { Area };
 
 /** Client-only extras layered on the server view. */
 export type CloudRoomView = LoungeView & {
-  /** Number of actions sent and not yet answered. */
+  /** Pending interactions. Walking samples use a separate, silent lane. */
   pending: number;
   /** Increments on every error so repeated identical errors still surface. */
   errorSeq: number;
@@ -159,6 +159,9 @@ export class CloudRoom {
   private token: string | null = null;
   private authSub: { unsubscribe(): void } | null = null;
   private posQueue = new Map<string, Extract<SocketPush, { t: 'pos' }>>();
+  /** A slim acknowledgement advances revision, but contains no friend positions. */
+  private playersRevision = -1;
+  private slimClock: { clockOffset: number; serverNow: number } | null = null;
   private posTimer: ReturnType<typeof setTimeout> | null = null;
   private lastMoveAt = 0;
   private lastSentMove: { x: number; y: number; epoch: number } | null = null;
@@ -185,6 +188,13 @@ export class CloudRoom {
   snapshot = () => this.view;
   private update(p: Partial<CloudRoomView>) {
     const next = { ...this.view, ...p };
+    // Fold a position ack's clock into the next visible change. Keep snapshot()
+    // stable until we actually notify React, and prefer a full response's clock.
+    if (this.slimClock && p.clockOffset === undefined) {
+      next.clockOffset = this.slimClock.clockOffset;
+      if (next.life) next.life = { ...next.life, serverNow: this.slimClock.serverNow };
+    }
+    this.slimClock = null;
     if (p.error) next.errorSeq = this.view.errorSeq + 1;
     this.view = next;
     for (const fn of this.listeners) fn();
@@ -222,11 +232,9 @@ export class CloudRoom {
     this.generation++;
     if (this.timer) clearTimeout(this.timer);
     this.cancelMovement();
-    if (this.hintTimer) clearTimeout(this.hintTimer);
     this.detach?.();
     this.detach = null;
-    void this.channel?.unsubscribe();
-    this.channel = null;
+    this.dropChannel();
     this.stopSocket();
   }
   /** Opens the village WebSocket when the hidden switch picked the Cloudflare server. */
@@ -279,13 +287,13 @@ export class CloudRoom {
     if (this.stopped) return;
     if (m.t === 'pos') {
       if (m.code !== this.view.code || m.id === this.account.id) return;
+      if (m.revision < this.playersRevision || m.revision < (this.posQueue.get(m.id)?.revision ?? -1)) return;
       this.posQueue.set(m.id, m);
       if (!this.posTimer) this.posTimer = setTimeout(() => this.flushPositions(), POS_BATCH_MS);
     } else if (m.t === 'changed') {
-      if (m.revision > this.revision) this.hint();
+      if (m.revision > this.playersRevision) this.hint(m.revision);
     } else if (m.t === 'view' && m.data && typeof m.data === 'object') {
       const r = m.data as unknown as Response;
-      for (const [id, p] of this.posQueue) if (p.revision <= r.revision) this.posQueue.delete(id);
       // The answer my own read would get (same command shape).
       this.apply(r, this.generation, { op: 'read', code: this.view.code, connection: this.connection });
     }
@@ -359,20 +367,22 @@ export class CloudRoom {
   private lastOk = 0;
   private lastProbe = 0;
   private hintTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Throttled refresh for Realtime hints: leading + trailing, ≤1 per 500ms. */
-  private hint() {
-    const wait = this.lastHint + 500 - Date.now();
-    if (wait <= 0) {
-      this.lastHint = Date.now();
-      this.schedule(80);
-      return;
-    }
+  private hintRevision = -1;
+  /** Coalesce hints independently of the safety poll. A harvest or shop
+   * reply can cover the whole burst, but must not bury a newer change. */
+  private hint(revision: number) {
+    if (this.stopped || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+    this.hintRevision = Math.max(this.hintRevision, Number.isFinite(revision) ? revision : Infinity);
     if (this.hintTimer) return;
+    const wait = Math.max(this.reading ? 250 : 80, this.lastHint + 500 - Date.now());
     this.hintTimer = setTimeout(() => {
       this.hintTimer = null;
+      const wanted = this.hintRevision;
+      this.hintRevision = -1;
+      if (this.stopped || wanted <= this.playersRevision) return;
+      if (this.reading) return this.hint(wanted);
       this.lastHint = Date.now();
-      if (this.reading) this.schedule(250);
-      else void this.refresh();
+      void this.refresh();
     }, wait);
   }
   private subscribeChannel(code: string) {
@@ -398,6 +408,7 @@ export class CloudRoom {
       }
     };
     channel.on('broadcast', { event: 'revision' }, (message) => {
+      if (this.channel !== channel) return;
       const revision = Number(
         (message as { payload?: { revision?: unknown } }).payload?.revision,
       );
@@ -405,7 +416,7 @@ export class CloudRoom {
       if (Number.isFinite(revision) && revision <= this.revision) return;
       // The village socket pushes changes itself.
       if (this.socket?.live) return;
-      this.hint();
+      this.hint(revision);
     });
     const subscribe = () => {
       if (this.channel === channel) channel.subscribe(status);
@@ -418,6 +429,9 @@ export class CloudRoom {
     else subscribe();
   }
   private dropChannel() {
+    if (this.hintTimer) clearTimeout(this.hintTimer);
+    this.hintTimer = null;
+    this.hintRevision = -1;
     void this.channel?.unsubscribe();
     this.channel = null;
   }
@@ -468,6 +482,10 @@ export class CloudRoom {
     if (r.tableStats && JSON.stringify(r.tableStats) !== JSON.stringify(this.view.tableStats))
       this.view = { ...this.view, tableStats: r.tableStats };
     if (r.packet && r.code) {
+      this.playersRevision = r.revision;
+      // Action and read replies, not just pushed views, supersede positions
+      // waiting for the 50 ms batch. Never snap a friend back on the next tick.
+      for (const [id, p] of this.posQueue) if (p.revision <= r.revision) this.posQueue.delete(id);
       if (command.op === 'read' && r.ok && this.recoverVersion !== null)
         this.reconcilePosition(r.packet, r.code);
       const packet =
@@ -557,7 +575,7 @@ export class CloudRoom {
     if (Number.isFinite(r.serverNow)) {
       const clockOffset = r.serverNow - Date.now();
       setServerClockOffset(clockOffset);
-      this.view = { ...this.view, clockOffset, ...(this.view.life ? { life: { ...this.view.life, serverNow: r.serverNow } } : {}) };
+      this.slimClock = { clockOffset, serverNow: r.serverNow };
     }
     if (this.view.link !== LINK_OK) this.update({ link: LINK_OK });
   }
@@ -602,10 +620,9 @@ export class CloudRoom {
     const epoch = this.moveEpoch;
     const obsolete = () => this.stopped || generation !== this.generation ||
       (command.action?.kind === 'move' && epoch !== this.moveEpoch);
-    // Reads carry it; queued actions carry it from when they were queued (the
-    // retry below reuses the same body, so its request hash stays the same).
-    if (command.op === 'read' || command.op === 'wallet')
-      command = { ...command, ...this.hashes() };
+    // Use the state at dispatch, after any preceding action has applied.
+    // Reuse this exact body for every socket/HTTP attempt and receipt.
+    command = { ...command, ...this.hashes() };
     const attempts = background ? 1 : 2;
     for (let attempt = 0; attempt < attempts; attempt++) {
       try {
@@ -694,11 +711,10 @@ export class CloudRoom {
     const g = this.generation,
       body: CloudCommand = {
         ...command,
-        ...this.hashes(),
         requestId: crypto.randomUUID(),
         connection: this.connection,
       };
-    this.update({ pending: this.view.pending + 1 });
+    if (lane !== 'move') this.update({ pending: this.view.pending + 1 });
     const run = async () => {
       if (this.stopped || g !== this.generation) return false;
       if (lane === 'position') await this.moveQueue;
@@ -751,7 +767,7 @@ export class CloudRoom {
     const task = lane === 'move' ? this.moveQueue.then(run) : this.queue.then(run);
     if (lane === 'move') this.moveQueue = task;
     else this.queue = task;
-    void task.finally(() =>
+    if (lane !== 'move') void task.finally(() =>
       this.update({ pending: Math.max(0, this.view.pending - 1) }),
     );
     return task;

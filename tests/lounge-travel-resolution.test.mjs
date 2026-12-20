@@ -42,6 +42,16 @@ test('three late frames downshift by one step, recovery requires sustained headr
   assert.equal(run(300, 16.67).at(-1), 1);
 });
 
+test('only sustained overload at 72% can reach the 648p floor on FHD', () => {
+  const { frame, run } = route();
+  assert.equal(run(14, 60).at(-1), 0.72);
+  assert.ok(run(20, 60).every((v) => v === 0.72));
+  assert.equal(run(30, 60).at(-1), 0.60);
+  assert.equal(frame(1801, false), 1);
+  const hd = route(1, 1600, 900);
+  assert.equal(hd.run(100, 60).at(-1), 0.72);
+});
+
 test('small buffers keep a readable minimum and a resize resets the frame history', () => {
   const { travel, run } = route(1, 1280, 720);
   assert.equal(run(30, 80).at(-1), 0.9);

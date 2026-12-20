@@ -16,7 +16,8 @@ async function fixture(t, {legacy=false}={}) {
   const member={id:crypto.randomUUID(),actor:3,username:ACCOUNT_IDS[3]};
   let world={schema:1,ledger:newLoungeLedger(),rooms:{},receipts:{}},revision=0;
   const calls=[],key=`__cloudMoveTest${++serial}`;
-  const channel={on(){return this;},subscribe(){return this;},async unsubscribe(){}};
+  let broadcast;
+  const channel={on(_type,_filter,fn){broadcast=fn;return this;},subscribe(){return this;},async unsubscribe(){}};
   globalThis[key]={
     cloud:{channel:()=>channel,realtime:{async setAuth(){}}},
     cloudCall:(_endpoint,body)=>new Promise((resolve,reject)=>calls.push({command:structuredClone(body.command),resolve,reject,settled:false})),
@@ -49,6 +50,7 @@ async function fixture(t, {legacy=false}={}) {
   const joining=room.start('host','BEMTADUVLY',defaultLook(3));await flush();
   await reply(0);await flush();await reply(1);assert.equal(await joining,true);
   return {room,calls,reply,get world(){return world;},self:()=>room.snapshot().players.find(p=>p.id===member.id),
+    hint:(delta)=>broadcast({payload:{revision:revision+delta}}),
     async rejectTransport(index) { const c=calls[index],error=new globalThis[key].AccountError('temporary');error.status=503;c.settled=true;c.reject(error);await flush(); },
     async tick(ms){t.mock.timers.tick(ms);await flush();}};
 }
@@ -248,4 +250,55 @@ test('a newer sample takes precedence over a failed position as the read returns
   assert.deepEqual(h.calls[6].command.action,{kind:'move',x:60,y:66});
   await h.reply(6);await h.tick(1000);
   assert.equal(h.calls.length,7);
+});
+
+test('a burst of revision hints covered by the action reply does not trigger another full read', async t=>{
+  const h=await fixture(t);
+  const action=h.room.life({kind:'status',text:'수확 중'});await flush();
+  for(let i=0;i<8;i++)h.hint(1);
+  await h.reply(2);assert.equal(await action,true);
+  await h.tick(600);
+  assert.equal(h.calls.length,3,'no trailing poll for an already received revision');
+});
+
+test('HTTP walking only publishes the prediction and the authoritative packet', async t=>{
+  const h=await fixture(t);
+  let notices=0;
+  const off=h.room.subscribe(()=>{notices++;});
+  for(let i=0;i<12;i++){
+    await h.room.action({kind:'move',x:51+i,y:54});await h.tick(450);
+    await h.reply(i+2);
+  }
+  off();
+  assert.equal(notices,24);
+  assert.equal(h.room.snapshot().pending,0);
+});
+
+test('a newer revision hint survives an intervening older action reply, without a polling stampede', async t=>{
+  const h=await fixture(t);
+  const action=h.room.life({kind:'status',text:'한 번 더'});await flush();
+  h.hint(2);
+  await h.reply(2);assert.equal(await action,true);
+  await h.tick(150);
+  assert.equal(h.calls[3]?.command.op,'read');
+  await h.reply(3);
+  for(let i=0;i<8;i++)h.hint(1);
+  await h.tick(450);assert.equal(h.calls.length,4);
+  await h.tick(60);assert.equal(h.calls.length,5);
+  await h.reply(4);
+});
+
+test('queued purchases advertise the bag at dispatch and a lost receipt never buys twice', async t=>{
+  const h=await fixture(t);
+  const enter=h.room.area('market',0,0);await flush();await h.reply(2);assert.equal(await enter,true);
+  const seeds=()=>h.room.snapshot().life.me.bag.seeds.carrot;
+  const before=seeds(),buy=()=>h.room.life({kind:'buy',item:'seed-carrot',at:'general',n:1});
+  const a=buy(),b=buy();await flush();
+  const first=await h.reply(3);assert.equal(await a,true,first.error);
+  assert.notEqual(first.lifeHash,h.calls[3].command.lifeHash);
+  assert.equal(h.calls[4].command.lifeHash,first.lifeHash);
+  await h.reply(4,true);
+  assert.deepEqual(h.calls[5].command,h.calls[4].command);
+  await h.reply(5);assert.equal(await b,true);
+  assert.equal(seeds(),before+2);
 });

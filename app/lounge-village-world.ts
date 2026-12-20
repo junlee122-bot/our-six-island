@@ -855,10 +855,15 @@ export function buildVillageWorld(scene: THREE.Object3D): VillageWorld {
   const bw = VILLAGE_BOUNDS.width,
     bd = VILLAGE_BOUNDS.depth;
   // Layered beveled-looking island plinth with a fine inset grass lip.
-  box(scene, M.edge, 0, -0.48, 0, bw, 0.88, bd);
-  box(scene, M.bank, 0, -0.16, 0, bw - 0.18, 0.16, bd - 0.18);
-  box(scene, M.grass, 0, -0.055, 0, bw - 0.52, 0.12, bd - 0.52);
-  box(scene, M.grassLight, 0, 0.008, 0, bw - 0.9, 0.035, bd - 0.9);
+  // These opaque boxes cover most of the screen. Keep them out of the
+  // village-wide material batches and draw top first for early depth rejection.
+  const island = new THREE.Group();
+  island.name = 'island-base';
+  scene.add(island);
+  box(island, M.edge, 0, -0.48, 0, bw, 0.88, bd).renderOrder = -1;
+  box(island, M.bank, 0, -0.16, 0, bw - 0.18, 0.16, bd - 0.18).renderOrder = -2;
+  box(island, M.grass, 0, -0.055, 0, bw - 0.52, 0.12, bd - 0.52).renderOrder = -3;
+  box(island, M.grassLight, 0, 0.008, 0, bw - 0.9, 0.035, bd - 0.9).renderOrder = -4;
 
   // Stream bends through the north end; lighter banks and gravel edges frame it.
   const riverCenterZ = (VILLAGE_RIVER.minZ + VILLAGE_RIVER.maxZ) / 2;

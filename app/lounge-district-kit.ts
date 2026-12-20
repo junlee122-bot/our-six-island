@@ -265,7 +265,8 @@ export class DistrictSet {
   }
   protected pointLight(x: number, y: number, z: number, color: string) {
     if (this.lights.length >= 7) return;
-    const light = new THREE.PointLight(color, 0, 8, 1.6);
+    const light = new THREE.PointLight(color, 1.3, 8, 1.6);
+    light.visible = this.state.night;
     light.position.set(x, y, z);
     this.lights.push(light);
     this.root.add(light);
@@ -297,7 +298,8 @@ export class DistrictSet {
     this.state = u;
     if (u.season && u.weather) this.palette.apply(u.season, u.weather);
     for (const g of this.glows) (g.mesh.material as THREE.MeshBasicMaterial).color.copy(g.base).multiplyScalar(u.night ? 1 : 0.6);
-    for (const l of this.lights) l.intensity = u.night ? 1.3 : 0;
+    // An intensity of zero still includes the lamp in the fragment shader.
+    for (const l of this.lights) l.visible = u.night;
   }
   tick(t: number) {
     for (const w of this.water) w.offset.set((t / 30000) % 1, (t / 70000) % 1);
