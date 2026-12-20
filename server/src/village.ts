@@ -15,6 +15,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { VillageCore, slimMoveReply, type Peer, type Snapshot } from './core.ts';
 import { supabaseClient } from './supabase.ts';
+import { MAINTENANCE_ERROR, maintenanceOf } from '../../app/lounge-maintenance.ts';
 import { jsonResponse, readBody, errorReply, MAX_BODY, log } from './http.ts';
 
 export type Env = {
@@ -74,8 +75,7 @@ export class Village extends DurableObject<Env> {
         authCacheMs: num(env.AUTH_CACHE_MS, 60000),
       },
     );
-    // Sockets still open on construction = waking from hibernation: the
-    // local snapshot is current (see VillageCore.restore).
+    // Sockets still open on construction = waking from hibernation.
     this.core.warmWake = ctx.getWebSockets().length > 0;
     void ctx.blockConcurrencyWhile(async () => {
       const saved = await ctx.storage.list<string>({ prefix: TOKEN_KEY });
@@ -122,6 +122,43 @@ export class Village extends DurableObject<Env> {
     return out;
   }
 
+  // Share one status check across the village. Revalidate just before expiry
+  // when busy so an extra network round trip rarely lands on a player's move.
+  // A failed check must not let an old session write through a maintenance window.
+  private statusUntil = 0;
+  private statusCheck?: ReturnType<Village['checkMaintenance']>;
+  private lastStatus: Awaited<ReturnType<Village['checkMaintenance']>> = null;
+  private async checkMaintenance() {
+    try {
+      const res = await fetch(this.env.SUPABASE_URL + '/functions/v1/hohyeon-auth', {
+        method: 'POST',
+        headers: { apikey: this.env.SUPABASE_ANON_KEY ?? '', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ op: 'status' }),
+        signal: AbortSignal.timeout(3000),
+      });
+      const data = await res.json<{ ok?: boolean; maintenance?: unknown }>();
+      const maintenance = maintenanceOf(data);
+      if (res.ok && data.ok && (data.maintenance === null || maintenance)) {
+        return maintenance ? { status: 503, data: { error: MAINTENANCE_ERROR, maintenance } } : null;
+      }
+    } catch { /* route clients to the original function for a fresh check */ }
+    return { status: 502, data: { error: '마을 서버 점검 상태를 확인하지 못했어요.' } };
+  }
+
+  private maintenance() {
+    const left = this.statusUntil - Date.now();
+    if (!this.statusCheck && (left <= 0 || (!this.lastStatus && left <= 3000))) {
+      this.statusCheck = this.checkMaintenance().then((status) => {
+        this.statusCheck = undefined;
+        this.lastStatus = status;
+        this.statusUntil = Date.now() + (status?.status === 502 ? 2000 : 15_000);
+        return status;
+      });
+      this.ctx.waitUntil(this.statusCheck);
+    }
+    return left > 0 ? this.lastStatus : this.statusCheck!;
+  }
+
   async fetch(req: Request): Promise<Response> {
     const requestId = req.headers.get('x-request-id') ?? crypto.randomUUID();
     if (req.headers.get('Upgrade')?.toLowerCase() === 'websocket') return this.upgrade(req, requestId);
@@ -132,6 +169,8 @@ export class Village extends DurableObject<Env> {
       const r = errorReply(e, { requestId, fn: 'hohyeon-api' });
       return jsonResponse(r.data, r.status, requestId);
     }
+    const blocked = await this.maintenance();
+    if (blocked) return jsonResponse(blocked.data, blocked.status, requestId);
     const r = await this.core.handle(body, req.headers.get('Authorization'), requestId);
     return jsonResponse(r.data, r.status, requestId);
   }
@@ -142,6 +181,8 @@ export class Village extends DurableObject<Env> {
     const protocols = (req.headers.get('Sec-WebSocket-Protocol') ?? '').split(',').map((p) => p.trim());
     const token = protocols[1] ?? '';
     if (protocols[0] !== WS_PROTOCOL || !token) return jsonResponse({ error: '지원하지 않는 요청입니다.' }, 400, requestId);
+    const blocked = await this.maintenance();
+    if (blocked) return jsonResponse(blocked.data, blocked.status, requestId);
     let uid: string;
     try {
       uid = (await this.core.member('Bearer ' + token, true)).user_id;
@@ -191,6 +232,8 @@ export class Village extends DurableObject<Env> {
       return;
     }
     if (msg?.t !== 'w' || !Number.isSafeInteger(msg.id)) return ws.close(1003, 'bad message');
+    const blocked = await this.maintenance();
+    if (blocked) return this.send(ws, { t: 'r', id: msg.id, ...blocked });
     const token = this.tokens.get(a.sid) ?? '';
     const command = msg.command as { op?: unknown; connection?: unknown; lifeHash?: unknown; stocksHash?: unknown; action?: { kind?: unknown } } | null;
     const r = await this.core.handle({ op: 'world', command }, 'Bearer ' + token, crypto.randomUUID(), a.sid);
@@ -231,6 +274,11 @@ export class Village extends DurableObject<Env> {
 
   async alarm() {
     await this.core.countUsage('alarm');
+    if (await this.maintenance()) {
+      // Don't flush old coordinates into a world an operator is restoring.
+      await this.ctx.storage.setAlarm(Date.now() + 60_000);
+      return;
+    }
     await this.core.flush();
   }
 }

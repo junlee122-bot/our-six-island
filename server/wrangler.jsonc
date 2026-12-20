@@ -18,9 +18,8 @@
     // Publishable (anon) key: already shipped in the client (app/lounge-auth.ts).
     "SUPABASE_ANON_KEY": "sb_publishable_qoHHUYiC5jBUSK3vpYPV2A_LOLiGR7L",
     "VOLATILE_HINT_MS": "2000",
-    // Trial period: testers on ?server=cf share the row with the old Supabase
-    // function, so re-read it every 30 s. Back to "0" once everyone is on CF (M3).
-    "WORLD_REFRESH_MS": "30000",
+    // Supabase remains a live fallback. Recheck on demand, even if a hint was missed.
+    "WORLD_REFRESH_MS": "10000",
     "AUTH_CACHE_MS": "60000"
   }
 }

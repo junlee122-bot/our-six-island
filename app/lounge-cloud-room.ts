@@ -6,6 +6,7 @@ import type { FinanceView } from './lounge-finance';
 import type { StocksView } from './lounge-stocks';
 import type { TableStatsView } from './lounge-table-stats';
 import { cloud, cloudCall, AccountError, apiReply, cfServer, noteCfOutage, SERVER_FALLBACK_EVENT } from './lounge-auth';
+import { ServerFallback } from './lounge-server-pick';
 import { realtime, SocketDown, VillageSocket, type SocketPush } from './lounge-village-socket';
 import type { AccountProfile } from './lounge-accounts';
 import type { CloudCommand } from './lounge-cloud-engine';
@@ -237,14 +238,14 @@ export class CloudRoom {
     this.dropChannel();
     this.stopSocket();
   }
-  /** Opens the village WebSocket when the hidden switch picked the Cloudflare server. */
+  /** Opens the village WebSocket unless the client is on the Supabase fallback. */
   private startSocket() {
     const base = cfServer();
     if (!base || this.socket || typeof window === 'undefined') return;
     const socket = new VillageSocket({
       url: base.replace(/^http/, 'ws') + '/functions/v1/hohyeon-api/ws',
       token: () => this.token,
-      onPush: (m) => this.onPush(m),
+      onPush: (m) => { if (this.socket === socket) this.onPush(m); },
       onLive: (live) => this.onLive(socket, live),
     });
     this.socket = socket;
@@ -333,6 +334,10 @@ export class CloudRoom {
     const fallback = () => {
       this.arrivalServer = null;
       this.stopSocket();
+      // Fractional revisions order moves inside the Worker. The original
+      // function only knows the last committed integer, including on a retry.
+      this.revision = Math.floor(this.revision);
+      this.playersRevision = Math.floor(this.playersRevision);
       if (!this.stopped) this.schedule();
     };
     const offline = () => {
@@ -382,7 +387,7 @@ export class CloudRoom {
       if (this.stopped || wanted <= this.playersRevision) return;
       if (this.reading) return this.hint(wanted);
       this.lastHint = Date.now();
-      void this.refresh();
+      void this.refresh(wanted);
     }, wait);
   }
   private subscribeChannel(code: string) {
@@ -414,8 +419,8 @@ export class CloudRoom {
       );
       // Our own actions already returned the new packet; skip their echoes.
       if (Number.isFinite(revision) && revision <= this.revision) return;
-      // The village socket pushes changes itself.
-      if (this.socket?.live) return;
+      // Supabase fallback clients can also commit while our socket is open.
+      if (this.socket?.live && !Number.isSafeInteger(revision)) return;
       this.hint(revision);
     });
     const subscribe = () => {
@@ -590,7 +595,9 @@ export class CloudRoom {
       if (e instanceof SocketDown) return undefined;
       throw e;
     }
-    noteCfOutage(false);
+    const outage = ServerFallback.isOutage({ status: reply.status, json: true });
+    noteCfOutage(outage);
+    if (outage) return undefined;
     // The socket's token is the one the server last accepted, which may be
     // older than mine: let HTTP (my current token) decide a 401, never a logout from here.
     if (reply.status === 401) {
@@ -624,11 +631,13 @@ export class CloudRoom {
     // Reuse this exact body for every socket/HTTP attempt and receipt.
     command = { ...command, ...this.hashes() };
     const attempts = background ? 1 : 2;
+    let viaHttp = false;
     for (let attempt = 0; attempt < attempts; attempt++) {
       try {
         // Over the socket when it is open; a drop or timeout falls through to
         // HTTP with the same body (same request id: the receipt answers it).
         result = await this.viaSocket(command, background ? READ_TIMEOUT_MS : ACTION_TIMEOUT_MS);
+        viaHttp = !result;
         if (!result) {
           if (obsolete()) throw new Error('이미 지나간 이동 요청입니다.');
           result = await cloudCall<Response>(
@@ -653,10 +662,19 @@ export class CloudRoom {
     if (!result) throw new Error('서버 응답이 없습니다.');
     // An arrival or area change superseded this old walking sample in transit.
     if (obsolete()) return result;
+    if (endpoint !== cfServer() && !Number.isInteger(result.revision)) {
+      // A delayed Worker response cannot advance the fallback's revision.
+      this.schedule(250);
+      return result;
+    }
     if (!result.slim && endpoint === cfServer())
       this.arrivalServer = result.arrivalV1 ? endpoint : null;
     if (result.slim) this.applySlim(result, generation, moveVersion);
     else this.apply(result, generation, command, moveVersion);
+    // The socket may have opened mid-join. Its earlier wallet read did not
+    // attach it to this room, so subscribe now instead of waiting for a poll.
+    if (viaHttp && this.socket?.live && result.ok && (command.op === 'open' || command.op === 'join'))
+      this.hint(Infinity);
     return result;
   }
   /** "다시 연결" in the header: try right away instead of waiting for the countdown. */
@@ -666,7 +684,7 @@ export class CloudRoom {
       this.update({ link: { ...this.view.link, retryAt: Date.now() } });
     void this.refresh();
   }
-  async refresh() {
+  async refresh(hintRevision?: number) {
     if (this.stopped || this.reading) return;
     this.reading = true;
     const g = this.generation;
@@ -674,6 +692,8 @@ export class CloudRoom {
       await this.send(
         {
           op: this.view.status === 'connected' ? 'read' : 'wallet',
+          ...(cfServer() && this.view.status === 'connected' && Number.isSafeInteger(hintRevision)
+            ? { hintRevision } : {}),
           code: this.view.code,
           connection: this.connection,
         },

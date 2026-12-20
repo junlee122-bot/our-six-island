@@ -119,6 +119,101 @@ async function send(core, p, op, extra = {}) {
 
 const resend = (core, p, command) => core.handle({ op: 'world', command }, p.auth);
 
+function mixedVillage(sb, clock, previous) {
+  const { core } = village(sb, clock, { worldRefreshMs: 10000 });
+  if (previous) {
+    const snapshot = structuredClone({
+      v: 1, ...previous.hot, at: clock.now, steps: previous.volatileSteps, dirtySince: previous.dirtySince,
+    });
+    core.deps.snapshotStore = { load: async () => structuredClone(snapshot), save: async () => {} };
+  }
+  return core;
+}
+
+test('mixed servers: a pre-join wallet sees the latest balance and epoch even inside the cache interval', async () => {
+  const sb = fakeSupabase(), clock = { now: T0 }, core = mixedVillage(sb, clock), a = sb.addPlayer(0);
+  await send(core, a, 'wallet');
+  const outside = village(sb, clock).core, other = { ...a, connection: crypto.randomUUID() };
+  await send(outside, other, 'open');
+  const grant = await send(outside, other, 'action', { action: { kind: 'daily' } });
+  assert.equal(grant.data.ok, true);
+  sb.calls.length = 0;
+  await send(core, a, 'wallet');
+  assert.deepEqual(sb.calls, [], 'background wallet polling still uses the cache');
+  // CloudRoom.start() asks for wallet without a connection before opening the room.
+  const wallet = await core.handle({ op: 'world', command: { op: 'wallet' } }, a.auth);
+  assert.equal(wallet.data.epoch, other.epoch);
+  assert.deepEqual(wallet.data.wallet, grant.data.wallet);
+  assert.deepEqual(sb.calls, ['hh_world_read']);
+  const rejoin = await send(core, a, 'open', { epoch: wallet.data.epoch });
+  assert.equal(rejoin.data.ok, true);
+  assert.equal(rejoin.data.code, other.code);
+});
+
+test('mixed servers: first read after a cold or hibernation wake checks the snapshot before serving it', async () => {
+  const sb = fakeSupabase(), clock = { now: T0 }, core = mixedVillage(sb, clock), a = sb.addPlayer(0);
+  await send(core, a, 'open');
+  const cold = mixedVillage(sb, clock, core), warm = mixedVillage(sb, clock, core);
+  warm.warmWake = true;
+  const grant = await send(village(sb, clock).core, a, 'action', { action: { kind: 'daily' } });
+  assert.equal(grant.data.ok, true);
+  sb.failNext.hh_world_read = 1;
+  assert.equal((await send(cold, a, 'read')).status, 503, 'unverified snapshot must not be served');
+  for (const woken of [cold, warm]) {
+    sb.calls.length = 0;
+    const first = await send(woken, a, 'read');
+    assert.equal(first.status, 200);
+    assert.deepEqual(first.data.wallet, grant.data.wallet);
+    assert.equal(first.data.revision, grant.data.revision);
+    await send(woken, a, 'read');
+    assert.equal(sb.calls.filter((c) => c === 'hh_world_read').length, 1);
+    assert.equal(sb.commits(), 0, 'the stale snapshot is never written back');
+  }
+});
+
+test('mixed servers: unchanged snapshot keeps the last move and normal reads still share the cache', async () => {
+  const sb = fakeSupabase(), clock = { now: T0 }, core = mixedVillage(sb, clock), a = sb.addPlayer(0);
+  await send(core, a, 'open');
+  clock.now += 1000;
+  const move = await send(core, a, 'action', { action: { kind: 'move', x: 300, y: 300 } });
+  const woken = mixedVillage(sb, clock, core);
+  woken.warmWake = true;
+  sb.calls.length = 0;
+  const first = await send(woken, a, 'read');
+  assert.ok(first.data.revision > move.data.revision);
+  assert.deepEqual(woken.hot.state.rooms, core.hot.state.rooms);
+  clock.now += 9999;
+  await send(woken, a, 'read');
+  assert.equal(sb.calls.filter((c) => c === 'hh_world_read').length, 1);
+  clock.now++;
+  await send(woken, a, 'read');
+  assert.equal(sb.calls.filter((c) => c === 'hh_world_read').length, 2);
+  assert.equal(sb.commits(), 0);
+});
+
+test('mixed servers: newer integer hints trigger a bounded recheck, never set the revision themselves', async () => {
+  const sb = fakeSupabase(), clock = { now: T0 }, core = mixedVillage(sb, clock), a = sb.addPlayer(0);
+  await send(core, a, 'open');
+  const r = core.hot.revision;
+  sb.calls.length = 0;
+  for (const hintRevision of [r, r - 1, r + 0.001, String(r + 1), Number.MAX_SAFE_INTEGER + 1])
+    await send(core, a, 'read', { hintRevision });
+  assert.deepEqual(sb.calls, []);
+  const grant = await send(village(sb, clock).core, a, 'action', { action: { kind: 'daily' } });
+  assert.equal(grant.data.ok, true);
+  sb.calls.length = 0;
+  const hintRevision = grant.data.revision;
+  const read = await send(core, a, 'read', { hintRevision });
+  assert.deepEqual(read.data.wallet, grant.data.wallet);
+  await send(core, a, 'read', { hintRevision });
+  await send(core, a, 'read', { hintRevision: hintRevision + 1 });
+  assert.deepEqual(sb.calls, ['hh_world_read']);
+  clock.now += 1000;
+  const untrusted = await send(core, a, 'read', { hintRevision: 999999 });
+  assert.deepEqual(sb.calls, ['hh_world_read', 'hh_world_read']);
+  assert.equal(untrusted.data.revision, hintRevision);
+});
+
 test('wake: reads the row once and starts one revision above it', async () => {
   const sb = fakeSupabase(),
     clock = { now: T0 },

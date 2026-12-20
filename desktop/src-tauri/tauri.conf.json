@@ -38,7 +38,7 @@
         "media-src": "'self' data: blob:",
         "font-src": "'self' data:",
         "worker-src": "'self' blob:",
-        "connect-src": "'self' ipc: http://ipc.localhost data: blob: https://ogfpeqeoaznwjbrbedbx.supabase.co wss://ogfpeqeoaznwjbrbedbx.supabase.co",
+        "connect-src": "'self' ipc: http://ipc.localhost data: blob: https://ogfpeqeoaznwjbrbedbx.supabase.co wss://ogfpeqeoaznwjbrbedbx.supabase.co https://bumtadew-village.junlee122.workers.dev wss://bumtadew-village.junlee122.workers.dev",
         "object-src": "'none'",
         "base-uri": "'self'",
         "form-action": "'self'",

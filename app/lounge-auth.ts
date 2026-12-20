@@ -20,10 +20,7 @@ export class AccountError extends Error {
   }
 }
 let credentialRotation: Promise<void> | null = null;
-// Hidden server switch (server M1/M2, handover/design/server-migration-cloudflare-2026-12.md):
-// localStorage 'bumtadew-server' = 'cf' or a Worker URL, or ?server=cf|<url>|off.
-// Default is the Supabase function; login (hohyeon-auth) always stays there.
-// After FALLBACK_AFTER Cloudflare outages in a row this page goes back to Supabase.
+// Gameplay defaults to the village Worker. Login and session rotation stay on Supabase.
 const CF_SERVER_URL = 'https://bumtadew-village.junlee122.workers.dev';
 export const SERVER_FALLBACK_EVENT = 'bumtadew-server-fallback';
 const fallback = new ServerFallback(() => {
@@ -35,9 +32,9 @@ export function cfServer() {
   if (fallback.tripped || typeof window === 'undefined') return '';
   if (chosen === null) {
     try {
-      chosen = chosenServer(CF_SERVER_URL, window.location.search, localStorage);
+      chosen = chosenServer(CF_SERVER_URL, window.location.search, localStorage, window.location.hostname);
     } catch {
-      chosen = '';
+      chosen = chosenServer(CF_SERVER_URL, window.location.search, null, window.location.hostname);
     }
   }
   return chosen;
@@ -68,39 +65,55 @@ export async function cloudCall<T = unknown>(
       );
     token = data.session.access_token;
   }
-  let response: Response;
-  const base = apiBase(functionName),
-    onCf = base !== CLOUD_URL;
+  const base = apiBase(functionName);
+  const op = (body as { op?: unknown } | null)?.op;
+  const bootstrap = op === 'profile' || op === 'visit' ||
+    (op === 'world' && (body as { command?: { op?: unknown } }).command?.op === 'wallet');
+  // Keep each retry byte-for-byte identical. Profile saves have no command
+  // receipt, so never replay them here after an ambiguous network failure.
+  const payload = JSON.stringify(body);
+  const request = async (url: string, limit: number) => {
+    let response: Response;
+    try {
+      response = await fetch(url + '/functions/v1/' + functionName, {
+        method: 'POST',
+        headers: {
+          apikey: CLOUD_KEY,
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: 'Bearer ' + token } : {}),
+        },
+        body: payload,
+        signal: AbortSignal.timeout(limit),
+      });
+    } catch {
+      throw new AccountError('서버에 연결할 수 없어요. 인터넷 연결을 확인하고 다시 시도해 주세요.', 503);
+    }
+    try {
+      const result = await response.json();
+      if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error();
+      return { status: response.status, result };
+    } catch {
+      throw new AccountError('서버 응답을 읽을 수 없어요. 다시 시도해 주세요.', 503);
+    }
+  };
+  const onCf = base !== CLOUD_URL;
+  const limit = onCf ? Math.min(timeoutMs, bootstrap ? 4500 : 8000) : timeoutMs;
+  let reply;
   try {
-    response = await fetch(base + '/functions/v1/' + functionName, {
-      method: 'POST',
-      headers: {
-        apikey: CLOUD_KEY,
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: 'Bearer ' + token } : {}),
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch {
-    if (onCf && !(typeof navigator !== 'undefined' && navigator.onLine === false)) noteCfOutage(true);
-    throw new AccountError(
-      '서버에 연결할 수 없어요. 인터넷 연결을 확인하고 다시 시도해 주세요.',
-      503,
-    );
+    reply = await request(base, limit);
+  } catch (e) {
+    if (!onCf || (typeof navigator !== 'undefined' && navigator.onLine === false)) throw e;
+    fallback.note(true, bootstrap);
+    if (!fallback.tripped || op === 'save') throw e;
   }
-  let result: { error?: string };
-  try {
-    result = await response.json();
-  } catch {
-    if (onCf) noteCfOutage(true);
-    throw new AccountError(
-      '서버 응답을 읽을 수 없어요. 다시 시도해 주세요.',
-      503,
-    );
+  if (onCf && reply) {
+    const outage = ServerFallback.isOutage({ status: reply.status, json: true });
+    fallback.note(outage, bootstrap);
+    if (outage && fallback.tripped && op !== 'save') reply = undefined;
   }
-  if (onCf) noteCfOutage(ServerFallback.isOutage({ status: response.status, json: true }));
-  return apiReply<T>(functionName, response.status, result, token);
+  // Only bootstrap reads or receipt-protected world commands can switch in flight.
+  if (!reply) reply = await request(CLOUD_URL, timeoutMs);
+  return apiReply<T>(functionName, reply.status, reply.result, token);
 }
 /**
  * The part of an answer every transport handles the same way (HTTP above,

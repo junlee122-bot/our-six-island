@@ -135,6 +135,8 @@ export type CloudWorld = {
   stocks?: StockState;
 };
 export type CloudCommand = {
+  /** A Supabase broadcast suggested a newer commit. Only a hint on reads. */
+  hintRevision?: number;
   /** 'endDay': 시간 체계 P1 하루 마감 at my bed (the life action { kind: 'endDay' }, lounge-myday.ts). */
   op: 'open' | 'join' | 'read' | 'action' | 'leave' | 'wallet' | 'endDay';
   code?: string;

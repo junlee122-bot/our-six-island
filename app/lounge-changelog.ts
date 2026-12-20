@@ -14,6 +14,15 @@ export type ChangeEntry = {
 
 export const CHANGELOG: readonly ChangeEntry[] = [
   {
+    id: '2026-12-20-village-server',
+    date: '12월 20일',
+    title: '친구와 함께하는 마을이 더 빨라졌어요',
+    items: [
+      '마을의 기본 서버가 Cloudflare로 바뀌었어요. 친구의 움직임이 바로 보이고, 여러 명이 함께 수확하고 장을 볼 때 기다림이 줄어요.',
+      '계정과 농장, 보유금은 그대로예요. 새 서버에 연결하기 어려울 땐 기존 서버로 자동으로 다시 연결해요.',
+    ],
+  },
+  {
     id: '2026-12-20-smooth-market',
     date: '12월 20일',
     title: '여럿이 수확하고 장을 볼 때 기다림이 줄었어요',

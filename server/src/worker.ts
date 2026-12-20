@@ -18,7 +18,10 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const requestId = crypto.randomUUID();
-    if (url.pathname === '/health') return jsonResponse({ ok: true }, 200, requestId);
+    if (url.pathname === '/health') {
+      const ok = !!(env.VILLAGE && env.SUPABASE_URL && env.SUPABASE_ANON_KEY && env.SUPABASE_SERVICE_ROLE_KEY);
+      return jsonResponse({ ok, protocol: 'village-3' }, ok ? 200 : 503, requestId);
+    }
     const ws = url.pathname === '/functions/v1/hohyeon-api/ws';
     if (url.pathname !== '/functions/v1/hohyeon-api' && url.pathname !== '/hohyeon-api' && !ws)
       return jsonResponse({ error: '지원하지 않는 요청입니다.' }, 404, requestId);

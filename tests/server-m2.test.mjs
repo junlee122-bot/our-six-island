@@ -380,27 +380,36 @@ test('socket: no answer in time rejects, closes and reconnects; a refreshed toke
   assert.equal(s.live, false);
 });
 
-test('fallback: the Cloudflare server is picked by the hidden switch; 3 outages in a row go back to Supabase', () => {
+test('Cloudflare by default, persistent opt-out and page-only fallback on two consecutive outages', () => {
   const store = new Map();
   const ls = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
   const CF = 'https://bumtadew-village.junlee122.workers.dev';
-  assert.equal(chosenServer(CF, '', ls), '', 'default: Supabase');
+  assert.equal(chosenServer(CF, '', ls), CF);
   assert.equal(chosenServer(CF, '?server=cf', ls), CF);
   assert.equal(store.get(SERVER_KEY), 'cf');
   assert.equal(chosenServer(CF, '', ls), CF, 'remembered');
-  assert.equal(chosenServer(CF, '?server=https://evil.example.com', ls), '', 'only workers.dev or localhost');
+  for (const other of ['https://evil.example.com', 'https://another.workers.dev', 'http://localhost:8787']) {
+    assert.equal(chosenServer(CF, '?server=' + other, ls), CF);
+    store.set(SERVER_KEY, other);
+    assert.equal(chosenServer(CF, '', ls), CF);
+  }
+  assert.equal(chosenServer(CF, '?server=http://localhost:8787', ls, 'localhost'), 'http://localhost:8787');
   assert.equal(chosenServer(CF, '?server=off', ls), '');
-  assert.equal(chosenServer(CF, '', null), '');
+  assert.equal(chosenServer(CF, '', ls), '');
+  assert.equal(chosenServer(CF, '?server=cf', ls), CF);
+  assert.equal(chosenServer(CF, '', null), CF);
+  assert.equal(chosenServer(CF, '?server=off', null), '');
+  const denied = { getItem() { throw Error(); }, setItem() { throw Error(); } };
+  assert.equal(chosenServer(CF, '', denied), CF);
+  assert.equal(chosenServer(CF, '?server=off', denied), '');
   let tripped = 0;
   const f = new ServerFallback(() => tripped++);
   f.note(true);
-  f.note(true);
   f.note(false);
-  f.note(true);
   f.note(true);
   assert.equal(f.tripped, false, 'a success in between resets');
   f.note(true);
-  assert.equal(FALLBACK_AFTER, 3);
+  assert.equal(FALLBACK_AFTER, 2);
   assert.equal(tripped, 1);
   f.note(false);
   assert.equal(f.tripped, true, 'stays on Supabase for this page');

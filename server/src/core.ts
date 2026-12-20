@@ -59,8 +59,8 @@ export type VillageDeps = {
   /** Open WebSocket connections (server M2). Pushes go to these. */
   peers?: () => Peer[];
   /**
-   * Local copy of the hot world (DO storage), so waking from hibernation does
-   * not lose positions or re-read the row from Supabase.
+   * Local copy of the hot world (DO storage). In single-writer mode a
+   * hibernation wake can use it without a Supabase round trip.
    */
   snapshotStore?: { load(): Promise<Snapshot | undefined>; save(s: Snapshot): Promise<void> };
 };
@@ -113,7 +113,7 @@ export const WS_MESSAGES_PER_REQUEST = 20;
 export type VillageOptions = {
   /** Min gap between Realtime hints caused by movement only (per room). */
   volatileHintMs?: number;
-  /** Re-read the row after this long without one (0 = never; for coexistence with the old server). */
+  /** Shared with the old server: verify on wake/entry, hints and this interval. 0 = single writer. */
   worldRefreshMs?: number;
   /** A verified token is trusted this long for world commands (see design doc, 인증). */
   authCacheMs?: number;
@@ -204,6 +204,8 @@ export class VillageCore {
   private rate = new Map<string, { count: number; until: number }>();
   private hintLast = new Map<string, number>();
   private hintPending = new Set<string>();
+  /** Bound the whole village's early DB probes, even for bogus client hints. */
+  private nextHintProbe = 0;
   private usageDay = '';
   usageCount = 0;
   private usageSaved = 0;
@@ -271,16 +273,25 @@ export class VillageCore {
    * clients drop answers older than what they hold, so a fresh instance must
    * start above every revision handed out before.
    */
-  private async ensureLoaded() {
+  private async ensureLoaded(command?: CloudCommand) {
     if (this.hot) {
-      if (this.opt.worldRefreshMs > 0 && this.now() - this.hot.loadedAt >= this.opt.worldRefreshMs) {
+      if (this.opt.worldRefreshMs <= 0) return;
+      // The pre-join wallet supplies the epoch for open/join. Background
+      // wallet polls include a connection and can share the normal cache.
+      const now = this.now();
+      const entering = command?.op === 'wallet' && !command.connection;
+      const hint = command?.op === 'read' ? command.hintRevision : undefined;
+      const probe = typeof hint === 'number' && Number.isSafeInteger(hint) &&
+        hint > this.hot.revision && now >= this.nextHintProbe;
+      if (entering || probe || now - this.hot.loadedAt >= this.opt.worldRefreshMs) {
+        if (probe) this.nextHintProbe = now + 1000;
         const row = await this.readRow();
         if (row.revision !== this.hot.revision) this.adopt(row);
         else this.hot.loadedAt = row.loadedAt;
       }
       return;
     }
-    if (await this.restore()) return;
+    if (await this.restore(this.opt.worldRefreshMs > 0)) return;
     let row = await this.readRow();
     for (let i = 0; i < CAS_ATTEMPTS; i++) {
       const next = await this.deps.rpc('hh_world_commit', { p_expected: row.revision, p_state: row.state });
@@ -303,7 +314,7 @@ export class VillageCore {
    * jumps past them, and revisions handed out never go back. A cold start
    * (no sockets left) only trusts a recent snapshot.
    */
-  private async restore(): Promise<boolean> {
+  private async restore(verify = false): Promise<boolean> {
     if (this.hot || !this.deps.snapshotStore) return !!this.hot;
     let snap: Snapshot | undefined;
     try {
@@ -314,7 +325,15 @@ export class VillageCore {
     if (!snap || snap.v !== 1 || !snap.state || !Number.isSafeInteger(snap.revision)) return false;
     const now = this.now();
     if (!this.warmWake && now - snap.at > SNAP_MAX_AGE_MS) return false;
-    this.hot = { revision: snap.revision, state: snap.state, loadedAt: snap.loadedAt };
+    // Another server may have committed even since a recent snapshot. Check
+    // before publishing it so a failed read cannot leave stale state in hot.
+    // Alarm-only restores already check the revision via the flush CAS.
+    const row = verify ? await this.readRow() : null;
+    if (row && row.revision !== snap.revision) {
+      this.adopt(row);
+      return true;
+    }
+    this.hot = { revision: snap.revision, state: snap.state, loadedAt: row?.loadedAt ?? snap.loadedAt };
     this.hotPrint = null;
     this.volatileSteps = snap.steps + SNAP_EVERY_STEPS + 1;
     this.dirtySince = 0;
@@ -768,7 +787,7 @@ export class VillageCore {
   }
 
   private async world(command: CloudCommand, hash: string, m: Member, ctx: Ctx) {
-    await this.ensureLoaded();
+    await this.ensureLoaded(command);
     for (let attempt = 0; attempt < CAS_ATTEMPTS; attempt++) {
       const hot = this.hot!;
       const now = this.now();

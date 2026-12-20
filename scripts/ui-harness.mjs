@@ -71,7 +71,7 @@ export async function launchBrowser() {
  * client clock that runs ahead (+) or behind (−) the server's, the way a slow
  * response skews it); the engine itself still runs on Date.now().
  */
-export async function setup({ browser, base, view = 'fhd', actor = 3, seedLife, seedSave, friendSaves, onboard = false, serverSkew }) {
+export async function setup({ browser, base, view = 'fhd', actor = 3, seedLife, seedSave, friendSaves, onboard = false, serverSkew, defaultServer = false }) {
   if (!isActor(actor)) throw new Error('Unknown synthetic actor');
   const VW = VIEWS[view];
   const uid = '11111111-2222-4333-8444-' + String(actor).padStart(12, '5');
@@ -142,12 +142,14 @@ export async function setup({ browser, base, view = 'fhd', actor = 3, seedLife, 
   const profile = () => ({ id: uid, username: me.username, actor, save: saves[actor] ?? null, revision: saves[actor] ? 1 : 0, updatedAt: '' });
 
   const ctx = await browser.newContext({ viewport: VW, deviceScaleFactor: 1, locale: 'ko-KR' });
-  await ctx.addInitScript((onboard) => {
+  await ctx.addInitScript(({ onboard, defaultServer }) => {
+    // Most UI fixtures inspect HTTP commands. The cutover suite also handles WS.
+    if (!defaultServer) localStorage.setItem('bumtadew-server', 'off');
     if (!onboard) {
       localStorage.setItem('bumtadew-onboarding-v1', 'done');
       localStorage.setItem('bumtadew-onboarding-room-v1', 'done');
     }
-  }, onboard);
+  }, { onboard, defaultServer });
   await ctx.routeWebSocket(/./, () => {});
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push('pageerror ' + e.message.slice(0, 160)));
