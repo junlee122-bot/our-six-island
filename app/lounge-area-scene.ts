@@ -20,7 +20,9 @@ import { FarmSet } from './lounge-farm-scene';
 import type { FarmSceneState } from './lounge-farm-view';
 import { OffshoreSet } from './lounge-offshore-scene';
 import type { DistrictSet } from './lounge-district-kit';
-import { updateVillageInstances } from './lounge-village-instances';
+import { addVillageCopies, updateVillageInstances } from './lounge-village-instances';
+import { mineMap, signMap, trailMap } from './lounge-wild-trail';
+import { batchVillageScenery } from './lounge-village-static';
 import type { Season, Weather } from './lounge-calendar';
 // 낚시 FX7: the 지하호수 and the harbor's 표류물 (lounge-fish-waters-scene.ts).
 import { Fx7Decor, type Fx7SceneState } from './lounge-fish-waters-scene';
@@ -111,6 +113,8 @@ export class RegionSet {
   private sources: Partial<Record<ValleyModelKey, THREE.Group>> = {};
   private log: THREE.Object3D | null = null;
   private floorGroup: THREE.Group | null = null;
+  private floorMap: THREE.CanvasTexture | null = null;
+  private disposed = false;
   private floorKey = '';
   private rocks = new Map<number, THREE.Object3D>();
   private ladderGroup: THREE.Group | null = null;
@@ -162,14 +166,6 @@ export class RegionSet {
     this.disposables.push(geo, m.material as THREE.Material);
     return m;
   }
-  /** A dirt path strip from a to b. */
-  private strip(a: { x: number; z: number }, b: { x: number; z: number }, width: number, color: string) {
-    const len = Math.hypot(b.x - a.x, b.z - a.z);
-    const m = this.ground(width, len + width * 0.6, color, 0.012);
-    m.position.set((a.x + b.x) / 2, 0.012, (a.z + b.z) / 2);
-    m.rotation.z = -Math.atan2(b.x - a.x, b.z - a.z);
-    return m;
-  }
   private placeModel(model: ValleyModelKey, x: number, z: number, s: number, rot = 0, name: string = model) {
     const holder = new THREE.Group();
     holder.name = name;
@@ -179,7 +175,7 @@ export class RegionSet {
     this.root.add(holder);
     const src = this.sources[model];
     const fill = (source: THREE.Group) => {
-      if (holder.children.length) return;
+      if (this.disposed || holder.children.length) return;
       holder.add(shadowed(source.clone(true)));
       this.onChange();
     };
@@ -199,16 +195,26 @@ export class RegionSet {
     const { w, d } = r.bounds;
     const hill = this.area === 'hill';
     this.root.add(this.ground(w + 60, d + 60, r.look.groundFar, -0.02));
-    this.root.add(this.ground(w, d, r.look.ground));
-    const dirt = hill ? '#b39266' : '#7d6446';
-    if (hill) {
-      // The trail up from the village, to the cave, and west to the log.
-      this.root.add(this.strip({ x: 0, z: d / 2 }, { x: 0, z: 4 }, 2.4, dirt));
-      this.root.add(this.strip({ x: 0, z: 4 }, { x: HILL_CAVE.x, z: HILL_CAVE.z + 2 }, 2.1, dirt));
-      this.root.add(this.strip({ x: 0, z: 4 }, { x: HILL_LOG.x + 1, z: HILL_LOG.z }, 1.8, dirt));
-    } else {
-      this.root.add(this.strip({ x: w / 2, z: 0 }, { x: 4, z: 0 }, 1.8, dirt));
-      this.root.add(this.strip({ x: 4, z: 0 }, { x: -8, z: -6 }, 1.4, dirt));
+    const fork = { x: 0, z: 4 }, clearing = { x: 4, z: 0 };
+    const map = trailMap(w, d, r.look.ground, hill, hill ? [
+      { width: 2.4, points: [{ x: 0, z: d / 2 }, { x: -0.35, z: 11 }, fork] },
+      { width: 2.1, points: [fork, { x: 5, z: -1 }, { x: 10, z: -8 }, { x: HILL_CAVE.x, z: HILL_CAVE.z + 2 }] },
+      { width: 1.8, points: [fork, { x: -10, z: 2.1 }, { x: -18, z: -1 }, HILL_LOG] },
+    ] : [
+      { width: 1.8, points: [{ x: w / 2, z: 0 }, { x: 13, z: 0.4 }, clearing] },
+      { width: 1.4, points: [clearing, { x: -1, z: -1.7 }, { x: -8, z: -6 }] },
+    ]);
+    const land = this.ground(w, d, map ? '#ffffff' : r.look.ground);
+    land.material.map = map;
+    if (map) this.disposables.push(map);
+    this.root.add(land);
+    // Harvestable nodes keep their own objects. Only fixed scenery is batched.
+    const grove = new Map<ValleyModelKey, THREE.Matrix4[]>();
+    function plant(model: ValleyModelKey, x: number, z: number, s: number, rot: number) {
+      const placements = grove.get(model) ?? [];
+      const at = new THREE.Matrix4().makeRotationY(rot).scale(new THREE.Vector3(s, s, s));
+      placements.push(at.setPosition(x, -VALLEY_MODEL_SIZE[model].y0 * s, z));
+      grove.set(model, placements);
     }
     // A ring of trees just outside the walkable edge (none in front of the camera's view line).
     const edge: [number, number][] = [];
@@ -221,26 +227,33 @@ export class RegionSet {
     for (const [x, z] of edge) {
       const k = rnd(`t:${this.area}:${x.toFixed(1)}:${z.toFixed(1)}`);
       const pine = hill ? k < 0.72 : k < 0.35;
-      this.placeModel(pine ? 'smallPine' : 'broadleafTree', x, z, pine ? 2 + k * 1.2 : 1.9 + k, k * 6.28);
+      plant(pine ? 'smallPine' : 'broadleafTree', x, z, pine ? 2 + k * 1.2 : 1.9 + k, k * 6.28);
     }
     // Colliders: boulders (hill) and old trees (woods).
     for (const c of r.colliders) {
       if (c.shape !== 'circle') continue;
-      if (hill) this.placeModel('graniteBoulder', c.x, c.z, c.r * 2.1, rnd('b' + c.x) * 6.28, 'boulder');
-      else this.placeModel('broadleafTree', c.x, c.z, 2.3 + c.r * 0.6, rnd('w' + c.x) * 6.28, 'old-tree');
+      if (hill) plant('graniteBoulder', c.x, c.z, c.r * 2.1, rnd('b' + c.x) * 6.28);
+      else plant('broadleafTree', c.x, c.z, 2.3 + c.r * 0.6, rnd('w' + c.x) * 6.28);
     }
     // Grass tufts and rocks for texture.
     for (let i = 0; i < (hill ? 26 : 20); i++) {
       const x = (rnd(`gx${i}${this.area}`) - 0.5) * (w - 3),
         z = (rnd(`gz${i}${this.area}`) - 0.5) * (d - 3);
       if (Math.abs(x) < 1.8 && z > 3) continue;
-      this.placeModel(i % 5 === 0 ? 'valleyRocks' : 'meadowGrass', x, z, i % 5 === 0 ? 0.7 : 1.3, rnd('gr' + i) * 6.28, 'tuft');
+      plant(i % 5 === 0 ? 'valleyRocks' : 'meadowGrass', x, z, i % 5 === 0 ? 0.7 : 1.3, rnd('gr' + i) * 6.28);
+    }
+    for (const [model, placements] of grove) {
+      void load(model).then((source) => {
+        if (this.disposed) return;
+        this.disposables.push(...addVillageCopies(this.root, source, placements, this.area + '-scenery-' + model, true));
+        this.onChange();
+      }, () => {});
     }
     if (hill) {
       this.buildCave();
-      this.buildSign(0.2 + 1.6, d / 2 - 1.6, '마을');
+      this.buildSign(1.9, d / 2 - 1.6, '마을 ↓');
       this.buildLog();
-      this.buildSign(HILL_LOG.x + 1.6, HILL_LOG.z - 2.8, '숲');
+      this.buildSign(HILL_LOG.x + 1.6, HILL_LOG.z - 2.8, '← 숲');
       // The log's root walls on each side.
       for (const zc of [-7.4, 3.4]) {
         const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.8, 0), mat('#6f6a5f'));
@@ -250,14 +263,17 @@ export class RegionSet {
         this.disposables.push(rock.geometry, rock.material as THREE.Material);
       }
     } else {
-      this.buildSign(w / 2 - 1.2, -1.8, '뒷산');
+      this.buildSign(w / 2 - 1.2, -1.8, '뒷산 →');
     }
   }
-  private buildSign(x: number, z: number, _to: string) {
+  private buildSign(x: number, z: number, to: string) {
     const wood = mat('#8a6440');
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.3, 0.14), wood);
     post.position.set(x, 0.65, z);
-    const board = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.34, 0.06), mat('#c49a62'));
+    const map = signMap(to);
+    if (map) this.disposables.push(map);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.56, 0.07), mat(map ? '#ffffff' : '#c49a62', { map }));
+    board.rotation.x = -0.74;
     board.position.set(x, 1.12, z + 0.08);
     this.root.add(shadowed(post), shadowed(board));
     this.disposables.push(post.geometry, board.geometry, wood, board.material as THREE.Material);
@@ -337,25 +353,32 @@ export class RegionSet {
     const { w, d } = MINE_ROOM;
     this.root.add(this.ground(w + 8, d + 8, '#221a14', -0.02));
   }
-  private buildFloor(floor: MineFloor) {
-    if (this.floorGroup) {
-      this.root.remove(this.floorGroup);
-      this.floorGroup.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.isMesh) {
-          m.geometry.dispose();
-          for (const x of Array.isArray(m.material) ? m.material : [m.material]) x.dispose();
-        }
-      });
-    }
+  private clearFloor() {
+    this.floorMap?.dispose();
+    this.floorMap = null;
+    if (!this.floorGroup) return;
+    this.root.remove(this.floorGroup);
+    const owned = new Set<THREE.Material | THREE.BufferGeometry>();
+    this.floorGroup.traverse((mesh) => {
+      if (!(mesh instanceof THREE.Mesh) || mesh.geometry === MARK_GEO) return;
+      owned.add(mesh.geometry);
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) owned.add(m);
+    });
+    for (const resource of owned) resource.dispose();
+    this.floorGroup = null;
     this.rocks.clear();
+  }
+  private buildFloor(floor: MineFloor) {
+    this.clearFloor();
     const g = new THREE.Group();
     g.name = `mine-floor-${floor.floor}`;
     const { w, d } = MINE_ROOM;
     const band = bandOf(floor.floor);
-    const tone = ['#6b5a49', '#5c6068', '#4b3f3f', '#43394d'][Math.min(3, Math.floor((band.from - 1) / 5))];
-    const rockTone = ['#8a7d6c', '#7b818c', '#6d5a55', '#6a5c78'][Math.min(3, Math.floor((band.from - 1) / 5))];
-    const floorMat = mat(tone),
+    const strata = Math.min(3, Math.floor((band.from - 1) / 5));
+    const tone = ['#6b5a49', '#5c6068', '#4b3f3f', '#43394d'][strata];
+    const rockTone = ['#8a7d6c', '#7b818c', '#6d5a55', '#6a5c78'][strata];
+    this.floorMap = mineMap(w, d, tone, strata, MINE_ARRIVE);
+    const floorMat = mat(this.floorMap ? '#ffffff' : tone, { map: this.floorMap }),
       wallMat = mat('#3b3029'),
       pillarMat = mat('#554536'),
       rockMat = mat(rockTone, { flatShading: true }),
@@ -435,6 +458,7 @@ export class RegionSet {
     g.add(lad);
     // The ladder up (always) by the entrance.
     const up = new THREE.Group();
+    up.name = 'mine-exit';
     for (const x of [-0.26, 0.26]) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.6, 0.08), timber);
       rail.position.set(x, 1.3, 0);
@@ -478,9 +502,11 @@ export class RegionSet {
       light.position.set(x, 2.1, -d / 2 + 0.8);
       g.add(light);
     }
-    this.disposables.push(rockGeo);
     shadowed(g);
     plane.castShadow = false;
+    // Wall, exit, lift and locked ladder stay separate. Mineable rocks
+    // keep their own holders so breaking one cannot hide the others.
+    batchVillageScenery(g);
     this.floorGroup = g;
     this.root.add(g);
   }
@@ -552,7 +578,7 @@ export class RegionSet {
     }
   }
   prepareView(camera: THREE.OrthographicCamera, sun: THREE.DirectionalLight) {
-    if (this.district) updateVillageInstances(this.district.root, camera, sun);
+    updateVillageInstances(this.district?.root ?? this.root, camera, sun);
   }
   /** Marks bob a little. */
   tick(t: number) {
@@ -563,16 +589,13 @@ export class RegionSet {
     for (const e of this.nodes.values()) if (e.mark.visible) e.mark.position.y = (e.mark.userData.y0 ??= e.mark.position.y) + y;
   }
   dispose() {
+    this.disposed = true;
     this.district?.dispose();
     this.offshore?.dispose();
     this.fx7.dispose();
     for (const d of this.disposables) d.dispose();
     this.disposables = [];
-    if (this.floorGroup)
-      this.floorGroup.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.isMesh) m.geometry.dispose();
-      });
+    this.clearFloor();
   }
   current() {
     return this.state;

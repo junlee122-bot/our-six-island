@@ -456,15 +456,15 @@ async function socialImages() {
 // Only the static models used in dense batches. Thin cattail stalks need a
 // lower error limit. This is offline simplification, not Meshopt compression.
 const SCENERY_ERROR = {
-  'village/valley/broadleafTree.glb': 0.008,
-  'village/valley/smallPine.glb': 0.008,
-  'village/valley/meadowGrass.glb': 0.008,
-  'village/valley/shrub.glb': 0.008,
+  'village/valley/broadleafTree.glb': 0.013,
+  'village/valley/smallPine.glb': 0.011,
+  'village/valley/meadowGrass.glb': 0.016,
+  'village/valley/shrub.glb': 0.015,
   'village/valley/stonePaver.glb': 0.008,
-  'village/valley/cattail.glb': 0.006,
+  'village/valley/cattail.glb': 0.009,
 };
 
-async function simplifyScenery(document, error) {
+async function simplifyScenery(document, error, paving) {
   const { MeshoptSimplifier: opt } = await import('meshoptimizer/simplifier');
   await opt.ready;
   for (const mesh of document.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
@@ -490,12 +490,35 @@ async function simplifyScenery(document, error) {
       }
       locked[vertex] = 1;
     }
-    const remap = opt.generatePositionRemap(xyz, 3);
-    for (let i = 0; i < count; i++) if (locked[remap[i]]) locked[i] = 1;
-    // Preserve attribute seams. The error budget takes priority over the target count.
     const indices = p.getIndices(), input = new Uint32Array(indices.getArray());
+    // A small flower can be thinner than the silhouette tolerance. Protect
+    // the bright or coloured faces of these foliage atlases, including
+    // the rim of each petal. The game loads the original texture.
+    const texture = p.getMaterial()?.getBaseColorTexture()?.getImage();
+    if (!paving && texture) {
+      const { data, info } = await sharp(texture).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const accent = (u, v) => {
+        const x = Math.min(info.width - 1, Math.max(0, Math.floor(u * info.width)));
+        const y = Math.min(info.height - 1, Math.max(0, Math.floor(v * info.height)));
+        const offset = (y * info.width + x) * info.channels;
+        const r = data[offset], g = data[offset + 1], b = data[offset + 2];
+        return r > g + 25 || b > g + 8 || (r > 195 && g > 173 && b > 113);
+      };
+      for (let j = 0; j < input.length; j += 3) {
+        const a = input[j], b = input[j + 1], c = input[j + 2];
+        const u = (attrs[a * 5 + 3] + attrs[b * 5 + 3] + attrs[c * 5 + 3]) / 3;
+        const v = (attrs[a * 5 + 4] + attrs[b * 5 + 4] + attrs[c * 5 + 4]) / 3;
+        if (accent(u, v)) locked[a] = locked[b] = locked[c] = 1;
+      }
+    }
+    const remap = opt.generatePositionRemap(xyz, 3);
+    for (let i = 0; i < count; i++) if (locked[i]) locked[remap[i]] = 1;
+    for (let i = 0; i < count; i++) if (locked[remap[i]]) locked[i] = 1;
+    // Prioritize UV accuracy over tiny changes in leaf normals.
+    // The error cap takes priority over the target triangle count.
     const [subset, loss] = opt.simplifyWithAttributes(
-      input, xyz, 3, attrs, 5, [0.1, 0.1, 0.1, 1, 1], locked, Math.floor(input.length / 3 * 0.35) * 3, error,
+      input, xyz, 3, attrs, 5, paving ? [0.1, 0.1, 0.1, 1, 1] : [0.04, 0.04, 0.04, 1, 1], locked,
+      Math.floor(input.length / 3 * (paving ? 0.35 : 0.18)) * 3, error, paving ? [] : ['Permissive'],
     );
     if (!subset.length || !Number.isFinite(loss) || loss > error + 1e-6) throw new Error('Scenery mesh outside error budget');
     indices.setArray(subset);
@@ -539,7 +562,7 @@ async function models() {
       textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 88, resize: [size, size] }),
       quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12 }),
     );
-    if (SCENERY_ERROR[rel]) await simplifyScenery(document, SCENERY_ERROR[rel]);
+    if (SCENERY_ERROR[rel]) await simplifyScenery(document, SCENERY_ERROR[rel], rel.endsWith('/stonePaver.glb'));
     await io.write(file, document);
     console.log(
       `${relative}: ${kb(fs.statSync(original).size)} -> ${kb(fs.statSync(file).size)}`,

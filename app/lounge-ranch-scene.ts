@@ -39,6 +39,10 @@ export class RanchSet extends DistrictSet {
     super('ranch', RANCH_MODEL_URLS);
     this.ground(RANCH_W, RANCH_D, look);
     for (const p of RANCH_PAVING) this.pave(p, p.tone === 'wood' ? PAVING.wood : p.tone === 'yard' ? PAVING.plaza : PAVING.road);
+    this.inlay({
+      paving: RANCH_PAVING, center: { x: RANCH_EXIT.x, z: RANCH_BRIDGE.z }, deck: RANCH_BRIDGE,
+      entries: [...RANCH_BUILDINGS.map(b => ({ ...b.door, color: b.sign.line })), ...RANCH_HOUSES.map(h => h.door)],
+    });
     this.buildStream();
     for (const b of RANCH_BUILDINGS) this.buildShop(b);
     for (const h of RANCH_HOUSES) this.buildHouse(h);

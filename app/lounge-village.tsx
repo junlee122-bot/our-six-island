@@ -66,10 +66,13 @@ import {
 import {
   buildVillageWorld,
   VILLAGE_LAMP_GLOW,
+  VILLAGE_SEASON_MATERIALS,
   type VillageWorld,
 } from './lounge-village-world';
+import { batchVillageScenery } from './lounge-village-static';
+import { VillageTransforms, mapAntialias } from './lounge-map-render';
 import { VillageLifeLayer } from './lounge-village-life-3d';
-import { addVillageCopies, updateVillageInstances } from './lounge-village-instances';
+import { addVillageCopies, renderVillage, updateVillageInstances } from './lounge-village-instances';
 import { VillageWatersLayer } from './lounge-village-waters';
 import { VillageValleyLayer } from './lounge-village-valley';
 import { onVillageBridge, villageSurface } from './lounge-village-trail';
@@ -473,6 +476,8 @@ function getVillageWorld(): WorldState {
     near: 1,
     far: 130,
   });
+  // Instance culling runs before Three allocates the first shadow map.
+  sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.06;
   root.add(sun);
@@ -489,6 +494,7 @@ function getVillageWorld(): WorldState {
   const shops = new VillageShopsLayer(root);
   const gates = new VillageDistrictGates(root);
   addPortalStone(root, 'village');
+  batchVillageScenery(root, VILLAGE_SEASON_MATERIALS);
   const listeners = new Set<() => void>();
   const loaded: Record<string, string> = {};
   const changed = (id: string) => {
@@ -594,15 +600,17 @@ function getVillageWorld(): WorldState {
 }
 
 let sharedRenderer: THREE.WebGLRenderer | null = null;
+let sharedAntialias = true;
 function acquireRenderer() {
-  if (sharedRenderer && !sharedRenderer.getContext().isContextLost())
+  const antialias = mapAntialias(getSettings().quality);
+  if (sharedRenderer && sharedAntialias === antialias && !sharedRenderer.getContext().isContextLost())
     return sharedRenderer;
   if (sharedRenderer) {
     sharedRenderer.dispose();
     sharedRenderer = null;
   }
   const renderer = new THREE.WebGLRenderer({
-    antialias: true,
+    antialias,
     alpha: true,
     powerPreference: 'low-power',
   });
@@ -619,6 +627,7 @@ function acquireRenderer() {
   canvas.className = 'hv-canvas';
   canvas.setAttribute('aria-hidden', 'true');
   sharedRenderer = renderer;
+  sharedAntialias = antialias;
   return renderer;
 }
 
@@ -845,6 +854,7 @@ export function Village3D(props: Props) {
     const world = getVillageWorld();
     const scene = new THREE.Scene();
     scene.add(world.root);
+    const transforms = new VillageTransforms(scene, world.root);
     const prints = new FootprintTrail(scene, 'village');
     renderer.shadowMap.needsUpdate = true;
     let assetsChanged = true, shadowPending = false, nextShadow = 0;
@@ -853,6 +863,7 @@ export function Village3D(props: Props) {
       // Several copies of the same model can finish in one turn.
       // Flush labels once and coalesce the expensive whole-island shadow.
       assetsChanged = shadowPending = true;
+      transforms.invalidate();
       needsRender = true;
     };
     world.listeners.add(syncLoaded);
@@ -1106,6 +1117,7 @@ export function Village3D(props: Props) {
       lastAudio = -1e9,
       lastElevation = -1;
     const updateLife = () => {
+      transforms.invalidate();
       const current = latest.current,
         life = current.life,
         me = current.save.actor,
@@ -1501,7 +1513,10 @@ export function Village3D(props: Props) {
       const key = target ? `${target.actor}:${target.index}` : '';
       if (key !== hoverPlot) {
         hoverPlot = key;
-        if (world.life.setHover(target)) needsRender = true;
+        if (world.life.setHover(target)) {
+          transforms.invalidate();
+          needsRender = true;
+        }
         uiFns.current.setPlotTag(target);
       }
       return target;
@@ -1659,6 +1674,7 @@ export function Village3D(props: Props) {
     const restored = () => {
       if (disposed) return;
       contextLost = false;
+      transforms.invalidate();
       renderer.shadowMap.needsUpdate = true;
       for (const figure of figures.values()) {
         figure.texture.needsUpdate = true;
@@ -1856,6 +1872,8 @@ export function Village3D(props: Props) {
       ax: VILLAGE_MUSEUM.x, ay: 2.2, az: VILLAGE_MUSEUM.z + VILLAGE_MUSEUM.depth / 2,
       shown: false, w: 0, h: 0 });
     const signPointer = new THREE.Vector2();
+    const order = [...placeLabels];
+    let orderKey = '';
     let labelMode: 'walk' | 'overview' | '' = '',
       labelNearest: string | null = null,
       reportedNearest: string | null = null,
@@ -2354,6 +2372,7 @@ export function Village3D(props: Props) {
           });
         }
         lastFishKey = fishKey;
+        transforms.invalidate();
         host.dataset.fishing = fishing?.phase ?? '';
         needsRender = true;
       }
@@ -2381,8 +2400,9 @@ export function Village3D(props: Props) {
         anyWalking = true;
       }
       residentLayer.positions(residentPositions);
-      if (world.season.tick(now, dt, target)) needsRender = true;
-      if (world.ice.tick(now, Date.now() + (latest.current.clockOffset ?? 0))) needsRender = true;
+      const seasonal = world.season.tick(now, dt, target);
+      const iceMoved = world.ice.tick(now, Date.now() + (latest.current.clockOffset ?? 0));
+      if (seasonal || iceMoved) needsRender = true;
       if (shadowPending && now >= nextShadow && renderer.shadowMap.enabled) {
         renderer.shadowMap.needsUpdate = true;
         needsRender = true;
@@ -2410,7 +2430,8 @@ export function Village3D(props: Props) {
           nextShadow = now + 220;
         }
         updateVillageInstances(world.root, camera);
-        renderer.render(scene, camera);
+        transforms.prepare(world.waters.root, seasonal ? world.season.root : undefined, iceMoved ? world.ice.root : undefined);
+        renderVillage(renderer, scene, camera, world.root);
         drawCost.drew(now);
         residentLayer.project(camera, width, height);
         lastRender = now;
@@ -2480,7 +2501,14 @@ export function Village3D(props: Props) {
         const taken = overview
           ? [...hud]
           : [...hud, { l: selfAt.x - 34, r: selfAt.x + 34, t: selfAt.y - 28, b: selfAt.y }];
-        const order = [...placeLabels].sort((a, b) => rank(a) - rank(b));
+        const nextOrderKey = [door, hoverPlace, heading, labelNearest, mine].join('|');
+        if (orderKey !== nextOrderKey) {
+          orderKey = nextOrderKey;
+          // Start with map order every time to preserve ties.
+          order.length = 0;
+          order.push(...placeLabels);
+          order.sort((a, b) => rank(a) - rank(b));
+        }
         for (const label of order) {
           const element = label.element;
           if (!element) continue;
@@ -2605,11 +2633,13 @@ export function Village3D(props: Props) {
       if (now - lastData > 300) {
         miniSelfRef.current?.setAttribute('cx', String(position.x));
         miniSelfRef.current?.setAttribute('cy', String(position.z));
-        if (routeRef.current)
-          routeRef.current.textContent = path.length
+        if (routeRef.current) {
+          const message = path.length
             ? '길을 따라 이동 중 · 방향키로 직접 걷기'
             : '도착했어요 · 주변을 자유롭게 둘러보세요';
-        Object.assign(host.dataset, {
+          if (routeRef.current.textContent !== message) routeRef.current.textContent = message;
+        }
+        const debug = {
           follow: String(follow),
           actorPixels: (
             (VILLAGE_ACTOR_HEIGHT * zoom * height) /
@@ -2638,7 +2668,9 @@ export function Village3D(props: Props) {
           valleyFailed: String(world.valley.failedKinds()),
           drawCalls: String(renderer.info.render.calls),
           triangles: String(renderer.info.render.triangles),
-        });
+        };
+        for (const [key, value] of Object.entries(debug))
+          if (host.dataset[key] !== value) host.dataset[key] = value;
         lastData = now;
       }
     };

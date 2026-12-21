@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { trackVillageInstances } from './lounge-village-instances.ts';
 import { WATER_SURFACE } from './lounge-shore-water';
-import { pavedVillageRoad } from './lounge-village-trail';
+import { groundPattern, mottledPlane, PATTERN_SPAN } from './lounge-season-world';
+import { villageInlays } from './lounge-village-inlays.ts';
 import {
   VILLAGE_BEACH_TRAIL,
   VILLAGE_BOARDWALK,
@@ -9,7 +10,6 @@ import {
   VILLAGE_DECOR,
   VILLAGE_FARMLAND,
   VILLAGE_FARMLAND_ENTRY,
-  VILLAGE_PATHS,
   VILLAGE_PLACES,
   VILLAGE_RIVER,
   VILLAGE_TERRACE,
@@ -41,7 +41,6 @@ const M = {
   grass: mat('#91ad79'),
   grassLight: mat('#adc28b'),
   path: mat('#dfcaa0'),
-  pathLight: mat('#f1deb8'),
   stone: mat('#b6a286'),
   stoneDark: mat('#84735d'),
   water: mat('#83cbd0', 0.25, {
@@ -862,10 +861,31 @@ export function buildVillageWorld(scene: THREE.Object3D): VillageWorld {
   const island = new THREE.Group();
   island.name = 'island-base';
   scene.add(island);
-  box(island, M.edge, 0, -0.48, 0, bw, 0.88, bd).renderOrder = -1;
-  box(island, M.bank, 0, -0.16, 0, bw - 0.18, 0.16, bd - 0.18).renderOrder = -2;
-  box(island, M.grass, 0, -0.055, 0, bw - 0.52, 0.12, bd - 0.52).renderOrder = -3;
-  box(island, M.grassLight, 0, 0.008, 0, bw - 0.9, 0.035, bd - 0.9).renderOrder = -4;
+  // Opaque props write depth first, then paving, turf and finally the
+  // undersides. Don't shade a screenful of grass underneath buildings.
+  box(island, M.edge, 0, -0.48, 0, bw, 0.88, bd).renderOrder = 5;
+  box(island, M.bank, 0, -0.16, 0, bw - 0.18, 0.16, bd - 0.18).renderOrder = 4;
+  box(island, M.grass, 0, -0.055, 0, bw - 0.52, 0.12, bd - 0.52).renderOrder = 3;
+  // Keep the district ground texture shared. Scale the UVs on this plane
+  // only and share its colour with the seasonal palette.
+  const meadow = mottledPlane(bw - 0.9, bd - 0.9, undefined, 5, 29);
+  const uv = meadow.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) * (bw - 0.9) / PATTERN_SPAN.grass, uv.getY(i) * (bd - 0.9) / PATTERN_SPAN.grass);
+  }
+  // The fixed, nearly top-down camera needs no grazing-angle filtering.
+  // Keep the district sampler untouched and share the source canvas.
+  const grass = groundPattern('grass')?.clone() ?? null;
+  if (grass) grass.anisotropy = 1;
+  const turf = new THREE.MeshLambertMaterial({ map: grass, vertexColors: true });
+  turf.color = M.grassLight.color;
+  const floor = new THREE.Mesh(meadow, turf);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.0255;
+  floor.renderOrder = 2;
+  floor.receiveShadow = true;
+  island.add(floor);
+  scene.add(villageInlays());
 
   // Stream bends through the north end; lighter banks and gravel edges frame it.
   const riverCenterZ = (VILLAGE_RIVER.minZ + VILLAGE_RIVER.maxZ) / 2;
@@ -888,7 +908,9 @@ export function buildVillageWorld(scene: THREE.Object3D): VillageWorld {
   for (const x of Array.from({ length: Math.floor((bw - 2) / 2) }, (_, index) => pebbleStart + index * 2)) {
     if (VILLAGE_RIVER.bridges.some((bridge) => Math.abs(x - bridge.x) < 3.2))
       continue;
-    set.at(x, riverCenterZ + Math.sin(x * 0.42) * 0.18);
+    // Leave the deep channel open, with uneven stones at either bank.
+    const side = Math.cos(x * 1.19) > 0 ? 1 : -1;
+    set.at(x + 0.36 * Math.cos(x * 1.81), riverCenterZ + side * (riverDepth / 2 + Math.sin(x * 1.36) * 0.32));
     set.add(
       sphereGeo,
       Math.round((x - pebbleStart) / 2) % 2 ? M.stone : M.cream,
@@ -925,12 +947,6 @@ export function buildVillageWorld(scene: THREE.Object3D): VillageWorld {
       0.12,
       riverDepth + 0.72,
     );
-    for (
-      let x = centerX - halfWidth + 0.15;
-      x <= centerX + halfWidth;
-      x += 0.48
-    )
-      box(scene, M.wood, x, 0.67, riverCenterZ, 0.1, 0.1, riverDepth + 0.75);
     for (const side of [-1, 1]) {
       const railX = centerX + side * (halfWidth - 0.05);
       box(
@@ -964,35 +980,6 @@ export function buildVillageWorld(scene: THREE.Object3D): VillageWorld {
   // Main walk network (shared with collision tests and the minimap).
   beachTrail(scene, set);
   beachTrailSign(scene);
-  for (const segment of VILLAGE_PATHS) {
-    if (VILLAGE_BEACH_TRAIL.includes(segment)) continue;
-    const [x1, z1, x2, z2, w] = segment;
-    line(scene, M.path, x1, z1, x2, z2, w, 0.105);
-    // Broken light stone insets make the main routes read as hand-laid paving.
-    if (pavedVillageRoad(w)) {
-      const dx = x2 - x1,
-        dz = z2 - z1,
-        len = Math.hypot(dx, dz),
-        n = Math.floor(len / 1.25);
-      set.at(0, 0);
-      for (let i = 0; i <= n; i++) {
-        const t = n ? i / n : 0.5;
-        set.add(
-          boxGeo,
-          M.pathLight,
-          x1 + dx * t,
-          0.171,
-          z1 + dz * t,
-          w * 0.48,
-          0.035,
-          0.2,
-          0,
-          false,
-          Math.atan2(dx, dz),
-        );
-      }
-    }
-  }
   // Tidy timber deck for the café seating beside the river crossing.
   const terraceX = VILLAGE_TERRACE.x,
     terraceZ = VILLAGE_TERRACE.z;
@@ -1059,26 +1046,8 @@ export function buildVillageWorld(scene: THREE.Object3D): VillageWorld {
   // The salon exterior is an actual kArchive reception building in the shops layer.
   decorations.push(kitchenGarden(scene));
 
-  // Fountain plaza with alternating paving arcs.
+  // The mosaic around the fountain is part of the single opaque inlay mesh.
   decorations.push(fountain(scene));
-  set.at(0, 0);
-  for (let i = 0; i < 12; i++) {
-    const a = (i * Math.PI) / 6,
-      r = 2.62;
-    set.add(
-      boxGeo,
-      i % 2 ? M.pathLight : M.stone,
-      Math.sin(a) * r,
-      0.12,
-      Math.cos(a) * r,
-      0.76,
-      0.12,
-      0.42,
-      0,
-      false,
-      a,
-    );
-  }
 
   // Every decoration below comes from VILLAGE_DECOR, the same list collision uses.
   const accents = [

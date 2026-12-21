@@ -18,6 +18,7 @@ import {
   FOOTHILL_MINE,
   FOOTHILL_ONSEN,
   FOOTHILL_PAVING,
+  FOOTHILL_PLAZA,
   FOOTHILL_PROPS,
   FOOTHILL_RIDGE,
   FOOTHILL_ROCKS,
@@ -36,6 +37,10 @@ export class FoothillSet extends DistrictSet {
     super('foothill', FOOTHILL_MODEL_URLS);
     this.ground(FOOTHILL_W, FOOTHILL_D, look);
     for (const p of FOOTHILL_PAVING) this.pave(p, p.tone === 'gravel' ? PAVING.lane : p.tone === 'stone' ? PAVING.stone : PAVING.plaza);
+    this.inlay({
+      paving: FOOTHILL_PAVING, center: FOOTHILL_PLAZA,
+      entries: FOOTHILL_BUILDINGS.map(b => ({ ...b.door, color: b.sign.line })),
+    });
     this.buildRidge();
     for (const b of FOOTHILL_BUILDINGS) this.buildHouse(b);
     this.buildForgeYard();

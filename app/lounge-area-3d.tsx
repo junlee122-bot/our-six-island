@@ -63,6 +63,8 @@ import { RESIDENT_SCALE, VIEW_DISTANCE, VIEW_PITCH, VIEW_WALK_SPEED, VILLAGE_FIG
 import { advanceWalkRoute, walkFrameSeconds } from './lounge-walk-route';
 import { TravelResolution } from './lounge-travel-resolution';
 import { FrameSchedule } from './lounge-frame-schedule';
+import { batchVillageScenery } from './lounge-village-static';
+import { DistrictShadow, mapAntialias } from './lounge-map-render';
 import { applyVillageLight, figureNearView, villageFigureTint } from './lounge-village-view';
 import { FrameCost, fishingFrameDue, type FishingFramePhase } from './lounge-fishing-frames';
 import { DistrictMinimap } from './lounge/DistrictMinimap';
@@ -409,14 +411,14 @@ export function AreaScene({
       dirty = true;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
+      renderer = new THREE.WebGLRenderer({ antialias: mapAntialias(getSettings().quality), powerPreference: 'low-power' });
     } catch {
       queueMicrotask(() => !disposed && setFailed(true));
       return () => {
         disposed = true;
       };
     }
-    const quality = qualityProfile(getSettings().quality);
+    let quality = qualityProfile(getSettings().quality);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.pixelRatio));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -424,6 +426,8 @@ export function AreaScene({
     renderer.toneMappingExposure = light?.exposure ?? (area === 'mine' ? 1.45 : 1.05);
     renderer.shadowMap.enabled = quality.shadows;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    const districtShadow = new DistrictShadow();
     const canvas = renderer.domElement;
     canvas.className = 'ar-canvas';
     canvas.setAttribute('aria-hidden', 'true');
@@ -483,6 +487,7 @@ export function AreaScene({
       return true;
     };
     sc.far = 80;
+    sc.updateProjectionMatrix();
     scene.add(hemi, sun, sun.target);
     // My lantern (the mine is dark).
     const lantern = new THREE.PointLight('#ffc27a', 3.2, 10, 1.3);
@@ -492,12 +497,15 @@ export function AreaScene({
     // FX3 배 위 사건: dolphins, a whale, a turtle or a school past the boat (lounge-offshore-pod.ts).
     const seaPod = set.offshore ? new SeaEventPod(set.offshore.root) : null;
     set.onChange = () => {
+      districtShadow.invalidate();
       dirty = true;
     };
     scene.add(set.root);
     const portalStone = addPortalStone(scene, area);
+    if (portalStone) batchVillageScenery(portalStone);
     const marketDayNow = () => new Date(Date.now() + latest.current.clockOffset + 9 * 3_600_000).getUTCDay() === 0;
     const applyState = () => {
+      districtShadow.invalidate();
       const s = latest.current;
       set.update({
         nodes: s.nodes,
@@ -574,10 +582,6 @@ export function AreaScene({
       const moving = !snap && far >= 0.005;
       camera.position.copy(look).add(offset);
       camera.lookAt(look);
-      const sx = Math.round(look.x / texel) * texel,
-        sz = Math.round(look.z / texel) * texel;
-      sun.position.set(sx - 12, 22, sz + 10);
-      sun.target.position.set(sx, 0, sz);
       return moving;
     };
     follow(l.point, true);
@@ -650,7 +654,7 @@ export function AreaScene({
     };
     const place = (f: Figure) => {
       f.mesh.position.set(f.pos.x, 0.02, f.pos.z);
-      f.shadow.position.set(f.pos.x, 0.025, f.pos.z);
+      f.shadow.position.set(f.pos.x, area === 'farm' ? 0.042 : 0.025, f.pos.z);
     };
 
     // Pointer: click the ground to walk there (around walls).
@@ -751,6 +755,16 @@ export function AreaScene({
     ro.observe(host);
     resize();
     const offSettings = onSettingsChange(() => {
+      quality = qualityProfile(getSettings().quality);
+      if (renderer.shadowMap.enabled !== quality.shadows) {
+        renderer.shadowMap.enabled = sun.castShadow = quality.shadows;
+        districtShadow.invalidate();
+        scene.traverse((object) => {
+          const material = (object as THREE.Mesh).material;
+          for (const m of Array.isArray(material) ? material : material ? [material] : [])
+            m.needsUpdate = true;
+        });
+      }
       if (applyAmbience()) dirty = true;
       resize();
     });
@@ -1044,6 +1058,13 @@ export function AreaScene({
       project('self', l.point);
       const portal = portalAt(area);
       if (portal) project('portal', portal.point);
+      if (quality.shadows && districtShadow.due(t, look.x, look.z, settings.quality === 'high' || !!set.offshore)) {
+        const sx = Math.round(look.x / texel) * texel;
+        const sz = Math.round(look.z / texel) * texel;
+        sun.position.set(sx - 12, 22, sz + 10);
+        sun.target.position.set(sx, 0, sz);
+        renderer.shadowMap.needsUpdate = true;
+      }
       set.prepareView(camera, sun);
       renderer.render(scene, camera);
       drawCost.drew(t);

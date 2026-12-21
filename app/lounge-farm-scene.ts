@@ -25,6 +25,7 @@ import {
   FARM_PAVING,
   FARM_PROPS,
   FARM_TREES,
+  FARM_YARD,
   FARM_W,
   FIELD_TILE,
   HOME_COLORS,
@@ -94,6 +95,10 @@ export class FarmSet extends DistrictSet {
     this.palette.add(this.tileMat.fallow, 'grass');
     this.ground(FARM_W, FARM_D, look);
     for (const p of FARM_PAVING) this.pave(p, p.tone === 'yard' ? PAVING.plaza : p.tone === 'lane' ? PAVING.lane : PAVING.road);
+    this.inlay({
+      paving: FARM_PAVING, center: FARM_YARD,
+      entries: FARM_HOUSES.map(h => ({ ...h.door, color: HOME_ROOFS[h.actor] })),
+    });
     for (const f of FARM_FIELDS) this.buildFieldBase(f.x0, f.z0, f.w, f.d, f.actor);
     this.placeCopies(FARM_HOUSES.map((h) => this.buildHouse(h)));
     this.buildYard();

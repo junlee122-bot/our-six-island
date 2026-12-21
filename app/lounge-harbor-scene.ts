@@ -112,11 +112,6 @@ export class HarborSet extends DistrictSet {
     const pier = this.box(HARBOR_PIER.w, 0.22, HARBOR_PIER.d + 0.4, PAVING.wood);
     pier.position.set(HARBOR_PIER.x, 0.08, HARBOR_PIER.z);
     this.root.add(shadowed(pier, false));
-    for (let z = HARBOR_PIER.z - HARBOR_PIER.d / 2 + 0.3; z <= HARBOR_PIER.z + HARBOR_PIER.d / 2; z += 0.55) {
-      const plank = this.box(HARBOR_PIER.w - 0.1, 0.03, 0.06, '#7a5a3c');
-      plank.position.set(HARBOR_PIER.x, 0.2, z);
-      this.root.add(plank);
-    }
     for (const side of [-1, 1])
       for (let z = HARBOR_PIER.z - HARBOR_PIER.d / 2 + 1; z <= HARBOR_PIER.z + HARBOR_PIER.d / 2; z += 2.4) {
         const post = this.box(0.22, 0.9, 0.22, '#5d4430');
@@ -175,6 +170,10 @@ export class HarborSet extends DistrictSet {
 
   private buildQuay() {
     for (const p of HARBOR_PAVING) this.pave(p, p.tone === 'quay' ? PAVING.quay : p.tone === 'stone' ? PAVING.stone : PAVING.road);
+    this.inlay({
+      paving: HARBOR_PAVING, center: { x: HARBOR_PIER.x, z: HARBOR_SHORE_Z - 2.4 }, deck: HARBOR_PIER,
+      entries: HARBOR_BUILDINGS.map(b => ({ ...b.door, color: b.sign.line })),
+    });
     // The rocky point the lighthouse stands on.
     const point = new THREE.Mesh(this.own(new THREE.CircleGeometry(HARBOR_POINT.r, 28)), this.own(districtMat('#b3a78f')));
     point.rotation.x = -Math.PI / 2;

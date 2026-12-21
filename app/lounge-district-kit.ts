@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { districtModel } from './lounge-district-models';
 import { addVillageCopies } from './lounge-village-instances';
+import { districtInlay, type StreetPlan } from './lounge-district-inlay';
 import type { DistrictId } from './lounge-districts';
 import type { Season, Weather } from './lounge-calendar';
 import { PATTERN_SPAN, SeasonPalette, groundPattern, mottledPlane, type GroundPattern, type PaletteRole } from './lounge-season-world';
@@ -82,6 +83,41 @@ export function signTexture(text: string, sub: string, colors: SignColors) {
 export const PAVING = { road: '#9f8664', plaza: '#d2bf98', stone: '#a59a88', quay: '#c8b894', wood: '#9c7550', lane: '#ae9773' } as const;
 /** Gravel pattern on the strips that are walked along (roads, lanes, stone, quays). */
 const GRAVEL = new Set<string>([PAVING.road, PAVING.lane, PAVING.stone, PAVING.quay]);
+// Reuse the gravel grain under staggered, bevelled flagstones. One small
+// repeat tile across every district, tinted by the existing season palette.
+let flags: THREE.CanvasTexture | undefined;
+function flagstones() {
+  if (flags) return flags;
+  const grain = groundPattern('gravel');
+  if (!grain) return null;
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 256;
+  const c = tile.getContext('2d');
+  if (!c?.roundRect) return grain;
+  c.fillStyle = '#c6beb9';
+  c.fillRect(0, 0, 256, 256);
+  for (let row = 0; row < 6; row++) {
+    for (let col = -1; col < 4; col++) {
+      const x = 64 * col + (row % 2) * 32, y = row * 256 / 6;
+      const k = rnd('flag:' + row + ':' + (col + 4) % 4);
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.roundRect(x + 0.8, y + 0.8, 62.5, 41, 2 + 4 * k);
+      c.fill();
+      c.fillStyle = ['#edeae6', '#f9f8f4', '#f3efe9', '#fcfbfb'][Math.floor(k * 4)];
+      c.beginPath();
+      c.roundRect(x + 1, y + 3, 62.2, 38.8, 2 + 4 * k);
+      c.fill();
+    }
+  }
+  c.globalCompositeOperation = 'multiply';
+  c.globalAlpha = 0.55;
+  c.drawImage(grain.image, 0, 0);
+  flags = new THREE.CanvasTexture(tile);
+  flags.colorSpace = THREE.SRGBColorSpace;
+  flags.wrapS = flags.wrapT = THREE.RepeatWrapping;
+  return flags;
+}
 /** The kArchive models that are trees (their leaves follow the season). */
 const TREE_MODELS = new Set(['broadleafTree', 'smallPine']);
 export type DistrictUpdate = {
@@ -166,9 +202,20 @@ export class DistrictSet {
   /** A flat paving strip (later strips draw on top of earlier ones). */
   protected pave(p: { x: number; z: number; w: number; d: number }, color: string, y = 0.012) {
     const at = y + Math.min(this.paved++, 40) * PAVE_STEP;
-    const m = this.floor(p, color, at, 'paving', GRAVEL.has(color) ? 'gravel' : null);
+    const courtyard = color === PAVING.plaza || color === PAVING.quay || (color === PAVING.stone && p.d > 4);
+    const m = this.floor(p, color, at, 'paving', courtyard || GRAVEL.has(color) ? 'gravel' : null);
+    if (courtyard) m.material.map = flagstones();
     this.root.add(m);
     return m;
+  }
+  /** Draw after opaque terrain, without writing over the actors' ground shadows. */
+  protected inlay(plan: StreetPlan) {
+    const art = new THREE.Mesh(this.own(districtInlay(this.district, plan)),
+      this.own(districtMat('#ffffff', { vertexColors: true, map: groundPattern('gravel'), depthWrite: false })));
+    art.name = this.district + '-inlay';
+    art.receiveShadow = true;
+    art.renderOrder = 1;
+    this.root.add(art);
   }
   /** Water: a flat sheet with a scrolling ripple texture. */
   protected sea(p: { x: number; z: number; w: number; d: number }, color = '#6fb3c4') {
@@ -179,12 +226,21 @@ export class DistrictSet {
     if (c) {
       c.fillStyle = '#ffffff';
       c.fillRect(0, 0, 128, 128);
-      c.strokeStyle = 'rgba(40, 90, 110, 0.18)';
-      c.lineWidth = 3;
-      for (let y = 8; y < 128; y += 16) {
-        c.beginPath();
-        for (let x = 0; x <= 128; x += 8) c.lineTo(x, y + Math.sin((x + y) / 11) * 3);
-        c.stroke();
+      // Short, offset wavelets. Repeat across the seam rather than cutting
+      // repeated horizontal lines through the hull and the banks.
+      c.lineCap = 'round';
+      for (let i = 0; i < 26; i++) {
+        const x = rnd('sea-x' + i) * 128, y = 5 + rnd('sea-y' + i) * 118;
+        const w = 4 + rnd('sea-w' + i) * 22;
+        for (const dx of [x, x - 128]) {
+          c.strokeStyle = 'rgba(40,90,110,0.16)';
+          c.lineWidth = i % 3 ? 1.5 : 2.5;
+          c.beginPath();
+          c.moveTo(dx, y);
+          c.bezierCurveTo(dx + w * 0.3, y + 4, dx + w * 0.7, y - 4, dx + w, y);
+          c.stroke();
+          if (i % 2) c.fillRect(dx + 1, y, 3, 1);
+        }
       }
     }
     const tex = this.own(new THREE.CanvasTexture(canvas));
@@ -192,7 +248,22 @@ export class DistrictSet {
     tex.repeat.set(p.w / 8, p.d / 8);
     tex.colorSpace = THREE.SRGBColorSpace;
     this.water.push(tex);
-    const m = new THREE.Mesh(this.own(new THREE.PlaneGeometry(p.w, p.d)), this.own(districtMat(color, { map: tex, roughness: 0.3, metalness: 0.05 })));
+    // Bake shallows into the existing mesh. The dock fades into deeper water
+    // to the south. Both banks of the ranch brook catch the light.
+    const river = this.district === 'ranch';
+    const geo = this.own(new THREE.PlaneGeometry(p.w, p.d, river ? 10 : 1, river ? 1 : 14));
+    const uv = geo.getAttribute('uv');
+    const colors = new Float32Array(uv.count * 3);
+    const shallow = new THREE.Color(river ? '#b0dfc7' : '#99d7c1');
+    const deep = new THREE.Color(river ? '#4994a4' : '#336d96');
+    const water = new THREE.Color(color);
+    const tint = new THREE.Color();
+    for (let i = 0; i < uv.count; i++) {
+      const depth = river ? 1 - Math.abs(uv.getX(i) * 2 - 1) : Math.min(1, (1 - uv.getY(i)) * p.d / 19);
+      tint.copy(shallow).lerp(water, Math.min(1, depth * 3)).lerp(deep, depth * depth).toArray(colors, i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const m = new THREE.Mesh(geo, this.own(districtMat('#ffffff', { vertexColors: true, map: tex, roughness: 0.3, metalness: 0.05 })));
     m.rotation.x = -Math.PI / 2;
     m.position.set(p.x, 0.006, p.z);
     m.receiveShadow = true;
@@ -312,12 +383,22 @@ export class DistrictSet {
     return pts;
   }
   protected plantRing(pts: readonly [number, number][]) {
-    pts.forEach(([x, z], i) => {
+    // Fit each species once. Its ring copies retain their individual yaw,
+    // canopy size and position, and still follow the foliage palette.
+    const trees = { smallPine: [] as THREE.Matrix4[], broadleafTree: [] as THREE.Matrix4[] };
+    for (const [x, z] of pts) {
       const k = rnd(`ring:${x.toFixed(1)}:${z.toFixed(1)}`);
       const pine = k < 0.4;
       const s = pine ? 2.2 + k : 2 + k * 0.8;
-      this.place(pine ? 'smallPine' : 'broadleafTree', x, z, { w: 1.9 * s, h: 1.9 * s, d: 1.9 * s }, k * 6.28, `${this.district}-ring-${i}`);
-    });
+      const m = new THREE.Matrix4().makeRotationY(k * 6.28).scale(new THREE.Vector3(s, s, s));
+      trees[pine ? 'smallPine' : 'broadleafTree'].push(m.setPosition(x, 0.02 * (1 - s), z));
+    }
+    for (const [model, placements] of Object.entries(trees)) {
+      if (!placements.length) continue;
+      this.loadFitted(model, { w: 1.9, h: 1.9, d: 1.9 }, 0, (source) => {
+        for (const mesh of addVillageCopies(this.root, source, placements, this.district + '-ring-' + model, true)) this.own(mesh);
+      });
+    }
   }
 
   update(u: DistrictUpdate) {

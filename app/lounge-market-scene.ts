@@ -52,6 +52,10 @@ export class MarketSet extends DistrictSet {
     for (const p of MARKET_PAVING) this.pave(p, p.tone === 'road' ? PAVING.road : PAVING.plaza);
     // Plaza border stones.
     const plaza = MARKET_PAVING.find((p) => p.tone === 'plaza')!;
+    this.inlay({
+      paving: MARKET_PAVING, center: { x: plaza.x, z: plaza.z },
+      entries: MARKET_SHOPS.map(s => ({ ...s.counter, color: s.sign.line })),
+    });
     for (const side of [-1, 1]) {
       const m = this.box(plaza.w, 0.08, 0.28, '#a58f6d');
       m.position.set(plaza.x, 0.04, plaza.z + (side * plaza.d) / 2);
@@ -201,21 +205,7 @@ export class MarketSet extends DistrictSet {
 
   private buildEdge() {
     // A ring of trees just outside the walkable edge, open at the road west.
-    const w = MARKET_W,
-      d = MARKET_D;
-    const ring: [number, number][] = [];
-    for (let x = -w / 2 - 1.5; x <= w / 2 + 1.5; x += 2.6) ring.push([x, -d / 2 - 1.3 - rnd('n' + x) * 2]);
-    for (let z = -d / 2; z <= d / 2 + 1; z += 2.7) {
-      if (Math.abs(z - MARKET_EXIT.z) > 2.6) ring.push([-w / 2 - 1.2 - rnd('w' + z) * 1.8, z]);
-      ring.push([w / 2 + 1.2 + rnd('e' + z) * 1.8, z]);
-    }
-    for (let x = -w / 2 - 1.5; x <= w / 2 + 1.5; x += 3.4) ring.push([x, d / 2 + 1.4 + rnd('s' + x) * 1.2]);
-    ring.forEach(([x, z], i) => {
-      const k = rnd(`ring:${x.toFixed(1)}:${z.toFixed(1)}`);
-      const pine = k < 0.4;
-      const s = pine ? 2.2 + k : 2 + k * 0.8;
-      this.fit(pine ? 'smallPine' : 'broadleafTree', x, z, { w: 1.9 * s, h: 1.9 * s, d: 1.9 * s }, k * 6.28, 'market-ring-' + i);
-    });
+    this.plantRing(this.ring(MARKET_W, MARKET_D, { side: 'w', z: MARKET_EXIT.z }));
     // The road sign back to the hub.
     const post = this.box(0.14, 1.4, 0.14, '#8a6440');
     post.position.set(MARKET_EXIT.x + 1.6, 0.7, MARKET_EXIT.z - 1.8);

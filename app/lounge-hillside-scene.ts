@@ -33,6 +33,10 @@ export class HillsideSet extends DistrictSet {
     super('hillside', HILLSIDE_MODEL_URLS);
     this.ground(HILLSIDE_W, HILLSIDE_D, look);
     for (const p of HILLSIDE_PAVING) this.pave(p, p.tone === 'plaza' ? PAVING.plaza : p.tone === 'stair' ? PAVING.stone : PAVING.lane);
+    this.inlay({
+      paving: HILLSIDE_PAVING, center: HILL_PARK,
+      entries: [...HILL_HOUSES.map(h => ({ ...h.door, color: h.sign.line })), HILL_LIBRARY.door, HILL_YOUTH.door],
+    });
     this.placeCopies(HILL_HOUSES.map((h) => ({ ...h, w: h.w - 0.3, d: h.d - 0.3 })));
     this.placeCopies(HILL_HOUSES.map((h) => ({
       model: 'hydrangea', x: h.x - h.w / 2 + 0.7, z: h.z + h.d / 2 + 0.4, w: 0.9, h: 0.85, d: 0.8,

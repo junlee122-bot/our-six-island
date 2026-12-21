@@ -13,6 +13,7 @@ type Batch = {
 
 type Window = {
   batches: Set<Batch>;
+  skipped: THREE.InstancedMesh[];
   frustum: THREE.Frustum;
   shadow?: THREE.Frustum;
   dirty: boolean;
@@ -28,7 +29,7 @@ export function trackVillageInstances(root: THREE.Object3D, mesh: THREE.Instance
   if (mesh.count < 2 || mesh.instanceColor || mesh.morphTexture) return () => {};
   let window = windows.get(root);
   if (!window) {
-    window = { batches: new Set(), frustum: new THREE.Frustum(), dirty: true };
+    window = { batches: new Set(), skipped: [], frustum: new THREE.Frustum(), dirty: true };
     windows.set(root, window);
   }
   if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
@@ -133,14 +134,41 @@ export function updateVillageInstances(root: THREE.Object3D, camera: THREE.Ortho
   }
 }
 
-/** One already-fitted static model at the origin, repeated at these points.
+/** Three still sorts and sets up the material of an empty batch. Skip
+ * those submissions on color-only frames. During a shadow refresh the
+ * original batch remains visible to the directional light. */
+export function renderVillage(
+  renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.OrthographicCamera, root: THREE.Object3D,
+) {
+  const window = windows.get(root);
+  const shadow = renderer.shadowMap;
+  if (!window || (shadow.enabled && (shadow.autoUpdate || shadow.needsUpdate))) {
+    renderer.render(scene, camera);
+    return;
+  }
+  const skipped = window.skipped;
+  for (const { mesh } of window.batches) {
+    if (mesh.count || !mesh.visible || mesh.children.length) continue;
+    mesh.visible = false;
+    skipped.push(mesh);
+  }
+  try {
+    renderer.render(scene, camera);
+  } finally {
+    for (const mesh of skipped) mesh.visible = true;
+    skipped.length = 0;
+  }
+}
+
+/** One static model at the origin, repeated at these points or transforms.
  * The model cache owns the materials and geometry. Its callers own only
  * the instance matrices (dispose each returned mesh on district exit). */
 export function addVillageCopies(
   root: THREE.Object3D,
   object: THREE.Object3D,
-  points: readonly { x: number; z: number }[],
+  points: readonly ({ x: number; z: number } | THREE.Matrix4)[],
   name: string,
+  shadows?: boolean,
 ) {
   const copies: THREE.InstancedMesh[] = [];
   const m = new THREE.Matrix4();
@@ -149,10 +177,12 @@ export function addVillageCopies(
     if (!(source instanceof THREE.Mesh)) return;
     const mesh = new THREE.InstancedMesh(source.geometry, source.material, points.length);
     mesh.name = name;
-    mesh.castShadow = source.castShadow;
-    mesh.receiveShadow = source.receiveShadow;
+    mesh.castShadow = shadows ?? source.castShadow;
+    mesh.receiveShadow = shadows ?? source.receiveShadow;
     points.forEach((p, i) => {
-      m.makeTranslation(p.x, 0, p.z).multiply(source.matrixWorld);
+      if (p instanceof THREE.Matrix4) m.copy(p);
+      else m.makeTranslation(p.x, 0, p.z);
+      m.multiply(source.matrixWorld);
       mesh.setMatrixAt(i, m);
     });
     trackVillageInstances(root, mesh);

@@ -74,24 +74,27 @@ void main() {
   vec3 n = normalize(vNormal);
   vec3 L = normalize(uSunDir);
   col *= 0.72 + 0.38 * clamp(dot(n, L), 0.0, 1.0);
-  // The orthographic camera always looks down the same way.
-  vec3 V = normalize(vec3(0.0, 0.788, 0.616));
-  vec3 H = normalize(L + V);
-  float spec = pow(max(dot(n, H), 0.0), 120.0);
-  float sparkle = step(0.992, hash(floor(vWorld.xz * 16.0) + floor(uTime * 4.0))) * step(0.2, spec);
-  col += uSun * (spec * 1.2 + sparkle * 2.5) * uGlitter;
-  // Foam: wave crests, and a lapping band along the hull.
-  // Crest foam in thin streaks (noise along the wave), never whole patches.
-  float streak = smoothstep(0.55, 0.9, hash(floor(vWorld.xz * vec2(3.0, 9.0))));
-  float crest = smoothstep(0.82, 1.0, vCrest) * streak * uFoamOn;
-  float e = length(vec2(rel.x / 3.45, (rel.y + 0.48) / 7.95));
-  float lap = smoothstep(1.09, 1.0, e) * (0.5 + 0.5 * sin(uTime * 2.4 + vWorld.z * 2.7 + vWorld.x * 1.3));
-  col = mix(col, uFoam, clamp(crest * 0.45 + lap * 0.55, 0.0, 1.0));
-  // The moon's path toward the horizon.
-  float path = smoothstep(1.4, 0.0, abs(vWorld.x - 1.5 + sin(vWorld.z * 1.1 + uTime * 0.6) * 0.35));
-  col += uMoon * vec3(0.62, 0.68, 0.85) * path * smoothstep(2.0, -10.0, vWorld.z) * (0.25 + spec * 3.0 + sparkle * 0.8);
+  // Uniform branch across the entire water plane. Low quality keeps the
+  // coloured swells and moonlight but skips noise, glitter and hull foam.
+  float glint = 0.0;
+  if (uFoamOn > 0.5) {
+    vec3 H = normalize(L + vec3(0.0, 0.788, 0.616));
+    float spec = pow(max(dot(n, H), 0.0), 120.0);
+    float sparkle = step(0.992, hash(floor(vWorld.xz * 16.0) + floor(uTime * 4.0))) * step(0.2, spec);
+    col += uSun * (spec * 1.2 + sparkle * 2.5) * uGlitter;
+    glint = spec * 3.0 + sparkle * 0.8;
+    float streak = smoothstep(0.55, 0.9, hash(floor(vWorld.xz * vec2(3.0, 9.0))));
+    float crest = smoothstep(0.82, 1.0, vCrest) * streak;
+    float e = length(vec2(rel.x / 3.45, (rel.y + 0.48) / 7.95));
+    float lap = (1.0 - smoothstep(1.0, 1.09, e)) * (0.5 + 0.5 * sin(uTime * 2.4 + vWorld.z * 2.7 + vWorld.x * 1.3));
+    col = mix(col, uFoam, clamp(crest * 0.45 + lap * 0.55, 0.0, 1.0));
+  }
+  if (uMoon > 0.0) {
+    float path = 1.0 - smoothstep(0.0, 1.4, abs(vWorld.x - 1.5 + sin(vWorld.z * 1.1 + uTime * 0.6) * 0.35));
+    col += vec3(0.62, 0.68, 0.85) * path * (1.0 - smoothstep(-10.0, 2.0, vWorld.z)) * (0.25 + glint);
+  }
   // Haze far out, then the horizon card shows through at the top of the screen.
-  col = mix(col, uFog, smoothstep(-2.0, -9.0, vWorld.z) * 0.55);
+  col = mix(col, uFog, (1.0 - smoothstep(-9.0, -2.0, vWorld.z)) * 0.55);
   float alpha = 1.0 - smoothstep(uHorizon - 0.1, uHorizon, vScreenY);
   gl_FragColor = vec4(col, alpha);
   #include <tonemapping_fragment>
@@ -170,12 +173,11 @@ export class OffshoreSet {
       uShip: { value: new THREE.Vector2(0, 0) },
     };
     const seaMat = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true });
-    this.sea = new THREE.Mesh(new THREE.PlaneGeometry(80, 64, 160, 128), seaMat);
-    this.sea.geometry.rotateX(-Math.PI / 2);
+    this.sea = new THREE.Mesh(this.seaGrid(true), seaMat);
     this.sea.position.set(0, SEA_Y, -4);
     this.sea.renderOrder = 1;
     this.root.add(this.sea);
-    this.owned.push(this.sea.geometry, seaMat);
+    this.owned.push(seaMat);
     // Horizon card: drawn first, behind everything (it rides with the camera).
     this.cardCanvas.width = 1024;
     this.cardCanvas.height = 256;
@@ -352,6 +354,10 @@ export class OffshoreSet {
     );
   }
 
+  private seaGrid(low: boolean) {
+    return new THREE.PlaneGeometry(80, 64, low ? 80 : 160, low ? 64 : 128).rotateX(-Math.PI / 2);
+  }
+
   // ---------------------------------------------------------- the horizon card
   private drawCard(look: OffshoreLook) {
     const key = [look.sky, look.sun, look.phase, look.weather, Math.round(look.lamps * 10)].join('|');
@@ -402,6 +408,30 @@ export class OffshoreSet {
     if (rainy) fog.lerp(new THREE.Color('#7c8a93'), 0.5);
     g.fillStyle = '#' + fog.getHexString();
     g.fillRect(0, hy, W, H - hy);
+    // Two hazy ridgelines and a thin cloud bank. Baked into the existing
+    // horizon card only when the light or weather changes.
+    g.fillStyle = look.phase === 'night' ? 'rgba(192,209,248,0.08)' : 'rgba(255,250,233,0.33)';
+    for (const [x, y, w] of [[70, 0.31, 115], [406, 0.55, 74], [717, 0.35, 101], [885, 0.52, 135]]) {
+      g.beginPath();
+      g.moveTo(x, hy * y);
+      g.quadraticCurveTo(x + w * 0.18, hy * y - 16, x + w * 0.34, hy * y - 8);
+      g.bezierCurveTo(x + w * 0.48, hy * y - 26, x + w * 0.69, hy * y - 17, x + w * 0.76, hy * y - 5);
+      g.quadraticCurveTo(x + w * 0.94, hy * y - 8, x + w, hy * y);
+      g.fill();
+    }
+    g.fillStyle = look.phase === 'night' ? '#1e2c46' : '#718691';
+    for (const layer of [0, 1]) {
+      g.globalAlpha = layer ? 0.36 : 0.2;
+      g.beginPath();
+      g.moveTo(0, hy);
+      for (let x = 0; x <= W + 12; x += 12) {
+        const wave = Math.cos(x / 63 + layer * 3) + 0.4 * Math.sin(x / 19 - layer);
+        g.lineTo(x, hy - Math.max(0, (0.55 + wave) * (layer ? 11 : 16)));
+      }
+      g.lineTo(W, hy);
+      g.fill();
+    }
+    g.globalAlpha = 1;
     // The village island and its lighthouse, far away on the left; a smaller islet right.
     const ink = sky.clone().lerp(new THREE.Color(look.phase === 'night' ? '#05080f' : '#3f5a6a'), 0.55);
     g.fillStyle = '#' + ink.getHexString();
@@ -416,6 +446,19 @@ export class OffshoreSet {
     g.fillRect(352, hy - 44, 7, 30);
     g.fillStyle = look.lamps > 0.5 ? '#ffe28a' : '#' + ink.getHexString();
     g.fillRect(350, hy - 49, 11, 6);
+    if (look.lamps > 0.5) {
+      const beam = g.createLinearGradient(356, 0, 504, 0);
+      beam.addColorStop(0, 'rgba(255,227,151,0.55)');
+      beam.addColorStop(1, 'rgba(255,231,183,0)');
+      g.fillStyle = beam;
+      g.beginPath();
+      g.moveTo(356, hy - 46);
+      g.lineTo(504, hy - 57);
+      g.lineTo(504, hy - 10);
+      g.fill();
+      g.fillStyle = '#ffd88b';
+      for (let i = 0; i < 6; i++) g.fillRect(153 + i * 22, hy - 26 - (i % 2) * 4, 4, 3);
+    }
     g.fillStyle = '#' + ink.getHexString();
     g.beginPath();
     g.moveTo(760, hy);
@@ -451,6 +494,10 @@ export class OffshoreSet {
   // ---------------------------------------------------------- state
   setLook(look: OffshoreLook) {
     const first = !this.look;
+    if ((this.sea.geometry.parameters.widthSegments === 80) !== look.low) {
+      this.sea.geometry.dispose();
+      this.sea.geometry = this.seaGrid(look.low);
+    }
     this.look = look;
     const u = this.sea.material.uniforms;
     const night = look.phase === 'night';
@@ -572,6 +619,7 @@ export class OffshoreSet {
   }
   dispose() {
     this.disposed = true;
+    this.sea.geometry.dispose();
     this.card.parent?.remove(this.card);
     this.boat.dispose();
     for (const d of this.owned) d.dispose();
