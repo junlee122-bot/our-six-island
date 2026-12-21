@@ -7,6 +7,7 @@
 //   node scripts/optimize-assets.mjs images     # images only
 //   node scripts/optimize-assets.mjs models     # models only
 //   node scripts/optimize-assets.mjs models village/valley   # one folder
+//   node scripts/optimize-assets.mjs scenery    # just the six repeated valley models
 //   node scripts/optimize-assets.mjs hosts      # table host sheets only (rebuilds 발키리's from her 3×2 original)
 //   node scripts/optimize-assets.mjs chibi      # in-world resident chibis only
 //   node scripts/optimize-assets.mjs npcs shinhyungman bongmison   # only these residents' files
@@ -22,11 +23,17 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import sharp from 'sharp';
+import { createRequire } from 'node:module';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const assets = path.join(root, 'public/assets');
 const mode = process.argv[2] ?? 'all';
+// The two versions of sharp ship incompatible libvips DLLs on Windows.
+// Use the same encoder as glTF Transform for the entire model process.
+const modelFunctions = ['models', 'scenery', 'all'].includes(mode) ? await import('@gltf-transform/functions') : null;
+const sharp = modelFunctions && process.platform === 'win32'
+  ? createRequire(import.meta.resolve('ndarray-pixels'))('sharp')
+  : (await import('sharp')).default;
 /** Optional names after `npcs` / `chibi`: only those residents' files are rebuilt. */
 const onlyNames = ['npcs', 'chibi', 'hosts'].includes(mode) ? process.argv.slice(3) : [];
 const wanted = (...names) => !onlyNames.length || names.some((n) => onlyNames.includes(n));
@@ -446,12 +453,60 @@ async function socialImages() {
   console.log('public/og-image.webp, public/icons/*.png');
 }
 
+// Only the static models used in dense batches. Thin cattail stalks need a
+// lower error limit. This is offline simplification, not Meshopt compression.
+const SCENERY_ERROR = {
+  'village/valley/broadleafTree.glb': 0.008,
+  'village/valley/smallPine.glb': 0.008,
+  'village/valley/meadowGrass.glb': 0.008,
+  'village/valley/shrub.glb': 0.008,
+  'village/valley/stonePaver.glb': 0.008,
+  'village/valley/cattail.glb': 0.006,
+};
+
+async function simplifyScenery(document, error) {
+  const { MeshoptSimplifier: opt } = await import('meshoptimizer/simplifier');
+  await opt.ready;
+  for (const mesh of document.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
+    const pos = p.getAttribute('POSITION'), normal = p.getAttribute('NORMAL'), uv = p.getAttribute('TEXCOORD_0');
+    const count = pos.getCount(), xyz = new Float32Array(count * 3), attrs = new Float32Array(count * 5);
+    // Read normalized values for the error metric. Keep the encoded tuples untouched.
+    const tmp = [];
+    for (let i = 0; i < count; i++) {
+      xyz.set(pos.getElement(i, tmp), i * 3);
+      attrs.set(normal.getElement(i, tmp), i * 5);
+      uv.getElement(i, tmp);
+      attrs[i * 5 + 3] = tmp[0];
+      attrs[i * 5 + 4] = tmp[1];
+    }
+    // Anchor the footprint, ground contact and outer points in 26 directions.
+    const locked = new Uint8Array(count);
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+      if (!x && !y && !z) continue;
+      let best = -Infinity, vertex = 0;
+      for (let i = 0; i < count; i++) {
+        const dot = x * xyz[i * 3] + y * xyz[i * 3 + 1] + z * xyz[i * 3 + 2];
+        if (dot > best) { best = dot; vertex = i; }
+      }
+      locked[vertex] = 1;
+    }
+    const remap = opt.generatePositionRemap(xyz, 3);
+    for (let i = 0; i < count; i++) if (locked[remap[i]]) locked[i] = 1;
+    // Preserve attribute seams. The error budget takes priority over the target count.
+    const indices = p.getIndices(), input = new Uint32Array(indices.getArray());
+    const [subset, loss] = opt.simplifyWithAttributes(
+      input, xyz, 3, attrs, 5, [0.1, 0.1, 0.1, 1, 1], locked, Math.floor(input.length / 3 * 0.35) * 3, error,
+    );
+    if (!subset.length || !Number.isFinite(loss) || loss > error + 1e-6) throw new Error('Scenery mesh outside error budget');
+    indices.setArray(subset);
+    modelFunctions.compactPrimitive(p);
+  }
+}
+
 async function models() {
   const { NodeIO } = await import('@gltf-transform/core');
   const { ALL_EXTENSIONS } = await import('@gltf-transform/extensions');
-  const { dedup, prune, quantize, textureCompress, resample, weld } = await import(
-    '@gltf-transform/functions'
-  );
+  const { dedup, prune, quantize, textureCompress, resample, weld } = modelFunctions;
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
   const modelRoot = path.join(root, 'public/models');
   const originals = path.join(modelRoot, '_originals');
@@ -465,14 +520,15 @@ async function models() {
   const only = process.argv[3]?.replace(/\/$/, '');
   for (const file of walk(modelRoot)) {
     const relative = path.relative(modelRoot, file);
-    if (only && !relative.split(path.sep).join('/').startsWith(only + '/')) continue;
+    const rel = relative.split(path.sep).join('/');
+    if (mode === 'scenery' && !SCENERY_ERROR[rel]) continue;
+    if (only && !rel.startsWith(only + '/')) continue;
     const original = path.join(originals, relative);
     if (!fs.existsSync(original)) {
       fs.mkdirSync(path.dirname(original), { recursive: true });
       fs.copyFileSync(file, original);
     }
     const document = await io.read(original);
-    const rel = relative.split(path.sep).join('/');
     // 낚시 FX-ART: the generated legend/boss trophies are 132 px catch cards too.
     const size = MODEL_TEXTURE_SIZE[rel] ?? (rel.startsWith('village/fish-legends/') ? 512 : 1024);
     await document.transform(
@@ -483,6 +539,7 @@ async function models() {
       textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 88, resize: [size, size] }),
       quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12 }),
     );
+    if (SCENERY_ERROR[rel]) await simplifyScenery(document, SCENERY_ERROR[rel]);
     await io.write(file, document);
     console.log(
       `${relative}: ${kb(fs.statSync(original).size)} -> ${kb(fs.statSync(file).size)}`,
@@ -1169,5 +1226,5 @@ if (['all', 'images', 'services', 'npcs'].includes(mode)) await servicePortraits
 if (mode === 'hosts') await hostSheets();
 if (mode === 'furniture') await furnitureArt();
 if (mode === 'all' || mode === 'images') await images();
-if (mode === 'all' || mode === 'models') await models();
+if (mode === 'all' || mode === 'models' || mode === 'scenery') await models();
 if (['all', 'images', 'npcs', 'chibi', 'hosts'].includes(mode)) await artRecords();

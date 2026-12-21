@@ -20,7 +20,7 @@ import {
 } from './ui/icons';
 import { AvatarView } from './avatar-view';
 import { Glyph } from './ui/Glyph';
-import { FieldActions } from './lounge-field-actions';
+import { fieldActionsFor } from './lounge-field-actions';
 import { FieldFeedback } from './lounge/ActionFeedback';
 import {
   villageFromNetwork,
@@ -667,7 +667,7 @@ function AccountLounge({
   const [farmPage, setFarmPage] = useState<FarmPage>('ledger');
   /** 우리 농장 F3: the site / 공동 밭 / 공동 창고 window E opened. */
   const [siteTarget, setSiteTarget] = useState<SiteTarget | null>(null);
-  const fields = useMemo(() => new FieldActions((action) => room.life(action)), [room]);
+  const fields = useMemo(() => fieldActionsFor(room), [room]);
   const outdoorApi = useOutdoor({
     room,
     act: fields.run,

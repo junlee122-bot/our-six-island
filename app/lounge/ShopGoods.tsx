@@ -31,6 +31,7 @@ import { Glyph } from '../ui/Glyph';
 import { ItemIcon } from './ItemIcon';
 import { Modal } from './Modal';
 import { useLifeAction } from './LifePanels';
+import { TradeMark, usePanelCue } from './ActionFeedback';
 import { useNow } from './use-now';
 import type { Notify } from './Toast';
 import './town.css';
@@ -145,6 +146,11 @@ export function ShopBuy({ room, view, notify, at, items, title, hint }: Base & {
   const life = view.life;
   const [run, busy] = useLifeAction(room, notify);
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const cue = usePanelCue(room);
+  const order = cue?.action;
+  const purchase = (order?.kind === 'buy' || order?.kind === 'buyItem' || order?.kind === 'upgradeRod') && order.at === at
+    ? { id: order.kind === 'upgradeRod' ? 'rod' : order.item, n: order.kind === 'upgradeRod' ? 1 : order.n ?? 1 }
+    : null;
   const now = useNow(true, 60_000) + view.clockOffset;
   if (!life) return null;
   const actor = actorOf(view);
@@ -167,7 +173,9 @@ export function ShopBuy({ room, view, notify, at, items, title, hint }: Base & {
           const rodTo = rodNow < 3 ? ((rodNow + 1) as 2 | 3) : null;
           const price = rod ? (rodTo ? ROD_PRICE[rodTo] : 0) : offer.price;
           const single = offer.max <= 1 || (!!unlock && unlock.kind !== 'seed' && unlock.kind !== 'bundle');
-          const n = single ? 1 : Math.min(offer.max, counts[id] ?? 1);
+          const mark = purchase?.id === id ? cue : undefined;
+          const pending = mark?.phase === 'pending';
+          const n = pending && purchase ? purchase.n : single ? 1 : Math.min(offer.max, counts[id] ?? 1);
           const have = unlock ? owned.has(id) && single : false;
           const bought = offer.once && life.shops?.peddler.bought.includes(id);
           const lock = unlock && !have ? shopLock(unlock, life.me.unlocks ?? [], life.me.harvested ?? {}, life.flags ?? []) : null;
@@ -182,8 +190,11 @@ export function ShopBuy({ room, view, notify, at, items, title, hint }: Base & {
           const action: LifeAction = rod ? { kind: 'upgradeRod', at } : unlock ? { kind: 'buy', item: id, ...(single ? {} : { n }), at } : { kind: 'buyItem', item: id, n, at };
           const done = have || bought || (rod && !rodTo);
           return (
-            <li key={id} className="l-town-row" data-testid={`shop-buy-${id}`}>
-              <ItemIcon id={rod ? 'rod' : id} size={36} />
+            <li key={id} className="l-town-row l-buy-row" data-testid={`shop-buy-${id}`} data-purchase={mark?.phase} aria-busy={pending}>
+              <span className="l-trade-art">
+                <ItemIcon id={rod ? 'rod' : id} size={36} />
+                {mark && <TradeMark cue={mark} />}
+              </span>
               <div>
                 <strong>
                   {name} {offer.note && <em className="l-shop-tag">{offer.note}</em>}
@@ -197,10 +208,10 @@ export function ShopBuy({ room, view, notify, at, items, title, hint }: Base & {
               <span className="l-town-buttons">
                 {!single && !done && (
                   <>
-                    <GameButton size="s" variant="ghost" aria-label={`${name} 하나 빼기`} disabled={n <= 1} onClick={() => setCounts((c) => ({ ...c, [id]: Math.max(1, n - 1) }))}>
+                    <GameButton size="s" variant="ghost" aria-label={`${name} 하나 빼기`} disabled={pending || n <= 1} onClick={() => setCounts((c) => ({ ...c, [id]: Math.max(1, n - 1) }))}>
                       −
                     </GameButton>
-                    <GameButton size="s" variant="ghost" aria-label={`${name} 하나 더`} disabled={n >= offer.max} onClick={() => setCounts((c) => ({ ...c, [id]: Math.min(offer.max, n + 1) }))}>
+                    <GameButton size="s" variant="ghost" aria-label={`${name} 하나 더`} disabled={pending || n >= offer.max} onClick={() => setCounts((c) => ({ ...c, [id]: Math.min(offer.max, n + 1) }))}>
                       +
                     </GameButton>
                   </>
@@ -211,13 +222,14 @@ export function ShopBuy({ room, view, notify, at, items, title, hint }: Base & {
                   <GameButton
                     size="s"
                     variant="primary"
-                    disabled={busy || !!lock || price * n > balance}
+                    disabled={pending || busy || !!lock || price * n > balance}
+                    data-responding={pending || undefined}
                     title={lock ?? (price * n > balance ? '범이 모자라요' : undefined)}
                     onClick={() =>
-                      void run(action, `${josa(name, '을/를')} 샀어요.`, 'coin').then((ok) => ok && setCounts((c) => ({ ...c, [id]: 1 })))
+                      void run(action, n > 1 ? `${name} ${n}개를 샀어요.` : `${josa(name, '을/를')} 샀어요.`, 'coin').then((ok) => ok && setCounts((c) => ({ ...c, [id]: 1 })))
                     }
                   >
-                    {lock ? '잠김' : '사기'}
+                    {pending ? '구매 중' : lock ? '잠김' : '사기'}
                   </GameButton>
                 )}
               </span>

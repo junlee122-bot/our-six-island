@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { trackVillageInstances } from './lounge-village-instances.ts';
 import { WATER_SURFACE } from './lounge-shore-water';
 import { pavedVillageRoad } from './lounge-village-trail';
 import {
@@ -482,6 +483,7 @@ class Instancer {
       mesh.castShadow = group.cast;
       mesh.receiveShadow = true;
       parent.add(mesh);
+      trackVillageInstances(parent, mesh);
     }
     this.groups.clear();
   }

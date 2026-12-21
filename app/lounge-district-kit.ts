@@ -18,6 +18,7 @@
 // lounge-village-view.ts (used by lounge-area-3d.tsx and the hub alike).
 import * as THREE from 'three';
 import { districtModel } from './lounge-district-models';
+import { addVillageCopies } from './lounge-village-instances';
 import type { DistrictId } from './lounge-districts';
 import type { Season, Weather } from './lounge-calendar';
 import { PATTERN_SPAN, SeasonPalette, groundPattern, mottledPlane, type GroundPattern, type PaletteRole } from './lounge-season-world';
@@ -96,8 +97,11 @@ export type DistrictUpdate = {
   lamp?: boolean;
 };
 
+type StaticPlacement = { model: string; x: number; z: number; w: number; d: number; h: number };
+
 export class DistrictSet {
   readonly root = new THREE.Group();
+  private disposed = false;
   protected disposables: { dispose: () => void }[] = [];
   protected glows: { mesh: THREE.Mesh; base: THREE.Color }[] = [];
   protected lights: THREE.PointLight[] = [];
@@ -202,10 +206,33 @@ export class DistrictSet {
     holder.name = name;
     holder.position.set(x, 0, z);
     this.root.add(holder);
+    this.loadFitted(model, size, rot, (object) => holder.add(object));
+    return holder;
+  }
+  /** Only immutable models. Per-owner signs and house upgrades still have
+   * their own holders, so their visibility can change independently. */
+  protected placeCopies(points: readonly StaticPlacement[]) {
+    const groups = new Map<string, StaticPlacement[]>();
+    for (const p of points) {
+      const key = [p.model, p.w, p.d, p.h].join('|');
+      const group = groups.get(key);
+      if (group) group.push(p);
+      else groups.set(key, [p]);
+    }
+    for (const group of groups.values()) {
+      const first = group[0];
+      this.loadFitted(first.model, first, 0, (object) => {
+        const meshes = addVillageCopies(this.root, object, group, this.district + '-' + first.model);
+        for (const mesh of meshes) this.own(mesh);
+      });
+    }
+  }
+  private loadFitted(model: string, size: { w: number; h: number; d: number }, rot: number, attach: (object: THREE.Group) => void) {
     const url = this.urls[model];
-    if (!url) return holder;
+    if (!url) return;
     void districtModel(this.district, url).then(
       (source) => {
+        if (this.disposed) return;
         const o = source.clone(true);
         o.rotation.y = rot;
         o.updateMatrixWorld(true);
@@ -221,12 +248,11 @@ export class DistrictSet {
         o.position.z -= c.z;
         o.position.y -= b2.min.y - 0.02;
         if (TREE_MODELS.has(model)) this.palette.foliageOf(o, (m) => this.own(m));
-        holder.add(shadowed(o));
+        attach(shadowed(o));
         this.onChange();
       },
       () => {},
     );
-    return holder;
   }
   /** A standing signboard: big enough to read from the high camera, tipped back toward it. */
   protected signpost(text: string, sub: string, colors: SignColors, x: number, z: number, opts: { w?: number; h?: number; name?: string } = {}) {
@@ -308,6 +334,7 @@ export class DistrictSet {
     return this.state;
   }
   dispose() {
+    this.disposed = true;
     for (const d of this.disposables) d.dispose();
     this.disposables = [];
     this.root.removeFromParent();

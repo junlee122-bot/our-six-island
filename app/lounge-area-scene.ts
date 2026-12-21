@@ -20,6 +20,7 @@ import { FarmSet } from './lounge-farm-scene';
 import type { FarmSceneState } from './lounge-farm-view';
 import { OffshoreSet } from './lounge-offshore-scene';
 import type { DistrictSet } from './lounge-district-kit';
+import { updateVillageInstances } from './lounge-village-instances';
 import type { Season, Weather } from './lounge-calendar';
 // 낚시 FX7: the 지하호수 and the harbor's 표류물 (lounge-fish-waters-scene.ts).
 import { Fx7Decor, type Fx7SceneState } from './lounge-fish-waters-scene';
@@ -549,6 +550,9 @@ export class RegionSet {
       if (this.ladderGroup) this.ladderGroup.visible = !!u.ladder;
       if (this.liftGroup) this.liftGroup.visible = !!u.lift;
     }
+  }
+  prepareView(camera: THREE.OrthographicCamera, sun: THREE.DirectionalLight) {
+    if (this.district) updateVillageInstances(this.district.root, camera, sun);
   }
   /** Marks bob a little. */
   tick(t: number) {

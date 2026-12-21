@@ -27,6 +27,7 @@ import { ACTORS } from '../lounge-roster';
 import { formatBeom, josa } from '../lounge-text';
 import { loungeAudio } from '../lounge-audio';
 import { lifeSfx } from '../lounge-audio-life';
+import { fieldActionsFor } from '../lounge-field-actions';
 import { WaitText } from './ActionFeedback';
 import { CropStageArt, ItemIcon, QualityStar } from './ItemIcon';
 import { Glyph } from './field-glyphs';
@@ -119,7 +120,7 @@ export function FarmLedgerBody({ room, view, notify, onClose, onShop, onBag, onF
     busyRef.current = true;
     setPending(action);
     try {
-      const ok = await room.life(action);
+      const ok = await fieldActionsFor(room).panel(action);
       if (ok) {
         if (done) notify(done);
         if (chime) loungeAudio.chime(chime);
@@ -319,7 +320,7 @@ export function FarmLedgerBody({ room, view, notify, onClose, onShop, onBag, onF
             </span>
             <span>{weather ? WEATHER_INFO[weather].name : ''}</span>
             <span className="l-ledger-tally">
-              <WaitText pending={busy ? '밭에 반영하는 중…' : undefined}>
+              <WaitText pending={pending?.kind === 'harvest' || pending?.kind === 'harvestFriend' ? '수확 중…' : busy ? '밭에 반영하는 중…' : undefined}>
                 익음 <b>{ready}</b> · 목마름 <b>{thirsty}</b> · 빈 칸 <b>{empty}</b>{grass ? <> · 풀밭 <b>{grass}</b></> : null}
               </WaitText>
             </span>
@@ -347,6 +348,7 @@ export function FarmLedgerBody({ room, view, notify, onClose, onShop, onBag, onF
                         role="gridcell"
                         className="l-ledger-plot"
                         data-state={state}
+                        data-harvesting={state === 'ready' ? waiting('harvest', i) || waiting('harvest', -1) : undefined}
                         data-wet={(p.crop && (p.wateredAt !== null || p.rained)) || undefined}
                         data-trellis={p.trellis !== undefined || undefined}
                         data-frost={p.frost || undefined}
@@ -405,7 +407,7 @@ export function FarmLedgerBody({ room, view, notify, onClose, onShop, onBag, onF
           {whole ? (
           <footer className="l-ledger-actions">
             <button type="button" className="l-leaf" disabled={!ready || busy} data-responding={waiting('harvest', -1)} onClick={() => void harvestAll()} data-testid="farm-harvest-all">
-              <Glyph name="basket" /> 모두 거두기{ready ? ` ${ready}` : ''} <kbd>H</kbd>
+              <Glyph name="basket" /> {waiting('harvest', -1) ? '모두 수확 중…' : `모두 거두기${ready ? ` ${ready}` : ''}`} <kbd>H</kbd>
             </button>
             <button type="button" className="l-ink" disabled={!thirsty || busy} data-responding={waiting('water', -1)} onClick={waterAll} data-testid="farm-water-all">
               <Glyph name="can" /> 모두 물 주기{thirsty ? ` ${thirsty}` : ''} <kbd>W</kbd>
@@ -574,7 +576,7 @@ export function FarmLedgerBody({ room, view, notify, onClose, onShop, onBag, onF
                   <div className="l-ledger-row-actions">
                     {st === 3 ? (
                       <button type="button" className="l-leaf" disabled={busy} data-responding={waiting('harvest', current)} onClick={() => void harvestOne(current)} data-testid={`plot-${current}-harvest`}>
-                        <Glyph name="basket" /> 거두기 <kbd>{actKey}</kbd>
+                        <Glyph name="basket" /> {waiting('harvest', current) ? '수확 중…' : '거두기'} <kbd>{actKey}</kbd>
                       </button>
                     ) : (
                       <button

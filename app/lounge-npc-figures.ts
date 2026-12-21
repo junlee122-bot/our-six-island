@@ -134,6 +134,10 @@ export type ResidentLayerOptions = {
 export class ResidentLayer {
   readonly root = new THREE.Group();
   private figures = new Map<NpcId, Figure>();
+  private readonly right = new THREE.Vector3();
+  private readonly back = new THREE.Vector3();
+  private readonly scratch = new THREE.Vector3();
+  private readonly seen = new Set<NpcId>();
   private geos = new Map<string, THREE.PlaneGeometry>();
   private mats = new Map<NpcId, THREE.MeshBasicMaterial>();
   // The cache owns each source, the scene owns its UV transform. Two
@@ -275,10 +279,12 @@ export class ResidentLayer {
    */
   update(frames: readonly ResidentFrame[], t: number, dt: number, camera: THREE.Camera, listener: { x: number; z: number }, reduced: boolean): boolean {
     const stance = talkStance();
-    const seen = new Set<NpcId>();
+    const seen = this.seen;
+    seen.clear();
     let moving = false;
-    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
-    const back = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2);
+    const right = this.right.setFromMatrixColumn(camera.matrixWorld, 0);
+    const back = this.back.setFromMatrixColumn(camera.matrixWorld, 2);
+    const k = 1 - Math.exp(-dt * 10);
     for (const f of frames) {
       seen.add(f.id);
       let fig = this.figures.get(f.id);
@@ -287,12 +293,12 @@ export class ResidentLayer {
         this.figures.set(f.id, fig);
       }
       // Ease toward the target (the schedule moves in steps of a frame; nudges are smooth).
-      const k = 1 - Math.exp(-dt * 10);
       const jump = Math.hypot(f.x - fig.pos.x, f.z - fig.pos.z) > 3;
       if (jump) fig.pos.set(f.x, this.opts.y, f.z);
-      else fig.pos.lerp(new THREE.Vector3(f.x, this.opts.y, f.z), k);
+      else fig.pos.lerp(this.scratch.set(f.x, this.opts.y, f.z), k);
       const moved = Math.hypot(fig.pos.x - fig.last.x, fig.pos.z - fig.last.z);
-      fig.last = { x: fig.pos.x, z: fig.pos.z };
+      fig.last.x = fig.pos.x;
+      fig.last.z = fig.pos.z;
       if (f.walking && !jump) fig.phase += moved / this.opts.speed;
       // Single-picture residents mirror only after a clear sideways turn.
       const side = Math.sin(f.facing) * right.x + Math.cos(f.facing) * right.z;
@@ -391,12 +397,14 @@ export class ResidentLayer {
 
   /** Moves the DOM tags over the heads (call after the camera moved). */
   project(camera: THREE.Camera, width: number, height: number) {
-    const v = new THREE.Vector3();
+    const v = this.scratch;
     for (const fig of this.figures.values()) {
       v.set(fig.pos.x, fig.pos.y + fig.top + 0.35, fig.pos.z).project(camera);
       const x = ((v.x + 1) / 2) * width,
         y = ((1 - v.y) / 2) * height;
-      const off = v.z > 1 || v.z < -1;
+      // Keep partly visible bubbles, skip DOM writes for distant residents.
+      const pad = fig.bubbleText ? 256 : 96;
+      const off = v.z > 1 || v.z < -1 || x < -pad || x > width + pad || y < -pad || y > height + pad;
       if (fig.tag.hidden !== off) fig.tag.hidden = off;
       const silence = off || !fig.bubbleText;
       if (fig.bubble.hidden !== silence) fig.bubble.hidden = silence;
@@ -412,8 +420,17 @@ export class ResidentLayer {
     return (hit?.object.userData.npc as NpcId) ?? null;
   }
   /** Where each resident is drawn right now (for talk reach). */
-  positions(): { id: NpcId; x: number; z: number }[] {
-    return [...this.figures.values()].map((f) => ({ id: f.id, x: f.pos.x, z: f.pos.z }));
+  positions(out: { id: NpcId; x: number; z: number }[] = []) {
+    let i = 0;
+    for (const f of this.figures.values()) {
+      const p = out[i] ?? (out[i] = { id: f.id, x: 0, z: 0 });
+      p.id = f.id;
+      p.x = f.pos.x;
+      p.z = f.pos.z;
+      i++;
+    }
+    out.length = i;
+    return out;
   }
   dispose() {
     this.disposed = true;

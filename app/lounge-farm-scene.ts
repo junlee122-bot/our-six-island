@@ -95,7 +95,7 @@ export class FarmSet extends DistrictSet {
     this.ground(FARM_W, FARM_D, look);
     for (const p of FARM_PAVING) this.pave(p, p.tone === 'yard' ? PAVING.plaza : p.tone === 'lane' ? PAVING.lane : PAVING.road);
     for (const f of FARM_FIELDS) this.buildFieldBase(f.x0, f.z0, f.w, f.d, f.actor);
-    for (const h of FARM_HOUSES) this.buildHouse(h);
+    this.placeCopies(FARM_HOUSES.map((h) => this.buildHouse(h)));
     this.buildYard();
     this.sites = new SiteDecor(
       this.root,
@@ -138,8 +138,6 @@ export class FarmSet extends DistrictSet {
     const spec = VILLAGE_HOUSE_MODELS[h.model],
       s = villageHouseScale(h.model),
       height = spec.height * s;
-    // The hub's scale: the door is VILLAGE_DOOR_HEIGHT tall.
-    this.place(h.model, h.x, h.z, { w: h.w, h: height + 0.02, d: h.d }, 0, 'farm-house-' + h.actor);
     const color = { bg: HOME_COLORS[h.actor], ink: '#3c2716', line: HOME_ROOFS[h.actor] };
     this.signpost(h.name, '', color, h.door.x + 1.7, h.door.z - 0.3, { w: 1.8, h: 1.5, name: 'farm-sign-' + h.actor });
     // 앞마당 정원 (house tier 3): hydrangeas by the door and a lantern.
@@ -164,6 +162,8 @@ export class FarmSet extends DistrictSet {
     attic.visible = false;
     this.root.add(shadowed(attic));
     this.tiers.set(h.actor, { garden, attic });
+    // The hub's scale: the door is VILLAGE_DOOR_HEIGHT tall.
+    return { ...h, h: height + 0.02 };
   }
 
   private buildYard() {

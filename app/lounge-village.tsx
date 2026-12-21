@@ -56,6 +56,7 @@ import {
 import { applyTalkPose, facePartner, talkPose, talkStance } from './lounge-talk-stance';
 import { walkFrameSeconds } from './lounge-walk-route';
 import { TravelResolution } from './lounge-travel-resolution';
+import { FrameSchedule } from './lounge-frame-schedule';
 import { LOUNGE_MODELS } from './lounge-model-assets';
 import {
   VILLAGE_ACTOR_HEIGHT,
@@ -68,6 +69,7 @@ import {
   type VillageWorld,
 } from './lounge-village-world';
 import { VillageLifeLayer } from './lounge-village-life-3d';
+import { addVillageCopies, updateVillageInstances } from './lounge-village-instances';
 import { VillageWatersLayer } from './lounge-village-waters';
 import { VillageValleyLayer } from './lounge-village-valley';
 import { onVillageBridge, villageSurface } from './lounge-village-trail';
@@ -355,11 +357,15 @@ const BUBBLE_MS = 5000;
 
 let gltfLoader: GLTFLoader | null = null;
 const modelCache = new Map<string, Promise<THREE.Group>>();
+/** Zone-owned assets must never resolve from the shared source cache. */
+function loadUncached(url: string) {
+  gltfLoader ??= new GLTFLoader();
+  return gltfLoader.loadAsync(url).then((gltf) => gltf.scene);
+}
 function loadModel(url: string) {
   let job = modelCache.get(url);
   if (!job) {
-    gltfLoader ??= new GLTFLoader();
-    job = gltfLoader.loadAsync(url).then((gltf) => gltf.scene);
+    job = loadUncached(url);
     job.catch(() => modelCache.delete(url));
     modelCache.set(url, job);
   }
@@ -521,6 +527,24 @@ function getVillageWorld(): WorldState {
     { id: 'chair', url: LOUNGE_MODELS.chair, x: -6.4, z: 8, y: 0.39, w: 0.85, h: 1.4, d: 0.85, r: -Math.PI / 2 },
     { id: 'bookshelf', url: LOUNGE_MODELS.bookshelf, x: -6.1, z: 6.9, y: 0.39, w: 0.85, h: 1.75, d: 0.5 },
   ];
+  // Fit a static model once per footprint, preserving individual IDs for
+  // loading diagnostics and the original layout for picking and collision.
+  const repeated = new Map<string, {
+    url: string; size: { w: number; d: number; h: number };
+    points: (VillagePoint & { id: string })[];
+  }>();
+  const copy = (url: string, at: VillagePoint, id: string, w: number, d: number, h: number) => {
+    const key = [url, w, d, h].join('|');
+    const point = { x: at.x, z: at.z, id };
+    const group = repeated.get(key);
+    if (group) group.points.push(point);
+    else repeated.set(key, { url, size: { w, d, h }, points: [point] });
+  };
+  for (const item of VILLAGE_DECOR)
+    if (item.kind === 'hydrangea') copy(LOUNGE_MODELS.hydrangea, item, `garden${item.home}`, 0.9, 0.8, 0.85);
+  VILLAGE_ORCHARD.forEach((p, i) => copy(LOUNGE_MODELS.fruitTree, p, `fruitTree${i}`, 2.8, 2.8, 4));
+  for (const prop of VILLAGE_FURNISHINGS)
+    copy(LOUNGE_MODELS[prop.model], prop, prop.id, prop.width, prop.depth, prop.height);
   const propJobs = houses.then(() =>
     Promise.allSettled([
       ...terrace.map(async (item) => {
@@ -530,33 +554,14 @@ function getVillageWorld(): WorldState {
           item.id,
         );
       }),
-      ...VILLAGE_DECOR.filter((item) => item.kind === 'hydrangea').map(
-        async (item) => {
-          const source = await loadModel(LOUNGE_MODELS.hydrangea);
-          add(
-            fitModel(source, item, { w: 0.9, d: 0.8, h: 0.85 }, GROUND_Y),
-            `garden${item.home}`,
-          );
-        },
-      ),
-      ...VILLAGE_ORCHARD.map(async (point, i) => {
-        const source = await loadModel(LOUNGE_MODELS.fruitTree);
-        add(fitModel(source, point, { w: 2.8, d: 2.8, h: 4 }, GROUND_Y), `fruitTree${i}`);
-      }),
-      ...VILLAGE_FURNISHINGS.map(async (prop) => {
-        const source = await loadModel(LOUNGE_MODELS[prop.model]);
-        add(
-          fitModel(
-            source,
-            prop,
-            { w: prop.width, d: prop.depth, h: prop.height },
-            GROUND_Y,
-          ),
-          prop.id,
-        );
+      ...Array.from(repeated.values(), async ({ url, size, points }) => {
+        const source = await loadModel(url);
+        const object = fitModel(source, { x: 0, z: 0 }, size, GROUND_Y);
+        addVillageCopies(root, object, points, points[0].id);
+        for (const p of points) changed(p.id);
       }),
       ...karchive.load(loadModel, changed),
-      ...valley.loadAll(loadModel, changed),
+      ...valley.loadAll(loadModel, changed, loadUncached),
       ...life.loadFarm(loadModel, changed),
       ...growth.load(loadModel, changed),
       ...shops.loadAll(loadModel, changed),
@@ -842,11 +847,12 @@ export function Village3D(props: Props) {
     scene.add(world.root);
     const prints = new FootprintTrail(scene, 'village');
     renderer.shadowMap.needsUpdate = true;
+    let assetsChanged = true, shadowPending = false, nextShadow = 0;
     const syncLoaded = () => {
       if (disposed) return;
-      renderer.shadowMap.needsUpdate = true;
-      Object.assign(host.dataset, world.loaded);
-      host.dataset.modelsLoaded = String(Object.keys(world.loaded).length);
+      // Several copies of the same model can finish in one turn.
+      // Flush labels once and coalesce the expensive whole-island shadow.
+      assetsChanged = shadowPending = true;
       needsRender = true;
     };
     world.listeners.add(syncLoaded);
@@ -980,7 +986,7 @@ export function Village3D(props: Props) {
       needsRender = true;
     };
     const residentMemory = newBehaviorMemory();
-    let residentPositions: { id: NpcId; x: number; z: number }[] = [];
+    const residentPositions: { id: NpcId; x: number; z: number }[] = [];
     const prefetched = new Set<string>();
     let sprites: Awaited<ReturnType<typeof loungeSprites>> | null = null;
     const spritesJob = loungeSprites().then(async (value) => {
@@ -1909,7 +1915,11 @@ export function Village3D(props: Props) {
     let lastSent = { ...position },
       wasWalking = false;
     const tools = new ToolLayer(host, latest.current.tools);
-    let lastTick = 0;
+    const displayFrames = new FrameSchedule();
+    const behaviorFrames = new FrameSchedule();
+    let residentTargets: ReturnType<typeof residentFrames> = [];
+    let listed: Props['players'] | undefined;
+    let residents: LoungePlayer[] = [];
     const drawCost = new FrameCost();
     const animate = (now: number) => {
       if (disposed || contextLost) return;
@@ -1918,8 +1928,7 @@ export function Village3D(props: Props) {
       // 프레임 제한: skip display frames; dt below still covers the whole gap.
       const graphics = getSettings();
       const cap = graphics.fpsCap;
-      if (cap && now - lastTick < 1000 / cap - 2) return;
-      lastTick = now;
+      if (!displayFrames.ready(now, cap)) return;
       // Movement is substepped by villageStep, so a long frame (slow phone)
       // moves the right distance instead of slowing the world down.
       const dt = walkFrameSeconds(now, previous);
@@ -2130,28 +2139,29 @@ export function Village3D(props: Props) {
 
       const current = latest.current;
       // Contract: the village shows only village presences (plus me and NPCs).
-      const present = new Set(
-        current.players
-          .filter((p) => !p.id.startsWith('friend-'))
-          .map((p) => p.actor),
-      );
-      const residents = [
-        ...current.players.filter(
+      // Presence changes at network cadence. Interpolate the same actors
+      // on intervening display frames without rebuilding the roster.
+      if (listed !== current.players) {
+        listed = current.players;
+        const present = new Set(listed.filter(p => !p.id.startsWith('friend-')).map(p => p.actor));
+        residents = listed.filter(
           (p) => p.id === current.self || (p.area as string) === 'village',
-        ),
-        ...ACTORS.map((_, actor) => actor)
-          .filter((actor) => actor !== current.save.actor && !present.has(actor))
-          .map(npcPlayer),
-      ];
-      if (current.life !== lastLife) {
-        lastLife = current.life;
-        updateLife();
+        );
+        for (let actor = 0; actor < ACTORS.length; actor++)
+          if (actor !== current.save.actor && !present.has(actor)) residents.push(npcPlayer(actor));
+        const residentIds = new Set(residents.map((p) => p.id));
+        for (const [id, figure] of figures)
+          if (!residentIds.has(id)) removeFigure(id, figure);
       }
-      if (now - lastLight > 1500) {
+      const relight = now - lastLight > 1500;
+      if (relight) {
         lastLight = now;
         measureTop();
         const light = applyLight();
         night = light.phase === 'night' || light.phase === 'evening';
+      }
+      if (relight || current.life !== lastLife) {
+        lastLife = current.life;
         updateLife();
       }
       if (now - lastAudio > 700) {
@@ -2180,9 +2190,6 @@ export function Village3D(props: Props) {
         loungeAudio.footstep(run, surface);
         if (trails) prints.step(now, before, position, surface, current.life?.calendar?.season === 'winter');
       }
-      const residentIds = new Set(residents.map((p) => p.id));
-      for (const [id, figure] of figures)
-        if (!residentIds.has(id)) removeFigure(id, figure);
       if (current.chat !== lastChat) {
         lastChat = current.chat;
         for (const line of current.chat ?? [])
@@ -2350,7 +2357,9 @@ export function Village3D(props: Props) {
         host.dataset.fishing = fishing?.phase ?? '';
         needsRender = true;
       }
-      {
+      // Decisions run at 30 Hz, while walk interpolation, gestures, camera
+      // and hit targets stay on the display clock.
+      if (behaviorFrames.ready(now, 30)) {
         const at = serverNow();
         const people = [...figures.entries()].map(([id, f]) => ({
           id,
@@ -2360,20 +2369,24 @@ export function Village3D(props: Props) {
         }));
         const w = weatherOf(Math.floor((at + 9 * 3_600_000) / 86_400_000));
         // 주민 동행: companions walk beside their friend (lounge-companion-scene.ts).
-        const frames = companionBubbles(residentFrames(companionSpots(npcsIn('village', at), people, 'village', at), people, at, {
+        residentTargets = companionBubbles(residentFrames(companionSpots(npcsIn('village', at), people, 'village', at), people, at, {
           rain: w === 'rain' || w === 'storm',
           night,
           memory: residentMemory,
           canStand: villageCanWalk,
         }), at);
-        if (residentLayer.update(frames, now, dt, camera, position, reduced.matches)) {
-          needsRender = true;
-          anyWalking = true;
-        }
-        residentPositions = residentLayer.positions();
       }
+      if (residentLayer.update(residentTargets, now, dt, camera, position, reduced.matches)) {
+        needsRender = true;
+        anyWalking = true;
+      }
+      residentLayer.positions(residentPositions);
       if (world.season.tick(now, dt, target)) needsRender = true;
       if (world.ice.tick(now, Date.now() + (latest.current.clockOffset ?? 0))) needsRender = true;
+      if (shadowPending && now >= nextShadow && renderer.shadowMap.enabled) {
+        renderer.shadowMap.needsUpdate = true;
+        needsRender = true;
+      }
       const shouldRender =
         needsRender ||
         anyWalking ||
@@ -2384,10 +2397,19 @@ export function Village3D(props: Props) {
       if (shouldRender) {
         prints.tick(now, trails);
         world.waters.tick(now, detailed, !!current.fishing);
-        // Fishing-spot props stream in when I first come near a spot.
-        for (const job of world.valley.near(position)) job.catch(() => {});
-        host.dataset.valleyTextures = String(Math.round(world.valley.textureBytes() / 1048576));
-        host.dataset.valleyKinds = String(world.valley.loadedKinds());
+        // Use the camera footprint, including free pan and overview.
+        for (const job of world.valley.near(target, camera, now)) job.catch(() => {});
+        if (assetsChanged) {
+          assetsChanged = false;
+          for (const id in world.loaded)
+            if (host.dataset[id] !== world.loaded[id]) host.dataset[id] = world.loaded[id];
+          host.dataset.modelsLoaded = String(Object.keys(world.loaded).length);
+        }
+        if (renderer.shadowMap.needsUpdate) {
+          shadowPending = false;
+          nextShadow = now + 220;
+        }
+        updateVillageInstances(world.root, camera);
         renderer.render(scene, camera);
         drawCost.drew(now);
         residentLayer.project(camera, width, height);
@@ -2609,6 +2631,11 @@ export function Village3D(props: Props) {
           labelsShown: placeLabels.filter((l) => l.shown).map((l) => l.id).join(','),
           signsShown: signs.filter((l) => l.shown).map((l) => l.id).join(','),
           residents: String(residents.length),
+          valleyTextures: String(Math.round(world.valley.textureBytes() / 1048576)),
+          valleyKinds: String(world.valley.loadedKinds()),
+          valleyCells: String(world.valley.activeCells()),
+          valleyLoading: String(world.valley.pendingKinds()),
+          valleyFailed: String(world.valley.failedKinds()),
           drawCalls: String(renderer.info.render.calls),
           triangles: String(renderer.info.render.triangles),
         });
@@ -2627,6 +2654,7 @@ export function Village3D(props: Props) {
       window.removeEventListener('bumtadew:pause', pause);
       visibility.disconnect();
       world.listeners.delete(syncLoaded);
+      if (!world.listeners.size) world.valley.pause();
       canvas.removeEventListener('pointerdown', down);
       canvas.removeEventListener('pointermove', drag);
       canvas.removeEventListener('pointerleave', leave);

@@ -2,7 +2,8 @@
 // "범타듀의 하루" panels: farm, mail, guestbook and
 // "오늘의 한마디". Every action goes through CloudRoom.life(), which works in
 // and out of rooms; server rejections arrive as the usual error toast.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { fieldActionsFor } from '../lounge-field-actions';
 import {
   Gift,
   Mail,
@@ -54,17 +55,20 @@ type Chime = Parameters<typeof loungeAudio.chime>[0];
 /** Sends a life action; on success shows `done` and plays a small chime. */
 export function useLifeAction(room: CloudRoom, notify: Notify) {
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   const run = async (action: LifeAction, done: string, chime?: Chime) => {
-    if (busy) return false;
+    if (sending.current) return false;
+    sending.current = true;
     setBusy(true);
     try {
-      const ok = await room.life(action);
+      const ok = await fieldActionsFor(room).panel(action);
       if (ok) {
         if (done) notify(done);
         if (chime) loungeAudio.chime(chime);
       }
       return ok;
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };

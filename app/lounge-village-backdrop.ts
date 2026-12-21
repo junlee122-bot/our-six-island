@@ -8,6 +8,7 @@
 // One InstancedMesh per part (a few draw calls), no shadows, tinted by season
 // (setSeason). The south stays open: the beach and the sea are there.
 import * as THREE from 'three';
+import { trackVillageInstances } from './lounge-village-instances.ts';
 import type { Season } from './lounge-calendar.ts';
 import { DISTRICTS, DISTRICT_IDS } from './lounge-districts.ts';
 import { VILLAGE_BOUNDS, VILLAGE_FALLS } from './lounge-village-layout.ts';
@@ -133,8 +134,8 @@ export class VillageBackdrop {
       });
       mesh.castShadow = false;
       mesh.receiveShadow = false;
-      mesh.frustumCulled = false;
       this.root.add(mesh);
+      trackVillageInstances(parent, mesh);
     };
     for (const row of [0, 1, 2] as const) {
       const list = trees.filter((t) => t.row === row);
@@ -149,8 +150,8 @@ export class VillageBackdrop {
     for (let k = 0, x = -hw - 20; x <= hw + 20; k++, x += 11) hills.push({ x: x + rand(k, 7) * 4, z: -hd - 19 - rand(k, 8) * 3, w: 9 + rand(k, 10) * 6, h: 4 + rand(k, 11) * 3 });
     const hillMesh = new THREE.InstancedMesh(hillGeo, this.mats.hill, hills.length);
     hills.forEach((h, k) => hillMesh.setMatrixAt(k, m4.compose(v.set(h.x, floorY, h.z), q.identity(), sc.set(h.w, h.h, h.w * 0.6))));
-    hillMesh.frustumCulled = false;
     this.root.add(hillMesh);
+    trackVillageInstances(parent, hillMesh);
     this.setSeason(null);
     parent.add(this.root);
   }
@@ -171,6 +172,9 @@ export class VillageBackdrop {
 
   dispose() {
     this.root.removeFromParent();
+    this.root.traverse((node) => {
+      if (node instanceof THREE.InstancedMesh) node.dispose();
+    });
     for (const g of this.geos) g.dispose();
     for (const m of Object.values(this.mats)) m.dispose();
   }

@@ -42,6 +42,19 @@ test('three late frames downshift by one step, recovery requires sustained headr
   assert.equal(run(300, 16.67).at(-1), 1);
 });
 
+test('repeated missed refreshes on 60 Hz count even below 35 ms, occasional ones do not', () => {
+  const { frame } = route();
+  frame(16);
+  for (let i = 0; i < 90; i++) assert.equal(frame(i % 10 ? 16.67 : 33.33), 1);
+  let ratio = 1;
+  for (let i = 0; i < 36; i++) ratio = frame(i % 4 ? 16.67 : 33.33, true, 60);
+  assert.equal(ratio, 0.86);
+  // Occasional misses at this scale prevent a hasty jump back up.
+  for (let i = 0; i < 600; i++) assert.equal(frame(i % 10 ? 16.67 : 33.33), 0.86);
+  assert.equal(frame(1900, false), 1);
+  for (let i = 0; i < 90; i++) assert.equal(frame(33.33, true, 30), 1);
+});
+
 test('only sustained overload at 72% can reach the 648p floor on FHD', () => {
   const { frame, run } = route();
   assert.equal(run(14, 60).at(-1), 0.72);
@@ -50,6 +63,16 @@ test('only sustained overload at 72% can reach the 648p floor on FHD', () => {
   assert.equal(frame(1801, false), 1);
   const hd = route(1, 1600, 900);
   assert.equal(hd.run(100, 60).at(-1), 0.72);
+});
+
+test('avoid a buffer resize in the middle of a stall without starving a slow device', () => {
+  const a = route();
+  assert.equal(a.run(9, 100).at(-1), 1);
+  assert.equal(a.frame(16.67), 0.72);
+  const b = route();
+  assert.equal(b.run(10, 100).at(-1), 1);
+  assert.equal(b.frame(100), 0.72);
+  assert.equal(b.frame(30, true, 0, false), 1);
 });
 
 test('small buffers keep a readable minimum and a resize resets the frame history', () => {

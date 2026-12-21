@@ -34,6 +34,7 @@ import { formatBeom, josa } from '../lounge-text';
 import { ConfirmModal, Modal } from './Modal';
 import type { Notify } from './Toast';
 import { useLifeAction } from './LifePanels';
+import { TradeMark, usePanelCue } from './ActionFeedback';
 import { useNow } from './use-now';
 import { realtyDuty, type RealtyKeeper } from '../lounge-npc-schedule';
 import { weekdayOf } from '../lounge-calendar';
@@ -347,6 +348,8 @@ function ModelHouses({ room, view, notify, save, onVisit }: Omit<Base, 'onClose'
   const balance = view.wallet.balance;
   const [at, setAt] = useState(0);
   const [confirm, setConfirm] = useState<ThemeStyle | null>(null);
+  const cue = usePanelCue(room);
+  const cueStyle = cue?.action.kind === 'buyRoomStyle' ? cue.action.style : undefined;
   const theme = BEDROOM_THEMES[at];
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -361,7 +364,9 @@ function ModelHouses({ room, view, notify, save, onVisit }: Omit<Base, 'onClose'
       free = style === FREE_WALL || style === FREE_FLOOR;
     return (
       <li key={kind} className={owned ? 'is-done' : ''} data-testid={`model-${kind}`}>
-        <span className="sc-style-chip" style={{ ['--chip' as string]: kind === 'wall' ? BEDROOM_WALL_COLOR[theme.wall] : BEDROOM_FLOOR_COLOR[theme.floor] }} aria-hidden="true" />
+        <span className="sc-style-chip l-trade-art" style={{ ['--chip' as string]: kind === 'wall' ? BEDROOM_WALL_COLOR[theme.wall] : BEDROOM_FLOOR_COLOR[theme.floor] }} aria-hidden="true">
+          {!confirm && cue && cueStyle === style && <TradeMark cue={cue} />}
+        </span>
         <span className="sc-tier-text">
           <strong>
             {kind === 'wall' ? '벽지' : '바닥'} · {name}
@@ -416,7 +421,10 @@ function ModelHouses({ room, view, notify, save, onVisit }: Omit<Base, 'onClose'
           title="이 벽지·바닥을 살까요?"
           body={
             <>
-              <b>{(WALL_NAMES as Record<string, string>)[confirm] ?? (FLOOR_NAMES as Record<string, string>)[confirm]}</b>에{' '}
+              <b className="l-trade-art">
+                {(WALL_NAMES as Record<string, string>)[confirm] ?? (FLOOR_NAMES as Record<string, string>)[confirm]}
+                {cue && cue.phase !== 'confirmed' && cueStyle === confirm && <TradeMark cue={cue} />}
+              </b>에{' '}
               <b>{formatBeom(THEME_STYLE_PRICE)}</b>이 들어요. 지갑에 {formatBeom(balance - THEME_STYLE_PRICE)}이 남아요.
             </>
           }
@@ -638,6 +646,7 @@ export function FurnitureCounter({ room, view, notify, onClose }: Base) {
   const [at, setAt] = useState(0);
   const [count, setCount] = useState(1);
   const [confirm, setConfirm] = useState<(Stock & { n: number }) | null>(null);
+  const cue = usePanelCue(room);
   const [reroll, setReroll] = useState(false);
   const owned = life?.me.furniture ?? {};
   const balance = view.wallet.balance;
@@ -743,9 +752,10 @@ export function FurnitureCounter({ room, view, notify, onClose }: Base) {
           </div>
           {item && (
             <aside className="sc-detail" aria-live="polite">
-              <span className="sc-detail-art">
+              <span className="sc-detail-art l-trade-art">
                 {/* oxlint-disable-next-line nextjs/no-img-element -- Inline SVG furniture art or a room thumbnail. */}
                 <img src={furnitureArt(item.ref)} alt="" />
+                {!confirm && cue?.action.kind === 'buyFurniture' && cue.action.ref === item.ref && <TradeMark cue={cue} />}
                 {page === 'luxury' && <Crown className="sc-crown" size={22} aria-hidden="true" />}
               </span>
               <h3>{item.name}</h3>
@@ -796,7 +806,10 @@ export function FurnitureCounter({ room, view, notify, onClose }: Base) {
           title="가구를 살까요?"
           body={
             <>
-              <b>{confirm.name}</b> {confirm.n}개를 <b>{formatBeom(confirm.price * confirm.n)}</b>에 사요. 지갑에 {formatBeom(balance - confirm.price * confirm.n)}이 남아요.
+              <b className="l-trade-art">
+                {confirm.name}
+                {cue?.action.kind === 'buyFurniture' && cue.phase !== 'confirmed' && cue.action.ref === confirm.ref && <TradeMark cue={cue} />}
+              </b> {confirm.n}개를 <b>{formatBeom(confirm.price * confirm.n)}</b>에 사요. 지갑에 {formatBeom(balance - confirm.price * confirm.n)}이 남아요.
             </>
           }
           confirmLabel="사기"

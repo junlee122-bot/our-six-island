@@ -62,6 +62,7 @@ import { josa } from './lounge-text';
 import { RESIDENT_SCALE, VIEW_DISTANCE, VIEW_PITCH, VIEW_WALK_SPEED, VILLAGE_FIGURE_HEIGHT, advanceCameraFocus, viewHalf } from './lounge-village-camera';
 import { advanceWalkRoute, walkFrameSeconds } from './lounge-walk-route';
 import { TravelResolution } from './lounge-travel-resolution';
+import { FrameSchedule } from './lounge-frame-schedule';
 import { applyVillageLight, figureNearView, villageFigureTint } from './lounge-village-view';
 import { FrameCost, fishingFrameDue, type FishingFramePhase } from './lounge-fishing-frames';
 import { DistrictMinimap } from './lounge/DistrictMinimap';
@@ -780,6 +781,9 @@ export function AreaScene({
       pushPops([{ kind, x: ((fxAt.x + 1) / 2) * host.clientWidth, y: ((1 - fxAt.y) / 2) * host.clientHeight }]);
     };
     const drawCost = new FrameCost();
+    const displayFrames = new FrameSchedule();
+    const behaviorFrames = new FrameSchedule();
+    let residentTargets: ReturnType<typeof residentFrames> = [];
     let fishKey: FishingFramePhase | null = null;
     const animate = (t: number) => {
       if (disposed) return;
@@ -788,7 +792,7 @@ export function AreaScene({
       const s = latest.current;
       const settings = getSettings();
       const cap = settings.fpsCap;
-      if (cap && t - previous < 1000 / cap - 2) return;
+      if (!displayFrames.ready(t, cap)) return;
       // Behind the fishing overlay this scene draws (and updates) only now and then.
       if (s.fishing) {
         if (!fishingFrameDue(s.fishing, t, lastRender, drawCost.ms, s.fishing !== fishKey)) return;
@@ -979,7 +983,7 @@ export function AreaScene({
           dirty = true;
         }
       // Residents: their schedule spot, then this screen's idle / greet / chat / step-aside.
-      if (residents) {
+      if (residents && behaviorFrames.ready(t, 30)) {
         const now = Date.now() + s.clockOffset;
         const people = [
           { id: 'self', name: ACTORS[s.me.actor] ?? '', x: l.point.x, z: l.point.z },
@@ -987,14 +991,16 @@ export function AreaScene({
         ];
         const w = weatherOf(Math.floor((now + 9 * 3_600_000) / DAY));
         const spots = NPC_WALK_AREAS.includes(s.area as NpcArea) ? npcsIn(s.area as NpcArea, now) : [];
-        const frames = companionBubbles(residentFrames(companionSpots(spots, people, s.area, now), people, now, {
+        residentTargets = companionBubbles(residentFrames(companionSpots(spots, people, s.area, now), people, now, {
           rain: w === 'rain' || w === 'storm',
           night,
           memory,
           canStand: s.walk.canWalk,
         }), now);
-        if (residents.update(frames, t, dt, camera, l.point, reduced.matches)) dirty = true;
-        residentsRef.current = residents.positions();
+      }
+      if (residents) {
+        if (residents.update(residentTargets, t, dt, camera, l.point, reduced.matches)) dirty = true;
+        residents.positions(residentsRef.current);
       }
       // 우리 농장 손맛 (D4): what changed on my field since the last snapshot pops at its tile.
       const myFarm = s.area === 'farm' ? (s.life?.me ?? null) : null;
@@ -1038,6 +1044,7 @@ export function AreaScene({
       project('self', l.point);
       const portal = portalAt(area);
       if (portal) project('portal', portal.point);
+      set.prepareView(camera, sun);
       renderer.render(scene, camera);
       drawCost.drew(t);
       residents?.project(camera, w, h);

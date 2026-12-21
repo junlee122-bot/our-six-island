@@ -33,7 +33,14 @@ export class HillsideSet extends DistrictSet {
     super('hillside', HILLSIDE_MODEL_URLS);
     this.ground(HILLSIDE_W, HILLSIDE_D, look);
     for (const p of HILLSIDE_PAVING) this.pave(p, p.tone === 'plaza' ? PAVING.plaza : p.tone === 'stair' ? PAVING.stone : PAVING.lane);
-    for (const h of HILL_HOUSES) this.buildHouse(h);
+    this.placeCopies(HILL_HOUSES.map((h) => ({ ...h, w: h.w - 0.3, d: h.d - 0.3 })));
+    this.placeCopies(HILL_HOUSES.map((h) => ({
+      model: 'hydrangea', x: h.x - h.w / 2 + 0.7, z: h.z + h.d / 2 + 0.4, w: 0.9, h: 0.85, d: 0.8,
+    })));
+    for (const h of HILL_HOUSES) {
+      const who = isNpcId(h.npc) ? NPCS[h.npc].name : h.npc;
+      this.nameBoard(`${who}네 집`, h.door.x + 1.6, h.door.z - 0.5, h.sign, 'hill-sign-' + h.id);
+    }
     this.buildYouth();
     this.buildLibrary();
     this.buildGarden();
@@ -43,13 +50,6 @@ export class HillsideSet extends DistrictSet {
 
   private nameBoard(text: string, x: number, z: number, color: { bg: string; ink: string; line: string }, name: string) {
     this.signpost(text, '', color, x, z, { w: 1.7, h: 1.5, name });
-  }
-
-  private buildHouse(h: (typeof HILL_HOUSES)[number]) {
-    this.place(h.model, h.x, h.z, { w: h.w - 0.3, h: h.h, d: h.d - 0.3 }, 0, 'hill-' + h.id);
-    const who = isNpcId(h.npc) ? NPCS[h.npc].name : h.npc;
-    this.nameBoard(`${who}네 집`, h.door.x + 1.6, h.door.z - 0.5, h.sign, 'hill-sign-' + h.id);
-    this.place('hydrangea', h.x - h.w / 2 + 0.7, h.z + h.d / 2 + 0.4, { w: 0.9, h: 0.85, d: 0.8 }, 0, 'hill-flower-' + h.id);
   }
 
   private buildYouth() {
