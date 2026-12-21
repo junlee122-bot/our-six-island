@@ -194,7 +194,15 @@ async function run(view) {
       await page.getByTestId('aqua-room-window').first().click();
       await page.getByTestId('aqua-panel').waitFor();
       assert.match(await page.getByTestId('aqua-cap').innerText(), /2\/15칸/);
-      await page.getByTestId('aqua-put-crucian-0').click();
+      const putButton = page.getByTestId('aqua-put-crucian-0');
+      const fades = await putButton.evaluate((button) => {
+        const style = getComputedStyle(button);
+        const durations = style.transitionDuration.split(',').map(parseFloat);
+        return style.transitionProperty.split(',').some((p, i) =>
+          durations[i % durations.length] > 0 && ['all', 'color', 'background', 'background-color'].includes(p.trim()));
+      });
+      assert.equal(fades, false, 'aquarium ink and background must switch together while saving');
+      await putButton.click();
       await waitState(() => mine()?.tank?.length === 3, 'the server put the fish in');
       const put = mine().tank.find((t) => t.f === 'crucian');
       assert.equal(put.cm, 27, 'the recent catch size came along');

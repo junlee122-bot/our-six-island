@@ -170,6 +170,11 @@
   color: var(--text-soft);
   font-size: var(--fs-cap);
 }
+/* Match the instant ink change while a tank action disables/re-enables
+   the controls. Fading the paper alone leaves light ink on pale grey. */
+.aq-panel .aq-list button {
+  transition-property: transform, box-shadow;
+}
 .aq-q {
   margin-left: var(--sp-1);
   color: var(--text);
