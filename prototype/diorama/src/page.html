@@ -1,0 +1,61 @@
+<title>범타듀 광장 시안</title>
+<meta name="claude:search" content="범타듀 밸리 마을 회관 앞 광장을 3D 미니어처로 다시 만든 시안. 친구 한 명과 등대지기 가붕이 있고, 낮·노을·밤과 맑음·비·눈을 걸어 다니며 바꿔 볼 수 있다. 지금 게임 화면과 비교하는 버튼이 있다.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@500;700;800&family=Yeon+Sung&display=swap">
+<style>
+:root{--ink:#1d2b2b;--paper:#fbfcfa;--teal:#1f5c57;--teal-2:#2f7d6b;--red:#c8412f;--line:rgba(29,43,43,.16);--shade:0 6px 22px rgba(12,24,30,.22);--l:max(16px,env(safe-area-inset-left));--r:max(16px,env(safe-area-inset-right));--b:max(16px,env(safe-area-inset-bottom));--t:max(14px,env(safe-area-inset-top))}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:#8fb4bb;color:var(--ink);font:500 16px/1.5 "Gothic A1","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+button{font:inherit;font-weight:700;color:inherit;border:0;background:none;cursor:pointer;min-height:44px;padding:0 14px;touch-action:manipulation}
+button:focus-visible{outline:3px solid #ffd36b;outline-offset:2px}
+.top{position:fixed;top:var(--t);left:var(--l);right:var(--r);display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
+.top>*{pointer-events:auto}
+h1{margin:0;font:400 27px/1 "Yeon Sung","Gothic A1",sans-serif;background:var(--teal);color:#fff;padding:11px 16px 9px;border-radius:4px;border-bottom:4px solid var(--red);box-shadow:var(--shade)}
+.set{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.seg{display:flex;background:var(--paper);border-radius:8px;box-shadow:var(--shade);overflow:hidden}
+.seg button{border-radius:0;min-width:48px;padding:0 13px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--teal);color:#fff}
+.bot{position:fixed;left:var(--l);right:var(--r);bottom:var(--b);display:flex;justify-content:space-between;align-items:flex-end;gap:10px;pointer-events:none}
+.bot>*{pointer-events:auto;display:flex;gap:8px;flex-wrap:wrap}
+.bot button{background:var(--paper);border-radius:8px;box-shadow:var(--shade)}
+.bot button[aria-pressed=true]{background:var(--teal);color:#fff}
+.mv{justify-content:flex-end}
+#act{position:fixed;left:50%;bottom:calc(var(--b) + 62px);transform:translateX(-50%);background:var(--red);color:#fff;border-radius:8px;box-shadow:var(--shade);min-height:50px;padding:0 20px 0 12px;display:flex;align-items:center;gap:10px;font-size:17px;white-space:nowrap}
+#act kbd{font:800 14px/1 "Gothic A1",sans-serif;background:#fff;color:var(--red);border-radius:5px;padding:7px 9px}
+#act.hot{background:#ffd04d;color:#40200a}
+.tag{position:fixed;left:0;top:0;pointer-events:none;background:rgba(20,34,36,.74);color:#fff;border-radius:5px;padding:1px 9px;font-weight:700;font-size:14px;transition:opacity .2s;will-change:transform}
+#toast{position:fixed;left:50%;top:calc(var(--t) + 72px);transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:6px;padding:8px 16px;font-weight:700;white-space:nowrap}
+#hint{position:fixed;left:50%;bottom:calc(var(--b) + 126px);transform:translateX(-50%);background:rgba(20,34,36,.8);color:#fff;border-radius:6px;padding:8px 16px;font-size:15px;text-align:center;max-width:calc(100vw - 48px);width:max-content}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#8fb4bb;font-weight:700;padding:24px;text-align:center}
+#talk{position:fixed;left:50%;bottom:var(--b);transform:translateX(-50%);width:min(880px,calc(100vw - 32px));cursor:pointer}
+#talk img{position:absolute;left:6px;bottom:calc(100% - 26px);height:min(42vh,380px);pointer-events:none;filter:none}
+#talk .box{position:relative;background:var(--paper);border-radius:10px;border-top:5px solid var(--teal);box-shadow:var(--shade);padding:26px 22px 16px;min-height:132px;display:flex;flex-direction:column;gap:12px}
+#talk .name{position:absolute;top:-21px;left:20px;background:var(--red);color:#fff;font:400 23px/1 "Yeon Sung","Gothic A1",sans-serif;padding:9px 16px 7px;border-radius:4px}
+#line{margin:0;font-size:19px;min-height:2.9em}
+#picks{display:flex;gap:8px;flex-wrap:wrap}
+#picks button{border:2px solid var(--teal);border-radius:8px;color:var(--teal)}
+#picks button:hover{background:var(--teal);color:#fff}
+#more{align-self:flex-end;font-size:14px;font-weight:700;color:var(--teal)}
+.talking .bot,.talking #hint,.talking #act{display:none}
+#cmp{position:fixed;inset:0;background:rgba(14,24,28,.9);display:grid;place-content:center;gap:14px;padding:20px;color:#fff}
+#cmp img{width:min(1100px,calc(100vw - 40px));height:auto;border-radius:6px;display:block}
+#cmp p{margin:0;max-width:62ch}
+#cmp button{background:#fff;color:var(--ink);border-radius:8px;justify-self:start}
+@media (max-width:720px){h1{font-size:21px;padding:10px 12px 8px}.seg button{min-width:44px;padding:0 9px;font-size:15px}.set{flex-direction:column;align-items:flex-end}.bot button{padding:0 11px;font-size:15px}.keys{display:none}#line{font-size:17px}#talk img{height:min(28vh,230px)}#talk .box{padding:24px 16px 14px}#toast{top:calc(var(--t) + 112px)}}
+</style>
+<canvas id="view" tabindex="0" aria-label="미니어처 마을 광장. 방향키로 걷고 E 키로 행동합니다."></canvas>
+<div class="tag" id="tagMe">나</div><div class="tag" id="tagG">가붕</div>
+<header class="top"><h1>범타듀 광장 시안</h1>
+<div class="set"><div class="seg" role="group" aria-label="시간"><button type="button" data-time="day">낮</button><button type="button" data-time="dusk">노을</button><button type="button" data-time="night">밤</button></div>
+<div class="seg" role="group" aria-label="날씨"><button type="button" data-weather="clear">맑음</button><button type="button" data-weather="rain">비</button><button type="button" data-weather="snow">눈</button></div></div></header>
+<p id="toast" role="status" hidden style="margin:0"></p>
+<p id="hint" hidden style="margin:0"><span class="keys">WASD 걷기 · Shift 달리기 · </span>누른 곳으로 걸어가요 · 끌면 둘러봐요</p>
+<button type="button" id="act" hidden><kbd>E</kbd><span id="actT"></span></button>
+<div class="bot"><div><button type="button" id="wide" aria-pressed="false">전체 보기</button><button type="button" id="cmpo">지금 게임과 비교</button></div><div class="mv"><button type="button" data-do="wave">인사</button><button type="button" data-do="dance">춤</button></div></div>
+<section id="talk" aria-label="대화" hidden><img alt="가붕" src="%PORTRAIT%"><div class="box"><span class="name">가붕</span><p id="line" aria-live="polite"></p><div id="picks" hidden></div><span id="more">눌러서 계속</span></div></section>
+<section id="cmp" role="dialog" aria-label="지금 게임 화면" hidden><img alt="지금 게임의 겨울 광장 화면" src="%NOW%"><p>지금 게임의 광장(겨울)이에요. 닫고 날씨를 눈으로 바꾸면 같은 계절끼리 비교할 수 있어요.</p><button type="button" id="cmpx">시안으로 돌아가기</button></section>
+<div id="load">광장을 짓고 있어요</div>
+<script type="module">%JS%</script>
