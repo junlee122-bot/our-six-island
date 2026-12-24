@@ -3,7 +3,7 @@
 // auth/rate rules and usage counting. Runs the real game engine.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VillageCore, durableFingerprint } from '../server/src/core.ts';
+import { VillageCore, durableFingerprint, carryVolatile } from '../server/src/core.ts';
 import { newLoungeLedger } from '../app/lounge-economy.ts';
 import { HttpError } from '../server/src/http.ts';
 import { ACCOUNT_IDS } from '../app/lounge-accounts.ts';
@@ -304,6 +304,57 @@ test('commit applied but reply lost: CAS conflict re-reads and the receipt answe
   assert.equal(sb.row.revision, revision, 'receipt replay, no new write');
 });
 
+test('mixed servers: a commit on the other server keeps the walking accepted here', async () => {
+  const sb = fakeSupabase(), clock = { now: T0 }, core = mixedVillage(sb, clock);
+  const a = sb.addPlayer(0), b = sb.addPlayer(1), c = sb.addPlayer(2);
+  await send(core, a, 'open');
+  b.code = a.code;
+  await send(core, b, 'join');
+  clock.now += 1000;
+  const moved = await send(core, a, 'action', { action: { kind: 'move', x: 80, y: 85 } });
+  assert.equal(moved.data.ok, true);
+  // A friend on the Supabase fallback commits a durable change to the row.
+  const outside = village(sb, clock).core;
+  const grant = await send(outside, c, 'action', { action: { kind: 'daily' } });
+  assert.equal(grant.data.ok, true);
+  clock.now += 10000;
+  const walked = core.hot.state.rooms[a.code].snapshot.players.find((p) => p.id === a.uid);
+  const stored = sb.row.state.rooms[a.code].snapshot.players.find((p) => p.id === a.uid);
+  assert.notDeepEqual([walked.x, walked.y], [stored.x, stored.y], 'the walk is memory-only so far');
+  const read = await send(core, b, 'read');
+  const me = core.hot.state.rooms[a.code].snapshot.players.find((p) => p.id === a.uid);
+  assert.deepEqual([me.x, me.y], [walked.x, walked.y], 'a is not rewound to the last flush');
+  const seen = read.data.packet.players.find((p) => p.id === a.uid);
+  assert.deepEqual([seen.x, seen.y], [walked.x, walked.y], 'b still sees a where a walked');
+  assert.ok(JSON.stringify(core.hot.state.ledger).includes(c.uid), 'the other server’s grant is adopted');
+  assert.ok(core.volatileSteps > 0 && core.dirtySince > 0, 'the kept walking is flushed later');
+});
+
+test('carryVolatile keeps only fresher walking from this server, never area, seats or a newer fallback step', () => {
+  const player = (id, x, extra = {}) => ({ id, x, y: x, area: 'village', ...extra });
+  const world = (players, leases, seats = {}) => ({
+    rooms: { V: { snapshot: { players, seats }, leases } }, epochs: {},
+  });
+  const lease = (seen, sequence = 1) => ({ connection: 'c', seen, sequence });
+  const prev = world(
+    [player('a', 50), player('b', 60), player('c', 70, { area: 'market' }), player('d', 80), player('e', 90)],
+    { a: lease(200, 9), b: lease(200), c: lease(200), d: lease(200), e: { ...lease(200), connection: 'other' } },
+  );
+  const next = world(
+    [player('a', 10), player('b', 11), player('c', 12), player('d', 13), player('e', 14)],
+    { a: lease(100, 4), b: lease(300), c: lease(100), d: lease(100), e: lease(100) },
+    { chess: ['d', null] },
+  );
+  assert.equal(carryVolatile(prev, next), 1);
+  const at = (id) => next.rooms.V.snapshot.players.find((p) => p.id === id).x;
+  assert.equal(at('a'), 50, 'fresher here: kept');
+  assert.deepEqual(next.rooms.V.leases.a, lease(200, 9));
+  assert.equal(at('b'), 11, 'walked on the other server since: row wins');
+  assert.equal(at('c'), 12, 'area changed: row wins');
+  assert.equal(at('d'), 13, 'seated in the row: row wins');
+  assert.equal(at('e'), 14, 'another connection: row wins');
+});
+
 test('old server writes the row meanwhile: re-read and apply on top of its change', async () => {
   const sb = fakeSupabase(),
     clock = { now: T0 },
@@ -372,6 +423,11 @@ test('flush writes volatile changes; a conflicting flush adopts the row', async 
   sb.row = { ...sb.row, revision: sb.row.revision + 5 };
   await core.flush();
   assert.equal(core.hot.revision, sb.row.revision);
+  // The row's lease for a is older than the walk here: it survives the
+  // conflict (mixed mode) and goes out with the next flush.
+  assert.equal(core.volatileSteps, 1);
+  await core.flush();
+  assert.equal(JSON.stringify(sb.row.state.rooms), JSON.stringify(core.hot.state.rooms));
   assert.equal(core.volatileSteps, 0);
 });
 

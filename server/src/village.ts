@@ -35,6 +35,13 @@ type Attachment = { sid: string; uid: string; code?: string | null; conn?: strin
 export const WS_PROTOCOL = 'bumtadew';
 const TOKEN_KEY = 'tok:';
 const SNAPSHOT_KEY = 'snapshot';
+/** When the maintenance check last said "open" (survives hibernation). */
+const STATUS_OK_KEY = 'maint:ok';
+const STATUS_GRACE_MS = 60_000;
+const STATUS_FAIL_OPEN_MS = 120_000;
+const STATUS_WAIT_MS = 400;
+type Blocked = { status: number; data: Record<string, unknown> } | null;
+const CHECK_FAILED: Blocked = { status: 502, data: { error: '마을 서버 점검 상태를 확인하지 못했어요.' } };
 
 const num = (v: string | undefined, d: number) => (v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : d);
 
@@ -79,6 +86,8 @@ export class Village extends DurableObject<Env> {
     // Sockets still open on construction = waking from hibernation.
     this.core.warmWake = ctx.getWebSockets().length > 0;
     void ctx.blockConcurrencyWhile(async () => {
+      const okAt = await ctx.storage.get<number>(STATUS_OK_KEY);
+      if (typeof okAt === 'number' && okAt <= Date.now()) this.statusOkAt = this.statusOkSaved = okAt;
       const saved = await ctx.storage.list<string>({ prefix: TOKEN_KEY });
       const live = new Set(ctx.getWebSockets().map((ws) => this.attachment(ws)?.sid));
       for (const [k, v] of saved) {
@@ -123,13 +132,19 @@ export class Village extends DurableObject<Env> {
     return out;
   }
 
-  // Share one status check across the village. Revalidate just before expiry
-  // when busy so an extra network round trip rarely lands on a player's move.
-  // A failed check must not let an old session write through a maintenance window.
+  // Share one status check across the village, refreshed in the background
+  // while busy. After the 15 s cache runs out, a request waits at most
+  // STATUS_WAIT_MS for the fresh answer when the village was confirmed open
+  // within STATUS_GRACE_MS (kept across hibernation in storage); a failed
+  // check keeps that answer for STATUS_FAIL_OPEN_MS before refusing, so a
+  // Supabase hiccup does not turn into 502s that send everyone to fallback.
+  // A cold start with no recent answer still waits for the check.
   private statusUntil = 0;
-  private statusCheck?: ReturnType<Village['checkMaintenance']>;
-  private lastStatus: Awaited<ReturnType<Village['checkMaintenance']>> = null;
-  private async checkMaintenance() {
+  private statusCheck?: Promise<Blocked>;
+  private lastStatus: Blocked = null;
+  private statusOkAt = 0;
+  private statusOkSaved = 0;
+  private async checkMaintenance(): Promise<Blocked | 'failed'> {
     try {
       const res = await fetch(this.env.SUPABASE_URL + '/functions/v1/hohyeon-auth', {
         method: 'POST',
@@ -142,22 +157,44 @@ export class Village extends DurableObject<Env> {
       if (res.ok && data.ok && (data.maintenance === null || maintenance)) {
         return maintenance ? { status: 503, data: { error: MAINTENANCE_ERROR, maintenance } } : null;
       }
-    } catch { /* route clients to the original function for a fresh check */ }
-    return { status: 502, data: { error: '마을 서버 점검 상태를 확인하지 못했어요.' } };
+    } catch { /* below */ }
+    return 'failed';
   }
 
-  private maintenance() {
-    const left = this.statusUntil - Date.now();
-    if (!this.statusCheck && (left <= 0 || (!this.lastStatus && left <= 3000))) {
-      this.statusCheck = this.checkMaintenance().then((status) => {
-        this.statusCheck = undefined;
-        this.lastStatus = status;
-        this.statusUntil = Date.now() + (status?.status === 502 ? 2000 : 15_000);
-        return status;
-      });
-      this.ctx.waitUntil(this.statusCheck);
-    }
-    return left > 0 ? this.lastStatus : this.statusCheck!;
+  private refreshStatus(): Promise<Blocked> {
+    this.statusCheck ??= this.checkMaintenance().then((result) => {
+      this.statusCheck = undefined;
+      const now = Date.now();
+      if (result === 'failed') {
+        // Keep a recent "open" answer a little longer; otherwise refuse.
+        this.lastStatus = now - this.statusOkAt < STATUS_FAIL_OPEN_MS ? null : CHECK_FAILED;
+        this.statusUntil = now + 2000;
+      } else {
+        this.lastStatus = result;
+        this.statusUntil = now + 15_000;
+        if (!result) {
+          this.statusOkAt = now;
+          if (now - this.statusOkSaved > 30_000) {
+            this.statusOkSaved = now;
+            void this.ctx.storage.put(STATUS_OK_KEY, now).catch(() => {});
+          }
+        }
+      }
+      return this.lastStatus;
+    });
+    this.ctx.waitUntil(this.statusCheck);
+    return this.statusCheck;
+  }
+
+  private maintenance(): Blocked | Promise<Blocked> {
+    const now = Date.now();
+    if (this.statusUntil - now <= 3000) void this.refreshStatus();
+    if (this.statusUntil > now) return this.lastStatus;
+    const check = this.statusCheck ?? this.refreshStatus();
+    if (this.lastStatus || now - this.statusOkAt >= STATUS_GRACE_MS) return check;
+    // Open a moment ago: take the fresh answer if it is quick (so turning
+    // maintenance on still applies at once), else go on without it.
+    return Promise.race([check, new Promise<Blocked>((resolve) => setTimeout(() => resolve(null), STATUS_WAIT_MS))]);
   }
 
   async fetch(req: Request): Promise<Response> {

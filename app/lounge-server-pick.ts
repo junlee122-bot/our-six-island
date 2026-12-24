@@ -1,6 +1,9 @@
 // Both APIs use the same world row and command receipts. Only the configured
 // Worker may receive a session token on a deployed client.
-export const SERVER_KEY = 'bumtadew-server';
+// v2 since the Cloudflare cutover: an 'off' stored during the M1/M2 trial
+// (testers were told to use ?server=off to go back) must not pin a player to
+// the Supabase fallback now that the Worker is the default.
+export const SERVER_KEY = 'bumtadew-server-v2';
 export const FALLBACK_AFTER = 2;
 const LOOPBACK = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/;
 type Store = Pick<Storage, 'getItem' | 'setItem'>;

@@ -47,14 +47,27 @@ test('login/status always use Supabase, gameplay defaults to Worker, off uses or
   assert.equal(off.calls[0].url, c.CLOUD_URL + api);
 });
 
-test('profile bootstrap survives an unreachable Worker, HTML outage page or bad gateway immediately', async () => {
+test('profile bootstrap survives an unreachable Worker, HTML outage page or bad gateway without leaving it', async () => {
   for (const failed of [new TypeError('network'), new Response('unavailable', { status: 503 }), Response.json({}, { status: 502 })]) {
     const c = await client([failed, Response.json({ profile: 8 }), Response.json({ profile: 8 })]);
     assert.equal(await c.fetchProfile(), 8);
     assert.equal(await c.fetchProfile(), 8);
-    assert.deepEqual(c.calls.map(x => x.url), [cf + api, c.CLOUD_URL + api, c.CLOUD_URL + api]);
-    assert.deepEqual(c.events, [c.SERVER_FALLBACK_EVENT]);
+    // Supabase answers the failed read once; the next call is back on the Worker.
+    assert.deepEqual(c.calls.map(x => x.url), [cf + api, c.CLOUD_URL + api, cf + api]);
+    assert.deepEqual(c.events, []);
+    assert.equal(c.cfServer(), cf);
   }
+});
+
+test('two bootstrap outages in a row trip the page to Supabase', async () => {
+  const fail = () => Response.json({}, { status: 502 });
+  const c = await client([fail(), Response.json({ profile: 1 }), fail(), Response.json({ profile: 2 }), Response.json({ profile: 3 })]);
+  assert.equal(await c.fetchProfile(), 1);
+  assert.equal(await c.fetchProfile(), 2);
+  assert.equal(await c.fetchProfile(), 3);
+  assert.deepEqual(c.calls.map(x => x.url), [cf + api, c.CLOUD_URL + api, cf + api, c.CLOUD_URL + api, c.CLOUD_URL + api]);
+  assert.deepEqual(c.events, [c.SERVER_FALLBACK_EVENT]);
+  assert.equal(c.cfServer(), '');
 });
 
 test('denials, busy responses and maintenance never switch servers', async () => {

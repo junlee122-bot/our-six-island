@@ -144,7 +144,7 @@ export async function setup({ browser, base, view = 'fhd', actor = 3, seedLife, 
   const ctx = await browser.newContext({ viewport: VW, deviceScaleFactor: 1, locale: 'ko-KR' });
   await ctx.addInitScript(({ onboard, defaultServer }) => {
     // Most UI fixtures inspect HTTP commands. The cutover suite also handles WS.
-    if (!defaultServer) localStorage.setItem('bumtadew-server', 'off');
+    if (!defaultServer) localStorage.setItem('bumtadew-server-v2', 'off');
     if (!onboard) {
       localStorage.setItem('bumtadew-onboarding-v1', 'done');
       localStorage.setItem('bumtadew-onboarding-room-v1', 'done');

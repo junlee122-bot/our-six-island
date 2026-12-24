@@ -103,15 +103,19 @@ export async function cloudCall<T = unknown>(
     reply = await request(base, limit);
   } catch (e) {
     if (!onCf || (typeof navigator !== 'undefined' && navigator.onLine === false)) throw e;
-    fallback.note(true, bootstrap);
-    if (!fallback.tripped || op === 'save') throw e;
+    fallback.note(true);
+    if (!(bootstrap || fallback.tripped) || op === 'save') throw e;
   }
   if (onCf && reply) {
     const outage = ServerFallback.isOutage({ status: reply.status, json: true });
-    fallback.note(outage, bootstrap);
-    if (outage && fallback.tripped && op !== 'save') reply = undefined;
+    fallback.note(outage);
+    if (outage && (bootstrap || fallback.tripped) && op !== 'save') reply = undefined;
   }
-  // Only bootstrap reads or receipt-protected world commands can switch in flight.
+  // A failed bootstrap read (profile, visit, a fresh wallet) is answered by
+  // Supabase this once, but the page stays on the Worker: one slow cold start
+  // must not move a player for the whole session. FALLBACK_AFTER outages in a
+  // row still trip it. Only bootstrap reads or receipt-protected world
+  // commands can switch in flight.
   if (!reply) reply = await request(CLOUD_URL, timeoutMs);
   return apiReply<T>(functionName, reply.status, reply.result, token);
 }

@@ -167,6 +167,37 @@ export function durableFingerprint(w: CloudWorld): string {
   return JSON.stringify([rest, lifePart, roomPart]);
 }
 
+/**
+ * Copies memory-only walking (x, y and the lease heartbeat) from `prev` onto
+ * a freshly read row for every player whose lease here is newer than the
+ * row's: same connection, epoch, area and home, and not seated in the row.
+ * A player now writing on the other server has the newer lease there and
+ * keeps the row's spot. Durable fields are never touched (see
+ * durableFingerprint). Mutates `next`; returns how many players were kept.
+ */
+export function carryVolatile(prev: CloudWorld, next: CloudWorld): number {
+  let kept = 0;
+  for (const [code, entry] of Object.entries(next.rooms ?? {})) {
+    const old = prev.rooms?.[code];
+    if (!old) continue;
+    const seated = new Set(Object.values(entry.snapshot.seats ?? {}).flat());
+    for (const p of entry.snapshot.players) {
+      const was = old.snapshot.players.find((q) => q.id === p.id);
+      const lease = entry.leases?.[p.id], oldLease = old.leases?.[p.id];
+      if (!was || !lease || !oldLease || seated.has(p.id) ||
+        oldLease.connection !== lease.connection || !(oldLease.seen > lease.seen) ||
+        (prev.epochs?.[p.id] ?? 0) !== (next.epochs?.[p.id] ?? 0) ||
+        (was.area ?? 'village') !== (p.area ?? 'village') || was.home !== p.home) continue;
+      p.x = was.x;
+      p.y = was.y;
+      lease.seen = oldLease.seen;
+      lease.sequence = Math.max(lease.sequence, oldLease.sequence);
+      kept++;
+    }
+  }
+  return kept;
+}
+
 type Hot = { revision: number; state: CloudWorld; loadedAt: number };
 type Ctx = { requestId: string; fn: string; origin?: string; walletRead?: number };
 type Order = { command: CloudCommand; hash: string; m: Member; ctx: Ctx };
@@ -411,11 +442,16 @@ export class VillageCore {
   /** The row wins. Revalidate walks acknowledged during this order, both
    * on a refresh after collecting and on a rejected compare-and-swap. */
   private adopt(row: Hot) {
-    if (this.volatileSteps) this.log('warn', 'volatile_dropped', { steps: this.volatileSteps });
+    const prev = this.hot?.state;
+    // Mixed mode: the row may come from the Supabase fallback. Keep the
+    // walking this Worker accepted after that writer last saw each player.
+    const kept = prev ? carryVolatile(prev, row.state) : 0;
+    if (this.volatileSteps) this.log('warn', 'volatile_dropped', { steps: this.volatileSteps, kept });
     this.hot = row;
     this.hotPrint = null;
-    this.volatileSteps = 0;
+    this.volatileSteps = kept ? 1 : 0;
     this.dirtySince = 0;
+    if (kept) this.markDirty();
     this.changedLocally();
     // Do not copy a stale lease, wallet or coordinates from the old world.
     for (const walk of this.trade?.walks ?? []) {
