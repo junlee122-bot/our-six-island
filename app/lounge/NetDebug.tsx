@@ -37,7 +37,6 @@ export function NetDebug() {
   const [line, setLine] = useState<Line | null>(null);
   useEffect(() => {
     if (!on) return;
-    setLine(sample());
     const id = setInterval(() => {
       setLine(sample());
     }, 500);

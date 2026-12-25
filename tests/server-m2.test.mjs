@@ -186,6 +186,23 @@ test('M2.1: samples on the wire together: an older one arriving late is refused 
   assert.equal(act.status, 200);
 });
 
+test('M2.1: samples arriving while the auth cache refreshes share one check and keep their order', async () => {
+  const { core, a, b, clock, sb } = await twoInVillage();
+  clock.now += 120_000; // past the 60 s auth cache
+  let checks = 0;
+  const getUser = (t) => sb.getUser(t);
+  core.deps.getUser = async (t) => {
+    checks++;
+    await new Promise((r) => setTimeout(r, 20));
+    return getUser(t);
+  };
+  const cmds = [0, 1, 2].map((i) => ({ op: 'action', connection: a.connection, code: a.code, requestId: crypto.randomUUID(), sequence: ++a.sequence, action: { kind: 'move', x: 45 + i, y: 60 } }));
+  const replies = await Promise.all(cmds.map((command, i) => core.handle({ op: 'world', command, mv: { at: 1000 + i * 160 } }, a.auth, undefined, a.key)));
+  assert.deepEqual(replies.map((r) => r.status), [200, 200, 200], 'none turned away as stale');
+  assert.equal(checks, 1);
+  assert.deepEqual(b.inbox.filter((m) => m.t === 'pos').map((m) => m.at), [1000, 1160, 1320]);
+});
+
 test('M2.1: where the object runs: cdn-cgi/trace parsing', async () => {
   const { parseTrace } = await import('../server/src/village-where.ts');
   assert.deepEqual(parseTrace('fl=1\nh=www.cloudflare.com\nip=1.2.3.4\ncolo=ICN\nloc=KR\n'), { colo: 'ICN', loc: 'KR', asia: true });

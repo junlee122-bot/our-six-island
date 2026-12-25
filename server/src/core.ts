@@ -611,11 +611,29 @@ export class VillageCore {
    * commands reuse a successful check for authCacheMs; profile/save/visit
    * always check again.
    */
-  async member(authorization: string | null, fresh: boolean): Promise<Member> {
+  /** Cache refreshes in flight per token (non-fresh checks share one). */
+  private checking = new Map<string, Promise<Member>>();
+
+  member(authorization: string | null, fresh: boolean): Promise<Member> {
     const token = authorization?.replace(/^Bearer /i, '') ?? '';
-    const now = this.now();
     const cached = this.auth.get(token);
-    if (!fresh && cached && cached.until > now) return cached.m;
+    if (!fresh && cached && cached.until > this.now()) return Promise.resolve(cached.m);
+    if (fresh) return this.checkMember(token);
+    // M2.1: socket messages that arrive while the cache refreshes wait on the
+    // same check, so they go on in the order they came (separate checks could
+    // finish out of order and turn earlier walking samples into stale ones).
+    let task = this.checking.get(token);
+    if (!task) {
+      task = this.checkMember(token).finally(() => {
+        if (this.checking.get(token) === task) this.checking.delete(token);
+      });
+      this.checking.set(token, task);
+    }
+    return task;
+  }
+
+  private async checkMember(token: string): Promise<Member> {
+    const now = this.now();
     const user = await this.deps.getUser(token);
     if (!user) throw new HttpError('다시 로그인해 주세요.', 401);
     const sid = sessionId(token),
