@@ -202,7 +202,7 @@ import './lounge-village.css';
 import './lounge/birthday.css';
 import './lounge/day-end.css';
 import { ZZZ_MS } from './lounge-myday';
-import { realtime } from './lounge-village-socket';
+import { motionOf, newFriendPlay, playFriend, type FriendPlay } from './lounge-friend-motion';
 import { WorldPops, useWorldPops, type WorldPopBirth } from './lounge/WorldPops';
 
 type ChatLine = { id: string; actor: number; text: string };
@@ -268,7 +268,7 @@ type Props = {
   initialPosition?: VillagePoint;
   /** Village-scope chat; the newest line per friend floats above their head. */
   chat?: readonly ChatLine[];
-  onMove: (x: number, y: number) => void;
+  onMove: (x: number, y: number, still?: boolean) => void;
   onEnter: (destination: VillageDestination, place: VillagePlace) => void;
   /** Kept for compatibility; the header now owns the friends list. */
   onFriends?: () => void;
@@ -337,10 +337,6 @@ function goalText(id: DistrictId, life: LifeView | null | undefined) {
 type Direction = 'up' | 'down' | 'left' | 'right';
 const WALK_SPEED = 5.2;
 const CAMERA_OFFSET = VILLAGE_CAMERA_OFFSET;
-/** Remote samples are replayed this far behind real time (cloud writes land ~every 500 ms). */
-const REMOTE_DELAY = 550;
-/** Over the village socket samples arrive every ~220 ms (server M2): replay closer to now. */
-const REMOTE_DELAY_LIVE = 360;
 const BUBBLE_MS = 5000;
 
 /* ------------------------------------------------------------------ */
@@ -648,7 +644,6 @@ function npcPoint(actor: number): VillagePoint {
   return { ...place.entry };
 }
 
-type Sample = { t: number; x: number; z: number };
 
 /** Village presence uses the 'village' area; its coordinates map onto the island. */
 export function Village3D(props: Props) {
@@ -957,8 +952,9 @@ export function Village3D(props: Props) {
       phase: number;
       facing: 1 | -1;
       speed: number;
-      samples: Sample[];
       network: { x: number; y: number } | null;
+      /** A friend's playback (server M2.1 interpolation). */
+      play?: FriendPlay;
       tag: HTMLElement | null;
       bubble: HTMLElement;
       bubbleText: string;
@@ -1369,7 +1365,6 @@ export function Village3D(props: Props) {
         phase: 0,
         facing: 1,
         speed: 0,
-        samples: [{ t: performance.now(), ...point }],
         network: own || npc ? null : { x: p.x, y: p.y },
         tag,
         bubble,
@@ -2007,12 +2002,14 @@ export function Village3D(props: Props) {
           WALK_SPEED,
         );
       locomotion = playerMotion.state;
-      if ((walking && now - lastSend > 180) || (!walking && wasWalking)) {
+      if ((walking && now - lastSend > 150) || (!walking && wasWalking)) {
+        // The stop goes out even on the last sample's spot (friends stop playing there).
         if (
-          Math.hypot(position.x - lastSent.x, position.z - lastSent.z) > 0.01
+          Math.hypot(position.x - lastSent.x, position.z - lastSent.z) > 0.01 ||
+          !walking
         ) {
           const net = villageToNetwork(position);
-          latest.current.onMove(net.x, net.y);
+          latest.current.onMove(net.x, net.y, !walking);
           lastSent = { ...position };
           lastSend = now;
         }
@@ -2219,62 +2216,22 @@ export function Village3D(props: Props) {
           figure.walking = pose.walking;
           figure.motion = pose.walking ? 'walk' : 'idle';
         } else if (figure.network) {
-          // Remote: replay a timestamped buffer without collision (the sender
+          // Remote: played back a little behind now between the friend's own
+          // samples (lounge-friend-motion.ts), without collision (the sender
           // already walked a valid route), snapping only on teleports.
-          if (figure.network.x !== p.x || figure.network.y !== p.y) {
-            figure.network = { x: p.x, y: p.y };
-            const next = villageFromNetwork(p);
-            const last = figure.samples.at(-1)!;
-            const jump = Math.hypot(next.x - last.x, next.z - last.z);
-            const elapsed = Math.max(0.001, (now - last.t) / 1000);
-            if (
-              jump > 12 ||
-              (jump > 3 &&
-                jump / Math.min(elapsed, 0.6) >
-                  WALK_SPEED * RUN_SPEED_MULTIPLIER * 1.6)
-            )
-              figure.samples = [{ t: now - REMOTE_DELAY, ...next }];
-            else {
-              // After a pause, start the new leg now rather than in the past.
-              last.t = Math.max(last.t, now - 500);
-              figure.samples.push({ t: now, ...next });
-              if (figure.samples.length > 12) figure.samples.shift();
-            }
-          }
-          const renderAt = now - (realtime.live ? REMOTE_DELAY_LIVE : REMOTE_DELAY);
-          const samples = figure.samples;
-          while (samples.length > 1 && samples[1].t <= renderAt) samples.shift();
-          const a = samples[0],
-            b = samples[1];
+          figure.network = { x: p.x, y: p.y };
+          figure.play ??= newFriendPlay({ snap: 12, walkSpeed: WALK_SPEED });
+          const pf = playFriend(figure.play, p.id, { area: p.area ?? 'village', home: p.home }, (q) => villageFromNetwork(q), p, now);
           const beforeRemote = figure.point;
-          figure.point =
-            b && renderAt > a.t
-              ? {
-                  x: a.x + (b.x - a.x) * ((renderAt - a.t) / (b.t - a.t)),
-                  z: a.z + (b.z - a.z) * ((renderAt - a.t) / (b.t - a.t)),
-                }
-              : { x: a.x, z: a.z };
-          const remoteX = figure.point.x - beforeRemote.x,
-            remoteZ = figure.point.z - beforeRemote.z,
-            remoteDistance = Math.hypot(remoteX, remoteZ);
-          // Smoothed speed with hysteresis avoids walk/run/idle flicker.
-          const instant = dt > 0 ? remoteDistance / dt : 0;
-          figure.speed += (instant - figure.speed) * Math.min(1, dt * 6);
-          const running =
-            figure.motion === 'run'
-              ? figure.speed > WALK_SPEED * 1.18
-              : figure.speed > WALK_SPEED * 1.32;
-          figure.motion =
-            figure.speed < (figure.motion === 'idle' ? 0.6 : 0.3)
-              ? 'idle'
-              : running
-                ? 'run'
-                : 'walk';
+          figure.point = { x: pf.x, z: pf.z };
+          figure.speed = pf.speed;
+          figure.motion = motionOf(pf.speed, figure.motion, WALK_SPEED);
           const remoteMotion = advanceLocomotion(
             { phase: figure.phase, facing: figure.facing },
             {
-              distance: remoteDistance,
-              horizontal: remoteX,
+              // The stride follows the played speed, not this frame's step.
+              distance: figure.motion === 'idle' ? 0 : pf.snapped ? 0 : pf.speed * dt,
+              horizontal: pf.vx || figure.point.x - beforeRemote.x,
             },
             figure.motion === 'run' ? 'run' : 'walk',
             WALK_SPEED,

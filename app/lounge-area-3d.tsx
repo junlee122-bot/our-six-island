@@ -76,6 +76,7 @@ import { farmField, fieldTileCenter } from './lounge-farm-layout';
 import { farmFxDiff, type FarmFxPlot } from './lounge-world-pops';
 import { WorldPops, useWorldPops } from './lounge/WorldPops';
 import { portalAt } from './lounge-portals';
+import { motionOf, newFriendPlay, playFriend, type FriendPlay } from './lounge-friend-motion';
 import { addPortalStone, disposePortalStone } from './lounge-portal-3d';
 // 낚시 FX7: the 여섯섬 ferry deck, the 지하호수 and the harbor's 표류물.
 import { fx7Reach, fx7SceneState, isleDeck } from './lounge-fish-waters-scene';
@@ -132,6 +133,8 @@ type Figure = {
   locomotion: LocomotionState;
   motion: 'idle' | 'walk' | 'run';
   drawnAt: number;
+  /** A friend's playback (server M2.1 interpolation); none for me. */
+  play?: FriendPlay;
 };
 
 export type AreaSceneProps = {
@@ -162,7 +165,7 @@ export type AreaSceneProps = {
   life?: LifeView | null;
   /** 우리 농장 F2: the hotbar item in hand (what E does on the tile I face). */
   farmTool?: string;
-  onMove: (x: number, y: number) => void;
+  onMove: (x: number, y: number, still?: boolean) => void;
   onAction: (action: AreaAction) => void;
 };
 
@@ -870,10 +873,12 @@ export function AreaScene({
       }
       const moving = moved > 0.0005;
       if (moving && !s.paused) loungeAudio.footstep(l.shift, areaSurface(s.area, l.point));
-      if ((moving && t - lastSend > 180) || (!moving && wasMoving)) {
-        if (Math.hypot(l.point.x - l.lastSent.x, l.point.z - l.lastSent.z) > 0.01 || Number.isNaN(l.lastSent.x)) {
+      if ((moving && t - lastSend > 150) || (!moving && wasMoving)) {
+        // The stop goes out even on the spot of the last sample: friends then
+        // know not to play on past it.
+        if (Math.hypot(l.point.x - l.lastSent.x, l.point.z - l.lastSent.z) > 0.01 || Number.isNaN(l.lastSent.x) || !moving) {
           const net = regionToNetwork(s.area, l.point);
-          s.onMove(net.x, net.y);
+          s.onMove(net.x, net.y, !moving);
           l.lastSent = { ...l.point };
           lastSend = t;
         }
@@ -889,24 +894,21 @@ export function AreaScene({
       const seen = new Set<string>();
       for (const p of s.here) {
         seen.add(p.id);
-        const goal = regionFromNetwork(s.area, p);
         let f = others.get(p.id);
         if (!f) {
-          f = makeFigure(p.actor, p.look, goal);
+          f = makeFigure(p.actor, p.look, regionFromNetwork(s.area, p));
           others.set(p.id, f);
           void sprites?.ensure(p.actor, p.look).catch(() => {});
         }
-        const gx = goal.x - f.pos.x,
-          gz = goal.z - f.pos.z,
-          gd = Math.hypot(gx, gz);
-        let stepped = 0;
-        if (gd > 8) f.pos = goal;
-        else if (gd > 0.02) {
-          // Catch up with a running friend instead of trailing until the 8-unit snap.
-          stepped = Math.min(gd, WALK_SPEED * (gd > 1.2 ? 1.9 : 1.1) * dt);
-          f.pos = { x: f.pos.x + (gx / gd) * stepped, z: f.pos.z + (gz / gd) * stepped };
-        }
-        const fl = advanceLocomotion(f.locomotion, { distance: stepped, horizontal: gx }, 'walk', WALK_SPEED);
+        // Played back a little behind now between the friend's own samples
+        // (lounge-friend-motion.ts), so the stride never stalls between them.
+        f.play ??= newFriendPlay({ snap: 8, walkSpeed: WALK_SPEED });
+        const area = s.area;
+        const pf = playFriend(f.play, p.id, { area }, (q) => regionFromNetwork(area, q), p, t);
+        const stepped = Math.hypot(pf.x - f.pos.x, pf.z - f.pos.z);
+        f.pos = { x: pf.x, z: pf.z };
+        const mode = motionOf(pf.speed, f.motion, WALK_SPEED);
+        const fl = advanceLocomotion(f.locomotion, { distance: mode === 'idle' ? 0 : pf.speed * dt, horizontal: pf.vx }, mode === 'idle' ? 'walk' : mode, WALK_SPEED);
         const ch = fl.motion !== f.motion;
         f.locomotion = fl.state;
         f.motion = fl.motion;
@@ -916,7 +918,7 @@ export function AreaScene({
         }
         place(f);
         draw(f, t, ch);
-        if (stepped) dirty = true;
+        if (stepped > 1e-5) dirty = true;
       }
       for (const [id, f] of others)
         if (!seen.has(id)) {

@@ -138,7 +138,10 @@ export class FriendMotion {
 export const friendMotion = new FriendMotion();
 
 /** Interpolation delays the scenes are using now (for the hidden net overlay). */
-export const motionDebug = { delays: new Map<string, number>(), follow: 0 };
+export const motionDebug = {
+  /** Per friend: delay in ms (−1: following), and when a scene last played them. */
+  delays: new Map<string, { ms: number; at: number }>(),
+};
 
 // ---------- playback ----------
 
@@ -363,7 +366,13 @@ export function feedTrack(
   registry: FriendMotion = friendMotion,
   now?: number,
 ): number {
-  const fresh = registry.since(id, taken);
+  let fresh = registry.since(id, taken);
+  if (!taken && fresh.length > 1) {
+    // A new figure: only the recent past matters (and always the latest spot).
+    const from = (now ?? fresh[fresh.length - 1].t) - 2000;
+    const recent = fresh.filter((s) => s.t >= from);
+    fresh = recent.length ? recent : fresh.slice(-1);
+  }
   for (const s of fresh) {
     if (!samePlace(s, place)) continue;
     track.push(convert(s), s);
@@ -376,4 +385,33 @@ export function feedTrack(
     if (!tail || tail.x !== p.x || tail.z !== p.z) track.push(p, { t: now ?? (typeof performance !== 'undefined' ? performance.now() : Date.now()) });
   }
   return taken;
+}
+
+/** Walk / run / idle from the played speed, with hysteresis (no flicker at the edges). */
+export function motionOf(speed: number, prev: 'idle' | 'walk' | 'run', walkSpeed: number): 'idle' | 'walk' | 'run' {
+  if (speed < (prev === 'idle' ? 0.12 : 0.06) * walkSpeed) return 'idle';
+  const run = prev === 'run' ? speed > walkSpeed * 1.18 : speed > walkSpeed * 1.32;
+  return run ? 'run' : 'walk';
+}
+
+/** Per-figure playback state a scene keeps. */
+export type FriendPlay = { track: FriendTrack; taken: number };
+export const newFriendPlay = (opt: TrackOptions): FriendPlay => ({ track: new FriendTrack(opt), taken: 0 });
+
+/**
+ * One frame of a friend in a scene: feeds new samples, steps the track and
+ * notes the delay for the debug overlay.
+ */
+export function playFriend(
+  play: FriendPlay,
+  id: string,
+  place: { area: string; home?: number },
+  convert: (p: { x: number; y: number }) => TrackPoint,
+  fallback: { x: number; y: number },
+  now: number,
+): TrackFrame {
+  play.taken = feedTrack(play.track, id, play.taken, place, convert, fallback, friendMotion, now);
+  const f = play.track.step(now);
+  motionDebug.delays.set(id, { ms: play.track.following ? -1 : Math.round(play.track.delay), at: now });
+  return f;
 }

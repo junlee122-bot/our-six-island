@@ -105,6 +105,7 @@ import { aquaFishPerItem, takuPerItem } from './lounge-fish-aqua-ui';
 import { FISH_BY_ID } from './lounge-items';
 import { FISH_PAINTED } from './lounge-assets';
 import { AquaSwim } from './lounge/Aquarium';
+import { motionOf, newFriendPlay, playFriend, type FriendPlay } from './lounge-friend-motion';
 
 type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -123,7 +124,7 @@ export type RoomPresence = {
   /** Chat lines of this room's scope. */
   chat: ChatLine[];
   /** My position in network coordinates (0..100). */
-  onMove: (x: number, y: number) => void;
+  onMove: (x: number, y: number, still?: boolean) => void;
 };
 /** Where the owner likes to stand when a friend visits while they are away (as an NPC). */
 const HOST_SPOT = { x: 1.5, z: 1.5 } as const;
@@ -620,6 +621,8 @@ export function Bedroom3D({
       locomotion: LocomotionState;
       motion: 'walk' | 'run' | 'idle';
       drawnAt: number;
+      /** A friend's playback (server M2.1 interpolation). */
+      play?: FriendPlay;
     };
     const figure = (actor: number, look: Look, at: WalkPoint): Figure => {
       const c = document.createElement('canvas');
@@ -1104,9 +1107,9 @@ export function Bedroom3D({
       drawFigure(me, t, changed);
       // Tell the room where I am (throttled), and once more when I stop.
       const net = latest.current.presence;
-      if (net && (walking ? t - lastSent > 220 : sentAt && (sentAt.x !== position.x || sentAt.z !== position.z))) {
+      if (net && (walking ? t - lastSent > 150 : sentAt && (sentAt.x !== position.x || sentAt.z !== position.z))) {
         const p = roomToNetwork(position);
-        net.onMove(p.x, p.y);
+        net.onMove(p.x, p.y, !walking);
         lastSent = t;
         sentAt = { ...position };
       }
@@ -1131,17 +1134,28 @@ export function Bedroom3D({
         }
         f.look = o.look;
         f.target = target;
-        const dx = f.target.x - f.pos.x,
-          dz = f.target.z - f.pos.z,
-          d = Math.hypot(dx, dz);
         let fm = 0;
-        if (d > 3.5) f.pos = { ...f.target };
-        else if (d > 0.02) {
-          const step = Math.min(d, (d > 1.2 ? VIEW_WALK_SPEED * 1.4 : VIEW_WALK_SPEED) * dt);
-          f.pos = { x: f.pos.x + (dx / d) * step, z: f.pos.z + (dz / d) * step };
-          fm = step;
+        let m;
+        if (live) {
+          // A friend: played back a little behind now between their own samples (lounge-friend-motion.ts).
+          f.play ??= newFriendPlay({ snap: 3.5, walkSpeed: VIEW_WALK_SPEED });
+          const pf = playFriend(f.play, o.id, { area: 'home', home: live.home ?? live.actor }, (q) => roomFromNetwork(q), live, t);
+          fm = Math.hypot(pf.x - f.pos.x, pf.z - f.pos.z);
+          f.pos = { x: pf.x, z: pf.z };
+          const mode = motionOf(pf.speed, f.motion, VIEW_WALK_SPEED);
+          m = advanceLocomotion(f.locomotion, { distance: mode === 'idle' ? 0 : pf.speed * dt, horizontal: pf.vx * cameraRight.x + pf.vz * cameraRight.z }, mode === 'idle' ? 'walk' : mode, VIEW_WALK_SPEED);
+        } else {
+          const dx = f.target.x - f.pos.x,
+            dz = f.target.z - f.pos.z,
+            d = Math.hypot(dx, dz);
+          if (d > 3.5) f.pos = { ...f.target };
+          else if (d > 0.02) {
+            const step = Math.min(d, (d > 1.2 ? VIEW_WALK_SPEED * 1.4 : VIEW_WALK_SPEED) * dt);
+            f.pos = { x: f.pos.x + (dx / d) * step, z: f.pos.z + (dz / d) * step };
+            fm = step;
+          }
+          m = advanceLocomotion(f.locomotion, { distance: fm, horizontal: (dx / (d || 1)) * fm * cameraRight.x + (dz / (d || 1)) * fm * cameraRight.z }, d > 1.2 ? 'run' : 'walk', VIEW_WALK_SPEED);
         }
-        const m = advanceLocomotion(f.locomotion, { distance: fm, horizontal: (dx / (d || 1)) * fm * cameraRight.x + (dz / (d || 1)) * fm * cameraRight.z }, d > 1.2 ? 'run' : 'walk', VIEW_WALK_SPEED);
         const fc = m.motion !== f.motion || m.state.facing !== f.locomotion.facing;
         f.locomotion = m.state;
         f.motion = m.motion;

@@ -61,6 +61,7 @@ import {
   StatusModal,
 } from './lounge/LifePanels';
 import { ShopsGuide } from './lounge/ShopGoods';
+import { NetDebug } from './lounge/NetDebug';
 import { CalendarChip, Hotbar, useHotbar, useHotbarKeys } from './lounge/LifeHud';
 import type { FishingPhase } from './lounge/Fishing';
 import type { BookTab } from './lounge/Collection';
@@ -1094,9 +1095,9 @@ function AccountLounge({
       void room.action({ kind: 'look', look: s.looks[s.actor] });
   };
   const move = useCallback(
-    (x: number, y: number) => {
+    (x: number, y: number, still?: boolean) => {
       if (room.snapshot().status === 'connected')
-        void room.action({ kind: 'move', x, y });
+        void room.action({ kind: 'move', x, y }, undefined, !!still);
       else {
         const current = tabRef.current,
           key = isInteriorArea(current) ? current : 'village';
@@ -1288,10 +1289,10 @@ function AccountLounge({
             ? DISTRICTS.harbor.name
             : NAMES.village;
   const moveInVillage = useCallback(
-    (x: number, y: number) => {
+    (x: number, y: number, still?: boolean) => {
       if (fishing) return;
       villagePosition.current = villageFromNetwork({ x, y });
-      move(x, y);
+      move(x, y, still);
     },
     [move, fishing],
   );
@@ -2803,8 +2804,8 @@ function AccountLounge({
                 players: connected ? view.players : [],
                 self: view.self,
                 chat: view.chat,
-                onMove: (x, y) => {
-                  if (connected) void room.action({ kind: 'move', x, y });
+                onMove: (x, y, still) => {
+                  if (connected) void room.action({ kind: 'move', x, y }, undefined, !!still);
                 },
               }}
               onDecorated={roomDecorated}
@@ -3730,6 +3731,7 @@ function AccountLounge({
       )}
       <Toast banners={banners} />
       {fade}
+      <NetDebug />
     </main>
   );
 }

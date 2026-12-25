@@ -113,6 +113,7 @@ import { loungeAudio } from './lounge-audio';
 import { INTERIOR_SURFACE } from './lounge-footsteps';
 import { doorClock } from './lounge-map-doors';
 import { RESIDENT_SCALE, VIEW_DISTANCE, VIEW_LIGHT, VIEW_PITCH, followEase } from './lounge-village-camera';
+import { motionOf, newFriendPlay, playFriend, type FriendPlay } from './lounge-friend-motion';
 import {
   INTERIOR_FIGURE_CARD,
   INTERIOR_FIGURE_UPRIGHT,
@@ -187,7 +188,7 @@ type Props = {
   view: LoungeView;
   /** Chat lines of this place (speech bubbles). */
   chat: ChatLine[];
-  onMove: (x: number, y: number) => void;
+  onMove: (x: number, y: number, still?: boolean) => void;
   /** The table's action (앉기 / 자리 잡기 / 구경하기 / 이어하기 / 일어나기). */
   onTable: (game: GameKind) => void;
   /** 나가기 at the door. */
@@ -233,6 +234,8 @@ type Figure = {
   locomotion: LocomotionState;
   motion: 'walk' | 'run' | 'idle';
   drawnAt: number;
+  /** A friend's playback (server M2.1 interpolation). */
+  play?: FriendPlay;
   /** The chair this figure sits on (null: standing). */
   chair: Chair | null;
   /** A seated figure is posed from this standing drawing. */
@@ -1186,8 +1189,9 @@ export function Interior3D({
       // only once it has me in this place, so a move never lands in the village.
       if (current.meHere && ((l.moving && t - lastSend > 150) || (!l.moving && wasMoving))) {
         const sent = l.lastSent;
-        if (!sent || Math.hypot(sent.x - l.point.x, sent.y - l.point.y) > 0.05) {
-          current.onMove(l.point.x, l.point.y);
+        // The stop goes out even on the last sample's spot (friends stop playing there).
+        if (!sent || Math.hypot(sent.x - l.point.x, sent.y - l.point.y) > 0.05 || !l.moving) {
+          current.onMove(l.point.x, l.point.y, !l.moving);
           l.lastSent = { ...l.point };
           lastSend = t;
         }
@@ -1233,12 +1237,25 @@ export function Interior3D({
           gy = goal.y - f.pos.y,
           d = Math.hypot(gx, gy);
         let step = 0;
-        if (d > 30) f.pos = { ...goal };
-        else if (d > 0.1) {
-          step = Math.min(d, (d > 8 ? WALK_SPEED * RUN_SPEED_MULTIPLIER : WALK_SPEED) * dt);
-          f.pos = { x: f.pos.x + (gx / d) * step, y: f.pos.y + (gy / d) * step };
+        let fl;
+        if (current.seatedPoint.has(p.id)) {
+          // Walking to a seat: glide there (the seat is not a sample of theirs).
+          if (d > 30) f.pos = { ...goal };
+          else if (d > 0.1) {
+            step = Math.min(d, (d > 8 ? WALK_SPEED * RUN_SPEED_MULTIPLIER : WALK_SPEED) * dt);
+            f.pos = { x: f.pos.x + (gx / d) * step, y: f.pos.y + (gy / d) * step };
+          }
+          fl = advanceLocomotion(f.locomotion, { distance: step, horizontal: floorToScreenX(gx, gy) }, d > 8 ? 'run' : 'walk', WALK_SPEED);
+          f.play = undefined;
+        } else {
+          // Played back a little behind now between their own samples (lounge-friend-motion.ts).
+          f.play ??= newFriendPlay({ snap: 30, walkSpeed: WALK_SPEED });
+          const pf = playFriend(f.play, p.id, { area: p.area ?? 'village', home: p.home }, (q) => ({ x: q.x, z: q.y }), goal, t);
+          step = Math.hypot(pf.x - f.pos.x, pf.z - f.pos.y);
+          f.pos = { x: pf.x, y: pf.z };
+          const mode = motionOf(pf.speed, f.motion, WALK_SPEED);
+          fl = advanceLocomotion(f.locomotion, { distance: mode === 'idle' ? 0 : pf.speed * dt, horizontal: floorToScreenX(pf.vx, pf.vz) }, mode === 'idle' ? 'walk' : mode, WALK_SPEED);
         }
-        const fl = advanceLocomotion(f.locomotion, { distance: step, horizontal: floorToScreenX(gx, gy) }, d > 8 ? 'run' : 'walk', WALK_SPEED);
         const fc = fl.motion !== f.motion || fl.state.facing !== f.locomotion.facing;
         f.locomotion = fl.state;
         f.motion = fl.motion;
