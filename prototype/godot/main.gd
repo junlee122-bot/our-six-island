@@ -1,0 +1,609 @@
+extends Node3D
+## The plaza again, in Godot. Same place, same people, same rules as the web version.
+class Body:
+	var p := Vector2.ZERO
+	var a := 0.
+	var want := 0.
+	var v := 0.
+	var act := "idle"
+	var lock := 0.
+	var wait := 0.
+	var reply := 0.
+	var stuck := 0.
+	var i := 0
+	var step := 0
+	var fig: Figure
+	var goal = null
+	var near := .12
+	var then := ""
+	var gt := 0.
+const LAPS := [Vector2(3.7, 3.1), Vector2(6.3, -1.8), Vector2(2.4, -5.), Vector2(-1.6, -2.6), Vector2(-2.2, 1.8), Vector2(2., 6.6), Vector2(6.4, 1.6)]
+var P := Body.new()
+var G := Body.new()
+var sky := Atmosphere.new()
+var hud := Hud.new()
+var cam := Camera3D.new()
+var shapes: Shapes
+var snowman: Node3D
+var ducks: Array[Node3D] = []
+var fallen: Node3D
+var grass: Node3D
+var c := {yaw = 0., tyaw = 0., pitch = .36, dist = 13.5, zoom = 13.5, x = 0., y = 1., z = 0., over = 1., talk = 0., fish = 0., wide = false, d = 60., o = 1.}
+var started := false
+var talking := false
+var hint_t := 0.
+var toast_t := 0.
+var slow := 0.
+var auto := true
+var fishing := {t = 0., bite = 0., next = 3., dir = 1.}
+var bob := Node3D.new()
+var line_m := ImmediateMesh.new()
+var line_i := MeshInstance3D.new()
+var prints := MultiMeshInstance3D.new()
+var pi_ := 0
+var say: Array = []
+var after := Callable()
+var full := ""
+var typed := 0.
+var drag := 0.
+var held := false
+
+func _ready() -> void:
+	shapes = Shapes.new()
+	Place.solids = shapes.info.solids
+	var world := shapes.build(shapes.info.world)
+	add_child(world)
+	snowman = world.find_child("snowman", true, false)
+	ducks = [world.find_child("duck0", true, false), world.find_child("duck1", true, false)]
+	grass = world.find_child("grass", true, false)
+	fallen = world.find_child("fallen", true, false)
+	P.fig = Figure.new(shapes, "me", {leg = .44, seat = .43, size = 1., right = false, pose = Vector3(-.9, 0, -.42), fore = -1.35})
+	G.fig = Figure.new(shapes, "gab", {leg = .45, seat = .4, size = 1.12, right = true, pose = Vector3(-1.75, 0, -.62), fore = -.62})
+	add_child(P.fig.root)
+	add_child(G.fig.root)
+	P.p = Vector2(1.2, 4.55)
+	P.a = .35
+	P.want = .35
+	G.p = Vector2(3.7, 3.1)
+	G.a = -.6
+	G.want = -.6
+	G.wait = 3.
+	var tb := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(90, 80)
+	tb.mesh = pm
+	tb.position.y = -2.72
+	var tm := ShaderMaterial.new()
+	tm.shader = preload("res://shaders/table.gdshader")
+	tb.material_override = tm
+	tb.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(tb)
+	add_child(sky)
+	sky.setup(shapes)
+	add_child(hud)
+	cam.fov = 27
+	cam.near = .5
+	cam.far = 200
+	cam.attributes = sky.cam_attr
+	add_child(cam)
+	_extras()
+	hud.time_picked.connect(func(k): choose(k, ""))
+	hud.weather_picked.connect(func(k): choose("", k))
+	hud.did.connect(doing)
+	hud.wide_toggled.connect(func(): c.wide = not c.wide; begin(); hud.wide.text = "가까이 보기" if c.wide else "전체 보기")
+	hud.quality_picked.connect(func(q): auto = false; quality(q))
+	hud.talk_tapped.connect(func(): if not hud.picks.visible: next_line())
+	hud.picked.connect(pick)
+	choose("day", "clear", true)
+	quality(0)
+	tick(.016, true)
+	if OS.get_cmdline_user_args().size():
+		add_child(load("res://probe.gd").new())
+
+func _extras() -> void:
+	for k in 2:
+		var m := MeshInstance3D.new()
+		var s := SphereMesh.new()
+		s.radius = .075
+		s.height = .075
+		s.is_hemisphere = true
+		m.mesh = s
+		m.rotation.x = PI * k
+		var mt := StandardMaterial3D.new()
+		mt.albedo_color = [Color("#d8412c"), Color.WHITE][k]
+		mt.roughness = .3
+		m.material_override = mt
+		bob.add_child(m)
+	bob.visible = false
+	add_child(bob)
+	line_i.mesh = line_m
+	var lm := StandardMaterial3D.new()
+	lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lm.albedo_color = Color(.95, .95, .95, .7)
+	lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	line_i.material_override = lm
+	add_child(line_i)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var cm := CylinderMesh.new()
+	cm.top_radius = .09
+	cm.bottom_radius = .09
+	cm.height = .004
+	cm.radial_segments = 12
+	mm.mesh = cm
+	mm.instance_count = 240
+	mm.visible_instance_count = 0
+	prints.multimesh = mm
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(.36, .43, .6, .55)
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.roughness = 1.
+	prints.material_override = fm
+	prints.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	prints.custom_aabb = AABB(Vector3(-20, -2, -16), Vector3(40, 4, 32))
+	add_child(prints)
+
+func choose(t: String, w: String, now := false) -> void:
+	sky.choose(t, w, now)
+	hud.mark("time", sky.time)
+	hud.mark("weather", sky.weather)
+func quality(q: int) -> void:
+	sky.set_quality(q)
+	hud.mark("quality", q)
+	for g in grass.get_children() if grass else []:
+		g.multimesh.visible_instance_count = g.multimesh.instance_count / 2 if q == 2 else -1
+func begin() -> void:
+	if not started:
+		started = true
+		hud.hint.visible = true
+		hint_t = 6.
+func toast(s: String) -> void:
+	hud.toast.text = s
+	hud.toast.visible = true
+	toast_t = 2.6
+func face(o: Body, p: Vector2) -> void:
+	o.want = atan2(p.x - o.p.x, p.y - o.p.y)
+func turn(o: Body, dt: float, k: float) -> void:
+	o.a = lerp_angle(o.a, o.want, 1. - exp(-dt * k))
+
+func nearest() -> Array:
+	if P.act == "fish":
+		return ["hook", "당기기!"] if fishing.bite > 0. else ["stop", "낚시 그만"]
+	if P.act == "sit":
+		return ["stop", "일어나기"]
+	if P.p.distance_to(G.p) < 2.1:
+		return ["talk", "가붕과 말하기"]
+	if P.p.distance_to(Place.CART + Vector2(0, .95)) < 1.35:
+		return ["eat", "붕어빵 먹기"]
+	if P.p.distance_to(Place.BENCH + Vector2(0, .3)) < 1.4:
+		return ["sit", "벤치에 앉기"]
+	if Place.near_water(P.p.x, P.p.y):
+		return ["fish", "낚시하기"]
+	return []
+
+func stop() -> void:
+	if P.act == "sit":
+		P.p.y = Place.BENCH.y + .62
+	P.act = "idle"
+	P.lock = 0.
+	bob.visible = false
+	line_i.visible = false
+
+func doing(k: String) -> void:
+	begin()
+	if talking:
+		return
+	match k:
+		"act":
+			var n := nearest()
+			if n:
+				doing(n[0])
+		"stop":
+			stop()
+		"talk":
+			talk()
+		"dance", "wave":
+			if P.act == k:
+				stop()
+				return
+			stop()
+			P.act = k
+			P.lock = 1.6 if k == "wave" else 0.
+			if k == "wave":
+				P.fig.smile = 1.6
+				if P.p.distance_to(G.p) < 8.:
+					G.reply = .5
+		"eat":
+			stop()
+			face(P, Place.CART + Vector2(0, 4))
+			P.act = "eat"
+			P.lock = 4.
+			toast("팥이 꽉 찼어요")
+		"sit":
+			stop()
+			P.act = "sit"
+			P.p = Vector2(clampf(P.p.x, Place.BENCH.x - .5, Place.BENCH.x + .5), Place.BENCH.y + .06)
+			P.a = 0.
+			P.want = 0.
+		"fish":
+			stop()
+			fishing = {t = 0., bite = 0., next = randf_range(2.6, 5.), dir = 1. if P.p.y < Place.river_z(P.p.x) else -1.}
+			P.want = 0. if fishing.dir > 0. else PI
+			P.act = "fish"
+		"hook":
+			toast(["붕어를 낚았어요", "피라미를 낚았어요", "잉어를 낚았어요!"].pick_random())
+			P.fig.smile = 1.6
+			fishing.t = 0.
+			fishing.bite = 0.
+			fishing.next = randf_range(3., 6.)
+
+# ---- talk
+func show_lines(l: Array, then: Callable) -> void:
+	say = l.duplicate()
+	after = then
+	full = ""
+	typed = 0.
+	next_line()
+func next_line() -> void:
+	if typed < full.length():
+		typed = full.length()
+		hud.line.text = full
+		return
+	if say.is_empty():
+		after.call()
+		return
+	full = say.pop_front()
+	typed = 0.
+	hud.line.text = ""
+	hud.picks.visible = false
+	hud.more.visible = true
+	G.fig.smile = .6
+func choices() -> void:
+	hud.more.visible = false
+	hud.picks.visible = true
+func pick(i: int) -> void:
+	match i:
+		0:
+			show_lines(Talk.by(Talk.NOW, sky), choices)
+		1:
+			show_lines(Talk.LUX, choices)
+		2:
+			show_lines(Talk.DANCE, func(): end_talk(); doing("dance"); G.act = "dance"; G.wait = 9.)
+		3:
+			show_lines(Talk.BYE, end_talk)
+func talk() -> void:
+	talking = true
+	stop()
+	P.goal = null
+	G.goal = null
+	face(P, G.p)
+	face(G, P.p)
+	hud.box.visible = true
+	for b in hud.bars:
+		b.visible = false
+	show_lines(Talk.by(Talk.OPEN, sky), choices)
+func end_talk() -> void:
+	talking = false
+	hud.box.visible = false
+	G.wait = 4.
+	for b in hud.bars:
+		b.visible = true
+
+# ---- input
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo:
+		match e.physical_keycode:
+			KEY_E, KEY_SPACE, KEY_ENTER:
+				if talking:
+					if not hud.picks.visible:
+						next_line()
+				else:
+					doing("act")
+			KEY_Q:
+				doing("dance")
+			KEY_R:
+				doing("wave")
+			KEY_ESCAPE:
+				if talking:
+					end_talk()
+			KEY_F11:
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
+			c.zoom = clampf(c.zoom * .9, 7.5, 24.)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
+			c.zoom = clampf(c.zoom * 1.11, 7.5, 24.)
+		elif e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				held = true
+				drag = 0.
+				begin()
+			else:
+				if held and drag < 9. and not talking and not c.wide:
+					var hit = Plane(Vector3.UP, 0.).intersects_ray(cam.project_ray_origin(e.position), cam.project_ray_normal(e.position))
+					if hit != null:
+						if P.act in ["sit", "fish", "dance", "eat"]:
+							stop()
+						var q := Vector2(hit.x, hit.z)
+						P.gt = 0.
+						P.goal = q
+						P.near = .12
+						P.then = ""
+						if q.distance_to(G.p) < 1.1:
+							P.goal = G.p
+							P.near = 1.5
+							P.then = "talk"
+				held = false
+	elif e is InputEventMouseMotion and held:
+		drag += e.relative.length()
+		if drag > 9.:
+			c.yaw = clampf(c.yaw - e.relative.x * .005, -1.15, 1.15)
+			c.pitch = clampf(c.pitch + e.relative.y * .003, .24, .95)
+
+# ---- people
+func move_player(dt: float) -> void:
+	var d := Vector2.ZERO
+	if not talking and hud.root.is_inside_tree():
+		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+			d.x -= 1.
+		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+			d.x += 1.
+		if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+			d.y -= 1.
+		if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+			d.y += 1.
+	var run := Input.is_physical_key_pressed(KEY_SHIFT)
+	if d != Vector2.ZERO:
+		begin()
+		P.goal = null
+		d = d.normalized()
+		var cs := cos(c.yaw)
+		var sn := sin(c.yaw)
+		d = Vector2(d.x * cs + d.y * sn, d.y * cs - d.x * sn)
+		if P.act != "idle":
+			stop()
+	elif P.goal != null:
+		var e: Vector2 = P.goal - P.p
+		P.gt += dt
+		run = run or e.length() > 5.
+		if e.length() < P.near or P.gt > 9.:
+			P.goal = null
+			if P.then == "talk" and e.length() < 2.2:
+				talk()
+		else:
+			d = e.normalized()
+	P.v = lerpf(P.v, (4.9 if run else 2.75) if d != Vector2.ZERO else 0., 1. - exp(-dt * 11.))
+	if d != Vector2.ZERO:
+		P.want = atan2(d.x, d.y)
+		var n := P.p + d * P.v * dt
+		var gd := n.distance_to(G.p)
+		if gd < .72 and gd < P.p.distance_to(G.p):
+			P.v = 0.
+		else:
+			var r := Place.slide(P.p, n)
+			if r == P.p:
+				P.v *= .5
+				P.goal = null
+			P.p = r
+	turn(P, dt, 12.)
+	if P.lock > 0.:
+		P.lock -= dt
+		if P.lock <= 0.:
+			P.act = "idle"
+
+func move_gab(dt: float) -> void:
+	G.wait -= dt
+	var d := P.p.distance_to(G.p)
+	var sp := 0.
+	if talking:
+		face(G, P.p)
+	elif G.reply > 0.:
+		G.reply -= dt
+		face(G, P.p)
+		if G.reply <= 0.:
+			G.act = "wave"
+			G.wait = 2.
+			G.goal = null
+	elif P.act == "dance" and d < 7.:
+		G.act = "dance"
+		G.wait = 1.
+		G.goal = null
+		face(G, P.p)
+	elif G.wait <= 0.:
+		if sky.weather == "rain" and G.act != "spin" and randf() < .4:
+			G.act = "spin"
+			G.wait = 3.
+			G.goal = null
+		elif G.goal == null:
+			G.act = "idle"
+			G.i = (G.i + 1) % LAPS.size()
+			G.goal = LAPS[G.i]
+			G.stuck = 0.
+	if G.goal != null and not talking:
+		var e: Vector2 = G.goal - G.p
+		if e.length() < .25 or G.stuck > 1.2 or d < 1.6:
+			G.goal = null
+			G.wait = 2.5 if d < 1.6 else randf_range(3., 7.)
+		else:
+			sp = 1.45
+			var u := e.normalized()
+			var f := G.p - Vector2(2., -.4)
+			var fr := f.length()
+			if fr < 3.:
+				var sg := signf(f.x * u.y - f.y * u.x)
+				if sg == 0.:
+					sg = 1.
+			if fr < 3.:
+				f /= fr
+				var s2 := 1. if f.x * u.y - f.y * u.x >= 0. else -1.
+				u = (u + f * (3. - fr) * 1.2 + Vector2(-f.y, f.x) * s2 * .8).normalized()
+			G.want = atan2(u.x, u.y)
+			var r := Place.slide(G.p, G.p + u * G.v * dt, .38)
+			if r == G.p:
+				G.stuck += dt
+			G.p = r
+	elif d < 3.2 and G.act == "idle":
+		face(G, P.p)
+	G.v = lerpf(G.v, sp, 1. - exp(-dt * 8.))
+	if G.act == "spin":
+		G.a += dt * 9.
+		G.want = G.a
+	else:
+		turn(G, dt, 7.)
+
+func footstep(o: Body, s: float) -> void:
+	if sky.snow < .55:
+		return
+	var side := s * .11 * (1. if o.step % 2 else -1.)
+	var q := o.p + Vector2(cos(o.a), -sin(o.a)) * side
+	var mm := prints.multimesh
+	mm.set_instance_transform(pi_ % 240, Transform3D(Basis(Vector3.UP, o.a).scaled_local(Vector3(.75 * s, 1, 1.3 * s)), Vector3(q.x, Place.walk_y(q.x, q.y) + .08, q.y)))
+	pi_ += 1
+	mm.visible_instance_count = mini(pi_, 240)
+
+func fish(dt: float) -> void:
+	if P.act != "fish":
+		return
+	var f := fishing
+	f.t += dt
+	if f.t > f.next + .9 and f.bite <= 0.:
+		f.bite = 1.7
+	elif f.bite > 0.:
+		f.bite -= dt
+		if f.bite <= 0.:
+			f.bite = 0.
+			f.t = .9
+			f.next = randf_range(2., 5.)
+			toast("놓쳤어요")
+	var t := clampf((f.t - .35) / .55, 0., 1.)
+	var rz := Place.river_z(P.p.x)
+	var tip: Vector3 = (P.fig.parts.rod as Node3D).global_transform * Vector3(0, 1.62, 1.32)
+	var to := Vector3(P.p.x + sin(P.want) * 2.5, Place.WATER, clampf(P.p.y + cos(P.want) * 2.7, rz - 1.3, rz + 1.3))
+	var b := tip.lerp(to, t)
+	b.y += sin(t * PI) * .9
+	if t >= 1.:
+		b.y += -.09 + sin(f.t * 26.) * .05 if f.bite > 0. else sin(sky.clock * 2.3) * .02 + .02
+	bob.visible = f.t > .3
+	line_i.visible = bob.visible
+	bob.position = b
+	line_m.clear_surfaces()
+	line_m.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
+	for i in 14:
+		var k := i / 13.
+		line_m.surface_add_vertex(tip.lerp(b + Vector3(0, .07, 0), k) - Vector3(0, sin(k * PI) * (.03 if f.bite > 0. else .3) * t, 0))
+	line_m.surface_end()
+
+# ---- camera
+func move_cam(dt: float, now: bool) -> void:
+	var k := func(s: float) -> float: return 1. if now else 1. - exp(-dt * s)
+	c.over = lerpf(c.over, 1. if c.wide or not started else 0., k.call(1.7))
+	c.talk = lerpf(c.talk, 1. if talking else 0., k.call(3.4))
+	c.dist = lerpf(c.dist, c.zoom, k.call(7.))
+	c.fish = lerpf(c.fish, 1. if P.act == "fish" else 0., k.call(3.))
+	var q: float = c.talk
+	var o := smoothstep(0., 1., c.over)
+	var s := get_viewport().get_visible_rect().size
+	var asp := s.x / s.y
+	var m := P.p.lerp((P.p + G.p) / 2., q)
+	c.x = lerpf(c.x, m.x, k.call(6.))
+	c.z = lerpf(c.z, m.y, k.call(6.))
+	c.y = lerpf(c.y, Place.walk_y(P.p.x, P.p.y) + 1.55 - 1.05 * q - .9 * c.fish, k.call(6.))
+	var g := G.p - P.p
+	var ty := clampf(atan2(g.y, -g.x) if g.x < 0. else atan2(-g.y, g.x), -1., 1.)
+	c.tyaw = lerpf(c.tyaw, ty if talking else c.yaw, k.call(3.))
+	var at := Vector3(lerpf(clampf(c.x, -13.5, 13.5), 0., o), lerpf(c.y, .2, o), lerpf(c.z - .5 * (1. - q) + c.fish * 1.3 * fishing.dir, -.8, o))
+	var yaw := lerpf(lerpf(c.yaw, c.tyaw, q), c.yaw * .6 + sin(sky.clock * .12) * .16, o)
+	var pit := lerpf(lerpf(c.pitch, .24, q), .56, o)
+	var d := lerpf(lerpf(c.dist, 8.2, q), 66. * clampf(1.62 / asp, 1., 2.6), o)
+	at += Vector3(cos(yaw), 0, -sin(yaw)) * -.95 * q * clampf(asp - .9, 0., 1.)
+	cam.position = at + Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit)) * d
+	cam.look_at(at)
+	c.d = d
+	c.o = o
+	var a := sky.cam_attr
+	a.dof_blur_amount = lerpf(.07, .045, o)
+	a.dof_blur_far_distance = d * 1.16
+	a.dof_blur_far_transition = d * .55
+	a.dof_blur_near_distance = d * .8
+	a.dof_blur_near_transition = d * .35
+	sky.sun.directional_shadow_max_distance = d + 28.
+
+func labels() -> void:
+	var vis: bool = c.o < .25 and not talking
+	var i := 0
+	for o in [P, G]:
+		var l: Label = hud.tags[i]
+		var at: Vector3 = o.fig.root.position + Vector3(0, [1.95, 2.2][i] if o == P and P.fig.parts.umbrella.visible else [1.72, 2.05][i], 0)
+		l.visible = vis and not cam.is_position_behind(at)
+		l.position = cam.unproject_position(at) - l.size * Vector2(.5, 1.)
+		i += 1
+	var n := nearest() if started and not talking and not c.wide else []
+	hud.act.visible = not n.is_empty()
+	if n:
+		hud.act.text = "E   " + n[1]
+		hud.act.modulate = Color(1.25, 1.1, .7) if n[0] == "hook" else Color.WHITE
+
+func tick(dt: float, now := false) -> void:
+	sky.step(dt, Vector3(c.x, 0, c.z), c.o)
+	move_player(dt)
+	move_gab(dt)
+	var pt := P.fig.parts
+	pt.scarf.visible = sky.snow > .35
+	pt.umbrella.visible = sky.rain > .3 and not P.act in ["fish", "eat", "dance", "sit"]
+	pt.rod.visible = P.act == "fish"
+	pt.bun.visible = P.act == "eat"
+	for o in [P, G]:
+		var y := Place.walk_y(o.p.x, o.p.y)
+		var r: Node3D = o.fig.root
+		r.position = Vector3(o.p.x, y if now else lerpf(r.position.y, y, 1. - exp(-dt * 16.)), o.p.y)
+		r.rotation.y = o.a
+	var near := P.p.distance_to(G.p) < 3.4
+	var look := func(o: Body, q: Body) -> float: return angle_difference(o.a, atan2(q.p.x - o.p.x, q.p.y - o.p.y)) if near and o.act == "idle" else 0.
+	var a := P.fig.update(dt, P.v, P.act, 1. if pt.umbrella.visible else 0., look.call(P, G), sky.glow)
+	var b := G.fig.update(dt, G.v, "dance" if G.act == "spin" else G.act, 0. if G.act in ["dance", "spin"] else .45 if G.v > .5 else 1., look.call(G, P), sky.glow)
+	if a != P.step:
+		P.step = a
+		if P.v > 1.:
+			footstep(P, 1.)
+	if b != G.step:
+		G.step = b
+		if G.v > .7:
+			footstep(G, 1.25)
+	if sky.snow < .4:
+		prints.multimesh.visible_instance_count = 0
+		pi_ = 0
+	fish(dt)
+	var sm := smoothstep(.35, .95, sky.snow)
+	snowman.visible = sm > .01
+	snowman.scale = Vector3.ONE * maxf(.01, sm)
+	if fallen:
+		fallen.visible = sky.snow < .9
+	for i in 2:
+		var q := sky.clock * .13 + i * 2.
+		var x: float = [8.5, 9.6][i] + cos(q) * 1.9
+		ducks[i].position = Vector3(x, Place.WATER + .06 + sin(sky.clock * 2. + i) * .015, Place.river_z(x) + sin(q) * .75)
+		ducks[i].rotation.y = atan2(-sin(q) * 1.9, cos(q) * .75)
+	if toast_t > 0.:
+		toast_t -= dt
+		hud.toast.visible = toast_t > 0.
+	if hint_t > 0.:
+		hint_t -= dt
+		hud.hint.visible = hint_t > 0. and not talking
+	if talking and typed < full.length():
+		typed = minf(full.length(), typed + dt * 34.)
+		hud.line.text = full.substr(0, int(typed))
+	move_cam(dt, now)
+	labels()
+
+func _process(raw: float) -> void:
+	if has_node("Probe"):
+		return
+	tick(minf(raw, .05))
+	var f := Engine.get_frames_per_second()
+	hud.fps.text = "초당 %d장" % f
+	# Drops the picture a level if this PC cannot keep up; a choice by hand stays.
+	if auto and Time.get_ticks_msec() > 6000:
+		slow = slow + raw if raw > .03 else maxf(0., slow - raw * .7)
+		if slow > 3. and sky.quality < 2:
+			slow = 0.
+			quality(sky.quality + 1)

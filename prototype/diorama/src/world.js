@@ -24,7 +24,7 @@ export function walkY(x, z) {
   if (onDeck(x, z)) return 0.16;
   return groundY(x, z) + (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r ? 0.06 : 0);
 }
-const solids = [];
+export const solids = [];
 const solid = (x, z, a, b) => solids.push(b === undefined ? { x, z, r: a } : { x, z, hx: a, hz: b });
 /** Moves a body of radius r, sliding along whatever is in the way. */
 export function slide(p, nx, nz, r = 0.3) {

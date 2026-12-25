@@ -159,7 +159,7 @@ function tick(dt, now) {
   moveCam(dt, now); labels();
 }
 const draw = () => sky.render(lerp(cam.d, cam.d, 0), lerp(1, 0.55, cam.o));
-let t0 = 0; function loop(t) { requestAnimationFrame(loop); if (window.__hold) return; const raw = (t - t0) / 1000; t0 = t; const dt = Math.min(raw, 0.05); tick(dt); draw(); frames++;
+let t0 = 0, fc = 0, ft = 0; function loop(t) { requestAnimationFrame(loop); if (window.__hold) return; const raw = (t - t0) / 1000; t0 = t; const dt = Math.min(raw, 0.05); tick(dt); draw(); frames++; fc++; if (t - ft > 1000) { $('fps').textContent = `초당 ${Math.round((fc * 1000) / (t - ft))}장`; fc = 0; ft = t; }
   // Step the picture down if this machine cannot keep up.
   if (frames > 20 && raw < 2) { slow = raw > 0.1 ? slow + 4 : raw > 0.029 ? slow + 1 : Math.max(0, slow - 0.7); if (slow > 45 && sky.q < 3) { sky.q++; slow = 0; frames = 0; if (sky.q === 2) { world.grass.count = Math.floor(world.grass.count / 2); sky.sun.shadow.mapSize.set(1024, 1024); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; } resize(); } } }
 setSky('day', 'clear', true); P.want = P.a; tick(0.016, true); renderer.compile(scene, camera); $('load').hidden = true; if (calm) begin(); requestAnimationFrame((t) => { t0 = t; loop(t); });

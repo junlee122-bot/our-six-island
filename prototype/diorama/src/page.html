@@ -23,6 +23,8 @@ h1{margin:0;font:400 27px/1 "Yeon Sung","Gothic A1",sans-serif;background:var(--
 .bot button{background:var(--paper);border-radius:8px;box-shadow:var(--shade)}
 .bot button[aria-pressed=true]{background:var(--teal);color:#fff}
 .mv{justify-content:flex-end}
+#fps{align-self:center;background:rgba(20,34,36,.74);color:#fff;border-radius:6px;padding:4px 10px;font-weight:700;font-size:14px}
+#fps:empty{display:none}
 #act{position:fixed;left:50%;bottom:calc(var(--b) + 62px);transform:translateX(-50%);background:var(--red);color:#fff;border-radius:8px;box-shadow:var(--shade);min-height:50px;padding:0 20px 0 12px;display:flex;align-items:center;gap:10px;font-size:17px;white-space:nowrap}
 #act kbd{font:800 14px/1 "Gothic A1",sans-serif;background:#fff;color:var(--red);border-radius:5px;padding:7px 9px}
 #act.hot{background:#ffd04d;color:#40200a}
@@ -54,7 +56,7 @@ h1{margin:0;font:400 27px/1 "Yeon Sung","Gothic A1",sans-serif;background:var(--
 <p id="toast" role="status" hidden style="margin:0"></p>
 <p id="hint" hidden style="margin:0"><span class="keys">WASD 걷기 · Shift 달리기 · </span>누른 곳으로 걸어가요 · 끌면 둘러봐요</p>
 <button type="button" id="act" hidden><kbd>E</kbd><span id="actT"></span></button>
-<div class="bot"><div><button type="button" id="wide" aria-pressed="false">전체 보기</button><button type="button" id="cmpo">지금 게임과 비교</button></div><div class="mv"><button type="button" data-do="wave">인사</button><button type="button" data-do="dance">춤</button></div></div>
+<div class="bot"><div><button type="button" id="wide" aria-pressed="false">전체 보기</button><button type="button" id="cmpo">지금 게임과 비교</button><span id="fps"></span></div><div class="mv"><button type="button" data-do="wave">인사</button><button type="button" data-do="dance">춤</button></div></div>
 <section id="talk" aria-label="대화" hidden><img alt="가붕" src="%PORTRAIT%"><div class="box"><span class="name">가붕</span><p id="line" aria-live="polite"></p><div id="picks" hidden></div><span id="more">눌러서 계속</span></div></section>
 <section id="cmp" role="dialog" aria-label="지금 게임 화면" hidden><img alt="지금 게임의 겨울 광장 화면" src="%NOW%"><p>지금 게임의 광장(겨울)이에요. 닫고 날씨를 눈으로 바꾸면 같은 계절끼리 비교할 수 있어요.</p><button type="button" id="cmpx">시안으로 돌아가기</button></section>
 <div id="load">광장을 짓고 있어요</div>

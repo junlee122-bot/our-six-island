@@ -69,7 +69,7 @@ export function makeFigure(spec) {
     clay: clay({ vertexColors: true, roughness: 0.68 }, { snow: 0.12, wet: 0.35, grain: 0.35 }),
     metal: clay({ vertexColors: true, roughness: 0.34, metalness: 0.35 }, { snow: 0.1, wet: 0.2, grain: 0.2 }),
   };
-  const J = {}, joint = (name, parent, x, y, z) => { const g = new T.Group(); g.position.set(x, y, z); parent.add(g); return (J[name] = g); };
+  const J = {}, joint = (name, parent, x, y, z) => { const g = new T.Group(); g.name = name; g.position.set(x, y, z); parent.add(g); return (J[name] = g); };
   const fill = (g, fn) => { const b = new Builder(); fn(b); b.build(M, g); };
   const leg = spec.leg ?? 0.44, tor = spec.torso ?? 0.44, wide = spec.wide ?? 1;
   joint('hips', body, 0, leg, 0); joint('chest', J.hips, 0, 0.08, 0); joint('head', J.chest, 0, tor - 0.02, 0.01);
@@ -90,7 +90,7 @@ export function makeFigure(spec) {
   const fg = new T.SphereGeometry(HR * 1.006, 30, 22, Math.PI * 0.5 - 1.05, 2.1, 0.5, 2.1);
   headShape(fg);
   const fm = clay({ map: maps.open, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }, { snow: 0, wet: 0, grain: 0 });
-  const fMesh = new T.Mesh(fg, fm); fMesh.position.y = 0.33; fMesh.receiveShadow = true; J.head.add(fMesh);
+  const fMesh = new T.Mesh(fg, fm); fMesh.name = 'face'; fMesh.position.y = 0.33; fMesh.receiveShadow = true; J.head.add(fMesh);
   // Body, arms and legs, then whatever the person wears over them.
   spec.wear({ J, fill, M, leg, tor, wide, skin, root, K: { box, cyl, ball, cap, lathe, blob, sweep, lock } });
 
@@ -135,7 +135,7 @@ export function makeFigure(spec) {
     return { step: Math.floor(p / Math.PI) };
   }
   root.scale.setScalar(spec.scale ?? 1);
-  return { root, J, update, state: st, spec };
+  return { root, J, maps, update, state: st, spec };
 }
 
 // ---------------------------------------------------------------- the friend
@@ -168,7 +168,7 @@ export function friend() {
         fill(J['shin' + n], (b) => { b.add(K.lathe([[0, -0.17], [0.112, -0.17], [0.104, -0.08], [0.09, 0.03], [0, 0.05]], 14), pants); b.add(K.box(0.135, 0.09, 0.23, 0.045, 3), '#f2efe8', { p: [0, -0.187, 0.035] }); b.add(K.box(0.142, 0.035, 0.24, 0.016, 2), '#c9452f', { p: [0, -0.218, 0.035] }); });
       }
       // Swappable: scarf for snow, umbrella for rain, rod, 붕어빵.
-      const add = (name, parent, fn) => { const g = new T.Group(); parent.add(g); fill(g, fn); g.visible = false; parts[name] = g; return g; };
+      const add = (name, parent, fn) => { const g = new T.Group(); g.name = 'part_' + name; parent.add(g); fill(g, fn); g.visible = false; parts[name] = g; return g; };
       add('scarf', J.chest, (b) => {
         b.add(new T.TorusGeometry(0.135, 0.062, 10, 24), '#c8402f', { p: [0, 0.4, 0.01], r: [Math.PI / 2 - 0.15, 0, 0], s: [1, 0.92, 1] });
         b.add(K.sweep([[0.07, 0.4, 0.15], [0.1, 0.28, 0.2], [0.09, 0.14, 0.19]], 0.058, { n: 8, ry: 0.42 }), '#c8402f'); b.add(K.box(0.115, 0.03, 0.05, 0.012), '#f1e6d2', { p: [0.09, 0.17, 0.19] });
@@ -253,7 +253,7 @@ export function keeper(lampOn) {
       cape = new T.PlaneGeometry(1, 1, 10, 9); capeBase = cape.attributes.position.array.slice();
       const hem = signTexture(128, 256, (g, w, h) => { g.fillStyle = blue; g.fillRect(0, 0, w, h); g.fillStyle = gold; g.fillRect(0, h - 26, w, 9); g.fillRect(0, h - 11, w, 5); });
       const m = clay({ map: hem, side: T.DoubleSide, roughness: 0.78 }, { snow: 0.2, wet: 0.4, grain: 0.4 });
-      const mesh = new T.Mesh(cape, m); mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; J.chest.add(mesh);
+      const mesh = new T.Mesh(cape, m); mesh.name = 'cape'; mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; J.chest.add(mesh);
       // Lantern in the left hand: the light in his story, so it is a real light.
       const lan = new T.Group(); J.handR.add(lan); lan.name = 'lantern';
       fill(lan, (b) => {
@@ -262,7 +262,7 @@ export function keeper(lampOn) {
         for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; b.add(K.cyl(0.009, 0.009, 0.2, 6), gold, { p: [Math.cos(a) * 0.098, -0.29, Math.sin(a) * 0.098] }, 'metal'); }
       });
       glassMat = new T.MeshStandardMaterial({ color: '#ffe3a0', emissive: '#ffb347', emissiveIntensity: 1, roughness: 0.3 });
-      const glass = new T.Mesh(cyl(0.078, 0.078, 0.19, 10), glassMat); glass.position.y = -0.29; lan.add(glass);
+      const glass = new T.Mesh(cyl(0.078, 0.078, 0.19, 10), glassMat); glass.name = 'glass'; glass.position.y = -0.29; lan.add(glass);
       lampLight = new T.PointLight('#ffb35c', 0, 9, 1.7); lampLight.position.set(0, -0.2, 0); lan.add(lampLight);
       void M; void root;
     },
