@@ -174,6 +174,8 @@ export const MAX_DELAY_MS = 1100;
 /** Samples further apart than this (ms, on average) are followed instead of interpolated. */
 export const FOLLOW_INTERVAL_MS = 1000;
 const ERR_TAU_MS = 150;
+/** Share of the sample interval an untimed track plays behind (see targetDelay). */
+export const UNTIMED_SHARE = 0.6;
 /** The delay may grow this many ms per ms (playback slows to 0.7×) and shrink this many (1.1×). */
 const DELAY_UP = 0.3;
 const DELAY_DOWN = 0.1;
@@ -204,8 +206,13 @@ export class FriendTrack {
 
   /** The delay this track aims for now (ms). */
   targetDelay() {
-    const spread = this.timed ? this.lateMean + 2 * this.lateDev : 2 * this.gapDev;
-    return Math.max(MIN_DELAY_MS, Math.min(MAX_DELAY_MS, this.interval + spread + 30));
+    if (!this.timed) {
+      // Untimed (HTTP, ~every 500 ms + RTT): a full interval behind would lag
+      // more than the old "walk to the latest point". Play UNTIMED_SHARE of
+      // an interval behind and let the short extrapolation cover the rest.
+      return Math.max(MIN_DELAY_MS, Math.min(MAX_DELAY_MS, this.interval * UNTIMED_SHARE + this.gapDev + 30));
+    }
+    return Math.max(MIN_DELAY_MS, Math.min(MAX_DELAY_MS, this.interval + this.lateMean + 2 * this.lateDev + 30));
   }
 
   push(p: TrackPoint, s: { t: number; late?: number; timed?: boolean; still?: boolean }) {
