@@ -78,7 +78,18 @@ static var kit: Dictionary
 static func friend(who: String, props: Node3D) -> Figure:
 	if kit.is_empty():
 		kit = JSON.parse_string(FileAccess.get_file_as_string("res://people/friends.json"))
-	var f := Figure.new(null, who, {leg = .52, seat = .53, size = 1.12, right = false, pose = Vector3(-.9, 0, -.42), fore = -1.35})
+		var real: Array = kit.people.keys()
+		kit.stand = {} # friends whose new model is still to come borrow one that is ready
+		for q in ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan"]:
+			if not q in real:
+				kit.stand[q] = real[kit.stand.size() % real.size()]
+				kit.people[q] = kit.people[kit.stand[q]]
+	if not kit.has("legs"): # one pair of legs serves everyone, tinted to the wearer
+		kit.legs = ""
+		for q in kit.people:
+			if "legs" in kit.people[q].slots:
+				kit.legs = q
+	var f := Figure.new(null, who, {leg = kit.joints.hips[1], seat = .5, size = 1.05, right = false, pose = Vector3(-.9, 0, -.42), fore = -1.35})
 	f.root = Node3D.new()
 	f.sk = Skeleton3D.new()
 	f.root.add_child(f.sk)
@@ -122,7 +133,7 @@ static func friend(who: String, props: Node3D) -> Figure:
 		p.owner = null
 		hold.add_child(p)
 		f.parts[a] = p
-	f.parts.scarf.position = Vector3(0, -.03, 0)
+	f.parts.scarf.position = Vector3(0, -.13, .01)
 	f.dress({hair = who, head = who, glasses = who, top = who, bottom = who, shoes = who})
 	return f
 
@@ -138,10 +149,10 @@ static func tucked(who: String, m: ArrayMesh) -> ArrayMesh:
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		for k in v.size():
 			var p := v[k]
-			var t := smoothstep(.43, .51, p.y)
-			var s := 1. - .15 * t
-			if p.y > .46:
-				p.y = .46 + (p.y - .46) * maxf(1., .2 / (high - .46))
+			var t := smoothstep(.38, .45, p.y)
+			var s := 1. - .12 * t
+			if p.y > .42:
+				p.y = .42 + (p.y - .42) * maxf(1., .14 / (high - .42))
 			v[k] = Vector3(p.x * s, p.y, p.z * s)
 		a[Mesh.ARRAY_VERTEX] = v
 		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
@@ -161,11 +172,9 @@ func dress(what: Dictionary) -> void:
 		if from == "" or not part[0] in kit.people[from].slots:
 			continue
 		if part[0] == "legs":
-			from = "gangjae"
-		if part[0] == "bottom" and from == "minseo" and wears.top != from:
-			from = "dowon" # those shorts were only made below the long shirt; these are their match
+			from = kit.legs
 		var m := MeshInstance3D.new()
-		m.mesh = load("res://people/%s-%s.res" % [from, part[0]])
+		m.mesh = load("res://people/%s-%s.res" % [kit.stand.get(from, from), part[0]])
 		var tint := Vector3.ONE
 		if part[0] in ["arms", "legs"]:
 			var t: Array = kit.people[from].tones.get(part[0], mine)
@@ -178,9 +187,12 @@ func dress(what: Dictionary) -> void:
 			mt.shader = preload("res://shaders/doll.gdshader")
 			mt.set_shader_parameter("tex", tex[i])
 			mt.set_shader_parameter("tint", tint)
+			if part[0] == "hair": # the evening sun is warm: keep black hair black, not brown
+				mt.set_shader_parameter("tint", Vector3(.84, .93, 1.16))
 			mt.set_shader_parameter("rough", .5 if part[0] in ["hair", "glasses"] else .66)
 			mt.set_shader_parameter("soft", .0 if part[0] in ["hair", "glasses", "top", "bottom", "shoes"] else .16)
 			mt.set_shader_parameter("slim", .004 if part[0] in ["arms", "legs"] else 0.)
+			mt.set_shader_parameter("lift", .3 if part[0] in ["head", "arms", "legs"] else .06)
 			m.set_surface_override_material(i, mt)
 		m.skin = root.get_meta("skin")
 		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -190,7 +202,7 @@ func dress(what: Dictionary) -> void:
 func _rot(n: String, x: float, y := 0., z := 0.) -> void:
 	if sk:
 		if n == "armL" or n == "armR":
-			z += .1 if n == "armL" else -.1
+			z += .26 if n == "armL" else -.26 # clear of the clothes
 		sk.set_bone_pose_rotation(bone[n], Basis.from_euler(Vector3(x, y, z), EULER_ORDER_XYZ).get_rotation_quaternion())
 		return
 	(j[n] as Node3D).basis = Basis.from_euler(Vector3(x, y, z), EULER_ORDER_XYZ)

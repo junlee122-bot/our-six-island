@@ -1,0 +1,17 @@
+# 친구 여덟 명의 원화와 모델
+
+화풍은 `seungjun.jpg`, `minjae.jpg`로 정했어요(3등신, 매끈한 얼굴, 팔을 벌린 자세). 새 친구도 이 두 장과 같은 비율·얼굴로 그려야 옷이 서로 맞아요.
+
+순서: 원화 1장 → 트리포 `image_to_model`(v3.5, 20만 면, 그림자 제거) → `segment_model`(balanced) → GLB를 `<친구>-seg.glb`로 이 폴더에 → `friends.mjs`.
+안경은 원화에 그리지 않고 `looks.mjs` 치수로 따로 만들어요. 글만으로 모델을 뽑으면 머리가 잘려서 쓰지 않아요.
+
+공통 글: same chibi vinyl figure family as the reference: same three-heads-tall body, same head shape, same smooth face with big amber-brown almond eyes, blush and small smile, same A-pose with arms away from the body and legs apart, same plain light grey background, soft even light, no glasses, no text.
+
+| 친구 | 남길 느낌 | 새 모습 |
+| --- | --- | --- |
+| 도원 | 빨간 단발 | cherry-red chin-length bob, soft see-through bangs, inward curls; black relaxed tee with a small white four-petal flower; black high-waisted shorts; white socks, black canvas sneakers |
+| 강재 | 어깨까지 오는 검은 머리, 갈색 안경 | black shoulder-length wolf cut, centre-parted airy fringe; charcoal sleeveless knit top; black shorts; white sneakers |
+| 민서 | 긴 검은 생머리, 동그란 안경 | very long straight glossy black hair with full soft bangs; loose cream shirt with rolled sleeves; dark shorts; white socks, black loafers |
+| 재민 | 짧은 검은 머리 | short black textured hair with a light fringe; black tee; dark olive cargo shorts; white socks, black sneakers |
+| 호현 | 옆으로 넘긴 머리, 파란 재킷 | black side-swept hair showing the forehead; deep blue bomber jacket over a white tee; charcoal trousers; white sneakers |
+| 유찬 | 흰 운동복과 빨간 깃 | dark brown short soft hair; white track jacket, red collar, two navy sleeve stripes; dark brown trousers; white sneakers |

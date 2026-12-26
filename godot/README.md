@@ -19,8 +19,10 @@
     godot --headless --path godot --script check.gd
     godot --path godot
 
-친구 모델을 다시 만들려면 트리포에서 부위를 나눈 GLB(`<친구>-seg.glb`)가 필요해요. 용량이 커서 저장소에는 없고 트리포 계정에 있어요.
+친구 원화와 부위별 모델은 `godot-forge/friends`에 있어요. 다시 만들려면:
 
-    MESHTOOLS=<meshoptimizer가 있는 package.json> node godot-forge/friends.mjs <GLB 폴더> godot/raw/friends
+    MESHTOOLS=<meshoptimizer가 있는 package.json> node godot-forge/friends.mjs godot-forge/friends godot/raw/friends
+
+안경은 `godot-forge/specs.mjs`가 얼굴 치수에 맞춰 만들고, 모양은 `looks.mjs`에서 고쳐요.
 
 글꼴(Yeon Sung, Gothic A1)은 SIL Open Font License예요.
