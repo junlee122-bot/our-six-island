@@ -1,0 +1,738 @@
+{
+ "fish": [
+  {
+   "name": "피라미",
+   "place": "강",
+   "months": "1-12",
+   "time": "낮",
+   "size": "1",
+   "price": "90",
+   "rare": "흔함"
+  },
+  {
+   "name": "버들치",
+   "place": "강",
+   "months": "1-12",
+   "time": "종일",
+   "size": "1",
+   "price": "110",
+   "rare": "흔함"
+  },
+  {
+   "name": "황어",
+   "place": "강",
+   "months": "3-5",
+   "time": "낮",
+   "size": "3",
+   "price": "320",
+   "rare": "흔함"
+  },
+  {
+   "name": "미꾸라지",
+   "place": "강",
+   "months": "4-10",
+   "time": "밤",
+   "size": "1",
+   "price": "160",
+   "rare": "흔함"
+  },
+  {
+   "name": "쉬리",
+   "place": "강",
+   "months": "4-10",
+   "time": "낮",
+   "size": "1",
+   "price": "380",
+   "rare": "보통"
+  },
+  {
+   "name": "꺽지",
+   "place": "강",
+   "months": "4-10",
+   "time": "종일",
+   "size": "2",
+   "price": "420",
+   "rare": "보통"
+  },
+  {
+   "name": "은어",
+   "place": "강",
+   "months": "6-9",
+   "time": "낮",
+   "size": "2",
+   "price": "480",
+   "rare": "보통"
+  },
+  {
+   "name": "메기",
+   "place": "강",
+   "months": "5-10",
+   "time": "밤",
+   "size": "4",
+   "price": "700",
+   "rare": "보통"
+  },
+  {
+   "name": "쏘가리",
+   "place": "강",
+   "months": "5-9",
+   "time": "밤",
+   "size": "3",
+   "price": "1300",
+   "rare": "드묾"
+  },
+  {
+   "name": "뱀장어",
+   "place": "강",
+   "months": "6-9",
+   "time": "밤",
+   "size": "4",
+   "price": "1500",
+   "rare": "드묾"
+  },
+  {
+   "name": "연어",
+   "place": "강 하구",
+   "months": "9-11",
+   "time": "종일",
+   "size": "5",
+   "price": "1400",
+   "rare": "드묾"
+  },
+  {
+   "name": "금강모치",
+   "place": "산 위 물",
+   "months": "1-12",
+   "time": "낮",
+   "size": "1",
+   "price": "600",
+   "rare": "보통"
+  },
+  {
+   "name": "산천어",
+   "place": "산 위 물",
+   "months": "3-6,9-11",
+   "time": "낮",
+   "size": "3",
+   "price": "1100",
+   "rare": "드묾"
+  },
+  {
+   "name": "열목어",
+   "place": "산 위 물",
+   "months": "10-4",
+   "time": "낮",
+   "size": "4",
+   "price": "2400",
+   "rare": "귀함"
+  },
+  {
+   "name": "붕어",
+   "place": "호수",
+   "months": "1-12",
+   "time": "종일",
+   "size": "2",
+   "price": "150",
+   "rare": "흔함"
+  },
+  {
+   "name": "송사리",
+   "place": "호수",
+   "months": "4-9",
+   "time": "낮",
+   "size": "1",
+   "price": "90",
+   "rare": "흔함"
+  },
+  {
+   "name": "큰입배스",
+   "place": "호수",
+   "months": "5-10",
+   "time": "종일",
+   "size": "4",
+   "price": "350",
+   "rare": "흔함"
+  },
+  {
+   "name": "빙어",
+   "place": "호수",
+   "months": "12-2",
+   "time": "낮",
+   "size": "1",
+   "price": "240",
+   "rare": "흔함"
+  },
+  {
+   "name": "잉어",
+   "place": "호수",
+   "months": "1-12",
+   "time": "종일",
+   "size": "4",
+   "price": "450",
+   "rare": "보통"
+  },
+  {
+   "name": "가재",
+   "place": "호수",
+   "months": "4-10",
+   "time": "밤",
+   "size": "2",
+   "price": "360",
+   "rare": "보통"
+  },
+  {
+   "name": "무지개송어",
+   "place": "호수",
+   "months": "10-5",
+   "time": "낮",
+   "size": "4",
+   "price": "850",
+   "rare": "보통"
+  },
+  {
+   "name": "가물치",
+   "place": "호수",
+   "months": "5-9",
+   "time": "낮",
+   "size": "5",
+   "price": "1700",
+   "rare": "드묾"
+  },
+  {
+   "name": "금붕어",
+   "place": "호수",
+   "months": "1-12",
+   "time": "종일",
+   "size": "1",
+   "price": "1200",
+   "rare": "드묾"
+  },
+  {
+   "name": "비단잉어",
+   "place": "호수",
+   "months": "1-12",
+   "time": "낮",
+   "size": "4",
+   "price": "2800",
+   "rare": "귀함"
+  },
+  {
+   "name": "자라",
+   "place": "호수",
+   "months": "6-9",
+   "time": "낮",
+   "size": "4",
+   "price": "2600",
+   "rare": "귀함"
+  },
+  {
+   "name": "황금 잉어",
+   "place": "호수",
+   "months": "1-12",
+   "time": "새벽",
+   "size": "5",
+   "price": "9000",
+   "rare": "전설"
+  },
+  {
+   "name": "멸치",
+   "place": "바다",
+   "months": "1-12",
+   "time": "종일",
+   "size": "1",
+   "price": "80",
+   "rare": "흔함"
+  },
+  {
+   "name": "고등어",
+   "place": "바다",
+   "months": "1-12",
+   "time": "종일",
+   "size": "3",
+   "price": "220",
+   "rare": "흔함"
+  },
+  {
+   "name": "전갱이",
+   "place": "바다",
+   "months": "6-11",
+   "time": "종일",
+   "size": "2",
+   "price": "180",
+   "rare": "흔함"
+  },
+  {
+   "name": "노래미",
+   "place": "바다",
+   "months": "10-5",
+   "time": "낮",
+   "size": "3",
+   "price": "300",
+   "rare": "흔함"
+  },
+  {
+   "name": "학꽁치",
+   "place": "바다",
+   "months": "3-5,9-11",
+   "time": "낮",
+   "size": "2",
+   "price": "280",
+   "rare": "흔함"
+  },
+  {
+   "name": "전어",
+   "place": "바다",
+   "months": "9-11",
+   "time": "종일",
+   "size": "2",
+   "price": "360",
+   "rare": "보통"
+  },
+  {
+   "name": "볼락",
+   "place": "바다",
+   "months": "12-5",
+   "time": "밤",
+   "size": "2",
+   "price": "400",
+   "rare": "보통"
+  },
+  {
+   "name": "우럭",
+   "place": "바다",
+   "months": "1-12",
+   "time": "밤",
+   "size": "3",
+   "price": "460",
+   "rare": "보통"
+  },
+  {
+   "name": "청어",
+   "place": "바다",
+   "months": "12-3",
+   "time": "종일",
+   "size": "3",
+   "price": "320",
+   "rare": "보통"
+  },
+  {
+   "name": "도다리",
+   "place": "바다",
+   "months": "2-4",
+   "time": "낮",
+   "size": "3",
+   "price": "600",
+   "rare": "보통"
+  },
+  {
+   "name": "오징어",
+   "place": "바다",
+   "months": "6-11",
+   "time": "밤",
+   "size": "3",
+   "price": "520",
+   "rare": "보통"
+  },
+  {
+   "name": "광어",
+   "place": "바다",
+   "months": "1-12",
+   "time": "종일",
+   "size": "4",
+   "price": "850",
+   "rare": "보통"
+  },
+  {
+   "name": "농어",
+   "place": "바다",
+   "months": "6-9",
+   "time": "종일",
+   "size": "4",
+   "price": "800",
+   "rare": "보통"
+  },
+  {
+   "name": "갈치",
+   "place": "바다",
+   "months": "7-11",
+   "time": "밤",
+   "size": "4",
+   "price": "1000",
+   "rare": "드묾"
+  },
+  {
+   "name": "문어",
+   "place": "바다",
+   "months": "10-3",
+   "time": "밤",
+   "size": "4",
+   "price": "1100",
+   "rare": "드묾"
+  },
+  {
+   "name": "복어",
+   "place": "바다",
+   "months": "3-5",
+   "time": "낮",
+   "size": "3",
+   "price": "1300",
+   "rare": "드묾"
+  },
+  {
+   "name": "감성돔",
+   "place": "바다",
+   "months": "4-6,9-11",
+   "time": "종일",
+   "size": "4",
+   "price": "1700",
+   "rare": "드묾"
+  },
+  {
+   "name": "대구",
+   "place": "바다",
+   "months": "12-2",
+   "time": "종일",
+   "size": "5",
+   "price": "1500",
+   "rare": "드묾"
+  },
+  {
+   "name": "아귀",
+   "place": "방파제",
+   "months": "12-3",
+   "time": "밤",
+   "size": "5",
+   "price": "1900",
+   "rare": "드묾"
+  },
+  {
+   "name": "참돔",
+   "place": "방파제",
+   "months": "4-10",
+   "time": "낮",
+   "size": "5",
+   "price": "2300",
+   "rare": "드묾"
+  },
+  {
+   "name": "방어",
+   "place": "방파제",
+   "months": "11-2",
+   "time": "종일",
+   "size": "5",
+   "price": "2600",
+   "rare": "드묾"
+  },
+  {
+   "name": "해마",
+   "place": "방파제",
+   "months": "5-9",
+   "time": "낮",
+   "size": "1",
+   "price": "2000",
+   "rare": "귀함"
+  },
+  {
+   "name": "개복치",
+   "place": "방파제",
+   "months": "6-9",
+   "time": "낮",
+   "size": "5",
+   "price": "5200",
+   "rare": "귀함"
+  },
+  {
+   "name": "은빛 산갈치",
+   "place": "방파제",
+   "months": "1-3",
+   "time": "밤",
+   "size": "5",
+   "price": "12000",
+   "rare": "전설"
+  },
+  {
+   "name": "흰동가리",
+   "place": "귤섬",
+   "months": "6-9",
+   "time": "낮",
+   "size": "1",
+   "price": "700",
+   "rare": "보통"
+  },
+  {
+   "name": "파랑돔",
+   "place": "귤섬",
+   "months": "6-9",
+   "time": "낮",
+   "size": "1",
+   "price": "650",
+   "rare": "보통"
+  },
+  {
+   "name": "나비고기",
+   "place": "귤섬",
+   "months": "7-9",
+   "time": "낮",
+   "size": "2",
+   "price": "950",
+   "rare": "보통"
+  },
+  {
+   "name": "돌돔",
+   "place": "귤섬",
+   "months": "5-10",
+   "time": "종일",
+   "size": "4",
+   "price": "2800",
+   "rare": "드묾"
+  },
+  {
+   "name": "자바리",
+   "place": "귤섬",
+   "months": "6-10",
+   "time": "종일",
+   "size": "5",
+   "price": "4200",
+   "rare": "귀함"
+  },
+  {
+   "name": "쥐가오리",
+   "place": "귤섬",
+   "months": "7-9",
+   "time": "낮",
+   "size": "5",
+   "price": "6800",
+   "rare": "귀함"
+  },
+  {
+   "name": "망둥이",
+   "place": "갈대섬",
+   "months": "1-12",
+   "time": "낮",
+   "size": "2",
+   "price": "260",
+   "rare": "흔함"
+  },
+  {
+   "name": "숭어",
+   "place": "갈대섬",
+   "months": "1-12",
+   "time": "종일",
+   "size": "4",
+   "price": "500",
+   "rare": "보통"
+  },
+  {
+   "name": "꽃게",
+   "place": "갈대섬",
+   "months": "4-6,9-11",
+   "time": "밤",
+   "size": "3",
+   "price": "900",
+   "rare": "드묾"
+  },
+  {
+   "name": "참다랑어",
+   "place": "갈대섬",
+   "months": "11-3",
+   "time": "종일",
+   "size": "5",
+   "price": "7800",
+   "rare": "귀함"
+  }
+ ],
+ "bugs": [
+  {
+   "name": "배추흰나비",
+   "place": "꽃",
+   "months": "3-10",
+   "time": "낮",
+   "price": "100",
+   "rare": "흔함"
+  },
+  {
+   "name": "노랑나비",
+   "place": "꽃",
+   "months": "3-10",
+   "time": "낮",
+   "price": "120",
+   "rare": "흔함"
+  },
+  {
+   "name": "호랑나비",
+   "place": "꽃",
+   "months": "4-9",
+   "time": "낮",
+   "price": "320",
+   "rare": "보통"
+  },
+  {
+   "name": "제비나비",
+   "place": "꽃",
+   "months": "5-8",
+   "time": "낮",
+   "price": "850",
+   "rare": "드묾"
+  },
+  {
+   "name": "꿀벌",
+   "place": "꽃",
+   "months": "3-10",
+   "time": "낮",
+   "price": "220",
+   "rare": "보통"
+  },
+  {
+   "name": "무당벌레",
+   "place": "꽃",
+   "months": "4-10",
+   "time": "낮",
+   "price": "160",
+   "rare": "흔함"
+  },
+  {
+   "name": "참매미",
+   "place": "나무",
+   "months": "7-8",
+   "time": "낮",
+   "price": "250",
+   "rare": "흔함"
+  },
+  {
+   "name": "말매미",
+   "place": "나무",
+   "months": "7-9",
+   "time": "낮",
+   "price": "300",
+   "rare": "보통"
+  },
+  {
+   "name": "톱사슴벌레",
+   "place": "나무",
+   "months": "6-8",
+   "time": "밤",
+   "price": "1500",
+   "rare": "드묾"
+  },
+  {
+   "name": "넓적사슴벌레",
+   "place": "나무",
+   "months": "6-8",
+   "time": "밤",
+   "price": "2600",
+   "rare": "귀함"
+  },
+  {
+   "name": "장수풍뎅이",
+   "place": "나무",
+   "months": "7-8",
+   "time": "밤",
+   "price": "1900",
+   "rare": "드묾"
+  },
+  {
+   "name": "옥색긴꼬리산누에나방",
+   "place": "나무",
+   "months": "5-8",
+   "time": "밤",
+   "price": "3200",
+   "rare": "귀함"
+  },
+  {
+   "name": "방아깨비",
+   "place": "풀",
+   "months": "7-10",
+   "time": "낮",
+   "price": "230",
+   "rare": "흔함"
+  },
+  {
+   "name": "귀뚜라미",
+   "place": "풀",
+   "months": "8-11",
+   "time": "밤",
+   "price": "260",
+   "rare": "흔함"
+  },
+  {
+   "name": "사마귀",
+   "place": "풀",
+   "months": "8-11",
+   "time": "낮",
+   "price": "520",
+   "rare": "보통"
+  },
+  {
+   "name": "고추잠자리",
+   "place": "물가",
+   "months": "8-10",
+   "time": "낮",
+   "price": "280",
+   "rare": "흔함"
+  },
+  {
+   "name": "왕잠자리",
+   "place": "물가",
+   "months": "6-9",
+   "time": "낮",
+   "price": "900",
+   "rare": "드묾"
+  },
+  {
+   "name": "소금쟁이",
+   "place": "물가",
+   "months": "5-9",
+   "time": "낮",
+   "price": "180",
+   "rare": "흔함"
+  },
+  {
+   "name": "반딧불이",
+   "place": "물가",
+   "months": "6-7",
+   "time": "밤",
+   "price": "700",
+   "rare": "보통"
+  },
+  {
+   "name": "공벌레",
+   "place": "돌",
+   "months": "1-12",
+   "time": "종일",
+   "price": "130",
+   "rare": "흔함"
+  },
+  {
+   "name": "네발나비",
+   "place": "꽃",
+   "months": "10-4",
+   "time": "낮",
+   "price": "380",
+   "rare": "보통"
+  },
+  {
+   "name": "겨울자나방",
+   "place": "나무",
+   "months": "11-2",
+   "time": "밤",
+   "price": "650",
+   "rare": "보통"
+  },
+  {
+   "name": "썩덩나무노린재",
+   "place": "나무",
+   "months": "10-3",
+   "time": "종일",
+   "price": "200",
+   "rare": "흔함"
+  },
+  {
+   "name": "톡토기",
+   "place": "풀",
+   "months": "12-2",
+   "time": "종일",
+   "price": "900",
+   "rare": "드묾"
+  }
+ ]
+}
