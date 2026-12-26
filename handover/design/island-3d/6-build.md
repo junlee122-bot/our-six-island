@@ -77,7 +77,7 @@
 
 ## 살펴본 저장소
 
-나중에 본 아홉 곳(kArchive, 3DAssets.dev, WeedsJS, water-world, tideglass-cove, sakura-crossing, Eanpa-Sky, Particles4All, Sand3D)과 가져올 때 거치는 과정은 [16장](16-sources.md)에 있다.
+나중에 본 열 곳(kArchive, 3DAssets.dev, WeedsJS, three-stylized-water, water-world, tideglass-cove, sakura-crossing, Eanpa-Sky, Particles4All, Sand3D)과 가져올 때 거치는 과정은 [16장](16-sources.md)에 있다.
 
 내려받아 읽기만 했고 실행하지 않았다.
 

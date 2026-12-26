@@ -34,7 +34,8 @@
 | 가구 223개 | 90개쯤은 가져와 고치고 나머지 **새로** | 한옥 가구와 주민 전용 29개는 모두 새로 |
 | 나무 | **새로** (ProcThreeTree의 가지 방법) | 우리 잎이 이미 예쁘다 |
 | 계절 소품 | kArchive에서 골라 둥글린다 | 원두막, 장독대, 김장독, 한지 등이 우리 섬과 맞는다 |
-| 바다, 폭포 | water-world의 방법으로 **새로** | 지금 물보다 훨씬 맑고 살아 있다 |
+| 바다, 강, 호수 | three-stylized-water의 방법으로 **새로** | 얕은 곳은 모래가 비치고 깊을수록 푸르다. 그림 같은 부드러움이 우리 그림체와 맞는다. 강과 온천까지 숫자만 바꿔 한 셰이더로 만든다 |
+| 폭포, 물결 따라 흔들리는 배 | water-world의 방법으로 **새로** | 폭포 물줄기와 물보라가 살아 있다 |
 | 소리 | 발소리, 비, 천둥은 CC0 가운데 고르고 음악은 **새로** | |
 
 ## 이번에 살펴본 곳
@@ -46,8 +47,9 @@
 | [kArchive](https://karchive.vibeline.co.kr/models) | 쓰고 고치는 것 가능, 원본 재판매 금지, **출처 표기 필수** | **쓴다.** 모델 6,691개. 우리 물고기 52종이 이름까지 같다. 작물, 계절, 명절 모음이 좋다. "각진" 모음과 아파트, 편의점은 안 맞는다. 상표나 유명 캐릭터를 닮은 것은 뺀다 |
 | [3DAssets.dev](https://3dassets.dev) | CC0. 표기 없이 써도 된다 | **쓴다.** 22,000개 이상. 가구, 문이 열리는 한옥, 피아노, 배. 단순하고 각져서 반드시 둥글려야 한다. 곤충은 안 쓴다 |
 | [WeedsJS](https://github.com/maxliebscher/WeedsJS) | MIT | **쓴다.** 식물 191가지. 화면 없이 모양만 뽑을 수 있어 고도로 옮기기 좋다. 딸기, 토마토, 배추, 연꽃, 갈대, 산호. 자세해서 삼각형을 크게 줄여야 하고, 잔디는 우리 것을 쓴다 |
-| [water-world](https://github.com/iamtechartist/water-world) | MIT (모델과 소리도) | **방법을 가져온다.** 바닥이 비쳐 보이는 바다, 물결 빛 그물, 폭포, 물결 따라 흔들리는 배. 코드는 고도 셰이더로 새로 쓴다. 하얀 정자 모형은 우리 섬과 안 맞는다 |
-| [tideglass-cove](https://github.com/iamtechartist/tideglass-cove) | MIT | **일부를 참고한다.** 물 튀기기, 돌고래가 뛰는 움직임, 모양을 부드럽게 이어 빚는 방법. 물은 water-world 쪽이 낫다 |
+| [three-stylized-water](https://github.com/norio/three-stylized-water) | MIT (원작 MatrixRex, 옮긴 이 norio 둘 다 표기) | **바다의 바탕으로 쓴다.** 깊이에 따라 변하는 색, 물가로 밀려오는 물결 선, 물건 둘레의 거품, 바닥의 빛 무늬가 따로따로 나뉘어 있어 필요한 것만 골라 옮기기 좋다. 웹용이라 고도 셰이더로 새로 쓴다. 전체가 거울처럼 비치는 기능은 섬을 두 번 그려 무거우므로 "높음" 설정에서만 켠다. 함께 든 색 모음은 다른 게임을 본뜬 것이 있어 쓰지 않고 우리 색으로 새로 잡는다 |
+| [water-world](https://github.com/iamtechartist/water-world) | MIT (모델과 소리도) | **방법을 가져온다.** 폭포, 물결 따라 흔들리는 배, 물결 빛 그물. 코드는 고도 셰이더로 새로 쓴다. 하얀 정자 모형은 우리 섬과 안 맞는다 |
+| [tideglass-cove](https://github.com/iamtechartist/tideglass-cove) | MIT | **일부를 참고한다.** 물 튀기기, 돌고래가 뛰는 움직임, 모양을 부드럽게 이어 빚는 방법. 물은 three-stylized-water 쪽이 낫다 |
 | [sakura-crossing](https://github.com/Kenton-GMI/sakura-crossing) | MIT (음악 한 곡은 별도) | **그림체는 안 쓴다.** 검은 선과 납작한 색이라 우리 부드러운 그림체와 다르다. 좁은 골목에 물건을 놓아 사람 사는 느낌을 내는 방법과, 간판을 코드로 그리는 방법은 배운다 |
 | [Eanpa-Sky](https://github.com/SkyeShark/Eanpa-Sky) | MIT, 소리는 대부분 CC0 | **소리만 쓴다.** 발소리(자갈, 모래, 돌), 비, 천둥. 하늘은 1.5GB에 무겁고 사실적이라 안 맞는다. 새 소리 네 개는 상업 이용 금지라 뺀다. 비 온 뒤 웅덩이가 생기는 방법은 참고한다 |
 | [Particles4All](https://github.com/matsuoka-601/Particles4All) | MIT | **지금은 안 쓴다.** 물방울을 하나하나 계산해 진짜처럼 출렁이지만, 그래픽카드를 많이 쓰고 웹 전용이다. 친구들 컴퓨터가 어떤지 모르는 동안에는 바다나 분수에 쓸 수 없다. 나중에 물잔이나 작은 어항처럼 좁은 곳의 재미로 다시 볼 만하다 |
