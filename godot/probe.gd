@@ -1,0 +1,67 @@
+extends Node
+## Test driver: godot --path . -- jobs.json  (each job sets things up, waits, saves a picture)
+func _init() -> void:
+	name = "Probe"
+func _ready() -> void:
+	var m := get_parent()
+	var jobs: Array = JSON.parse_string(FileAccess.get_file_as_string(OS.get_cmdline_user_args()[0]))
+	await get_tree().process_frame
+	m.begin()
+	m.hint_t = 0.
+	m.hud.hint.visible = false
+	for j in jobs:
+		if j.has("q"):
+			m.quality(int(j.q))
+		if j.has("sky"):
+			m.choose(j.sky[0], j.sky[1], true)
+		if j.has("P"):
+			m.P.p = Vector2(j.P[0], j.P[1])
+			m.P.a = j.P[2]
+			m.P.want = j.P[2]
+		if j.has("G"):
+			m.G.p = Vector2(j.G[0], j.G[1])
+			m.G.a = j.G[2]
+			m.G.want = j.G[2]
+			m.G.wait = 999.
+			m.G.goal = null
+		if j.has("zoom"):
+			m.c.zoom = j.zoom
+			m.c.dist = j.zoom
+		if j.has("pitch"):
+			m.c.pitch = j.pitch
+		if j.has("bare"):
+			m.hud.visible = false
+		m.hud.visible = not j.has("bare")
+		m.c.wide = j.has("wide")
+		if j.has("do"):
+			m.doing(j.do)
+		if j.has("snap"):
+			m.started = true
+		for kc in j.get("keys", []):
+			_key(OS.find_keycode_from_string(kc), true)
+		if j.has("pick"):
+			m.pick(int(j.pick))
+		if j.has("hook"):
+			m.fishing.t = 99.
+		var n := int(j.get("frames", 24))
+		var t0 := Time.get_ticks_msec()
+		for i in n:
+			m.tick(float(j.get("dt", .033)), not j.has("soft"))
+			await get_tree().process_frame
+		for kc in j.get("keys", []):
+			_key(OS.find_keycode_from_string(kc), false)
+		if j.has("log"):
+			print(j.log, " P=", m.P.p.snapped(Vector2(.01, .01)), " act=", m.P.act, " gab=", m.G.p.snapped(Vector2(.1, .1)), "/", m.G.act, " talk=", m.talking, " line=", m.hud.line.text, " btn=", m.hud.act.text if m.hud.act.visible else "-", " toast=", m.hud.toast.text if m.hud.toast.visible else "-", " picks=", m.hud.picks.visible)
+			continue
+		if j.has("name"):
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(j.out + "/g-" + j.name + ".png")
+		print(j.get("name", "-"), " ", (Time.get_ticks_msec() - t0) / n, "ms/frame ", m.P.p, " ", m.P.act, " line=", m.hud.line.text, " tris=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	get_tree().quit()
+
+func _key(k: int, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.keycode = k
+	e.pressed = down
+	Input.parse_input_event(e)

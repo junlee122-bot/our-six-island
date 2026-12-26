@@ -1,0 +1,6 @@
+.godot/
+raw/
+baked/
+build/
+people/*.scn
+*.import

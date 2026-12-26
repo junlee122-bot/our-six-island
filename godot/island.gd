@@ -1,0 +1,83 @@
+class_name Island extends RefCounted
+## Dresses the baked island: one material per kind of stuff.
+const CLAY := preload("res://shaders/clay.gdshader")
+const CLAY2 := preload("res://shaders/clay2.gdshader")
+const SPEC := {
+	clay = {k_puff = .02}, stone = {k_puff = .03, k_ground = 1., k_grain = 1.3, rough = .8}, gloss = {rough = .22, k_grain = .5}, metal = {rough = .34, metal = .55, k_grain = .5},
+	paper = {k_glow = 1.35, k_snow = .3}, lamp = {k_glow = 4., k_snow = .4}, sign = {k_snow = .15, k_wet = .2, k_grain = .3, rough = .7},
+	tree = {two = 1, k_sway = .012, rough = .75, leaf = .3}, tuft = {two = 1, k_sway = .3, k_bury = .6, leaf = .3, k_thin = 1.},
+	c_clay = {rough = .55, k_snow = .12, k_wet = .35, k_grain = .3, sss = .18, k_thin = 1.}, c_metal = {rough = .26, metal = .7, k_snow = .1, k_wet = .2, k_grain = .2, k_thin = 1.},
+}
+var info: Dictionary
+var root: Node3D
+var mats := {}
+var tufts: Array[MultiMeshInstance3D] = []
+
+func _init() -> void:
+	info = JSON.parse_string(FileAccess.get_file_as_string("res://baked/land.json"))
+	root = (load("res://baked/island.scn") as PackedScene).instantiate()
+	dress(root)
+
+func mat(key: String, t: Texture2D = null) -> Material:
+	if t == null and mats.has(key):
+		return mats[key]
+	var m := ShaderMaterial.new()
+	match key:
+		"river", "lake", "sea", "basin":
+			m.shader = preload("res://shaders/water.gdshader")
+			var p: Dictionary = {
+				river = {along = 1., flow = .9, river = 1., clear = 2.2}, lake = {flow = .12, river = 1., clear = 1.5, deep = Color("#2d6f7c"), shallow = Color("#7fbfb0")},
+				sea = {sea = 1., flow = .18, clear = 1.35, deep = Color("#1f5f86"), shallow = Color("#6fc6c0")}, basin = {flow = .1, clear = 3., deep = Color("#3f9a9c"), shallow = Color("#9adbd0")},
+			}[key]
+			for k in p:
+				m.set_shader_parameter(k, p[k])
+		"fall":
+			m.shader = preload("res://shaders/fall.gdshader")
+		"cascade":
+			m.shader = preload("res://shaders/cascade.gdshader")
+		"glass":
+			m.shader = preload("res://shaders/glass.gdshader")
+		"land":
+			m.shader = preload("res://shaders/land.gdshader")
+			m.set_shader_parameter("splat", load("res://baked/splat.res"))
+			m.set_shader_parameter("half_size", Vector2(info.hx, info.hz))
+		_:
+			var s: Dictionary = SPEC.get(key, SPEC.clay)
+			m.shader = CLAY2 if s.has("two") else CLAY
+			for k in s:
+				if k != "two":
+					m.set_shader_parameter(k, s[k])
+			if t:
+				m.set_shader_parameter("use_tex", true)
+				m.set_shader_parameter("tex", t)
+	if t == null:
+		mats[key] = m
+	return m
+
+func dress(n: Node, person := false) -> void:
+	if n is GeometryInstance3D and n.has_meta("k"):
+		var g := n as GeometryInstance3D
+		var k: String = g.get_meta("k")
+		if person:
+			if not k in ["face", "cape", "glass"]:
+				g.material_override = mat("c_" + k)
+			g.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		else:
+			g.material_override = mat(k, g.get_meta("t")) if k == "sign" else mat(k)
+			var kind: String = g.get_meta("n") if g.has_meta("n") else ""
+			var still := k in ["land", "clay", "stone", "paper", "lamp", "gloss", "metal"]
+			g.gi_mode = GeometryInstance3D.GI_MODE_STATIC if still or k == "tree" else GeometryInstance3D.GI_MODE_DISABLED
+			if k in ["river", "lake", "sea", "basin", "fall", "cascade", "sign", "glass", "tuft"]:
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if k == "tree" or k == "tuft":
+				g.layers = 2
+			if k == "tuft":
+				g.visibility_range_end = 46.
+				g.visibility_range_end_margin = 6.
+				g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+				if kind == "grass":
+					tufts.append(g)
+			elif kind in ["pebble", "lily", "reed", "bench", "crates", "barrel", "mailbox", "fence"]:
+				g.visibility_range_end = 95.
+	for c in n.get_children():
+		dress(c, person)
