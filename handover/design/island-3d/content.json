@@ -539,6 +539,186 @@
    "size": "5",
    "price": "7800",
    "rare": "귀함"
+  },
+  {
+   "name": "참붕어",
+   "place": "호수",
+   "months": "3-11",
+   "time": "종일",
+   "size": "1",
+   "price": "110",
+   "rare": "흔함"
+  },
+  {
+   "name": "끄리",
+   "place": "강",
+   "months": "4-10",
+   "time": "낮",
+   "size": "3",
+   "price": "380",
+   "rare": "보통"
+  },
+  {
+   "name": "누치",
+   "place": "강",
+   "months": "3-11",
+   "time": "종일",
+   "size": "4",
+   "price": "520",
+   "rare": "보통"
+  },
+  {
+   "name": "갈겨니",
+   "place": "강",
+   "months": "1-12",
+   "time": "낮",
+   "size": "1",
+   "price": "130",
+   "rare": "흔함"
+  },
+  {
+   "name": "버들붕어",
+   "place": "호수",
+   "months": "5-9",
+   "time": "낮",
+   "size": "1",
+   "price": "420",
+   "rare": "보통"
+  },
+  {
+   "name": "각시붕어",
+   "place": "호수",
+   "months": "4-8",
+   "time": "낮",
+   "size": "1",
+   "price": "560",
+   "rare": "보통"
+  },
+  {
+   "name": "가시고기",
+   "place": "산 위 물",
+   "months": "3-6",
+   "time": "낮",
+   "size": "1",
+   "price": "900",
+   "rare": "드묾"
+  },
+  {
+   "name": "둑중개",
+   "place": "산 위 물",
+   "months": "1-12",
+   "time": "종일",
+   "size": "2",
+   "price": "480",
+   "rare": "보통"
+  },
+  {
+   "name": "칠성장어",
+   "place": "강 하구",
+   "months": "3-6",
+   "time": "밤",
+   "size": "3",
+   "price": "1300",
+   "rare": "드묾"
+  },
+  {
+   "name": "황복",
+   "place": "강 하구",
+   "months": "4-6",
+   "time": "낮",
+   "size": "3",
+   "price": "1900",
+   "rare": "드묾"
+  },
+  {
+   "name": "철갑상어",
+   "place": "강 하구",
+   "months": "9-3",
+   "time": "종일",
+   "size": "5",
+   "price": "5600",
+   "rare": "귀함"
+  },
+  {
+   "name": "도루묵",
+   "place": "바다",
+   "months": "11-1",
+   "time": "종일",
+   "size": "2",
+   "price": "420",
+   "rare": "보통"
+  },
+  {
+   "name": "임연수어",
+   "place": "바다",
+   "months": "11-3",
+   "time": "종일",
+   "size": "3",
+   "price": "520",
+   "rare": "보통"
+  },
+  {
+   "name": "삼치",
+   "place": "바다",
+   "months": "9-12",
+   "time": "낮",
+   "size": "4",
+   "price": "950",
+   "rare": "드묾"
+  },
+  {
+   "name": "민어",
+   "place": "바다",
+   "months": "7-9",
+   "time": "밤",
+   "size": "5",
+   "price": "2200",
+   "rare": "드묾"
+  },
+  {
+   "name": "성대",
+   "place": "바다",
+   "months": "5-10",
+   "time": "낮",
+   "size": "2",
+   "price": "480",
+   "rare": "보통"
+  },
+  {
+   "name": "쥐치",
+   "place": "바다",
+   "months": "5-10",
+   "time": "낮",
+   "size": "2",
+   "price": "540",
+   "rare": "보통"
+  },
+  {
+   "name": "달고기",
+   "place": "방파제",
+   "months": "10-4",
+   "time": "종일",
+   "size": "3",
+   "price": "1500",
+   "rare": "드묾"
+  },
+  {
+   "name": "가오리",
+   "place": "방파제",
+   "months": "5-10",
+   "time": "종일",
+   "size": "4",
+   "price": "1300",
+   "rare": "드묾"
+  },
+  {
+   "name": "초롱아귀",
+   "place": "방파제",
+   "months": "12-2",
+   "time": "밤",
+   "size": "4",
+   "price": "6400",
+   "rare": "귀함"
   }
  ],
  "bugs": [
@@ -733,6 +913,244 @@
    "time": "종일",
    "price": "900",
    "rare": "드묾"
+  },
+  {
+   "name": "부전나비",
+   "place": "꽃",
+   "months": "4-10",
+   "time": "낮",
+   "price": "180",
+   "rare": "흔함"
+  },
+  {
+   "name": "모시나비",
+   "place": "꽃",
+   "months": "5-6",
+   "time": "낮",
+   "price": "900",
+   "rare": "드묾"
+  },
+  {
+   "name": "왕오색나비",
+   "place": "나무",
+   "months": "6-8",
+   "time": "낮",
+   "price": "1700",
+   "rare": "드묾"
+  },
+  {
+   "name": "비단벌레",
+   "place": "나무",
+   "months": "7-8",
+   "time": "낮",
+   "price": "3400",
+   "rare": "귀함"
+  },
+  {
+   "name": "풍뎅이",
+   "place": "나무",
+   "months": "5-9",
+   "time": "종일",
+   "price": "210",
+   "rare": "흔함"
+  },
+  {
+   "name": "하늘소",
+   "place": "나무",
+   "months": "6-9",
+   "time": "밤",
+   "price": "780",
+   "rare": "보통"
+  },
+  {
+   "name": "대벌레",
+   "place": "나무",
+   "months": "7-10",
+   "time": "종일",
+   "price": "520",
+   "rare": "보통"
+  },
+  {
+   "name": "도토리거위벌레",
+   "place": "나무",
+   "months": "8-10",
+   "time": "낮",
+   "price": "640",
+   "rare": "보통"
+  },
+  {
+   "name": "여치",
+   "place": "풀",
+   "months": "6-9",
+   "time": "낮",
+   "price": "300",
+   "rare": "보통"
+  },
+  {
+   "name": "베짱이",
+   "place": "풀",
+   "months": "8-10",
+   "time": "밤",
+   "price": "320",
+   "rare": "보통"
+  },
+  {
+   "name": "메뚜기",
+   "place": "풀",
+   "months": "7-11",
+   "time": "낮",
+   "price": "170",
+   "rare": "흔함"
+  },
+  {
+   "name": "길앞잡이",
+   "place": "풀",
+   "months": "4-9",
+   "time": "낮",
+   "price": "1200",
+   "rare": "드묾"
+  },
+  {
+   "name": "방울벌레",
+   "place": "풀",
+   "months": "8-10",
+   "time": "밤",
+   "price": "900",
+   "rare": "드묾"
+  },
+  {
+   "name": "실잠자리",
+   "place": "물가",
+   "months": "5-9",
+   "time": "낮",
+   "price": "260",
+   "rare": "흔함"
+  },
+  {
+   "name": "물방개",
+   "place": "물가",
+   "months": "4-10",
+   "time": "밤",
+   "price": "820",
+   "rare": "보통"
+  },
+  {
+   "name": "물장군",
+   "place": "물가",
+   "months": "5-9",
+   "time": "밤",
+   "price": "2800",
+   "rare": "귀함"
+  }
+ ],
+ "sea": [
+  {
+   "name": "미역",
+   "months": "1-6",
+   "price": "90",
+   "rare": "흔함"
+  },
+  {
+   "name": "다시마",
+   "months": "1-6",
+   "price": "120",
+   "rare": "흔함"
+  },
+  {
+   "name": "멍게",
+   "months": "3-8",
+   "price": "300",
+   "rare": "흔함"
+  },
+  {
+   "name": "해삼",
+   "months": "1-5",
+   "price": "600",
+   "rare": "보통"
+  },
+  {
+   "name": "전복",
+   "months": "1-12",
+   "price": "1200",
+   "rare": "드묾"
+  },
+  {
+   "name": "성게",
+   "months": "6-8",
+   "price": "480",
+   "rare": "보통"
+  },
+  {
+   "name": "불가사리",
+   "months": "1-12",
+   "price": "150",
+   "rare": "흔함"
+  },
+  {
+   "name": "소라",
+   "months": "5-9",
+   "price": "350",
+   "rare": "흔함"
+  },
+  {
+   "name": "가리비",
+   "months": "10-4",
+   "price": "420",
+   "rare": "보통"
+  },
+  {
+   "name": "키조개",
+   "months": "3-5",
+   "price": "700",
+   "rare": "보통"
+  },
+  {
+   "name": "꽃새우",
+   "months": "5-7",
+   "price": "560",
+   "rare": "보통"
+  },
+  {
+   "name": "닭새우",
+   "months": "6-9",
+   "price": "1800",
+   "rare": "드묾"
+  },
+  {
+   "name": "대문어 새끼",
+   "months": "10-3",
+   "price": "900",
+   "rare": "보통"
+  },
+  {
+   "name": "해파리",
+   "months": "7-9",
+   "price": "200",
+   "rare": "흔함"
+  },
+  {
+   "name": "산호 조각",
+   "months": "1-12",
+   "price": "800",
+   "rare": "보통"
+  },
+  {
+   "name": "진주조개",
+   "months": "1-12",
+   "price": "2600",
+   "rare": "드묾"
+  },
+  {
+   "name": "해마 껍데기",
+   "months": "5-9",
+   "price": "1500",
+   "rare": "드묾"
+  },
+  {
+   "name": "앵무조개",
+   "months": "6-10",
+   "price": "4200",
+   "rare": "귀함"
   }
  ]
 }
