@@ -141,6 +141,8 @@ func person(d: Dictionary) -> Node3D:
 
 ## The friends' wardrobe: one mesh per owner and slot, all on one skeleton.
 func friends() -> void:
+	if not FileAccess.file_exists("res://raw/friends/friends.json"):
+		return # the finished wardrobe is already in people/
 	var f: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://raw/friends/friends.json"))
 	var o := {joints = f.joints, people = {}}
 	for who in f.people:
