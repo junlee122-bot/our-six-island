@@ -7,6 +7,7 @@ signal quality_picked(q: int)
 signal talk_tapped
 signal picked(i: int)
 signal travel(at: Vector2)
+signal wore(slot: String, step: int)
 const TEAL := Color("#1f5c57")
 const RED := Color("#c8412f")
 const PAPER := Color("#fbfcfa")
@@ -29,6 +30,8 @@ var wide := Button.new()
 var where := Label.new()
 var spots: Array = []
 var where_t := 0.
+var shelf := PanelContainer.new()
+var names := {}
 
 static func flat(c: Color, r := 8, pad := Vector2(16, 9)) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -135,6 +138,10 @@ func _init() -> void:
 	br.offset_left = -22
 	br.offset_bottom = -20
 	root.add_child(br)
+	var cl := _btn(Button.new(), "옷장", TEAL, Color.WHITE)
+	cl.pressed.connect(func(): shelf.visible = not shelf.visible)
+	br.add_child(cl)
+	_closet()
 	for o in [["wave", "인사"], ["dance", "춤"]]:
 		var b := _btn(Button.new(), o[1])
 		b.pressed.connect(func(): did.emit(o[0]))
@@ -204,6 +211,56 @@ func _init() -> void:
 		b.pressed.connect(func(): picked.emit(n))
 		picks.add_child(b)
 		i += 1
+
+## The wardrobe: who you are, and whose clothes you have on.
+func _closet() -> void:
+	shelf.add_theme_stylebox_override("panel", flat(PAPER, 10, Vector2(18, 16)))
+	shelf.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	shelf.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	shelf.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	shelf.offset_right = -22
+	shelf.offset_left = -22
+	shelf.offset_bottom = -84
+	shelf.offset_top = -84
+	shelf.visible = false
+	root.add_child(shelf)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	shelf.add_child(v)
+	for o in [["who", "친구"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]]:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		v.add_child(h)
+		var t := _label(Label.new(), 19, INK, Color(0, 0, 0, 0))
+		t.text = o[1]
+		t.custom_minimum_size.x = 52
+		h.add_child(t)
+		for step in [-1, 0, 1]:
+			if step == 0:
+				var n := _label(Label.new(), 19, TEAL, Color(0, 0, 0, 0))
+				n.custom_minimum_size.x = 104
+				n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				h.add_child(n)
+				names[o[0]] = n
+				continue
+			var b := _btn(Button.new(), "이전" if step < 0 else "다음", Color("#e6efec"), INK, 6)
+			b.add_theme_font_size_override("font_size", 17)
+			b.pressed.connect(func(): wore.emit(o[0], step))
+			h.add_child(b)
+	var back := _btn(Button.new(), "원래 옷으로", TEAL, Color.WHITE, 6)
+	back.pressed.connect(func(): wore.emit("own", 0))
+	v.add_child(back)
+
+func closet(me: Dictionary, called: Dictionary) -> void:
+	tags[0].text = called[me.who]
+	for k in names:
+		names[k].text = called[me[k]] if k == "who" else called[me[k]] + " 옷" if k != "shoes" else called[me[k]] + " 신발"
+
+func add_tag(name: String) -> Label:
+	var l := _label(Label.new(), 17, Color.WHITE, Color(.08, .13, .14, .74))
+	l.text = name
+	root.add_child(l)
+	return l
 
 ## Place names over the whole island; press one to go there.
 func signposts(places: Array) -> void:

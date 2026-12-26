@@ -1,6 +1,9 @@
 class_name Figure extends RefCounted
 ## One skeleton and one set of motions for everyone; the person is what hangs on it.
 var root: Node3D
+var sk: Skeleton3D
+var bone := {}
+var wears := {}
 var j := {}
 var rest := {}
 var parts := {}
@@ -24,14 +27,16 @@ var look := 0.
 var w := {sit = 0., dance = 0., fish = 0., wave = 0., eat = 0., hold = 0.}
 
 func _init(isle: Island, who: String, o: Dictionary) -> void:
-	root = (load("res://people/%s.scn" % who) as PackedScene).instantiate()
-	isle.dress(root, true)
 	leg = o.leg
 	seat = o.seat
 	size = o.size
 	hold_right = o.right
 	hold_pose = o.pose
 	hold_fore = o.fore
+	if isle == null:
+		return
+	root = (load("res://people/%s.scn" % who) as PackedScene).instantiate()
+	isle.dress(root, true)
 	for n in ["hips", "chest", "head", "legL", "legR", "shinL", "shinR", "armL", "armR", "foreL", "foreR", "handL", "handR"]:
 		j[n] = root.find_child(n, true, false)
 		rest[n] = j[n].position
@@ -68,7 +73,126 @@ func _init(isle: Island, who: String, o: Dictionary) -> void:
 		lamp.shadow_bias = .04
 		root.find_child("lantern", true, false).add_child(lamp)
 
+## A friend: head and hair are their own; clothes may come from anyone's shelf.
+static var kit: Dictionary
+static func friend(who: String, props: Node3D) -> Figure:
+	if kit.is_empty():
+		kit = JSON.parse_string(FileAccess.get_file_as_string("res://people/friends.json"))
+	var f := Figure.new(null, who, {leg = .52, seat = .53, size = 1.12, right = false, pose = Vector3(-.9, 0, -.42), fore = -1.35})
+	f.root = Node3D.new()
+	f.sk = Skeleton3D.new()
+	f.root.add_child(f.sk)
+	var up := {hips = "", chest = "hips", head = "chest", legL = "hips", legR = "hips", shinL = "legL", shinR = "legR", armL = "chest", armR = "chest", foreL = "armL", foreR = "armR", handL = "foreL", handR = "foreR"}
+	var next := {armL = "foreL", armR = "foreR", foreL = "handL", foreR = "handR"}
+	var world := {}
+	var skin := Skin.new()
+	for n in kit.joints:
+		var i := f.sk.add_bone(n)
+		f.bone[n] = i
+	for n in kit.joints:
+		var q: Array = kit.joints[n]
+		var at := Vector3(q[0], q[1], q[2])
+		var turn := Basis.IDENTITY
+		var from: String = next.get(n, "")
+		if n.begins_with("hand"):
+			turn = world[up[n]].basis
+		elif from:
+			var to: Array = kit.joints[from]
+			turn = Basis(Quaternion(Vector3.DOWN, (Vector3(to[0], to[1], to[2]) - at).normalized()))
+		world[n] = Transform3D(turn, at)
+	for n in kit.joints:
+		var i: int = f.bone[n]
+		var local: Transform3D = world[n]
+		if up[n]:
+			f.sk.set_bone_parent(i, f.bone[up[n]])
+			local = (world[up[n]] as Transform3D).affine_inverse() * local
+			local.origin = (world[n] as Transform3D).origin - (world[up[n]] as Transform3D).origin
+			if n.begins_with("fore") or n.begins_with("hand"):
+				local.origin = Vector3(0, -local.origin.length(), 0)
+		f.sk.set_bone_rest(i, local)
+		f.sk.set_bone_pose_position(i, local.origin)
+		skin.add_named_bind(n, (world[n] as Transform3D).affine_inverse())
+	f.root.set_meta("skin", skin)
+	for a in {scarf = "chest", umbrella = "handL", rod = "handR", bun = "handR"}.keys():
+		var hold := BoneAttachment3D.new()
+		f.sk.add_child(hold)
+		hold.bone_name = {scarf = "chest", umbrella = "handL", rod = "handR", bun = "handR"}[a]
+		var p := props.find_child("part_" + a, true, false) as Node3D
+		p.get_parent().remove_child(p)
+		p.owner = null
+		hold.add_child(p)
+		f.parts[a] = p
+	f.parts.scarf.position = Vector3(0, -.03, 0)
+	f.dress({hair = who, head = who, glasses = who, top = who, bottom = who, shoes = who})
+	return f
+
+## Trousers under someone else's top: the waist drawn in and pulled up so no gap or edge shows.
+static var ins := {}
+static func tucked(who: String, m: ArrayMesh) -> ArrayMesh:
+	if ins.has(who):
+		return ins[who]
+	var o := ArrayMesh.new()
+	var high := m.get_aabb().end.y
+	for i in m.get_surface_count():
+		var a := m.surface_get_arrays(i)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		for k in v.size():
+			var p := v[k]
+			var t := smoothstep(.43, .51, p.y)
+			var s := 1. - .15 * t
+			if p.y > .46:
+				p.y = .46 + (p.y - .46) * maxf(1., .2 / (high - .46))
+			v[k] = Vector3(p.x * s, p.y, p.z * s)
+		a[Mesh.ARRAY_VERTEX] = v
+		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	ins[who] = o
+	return o
+
+## Puts on clothes: slot -> whose. Arms come with the top, legs with the bottom.
+func dress(what: Dictionary) -> void:
+	for slot in what:
+		wears[slot] = what[slot]
+	for c in sk.get_children():
+		if c is MeshInstance3D:
+			c.queue_free()
+	var mine: Array = kit.people[wears.head].tones.get("head", [215, 165, 120])
+	for part in [["hair", "hair"], ["head", "head"], ["glasses", "glasses"], ["top", "top"], ["arms", "top"], ["bottom", "bottom"], ["legs", "bottom"], ["shoes", "shoes"]]:
+		var from: String = wears.get(part[1], "")
+		if from == "" or not part[0] in kit.people[from].slots:
+			continue
+		if part[0] == "legs":
+			from = "gangjae"
+		if part[0] == "bottom" and from == "minseo" and wears.top != from:
+			from = "dowon" # those shorts were only made below the long shirt; these are their match
+		var m := MeshInstance3D.new()
+		m.mesh = load("res://people/%s-%s.res" % [from, part[0]])
+		var tint := Vector3.ONE
+		if part[0] in ["arms", "legs"]:
+			var t: Array = kit.people[from].tones.get(part[0], mine)
+			tint = Vector3(pow(mine[0] / t[0], 2.2), pow(mine[1] / t[1], 2.2), pow(mine[2] / t[2], 2.2))
+		var tex: Array = m.mesh.get_meta("tex")
+		if part[0] == "bottom" and wears.bottom != wears.top:
+			m.mesh = tucked(from, m.mesh)
+		for i in tex.size():
+			var mt := ShaderMaterial.new()
+			mt.shader = preload("res://shaders/doll.gdshader")
+			mt.set_shader_parameter("tex", tex[i])
+			mt.set_shader_parameter("tint", tint)
+			mt.set_shader_parameter("rough", .5 if part[0] in ["hair", "glasses"] else .66)
+			mt.set_shader_parameter("soft", .0 if part[0] in ["hair", "glasses", "top", "bottom", "shoes"] else .16)
+			mt.set_shader_parameter("slim", .004 if part[0] in ["arms", "legs"] else 0.)
+			m.set_surface_override_material(i, mt)
+		m.skin = root.get_meta("skin")
+		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		sk.add_child(m)
+		m.skeleton = NodePath("..")
+
 func _rot(n: String, x: float, y := 0., z := 0.) -> void:
+	if sk:
+		if n == "armL" or n == "armR":
+			z += .1 if n == "armL" else -.1
+		sk.set_bone_pose_rotation(bone[n], Basis.from_euler(Vector3(x, y, z), EULER_ORDER_XYZ).get_rotation_quaternion())
+		return
 	(j[n] as Node3D).basis = Basis.from_euler(Vector3(x, y, z), EULER_ORDER_XYZ)
 func _upright(n: Node3D, h: Vector3) -> void:
 	var q := (n.get_parent() as Node3D).global_basis.get_rotation_quaternion().inverse()
@@ -121,6 +245,9 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		aR = aR.lerp(Vector3(-2.75, 0, -.45 + sin(t * 11.) * .22), w.wave)
 		fR = lerpf(fR, -.35, w.wave)
 		hz -= .08 * w.wave
+	if sk: # sleeves are one with the shirt, so arms go up in front, close in and not all the way
+		aL = Vector3(maxf(aL.x, -2.2), aL.y, minf(aL.z, .1))
+		aR = Vector3(maxf(aR.x, -2.2), aR.y, maxf(aR.z, -.1))
 	if w.sit > .01:
 		L = L.lerp(Vector2(-1.5, -1.5), w.sit)
 		K = K.lerp(Vector2(1.42 + br * .06, 1.42 - br * .06), w.sit)
@@ -160,7 +287,10 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	_rot("armR", aR.x, aR.y, aR.z)
 	_rot("foreL", fL)
 	_rot("foreR", fR)
-	j.hips.position.y = leg + hy
+	if sk:
+		sk.set_bone_pose_position(bone.hips, Vector3(0, leg + hy, 0))
+	else:
+		j.hips.position.y = leg + hy
 	_rot("hips", 0, tw * .5, bz)
 	_rot("chest", lean + br * .008, -tw)
 	look = lerpf(look, clampf(look_y, -1., 1.), 1. - exp(-dt * 6.))
@@ -169,7 +299,8 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	if blink < -.12:
 		blink = randf_range(1.8, 4.8)
 	smile = maxf(0., smile - dt)
-	face_mat.set_shader_parameter("tex", faces.smile if act in ["dance", "eat"] or smile > 0. else faces.blink if blink < 0. else faces.open)
+	if not sk:
+		face_mat.set_shader_parameter("tex", faces.smile if act in ["dance", "eat"] or smile > 0. else faces.blink if blink < 0. else faces.open)
 	if parts.has("umbrella") and parts.umbrella.visible:
 		_upright(parts.umbrella, Vector3(0, .3, 0))
 	if cape_mat:

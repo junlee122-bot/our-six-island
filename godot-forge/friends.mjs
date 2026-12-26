@@ -1,0 +1,110 @@
+// Turns a split Tripo model into wardrobe pieces on the village's shared skeleton.
+//   node friends.mjs <folder with <id>-seg.glb> <out folder> [id…]
+// Every friend is cut into hair, head, arms, legs, top, bottom, shoes. Pieces
+// share one size and one skeleton, so any top fits any friend.
+import { createRequire } from 'node:module'; import { readFile, writeFile, mkdir } from 'node:fs/promises';
+const req = createRequire(process.env.MESHTOOLS ?? import.meta.url), load = (n) => import(req.resolve(n));
+const { NodeIO } = await load('@gltf-transform/core'), { ALL_EXTENSIONS } = await load('@gltf-transform/extensions'), { MeshoptDecoder, MeshoptSimplifier } = await load('meshoptimizer'), sharp = createRequire(import.meta.url)('sharp');
+await MeshoptDecoder.ready; await MeshoptSimplifier.ready; MeshoptSimplifier.useExperimentalFeatures = true;
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+export const IDS = ['dowon', 'gangjae', 'minseo', 'seungjun', 'minjae', 'jaemin', 'hohyeon', 'yuchan'];
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ss = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+/** Collar height every body is scaled to, and the joints (metres, x = the person's left). */
+export const COLLAR = 0.985, JOINTS = { hips: [0, 0.52, 0], chest: [0, 0.6, 0], head: [0, 1.0, -0.01], legL: [0.115, 0.5, 0], legR: [-0.115, 0.5, 0], shinL: [0.125, 0.27, 0], shinR: [-0.125, 0.27, 0], armL: [0.165, 0.905, -0.015], armR: [-0.165, 0.905, -0.015], foreL: [0.222, 0.69, -0.01], foreR: [-0.222, 0.69, -0.01], handL: [0.232, 0.535, 0.01], handR: [-0.232, 0.535, 0.01] };
+export const BONES = Object.keys(JOINTS), B = Object.fromEntries(BONES.map((b, i) => [b, i]));
+
+async function read(file) {
+  const d = await io.read(file), out = [];
+  for (const n of d.getRoot().listNodes()) { const m = n.getMesh(); if (!m) continue; const w = n.getWorldMatrix(); for (const p of m.listPrimitives()) {
+    const P = p.getAttribute('POSITION'), N = p.getAttribute('NORMAL'), U = p.getAttribute('TEXCOORD_0'), c = P.getCount(), pos = new Float32Array(c * 3), nor = new Float32Array(c * 3), uv = new Float32Array(c * 2), a = [];
+    for (let i = 0; i < c; i++) { P.getElement(i, a); const x = w[0] * a[0] + w[4] * a[1] + w[8] * a[2] + w[12], y = w[1] * a[0] + w[5] * a[1] + w[9] * a[2] + w[13], z = w[2] * a[0] + w[6] * a[1] + w[10] * a[2] + w[14]; pos.set([-z, y, x], i * 3); N.getElement(i, a); nor.set([-a[2], a[1], a[0]], i * 3); U.getElement(i, a); uv.set([a[0], a[1]], i * 2); }
+    const im = sharp(Buffer.from(p.getMaterial().getBaseColorTexture().getImage())).removeAlpha(), { data, info } = await im.raw().toBuffer({ resolveWithObject: true });
+    out.push({ name: n.getName(), pos, nor, uv, idx: Uint32Array.from(p.getIndices().getArray()), tex: data, w: info.width, h: info.height });
+  } }
+  return out;
+}
+function stats(p) {
+  const lo = [9, 9, 9], hi = [-9, -9, -9], c = [0, 0, 0], col = [0, 0, 0], n = p.pos.length / 3; let sk = 0;
+  for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { const v = p.pos[i * 3 + k]; lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); c[k] += v / n; } const q = (clamp(Math.floor(p.uv[i * 2 + 1] * p.h), 0, p.h - 1) * p.w + clamp(Math.floor(p.uv[i * 2] * p.w), 0, p.w - 1)) * 3, r = p.tex[q], g = p.tex[q + 1], b = p.tex[q + 2]; col[0] += r / n; col[1] += g / n; col[2] += b / n; if (r > 130 && r - b > 45 && r > g && g > b * 0.95) sk++; }
+  return { lo, hi, c, col: col.map(Math.round), skin: sk / n, n };
+}
+/** What a piece is, from where it sits and whether it is skin. */
+function kind(s) {
+  const y0 = s.lo[1] + 0.5, y1 = s.hi[1] + 0.5, cy = s.c[1] + 0.5, side = Math.abs(s.c[0]), wide = s.hi[0] - s.lo[0];
+  if (Math.min(...s.col) > 220 && (y1 - y0 > 0.9 || wide < 0.05 || wide > 0.36 || side > 0.2 || (cy > 0.7 && s.skin < 0.1))) return 'drop'; // shards of the white backdrop
+  if (s.n > 20000 && y1 > 0.9) return 'hair'; if (y0 > 0.6 && y1 < 0.86 && wide > 0.24 && s.skin < 0.35) return 'glasses';
+  if (y0 > 0.5 && s.n < 1500) return 'face'; if (y0 > 0.5 && y1 > 0.75) return s.skin > 0.45 ? (s.n > 5000 ? 'head' : 'face') : 'hair'; if (cy > 0.6) return 'face'; if (y1 < 0.12) return 'shoes';
+  if (s.skin > 0.5) return cy > 0.28 && side > 0.05 ? 'arms' : 'legs'; if (side > 0.09 && cy > 0.3) return 'sleeve'; if (cy > 0.38) return 'top'; if (cy > 0.16 || y1 > 0.24) return 'bottom'; return 'shoes';
+}
+const sample = (p, i) => { const q = (clamp(Math.floor(p.uv[i * 2 + 1] * p.h), 0, p.h - 1) * p.w + clamp(Math.floor(p.uv[i * 2] * p.w), 0, p.w - 1)) * 3; return [p.tex[q], p.tex[q + 1], p.tex[q + 2]]; };
+/** Cuts a piece in two where the colour says so: [yes, no]. */
+function cutBy(p, test, rounds = 4) {
+  const { id, nb, n } = weld([p]); let f = new Float32Array(n), c = new Float32Array(n); id[0].forEach((v, i) => { f[v] += test(sample(p, i)) ? 1 : 0; c[v]++; }); for (let v = 0; v < n; v++) f[v] /= c[v] || 1;
+  for (let k = 0; k < rounds; k++) { const g = f.slice(); for (let v = 0; v < n; v++) { let a = f[v]; for (const w of nb[v]) a += f[w]; g[v] = a / (nb[v].length + 1); } f = g; }
+  const yes = [], no = []; for (let i = 0; i < p.idx.length; i += 3) { const t = [p.idx[i], p.idx[i + 1], p.idx[i + 2]], q = t.reduce((a, v) => a + f[id[0][v]], 0) / 3; (q > 0.5 ? yes : no).push(...t); }
+  return [yes, no].map((x) => sub(p, x));
+}
+function sub(p, list) { const map = new Map(), idx = Uint32Array.from(list.map((v) => { if (!map.has(v)) map.set(v, map.size); return map.get(v); })), cut = (a, k) => { const o = new Float32Array(map.size * k); for (const [from, to] of map) for (let q = 0; q < k; q++) o[to * k + q] = a[from * k + q]; return o; }; const o = { ...p, pos: cut(p.pos, 3), nor: cut(p.nor, 3), uv: cut(p.uv, 2), idx, tex: Buffer.from(p.tex) }; if (map.size) o.s = stats(o); return o; }
+/** The largest connected lump of a piece, and the rest. */
+function lump(p) { const { id, nb, n } = weld([p]), g = new Int32Array(n).fill(-1), size = []; for (let v = 0; v < n; v++) { if (g[v] >= 0) continue; const st = [v]; g[v] = size.length; let c = 0; while (st.length) { const u = st.pop(); c++; for (const w of nb[u]) if (g[w] < 0) { g[w] = size.length; st.push(w); } } size.push(c); } const big = size.indexOf(Math.max(...size)), a = [], b = []; for (let i = 0; i < p.idx.length; i += 3) (g[id[0][p.idx[i]]] === big ? a : b).push(p.idx[i], p.idx[i + 1], p.idx[i + 2]); return [sub(p, a), sub(p, b)]; }
+const isSkin = ([r, g, b]) => r > 130 && r - b > 45 && r > g, isDark = (c) => Math.max(...c) < 92;
+function separate(ps, log) {
+  const out = []; for (const p of ps) {
+    if (p.kind === 'hair' && p.s.skin > 0.1 && !ps.some((q) => q.kind === 'head')) { const [dark, rest] = cutBy(p, isDark, 2), [hair, bits] = lump(dark); hair.kind = 'hair'; bits.kind = 'face'; rest.kind = 'head'; log(`  머리와 얼굴을 색으로 나눔: ${hair.s.n} / ${rest.s.n} / ${bits.idx.length ? bits.s.n : 0}`); out.push(hair, rest); if (bits.idx.length) out.push(bits); continue; }
+    if (['arms', 'legs', 'bottom', 'top', 'sleeve'].includes(p.kind) && p.s.skin > 0.12 && p.s.skin < 0.85) { const [skin, cloth] = cutBy(p, isSkin), low = p.s.c[1] + 0.5 < 0.32 && Math.abs(p.s.c[0]) < 0.115; if (skin.idx.length > 300 && cloth.idx.length > 300) { skin.kind = low ? 'legs' : 'arms'; cloth.kind = low ? (cloth.s.c[1] + 0.5 < 0.16 ? 'shoes' : 'bottom') : 'sleeve'; if (low && cloth.s.hi[1] - cloth.s.lo[1] > 0.2) { const mid = skin.s.c[1], a = [], b = []; for (let i = 0; i < cloth.idx.length; i += 3) (cloth.pos[cloth.idx[i] * 3 + 1] < mid ? a : b).push(cloth.idx[i], cloth.idx[i + 1], cloth.idx[i + 2]); const sock = sub(cloth, a), short = sub(cloth, b); sock.kind = 'shoes'; short.kind = 'bottom'; out.push(skin, sock, short); continue; } out.push(skin, cloth); continue; } }
+    out.push(p); } return out;
+}
+/** Cuts away pale slivers of the picture's white backdrop that the modeller fused to the hair. */
+const isPale = (c) => Math.min(...c) > 105 && Math.max(...c) - Math.min(...c) < 34;
+function sweep(p, log) {
+  if (p.kind !== 'hair' && !(p.kind === 'shoes' && Math.max(...p.s.col) < 70)) return p; const [pale, hair] = cutBy(p, isPale, 1); if (!pale.idx.length) return p;
+  const [big, crumbs] = lump(hair); log(`  흰 조각 ${pale.idx.length / 3}면, 부스러기 ${crumbs.idx.length / 3}면 버림`); return { ...(crumbs.idx.length < 3000 && p.kind === 'hair' ? big : hair), kind: p.kind };
+}
+/** Neighbours over welded positions, so cuts between pieces do not count as edges. */
+function weld(ps) { const key = new Map(), id = ps.map((p) => { const a = new Uint32Array(p.pos.length / 3); for (let i = 0; i < a.length; i++) { const k = `${Math.round(p.pos[i * 3] * 4e4)},${Math.round(p.pos[i * 3 + 1] * 4e4)},${Math.round(p.pos[i * 3 + 2] * 4e4)}`; let v = key.get(k); if (v === undefined) key.set(k, (v = key.size)); a[i] = v; } return a; }), nb = Array.from({ length: key.size }, () => new Set()); ps.forEach((p, q) => { const I = p.idx, a = id[q]; for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) { const u = a[I[i + k]], v = a[I[i + ((k + 1) % 3)]]; if (u !== v) { nb[u].add(v); nb[v].add(u); } } }); return { id, nb: nb.map((s) => Uint32Array.from(s)), n: key.size }; }
+/** How much a spot of the face may be ironed out: cheeks and jaw yes; eyes, nose, mouth, ears no. */
+function ironing(x, y, z, f) {
+  const u = Math.abs(x) / f.half, v = (y - f.chin) / f.tall; // 0 chin … 1 brow
+  if (v > 0.62) return 0; const mouth = Math.hypot(u / 0.42, (v - 0.27) / 0.2), nose = Math.hypot(u / 0.2, (v - 0.46) / 0.16), eye = Math.hypot((u - 0.48) / 0.4, (v - 0.66) / 0.25), ear = ss(0.86, 0.97, u) * ss(0.12, 0.3, v);
+  return ss(1.0, 1.35, mouth) * ss(1.0, 1.4, nose) * ss(1.0, 1.3, eye) * (1 - ear) * ss(0.62, 0.5, v);
+}
+function smoothFace(p, f, log) {
+  const { id, nb, n } = weld([p]), P = new Float32Array(n * 3), m = new Float32Array(n); id[0].forEach((v, i) => { for (let k = 0; k < 3; k++) P[v * 3 + k] = p.pos[i * 3 + k]; }); for (let v = 0; v < n; v++) m[v] = ironing(P[v * 3], P[v * 3 + 1], P[v * 3 + 2], f);
+  const O = P.slice(); let Q = P.slice(); for (let it = 0; it < 90; it++) { const s = it % 2 ? -0.505 : 0.5; const R = Q.slice(); for (let v = 0; v < n; v++) { if (!m[v] || !nb[v].length) continue; for (let k = 0; k < 3; k++) { let a = 0; for (const w of nb[v]) a += Q[w * 3 + k]; R[v * 3 + k] = Q[v * 3 + k] + (a / nb[v].length - Q[v * 3 + k]) * s * m[v]; } } Q = R; }
+  let far = 0; for (let v = 0; v < n; v++) far = Math.max(far, Math.hypot(Q[v * 3] - O[v * 3], Q[v * 3 + 1] - O[v * 3 + 1], Q[v * 3 + 2] - O[v * 3 + 2])); log(`  얼굴선 다듬기: 최대 ${(far * 1000).toFixed(1)}mm`);
+  id[0].forEach((v, i) => { for (let k = 0; k < 3; k++) p.pos[i * 3 + k] = Q[v * 3 + k]; }); normals([p]);
+  // The same strip on the picture: blend towards the skin around it.
+  const W = p.w, H = p.h, mask = new Float32Array(W * H), cov = new Uint8Array(W * H); raster(p, (q, a, b, c, i0, i1, i2) => { const g = (k) => a * p.pos[i0 * 3 + k] + b * p.pos[i1 * 3 + k] + c * p.pos[i2 * 3 + k]; cov[q] = 1; mask[q] = ironing(g(0), g(1), g(2), f); });
+  const t = Float32Array.from(p.tex), R = Math.round(W / 26), blur = (src, dx, dy) => { const o = new Float32Array(src.length); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const q = y * W + x; if (!cov[q]) continue; let s0 = 0, s1 = 0, s2 = 0, w = 0; for (let k = -R; k <= R; k++) { const X = x + dx * k, Y = y + dy * k; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (!cov[j] || mask[j] < 0.05) continue; const e = Math.exp((-3 * k * k) / (R * R)); s0 += src[j * 3] * e; s1 += src[j * 3 + 1] * e; s2 += src[j * 3 + 2] * e; w += e; } if (w) { o[q * 3] = s0 / w; o[q * 3 + 1] = s1 / w; o[q * 3 + 2] = s2 / w; } else for (let k = 0; k < 3; k++) o[q * 3 + k] = src[q * 3 + k]; } return o; };
+  const bl = blur(blur(t, 1, 0), 0, 1); for (let q = 0; q < W * H; q++) if (mask[q] > 0) for (let k = 0; k < 3; k++) p.tex[q * 3 + k] = t[q * 3 + k] + (bl[q * 3 + k] - t[q * 3 + k]) * mask[q];
+}
+function raster(p, fn) { const W = p.w, H = p.h; for (let i = 0; i < p.idx.length; i += 3) { const [a, b, c] = [p.idx[i], p.idx[i + 1], p.idx[i + 2]], ax = p.uv[a * 2] * W, ay = p.uv[a * 2 + 1] * H, bx = p.uv[b * 2] * W, by = p.uv[b * 2 + 1] * H, cx = p.uv[c * 2] * W, cy = p.uv[c * 2 + 1] * H, D = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(D) < 1e-9) continue; for (let y = Math.max(0, Math.floor(Math.min(ay, by, cy) - 1)); y <= Math.min(H - 1, Math.max(ay, by, cy) + 1); y++) for (let x = Math.max(0, Math.floor(Math.min(ax, bx, cx) - 1)); x <= Math.min(W - 1, Math.max(ax, bx, cx) + 1); x++) { const px = x + 0.5, py = y + 0.5, v = ((px - ax) * (cy - ay) - (cx - ax) * (py - ay)) / D, w = ((bx - ax) * (py - ay) - (px - ax) * (by - ay)) / D, u = 1 - v - w, e = -0.6; if (u < e || v < e || w < e) continue; const s = clamp(u) + clamp(v) + clamp(w); fn(y * W + x, clamp(u) / s, clamp(v) / s, clamp(w) / s, a, b, c); } } }
+function normals(ps) { const { id, n } = weld(ps), N = new Float32Array(n * 3); ps.forEach((p, q) => { for (let i = 0; i < p.idx.length; i += 3) { const t = [0, 1, 2].map((k) => p.idx[i + k]), [a, b, c] = t.map((v) => [p.pos[v * 3], p.pos[v * 3 + 1], p.pos[v * 3 + 2]]), u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]), x = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; for (const v of t) for (let k = 0; k < 3; k++) N[id[q][v] * 3 + k] += x[k]; } }); ps.forEach((p, q) => id[q].forEach((v, i) => { const l = Math.hypot(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]) || 1; for (let k = 0; k < 3; k++) p.nor[i * 3 + k] = N[v * 3 + k] / l; })); }
+/** First guess of which bone holds a point, by piece; then the seams are melted together. */
+function bone(kind, x, y) {
+  const s = x > 0 ? 'L' : 'R', a = Math.abs(x), w = new Float32Array(BONES.length), mix = (p, q, t) => { w[B[p]] += 1 - t; w[B[q]] += t; };
+  if (kind === 'hair' || kind === 'face' || kind === 'glasses') w[B.head] = 1; else if (kind === 'head') mix('head', 'chest', ss(1.02, 0.965, y));
+  else if (kind === 'arms' || kind === 'sleeve') { const t = ss(0.74, 0.64, y); if (y < 0.59) mix('fore' + s, 'hand' + s, ss(0.57, 0.52, y)); else mix('arm' + s, 'fore' + s, t); }
+  else if (kind === 'legs' || kind === 'bottom') { if (y > 0.44) mix('hips', 'leg' + s, ss(0.56, 0.44, y) * ss(0.0, 0.05, a)); else mix('leg' + s, 'shin' + s, ss(0.33, 0.21, y)); }
+  else if (kind === 'shoes') w[B['shin' + s]] = 1; else mix('chest', 'hips', ss(0.66, 0.54, y)); return w;
+}
+/** Typical skin colour of a piece, to match arms and legs to a new wearer. */
+function tone(p) { const l = []; for (let i = 0; i < p.pos.length / 3; i += 3) { const c = sample(p, i); if (isSkin(c)) l.push(c); } return l.length ? [0, 1, 2].map((k) => l.map((c) => c[k]).sort((a, b) => a - b)[l.length >> 1]) : null; }
+const TRIS = { hair: 9000, head: 6500, face: 900, glasses: 2200, arms: 1500, legs: 1500, top: 5200, sleeve: 1300, bottom: 5000, shoes: 1700 };
+export async function friend(id, dir, out, fix = {}, log = console.log) {
+  const ps = await read(`${dir}/${id}-seg.glb`); log(id); ps.forEach((p, i) => { p.s = stats(p); p.kind = fix[i] ?? kind(p.s); });
+  const keep = separate(ps.filter((p) => p.kind !== 'drop'), log).map((p) => sweep(p, log)), top = keep.filter((p) => p.kind === 'top'), foot = Math.min(...keep.map((p) => p.s.lo[1])), collar = Math.max(...top.map((p) => p.s.hi[1])), K = COLLAR / (collar - foot); let cx = 0, cz = 0, cn = 0; for (const p of top) for (let i = 0; i < p.pos.length; i += 3) { cx += p.pos[i]; cz += p.pos[i + 2]; cn++; } cx /= cn; cz /= cn;
+  for (const p of keep) { for (let i = 0; i < p.pos.length; i += 3) { p.pos[i] = (p.pos[i] - cx) * K; p.pos[i + 1] = (p.pos[i + 1] - foot) * K; p.pos[i + 2] = (p.pos[i + 2] - cz) * K; } p.s = stats(p); }
+  keep.forEach((p, i) => log(`  ${i} ${p.kind.padEnd(7)} n${p.s.n} y ${p.s.lo[1].toFixed(2)}–${p.s.hi[1].toFixed(2)} x ${p.s.lo[0].toFixed(2)}–${p.s.hi[0].toFixed(2)} skin ${p.s.skin.toFixed(2)} rgb ${p.s.col}`)); log(`  키 ${Math.max(...keep.map((p) => p.s.hi[1])).toFixed(2)}m 배율 ${K.toFixed(3)}`);
+  const head = keep.filter((p) => p.kind === 'head').sort((a, b) => b.s.n - a.s.n)[0]; { let chin = 9; for (let i = 0; i < head.pos.length; i += 3) if (head.pos[i + 2] > head.s.hi[2] - 0.12 && Math.abs(head.pos[i]) < 0.05) chin = Math.min(chin, head.pos[i + 1]); const f = { chin, half: Math.max(-head.s.lo[0], head.s.hi[0]), tall: fix.tall ?? 0.36 }; log(`  턱 ${chin.toFixed(3)} 반폭 ${f.half.toFixed(3)}`); if (!fix.raw) smoothFace(head, f, log); }
+  for (const p of keep) { const goal = TRIS[p.kind] * 3; if (p.idx.length > goal) { const [ix] = MeshoptSimplifier.simplifyWithAttributes(p.idx, p.pos, 3, p.uv, 2, [0.6, 0.6], null, goal, 0.02, ['LockBorder']); p.idx = ix; } const [map, n] = MeshoptSimplifier.compactMesh(p.idx); const cut = (a, k) => { const o = new Float32Array(n * k); map.forEach((v, i) => { if (v !== 0xffffffff) for (let q = 0; q < k; q++) o[v * k + q] = a[i * k + q]; }); return o; }; p.pos = cut(p.pos, 3); p.nor = cut(p.nor, 3); p.uv = cut(p.uv, 2); }
+  // Weights, melted across seams so sleeves and shoulders bend together.
+  const { id: wid, nb, n } = weld(keep), nB = BONES.length; let W = new Float32Array(n * nB), cnt = new Float32Array(n), soft = new Float32Array(n); keep.forEach((p, q) => wid[q].forEach((v, i) => { const y = p.pos[i * 3 + 1], w = bone(p.kind, p.pos[i * 3], y); for (let b = 0; b < nB; b++) W[v * nB + b] += w[b]; cnt[v]++; if (!['hair', 'face', 'glasses', 'shoes'].includes(p.kind) && y < 1.0) soft[v] = 1; })); for (let v = 0; v < n; v++) for (let b = 0; b < nB; b++) W[v * nB + b] /= cnt[v] || 1;
+  for (let it = 0; it < 26; it++) { const R = W.slice(); for (let v = 0; v < n; v++) { if (!soft[v] || !nb[v].length) continue; for (let b = 0; b < nB; b++) { let a = 0; for (const w of nb[v]) a += W[w * nB + b]; R[v * nB + b] = W[v * nB + b] * 0.5 + (a / nb[v].length) * 0.5; } } W = R; }
+  const pieces = []; for (const [q, p] of keep.entries()) { const c = p.pos.length / 3, bi = new Int32Array(c * 4), bw = new Float32Array(c * 4); wid[q].forEach((v, i) => { const l = Array.from({ length: nB }, (_, b) => [W[v * nB + b], b]).sort((a, b) => b[0] - a[0]).slice(0, 4), s = l.reduce((a, b) => a + b[0], 0) || 1; l.forEach(([w, b], k) => { bi[i * 4 + k] = b; bw[i * 4 + k] = w / s; }); }); const file = `${id}-${q}`; await sharp(Buffer.from(p.tex), { raw: { width: p.w, height: p.h, channels: 3 } }).png().toFile(`${out}/${file}.png`); const chunks = [p.pos, p.nor, p.uv, bi, bw, Int32Array.from(p.idx)].map((a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength)); await writeFile(`${out}/${file}.bin`, Buffer.concat(chunks)); pieces.push({ file, kind: p.kind === 'sleeve' ? 'top' : p.kind === 'face' ? 'head' : p.kind, v: c, i: p.idx.length, ...(['arms', 'legs', 'head'].includes(p.kind) && { tone: tone(p) }) }); }
+  log(`  삼각형 ${pieces.reduce((a, p) => a + p.i / 3, 0) | 0}`); return pieces;
+}
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const [dir, out, ...ids] = process.argv.slice(2); await mkdir(out, { recursive: true }); const fixes = JSON.parse(await readFile(new URL('./friends-fix.json', import.meta.url), 'utf8').catch(() => '{}')); let all = {}; try { all = JSON.parse(await readFile(`${out}/friends.json`, 'utf8')).people; } catch {}
+  for (const id of ids.length ? ids : IDS) all[id] = await friend(id, dir, out, fixes[id]); await writeFile(`${out}/friends.json`, JSON.stringify({ joints: JOINTS, people: all }));
+}

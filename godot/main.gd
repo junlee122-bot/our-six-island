@@ -49,7 +49,9 @@ func _ready() -> void:
 	isle = Island.new()
 	Place.setup(isle.info)
 	add_child(isle.root)
-	P.fig = Figure.new(isle, "me", {leg = .44, seat = .43, size = 1., right = false, pose = Vector3(-.9, 0, -.42), fore = -1.35})
+	var props := (load("res://people/me.scn") as PackedScene).instantiate()
+	isle.dress(props, true)
+	P.fig = Figure.friend("seungjun", props)
 	G.fig = Figure.new(isle, "gab", {leg = .45, seat = .4, size = 1.12, right = true, pose = Vector3(-1.75, 0, -.62), fore = -.62})
 	add_child(P.fig.root)
 	add_child(G.fig.root)
@@ -85,7 +87,82 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().size():
 		add_child(load("res://probe.gd").new())
 
+## The other friends stand about the plaza until they can really come online.
+var crowd: Array = []
+const SPOTS := [["dowon", "도원", 3.2, 6.8, -2.6, "idle"], ["gangjae", "강재", -3.4, 6.2, 2.5, "dance"], ["minseo", "민서", -5.2, 2.2, 1.6, "idle"], ["minjae", "민재", 5.6, -1.6, -1.9, "idle"], ["jaemin", "재민", -4.4, 7.2, 2.2, "wave"], ["hohyeon", "호현", 2.0, 8.0, 3.0, "idle"], ["yuchan", "유찬", 6.4, 2.6, -1.4, "idle"]]
+
+func gather() -> void:
+	for s in SPOTS:
+		var props := (load("res://people/me.scn") as PackedScene).instantiate()
+		isle.dress(props, true)
+		var f := Figure.friend(s[0], props)
+		add_child(f.root)
+		f.root.position = Vector3(s[2], Place.walk_y(s[2], s[3]), s[3])
+		f.root.rotation.y = s[4]
+		f.t = randf() * 9.
+		for q in f.parts:
+			f.parts[q].visible = false
+		crowd.append({who = s[0], fig = f, act = s[5], tag = hud.add_tag(s[1]), hi = 0., near = false})
+		Place.solids_add(s[2], s[3], .3)
+
+## Who you are and what you wear. Taking a friend's place sends you to stand in for them.
+const FRIENDS := ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan"]
+const NAMES := {seungjun = "승준", dowon = "도원", gangjae = "강재", minseo = "민서", minjae = "민재", jaemin = "재민", hohyeon = "호현", yuchan = "유찬"}
+var me := {who = "seungjun", top = "seungjun", bottom = "seungjun", shoes = "seungjun"}
+
+func own(who: String) -> Dictionary:
+	return {hair = who, head = who, glasses = who, top = who, bottom = who, shoes = who}
+
+func become(who: String) -> void:
+	if not who in FRIENDS or who == me.who:
+		return
+	for p in crowd:
+		if p.who == who:
+			p.who = me.who
+			p.tag.text = NAMES[p.who]
+			p.fig.dress(own(p.who))
+	me = {who = who, top = who, bottom = who, shoes = who}
+	P.fig.dress(own(who))
+	remember()
+
+func wear(slot: String, step: int) -> void:
+	if slot == "who":
+		become(FRIENDS[posmod(FRIENDS.find(me.who) + step, 8)])
+		return
+	if slot == "own":
+		P.fig.dress(own(me.who))
+		for k in ["top", "bottom", "shoes"]:
+			me[k] = me.who
+	else:
+		me[slot] = FRIENDS[posmod(FRIENDS.find(me[slot]) + step, 8)]
+		P.fig.dress({slot: me[slot]})
+	remember()
+
+func remember() -> void:
+	hud.closet(me, NAMES)
+	if not has_node("Probe"):
+		var f := FileAccess.open("user://me.json", FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(me))
+
+func recall() -> void:
+	hud.closet(me, NAMES)
+	if OS.get_cmdline_user_args().size() or not FileAccess.file_exists("user://me.json"):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string("user://me.json"))
+	if d is Dictionary and d.get("who") in FRIENDS:
+		become(d.who)
+		for k in ["top", "bottom", "shoes"]:
+			if d.get(k) in FRIENDS:
+				me[k] = d[k]
+				P.fig.dress({k: d[k]})
+		hud.closet(me, NAMES)
+
 func _extras() -> void:
+	gather()
+	hud.wore.connect(wear)
+	recall()
+
 	for k in 2:
 		var m := MeshInstance3D.new()
 		var s := SphereMesh.new()
@@ -302,6 +379,18 @@ func end_talk() -> void:
 		b.visible = true
 
 # ---- input
+## Where a press on the screen meets the walkable ground.
+func ground_at(at: Vector2):
+	var o := cam.project_ray_origin(at)
+	var n := cam.project_ray_normal(at)
+	var s := 1.
+	while s < 90.:
+		var q := o + n * s
+		if q.y < Place.walk_y(q.x, q.z):
+			return q
+		s += .15
+	return null
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
@@ -315,7 +404,10 @@ func _unhandled_input(e: InputEvent) -> void:
 				doing("dance")
 			KEY_R:
 				doing("wave")
+			KEY_C:
+				hud.shelf.visible = not hud.shelf.visible
 			KEY_ESCAPE:
+				hud.shelf.visible = false
 				if talking:
 					end_talk()
 			KEY_F11:
@@ -332,7 +424,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				begin()
 			else:
 				if held and drag < 9. and not talking and not c.wide:
-					var hit = Plane(Vector3.UP, 0.).intersects_ray(cam.project_ray_origin(e.position), cam.project_ray_normal(e.position))
+					var hit = ground_at(e.position)
 					if hit != null:
 						if P.act in ["sit", "fish", "dance", "eat"]:
 							stop()
@@ -552,7 +644,7 @@ func labels() -> void:
 	var i := 0
 	for o in [P, G]:
 		var l: Label = hud.tags[i]
-		var at: Vector3 = o.fig.root.position + Vector3(0, [1.95, 2.2][i] if o == P and P.fig.parts.umbrella.visible else [1.72, 2.05][i], 0)
+		var at: Vector3 = o.fig.root.position + Vector3(0, [2.2, 2.2][i] if o == P and P.fig.parts.umbrella.visible else [1.82, 2.05][i], 0)
 		l.visible = vis and not cam.is_position_behind(at)
 		l.position = cam.unproject_position(at) - l.size * Vector2(.5, 1.)
 		i += 1
@@ -571,6 +663,10 @@ func labels() -> void:
 					break
 			laid.append(box)
 			s[0].position = box.position
+	for p in crowd:
+		var at: Vector3 = p.fig.root.position + Vector3(0, 1.82, 0)
+		p.tag.visible = vis and not cam.is_position_behind(at) and at.distance_to(P.fig.root.position) < 16.
+		p.tag.position = cam.unproject_position(at) - p.tag.size * Vector2(.5, 1.)
 	var n := nearest() if started and not talking and not c.wide else []
 	hud.act.visible = not n.is_empty()
 	if n:
@@ -595,6 +691,16 @@ func tick(dt: float, now := false) -> void:
 	var look := func(o: Body, q: Body) -> float: return angle_difference(o.a, atan2(q.p.x - o.p.x, q.p.y - o.p.y)) if near and o.act == "idle" else 0.
 	var a := P.fig.update(dt, P.v, P.act, 1. if pt.umbrella.visible else 0., look.call(P, G), sky.glow)
 	var b := G.fig.update(dt, G.v, "dance" if G.act == "spin" else G.act, 0. if G.act in ["dance", "spin"] else .45 if G.v > .5 else 1., look.call(G, P), sky.glow)
+	for p in crowd:
+		var d := P.p.distance_to(Vector2(p.fig.root.position.x, p.fig.root.position.z))
+		var see: float = angle_difference(p.fig.root.rotation.y, atan2(P.p.x - p.fig.root.position.x, P.p.y - p.fig.root.position.z)) if d < 3.6 else 0.
+		p.fig.parts.scarf.visible = sky.snow > .35
+		p.fig.parts.umbrella.visible = sky.rain > .3 and p.act != "dance"
+		p.hi = maxf(0., p.hi - dt)
+		if d < 3.4 and not p.near:
+			p.hi = 1.8
+		p.near = d < (4.4 if p.near else 3.4)
+		p.fig.update(dt, 0., "wave" if p.hi > 0. else "idle" if p.act == "wave" else p.act, 1. if p.fig.parts.umbrella.visible else 0., see, sky.glow)
 	if a != P.step:
 		P.step = a
 		if P.v > 1.:

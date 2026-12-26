@@ -121,6 +121,7 @@ func _init() -> void:
 		if who == "gab":
 			r.set_meta("cape", texture("p%d.png" % int(j.cape)))
 		save(r, "res://people/%s.scn" % who)
+	friends()
 	quit()
 
 func person(d: Dictionary) -> Node3D:
@@ -137,3 +138,53 @@ func person(d: Dictionary) -> Node3D:
 	for c in d.c:
 		n.add_child(person(c))
 	return n
+
+## The friends' wardrobe: one mesh per owner and slot, all on one skeleton.
+func friends() -> void:
+	var f: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://raw/friends/friends.json"))
+	var o := {joints = f.joints, people = {}}
+	for who in f.people:
+		var slots := {}
+		var tones := {}
+		for p in f.people[who]:
+			if not slots.has(p.kind):
+				slots[p.kind] = []
+			slots[p.kind].append(p)
+			if p.get("tone") and not tones.has(p.kind):
+				tones[p.kind] = p.tone
+		for k in slots:
+			var im := ImporterMesh.new()
+			var tex := []
+			for p in slots[k]:
+				var d := FileAccess.get_file_as_bytes("res://raw/friends/%s.bin" % p.file)
+				var v := int(p.v)
+				var a := []
+				a.resize(Mesh.ARRAY_MAX)
+				a[Mesh.ARRAY_VERTEX] = d.slice(0, v * 12).to_vector3_array()
+				a[Mesh.ARRAY_NORMAL] = d.slice(v * 12, v * 24).to_vector3_array()
+				a[Mesh.ARRAY_TEX_UV] = d.slice(v * 24, v * 32).to_vector2_array()
+				a[Mesh.ARRAY_BONES] = d.slice(v * 32, v * 48).to_int32_array()
+				a[Mesh.ARRAY_WEIGHTS] = d.slice(v * 48, v * 64).to_float32_array()
+				var ix := d.slice(v * 64).to_int32_array()
+				for i in range(0, ix.size(), 3):
+					var t := ix[i + 1]
+					ix[i + 1] = ix[i + 2]
+					ix[i + 2] = t
+				a[Mesh.ARRAY_INDEX] = ix
+				im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
+				tex.append(packed("friends/%s.png" % p.file))
+			im.generate_lods(60., 25., [])
+			var m := im.get_mesh()
+			m.set_meta("tex", tex)
+			ResourceSaver.save(m, "res://people/%s-%s.res" % [who, k], ResourceSaver.FLAG_COMPRESS)
+		o.people[who] = {slots = slots.keys(), tones = tones}
+	var t := FileAccess.open("res://people/friends.json", FileAccess.WRITE)
+	t.store_string(JSON.stringify(o, "", false)) # keep the joints in order: the meshes count on it
+	t.close()
+
+func packed(f: String) -> PortableCompressedTexture2D:
+	var im := Image.load_from_file(ProjectSettings.globalize_path("res://raw/" + f))
+	var t := PortableCompressedTexture2D.new()
+	t.keep_compressed_buffer = true
+	t.create_from_image(im, PortableCompressedTexture2D.COMPRESSION_MODE_LOSSY, false, .9)
+	return t

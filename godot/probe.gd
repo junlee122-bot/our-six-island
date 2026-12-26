@@ -43,15 +43,36 @@ func _ready() -> void:
 			m.pick(int(j.pick))
 		if j.has("hook"):
 			m.fishing.t = 99.
+		for q in j.get("wore", []):
+			m.wear(q[0], int(q[1]))
+		m.hud.shelf.visible = j.has("shelf")
+		var crew: Array = [m.P.fig]
+		for q in m.crowd:
+			crew.append(q.fig)
+		for q in j.get("crew", []):
+			if q.has("wear"):
+				crew[q.i].dress(q.wear)
+			if q.has("act") and q.i > 0:
+				m.crowd[int(q.i) - 1].act = q.act
 		var n := int(j.get("frames", 24))
 		var t0 := Time.get_ticks_msec()
 		for i in n:
 			m.tick(float(j.get("dt", .033)), not j.has("soft"))
+			for q in j.get("crew", []):
+				var r: Node3D = crew[q.i].root
+				r.position = Vector3(q.at[0], Place.walk_y(q.at[0], q.at[1]) + float(q.get("up", 0.)), q.at[1])
+				r.rotation.y = q.at[2]
+				if q.has("speed"):
+					crew[q.i].update(float(j.get("dt", .033)), q.speed, "idle", 0., 0., 0.)
+			if j.has("cam"):
+				var gy := Place.walk_y(j.cam[3], j.cam[5])
+				m.cam.attributes = null
+				m.cam.look_at_from_position(Vector3(j.cam[0], gy + j.cam[1], j.cam[2]), Vector3(j.cam[3], gy + j.cam[4], j.cam[5]))
 			await get_tree().process_frame
 		for kc in j.get("keys", []):
 			_key(OS.find_keycode_from_string(kc), false)
 		if j.has("log"):
-			print(j.log, " P=", m.P.p.snapped(Vector2(.01, .01)), " act=", m.P.act, " gab=", m.G.p.snapped(Vector2(.1, .1)), "/", m.G.act, " talk=", m.talking, " line=", m.hud.line.text, " btn=", m.hud.act.text if m.hud.act.visible else "-", " toast=", m.hud.toast.text if m.hud.toast.visible else "-", " picks=", m.hud.picks.visible)
+			print(j.log, " P=", m.P.p.snapped(Vector2(.01, .01)), " act=", m.P.act, " gab=", m.G.p.snapped(Vector2(.1, .1)), "/", m.G.act, " talk=", m.talking, " line=", m.hud.line.text, " btn=", m.hud.act.text if m.hud.act.visible else "-", " toast=", m.hud.toast.text if m.hud.toast.visible else "-", " picks=", m.hud.picks.visible, " me=", m.me, " press=", m.ground_at(m.cam.unproject_position(m.P.fig.root.position + Vector3(1, 0, 0))), " feet=", m.P.fig.root.position)
 			continue
 		if j.has("name"):
 			await RenderingServer.frame_post_draw

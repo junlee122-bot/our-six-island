@@ -21,6 +21,15 @@ static func setup(info: Dictionary) -> void:
 					hash[q] = []
 				hash[q].append(s)
 
+static func solids_add(x: float, z: float, r: float) -> void:
+	var q := Vector2i(floori(x / 4.), floori(z / 4.))
+	for i in range(-1, 2):
+		for k in range(-1, 2):
+			var c := q + Vector2i(i, k)
+			if not hash.has(c):
+				hash[c] = []
+			hash[c].append([x, z, r, 0., 0.])
+
 static func _at(g: PackedFloat32Array, x: float, z: float) -> float:
 	var nx := int(d.nx)
 	var u := clampf((x + d.hx) / d.cell, 0., nx - 1.001)
