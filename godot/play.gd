@@ -1,0 +1,791 @@
+class_name Play extends Node3D
+## Things to do with your hands: the net, the sea, the soil, the bench and the pot, and games in the square.
+const CROPS := {strawberry = {days = 3, n = 4, again = 2, price = 40}, carrot = {days = 3, n = 3, again = 0, price = 30}, radish = {days = 3, n = 2, again = 0, price = 50}, pumpkin = {days = 5, n = 1, again = 0, price = 150}}
+const PLOTS := 16
+const CRAFT := {chime = {shell = 3}, duck = {wood = 2}, wreath = {cone = 2, daisy = 1}}
+const COOK := {stew = {fish = 1}, compote = {apple = 1, honey = 1}, soup = {carrot = 2}}
+const TUNES := {guitar = "기타", janggu = "장구", flute = "피리"}
+const SEA := {conch = 50, urchin = 30, abalone = 20}
+## What stands where: kind, x, z, which way it faces, half sizes.
+const PLACES := [["seedstand", -40.4, -6.9, 0., .54, .24], ["workbench", -47.2, -6.85, .05, .66, .32], ["kitchen", 23.85, -7.45, .08, .74, .34], ["rack", -5.2, -10.2, .25, .68, .24], ["mat", 7.4, 8.6, -.5, 0., 0.]]
+const WORK := {valkyrie = "hammer", himmel = "stir", nasera = "water", lumi = "guitar"}
+var main: Node3D
+var bugs := Bug.new()
+var spots := {} # kind -> {p, a, n}
+var bits: Array = [] # what flies about for a moment: {n, v, t, spin}
+var sneaking := false
+var still := 0.
+var pick_n := 0 # which one of several, turned over with R
+var job := {} # work in hand: {clip, t, at, then}
+var beds: Array = [] # nodes of what grows, beside mine().crops
+var cracks: Array = [] # {i, p, n, dug}
+var crack_of := ""
+var ball := {} # a snowball in the air: {n, v, by}
+var armed := false
+var yut: Array = []
+var yut_t := -1.
+var tune := ""
+var notes := 0
+var last_note := 0.
+var wet := false
+var y := 0.
+var under := 0. # seconds below
+var deep := false
+var dip := {} # on the way in or out: {t, from, to, y0, y1, out}
+var sea: Array = [] # {k, p, n, t}
+var sea_wait := 0.
+
+func setup(m: Node3D) -> void:
+	main = m
+	add_child(bugs)
+	bugs.setup(m)
+	for q in PLACES:
+		var at := Vector2(q[1], q[2])
+		for i in 200: # the first free ground about where it was meant to stand
+			var p := Vector2(q[1], q[2]) + Vector2.from_angle(i * 2.4) * .16 * sqrt(float(i))
+			if not Haul.clash(p, maxf(q[4], .5), maxf(q[5], .4), q[3]) and Place.stand(p, .3):
+				at = p
+				break
+		var n := Goods.make(q[0])
+		n.position = Vector3(at.x, Place.walk_y(at.x, at.y) + (.075 if q[0] == "mat" else 0.), at.y) # paving stands a little proud
+		n.rotation.y = q[3]
+		add_child(n)
+		if q[4] > 0.:
+			Place.put_solid(n, [at.x, at.y, q[4], q[5], q[3]])
+		spots[q[0]] = {p = at, a = q[3], n = n}
+	var i := 0
+	for k in TUNES:
+		var n := Goods.make(k)
+		spots.rack.n.add_child(n)
+		n.position = [Vector3(-.36, .72, .1), Vector3(.05, .47, 0), Vector3(.36, .9, .08)][i]
+		n.rotation = [Vector3(-.1, 0, PI / 2), Vector3.ZERO, Vector3(0, 0, PI / 2 + .1)][i]
+		spots[k] = n
+		i += 1
+	for j in 4:
+		var n := Goods.make("yut")
+		add_child(n)
+		n.position = spots.mat.n.position + (spots.mat.n.basis * Vector3(.35 + j * .09, .035, .1 * (j % 2)))
+		n.rotation.y = .4 * j
+		yut.append(n)
+	lay()
+
+# ---- the button
+## What can be done here, or nothing. Asked after people and before water.
+func offer() -> Array:
+	var P = main.P
+	if not job.is_empty() or not dip.is_empty():
+		return []
+	if wet:
+		return ["up", "올라가기"] if deep else ["dive", "잠수하기   Z 뛰어든 자리로"] if deep_here() else ["shallow", "더 깊은 곳에서 잠수해요   Z 뛰어든 자리로"]
+	if tune:
+		return ["drop_tune", "내려놓기   1~8 치기"]
+	if armed:
+		return ["throw", "눈 던지기"]
+	if P.fig.tool_k == "net":
+		return ["swing", "휘두르기   X 넣기"]
+	return []
+func deep_here() -> bool:
+	return Place.water(main.P.p.x, main.P.p.y) - Place.ground(main.P.p.x, main.P.p.y) > 1.15
+func offer_near() -> Array:
+	var P = main.P
+	var c := crop_at(P.p, .85)
+	if c >= 0:
+		var q: Array = main.purse.mine().crops[c]
+		var name_: String = Goods.about(q[0]).name
+		if ripe(q):
+			return ["harvest", name_ + " 거두기"]
+		if not q[4]:
+			return ["water", name_ + "에 물 주기"]
+	for q in cracks:
+		if P.p.distance_to(q.p) < 1.1:
+			return ["dig", "파 보기" if not q.dug else "한 번 더 파기"]
+	if at_("seedstand"):
+		var k: String = CROPS.keys()[pick_n % 4]
+		return ["buy_seed", "%s 씨앗 사기 · %d범   R 다른 씨앗" % [Goods.about(k).name, CROPS[k].price]]
+	if at_("workbench"):
+		return ["craft", _recipe(CRAFT, "만들기")]
+	if at_("kitchen"):
+		return ["cook", _recipe(COOK, "끓이기")]
+	if at_("rack"):
+		return ["take_tune", TUNES.values()[pick_n % 3] + " 들기   R 다른 악기"]
+	if at_("mat"):
+		return ["yut", "윷 던지기"]
+	var s := seeds()
+	if s and plot(_ahead(.5)):
+		return ["sow", "%s 심기%s" % [Goods.about(s[pick_n % s.size()]).name, "   R 다른 씨앗" if s.size() > 1 else ""]]
+	if bugs.near(P.p, 5.5):
+		return ["net", "잠자리채 들기"]
+	return []
+func at_work() -> bool: # right at the bench or the pot: work comes before talk
+	return at_("workbench") or at_("kitchen")
+func offer_last() -> Array:
+	return ["snow", "눈 뭉치기"] if main.sky.snow > .4 and Place.region(main.P.p) != "" else []
+func at_(k: String) -> bool:
+	return main.P.p.distance_to(spots[k].p) < {mat = 1.5, workbench = 1.12, kitchen = 1.12}.get(k, 1.45)
+func _ahead(d: float) -> Vector2:
+	return main.P.p + Vector2(sin(main.P.a), cos(main.P.a)) * d
+func have(k: String) -> int:
+	return main.purse.mine().bag.reduce(func(n, q): return n + (q.n if q.k == k or k == "fish" and Fish.KINDS.has(q.k) else 0), 0)
+func _recipe(of: Dictionary, verb: String) -> String:
+	var k: String = of.keys()[pick_n % of.size()]
+	var need: Dictionary = of[k]
+	var l := []
+	for q in need:
+		l.append("%s %d/%d" % ["물고기" if q == "fish" else Goods.about(q).name, mini(have(q), need[q]), need[q]])
+	return "%s %s · %s   R 다른 것" % [Goods.about(k).name, verb, ", ".join(l)]
+## R turns to the next of whatever is offered.
+func other() -> bool:
+	var o := offer_near()
+	if o and o[0] in ["buy_seed", "craft", "cook", "take_tune"] or o and o[0] == "sow" and seeds().size() > 1:
+		pick_n += 1
+		return true
+	return false
+
+func doing(k: String) -> bool:
+	var P = main.P
+	match k:
+		"net":
+			P.fig.take("net")
+			main.toast("Ctrl을 누르면 살금살금 다가가요")
+		"swing":
+			_work("net_hit", _swung.bind(false), .31)
+		"sow": sow()
+		"water":
+			var c := crop_at(P.p, 1.1)
+			var q: Array = main.purse.mine().crops[c]
+			main.face(P, Vector2(q[1], q[2]))
+			_work("water", func():
+				q[4] = true
+				main.keep()
+				lay(), 1.7)
+			job.pour = Vector2(q[1], q[2])
+		"harvest": harvest(crop_at(P.p, 1.1))
+		"dig": dig()
+		"buy_seed":
+			var c: String = CROPS.keys()[pick_n % 4]
+			if main.purse.mine().beom < CROPS[c].price:
+				main.toast("범이 모자라요")
+			elif not main.purse.fits("seed_" + c):
+				main.toast("가방이 꽉 찼어요")
+			else:
+				main.purse.mine().beom -= CROPS[c].price
+				gain("seed_" + c)
+		"craft": make_(CRAFT, "workbench", ["hammer", "hammer"])
+		"cook": make_(COOK, "kitchen", ["chop", "stir"])
+		"take_tune":
+			main.stop_quiet()
+			tune = TUNES.keys()[pick_n % 3]
+			spots[tune].visible = false
+			P.act = "tune"
+			P.fig.clip = tune
+			P.want = main.c.yaw
+			notes = 0
+			main.toast("숫자 1부터 8까지 여덟 음이에요")
+		"drop_tune": put_away()
+		"yut":
+			var m: Dictionary = spots.mat
+			var side: Vector2 = (P.p - m.p).normalized() if P.p != m.p else Vector2(0, 1)
+			main.glide(m.p + side * 1.15)
+			main.face(P, m.p)
+			_work("yut", Callable())
+			yut_t = 0.
+		"snow":
+			_work("snow_make", func(): arm(true), 2.1)
+		"throw":
+			armed = false
+			_work("snow_throw", func():
+				_throw(P.fig, _ahead(6.), "me")
+				P.fig.take(""), .43)
+		"dive":
+			deep = true
+			under = 0.
+		"shallow": main.toast("여기는 발이 닿을 만큼 얕아요")
+		"up": deep = false
+		_: return false
+	return true
+func arm(yes: bool) -> void:
+	armed = yes
+	main.P.fig.take("snowball" if yes else "")
+	main.P.fig.tool_at = "R"
+
+## A piece of work: nothing else until it is done, unless you walk off. `then` happens at the moment `at`.
+func _work(clip: String, then: Callable, at := -1.) -> void:
+	var P = main.P
+	P.goal = null
+	P.act = "work"
+	P.fig.clip = clip
+	job = {clip = clip, t = 0., then = then, at = at, len = Figure.clips()[clip].t, done = false, after = Callable()}
+## Broken off. What is already done stays done.
+func leave() -> void:
+	job = {}
+	yut_t = -1. if yut_t < .9 else yut_t
+	if tune:
+		put_away()
+	var f: Figure = main.P.fig
+	if f.clip == "hide" or Figure.clips().has(f.clip):
+		f.clip = ""
+		if f.tool_k not in ["net", "snowball"]:
+			f.take("")
+	f.give_prop(null)
+func put_away() -> void:
+	if tune:
+		spots[tune].visible = true
+	tune = ""
+	main.P.fig.clip = ""
+	main.P.fig.take("")
+	if main.P.act == "tune":
+		main.P.act = "idle"
+## Whatever is over the shoulder or in the fist.
+func empty() -> bool:
+	var f: Figure = main.P.fig
+	if f.tool_k == "net":
+		f.take("")
+		return true
+	if armed:
+		arm(false)
+		return true
+	return false
+func gain(k: String) -> void:
+	main.purse.add(k, 0.)
+	main.hud.gain("+ " + Goods.about(k).name)
+	main.keep()
+## Held up between the hands and into the bag.
+func show_(k: String, size := 1.) -> void:
+	var n := Goods.make(k)
+	n.scale = Vector3.ONE * size
+	main.P.fig.give_prop(n)
+
+# ---- the net
+func _swung(_x := false) -> void:
+	var P = main.P
+	var at := _ahead(.98)
+	var b := bugs.under(at)
+	if b:
+		var k: String = b.k
+		bugs.take(b)
+		job.after = func():
+			if not main.purse.fits(k):
+				main.toast("가방이 꽉 차서 놓아주었어요")
+			else:
+				gain(k)
+				main.toast(Bug.KINDS[k].name + "! " + Bug.KINDS[k].say)
+			P.fig.take("")
+			_work("peep", func(): P.fig.give_prop(null), 2.55)
+			show_(k, 1.15)
+	else:
+		for q in bugs.all:
+			if P.p.distance_to(Vector2(q.at.x, q.at.z)) < 2.6 and q.st != "flee":
+				bugs.scare(q)
+		job.after = func():
+			_work("net_miss", Callable())
+			if randf() < .05 and bugs.all: # it is sitting on your head
+				var n := Bug.body(bugs.all.pick_random().k)
+				P.fig.sk.add_child(n)
+				n.position = P.fig.sk.get_bone_global_pose(P.fig.bone.head) * Vector3(.05, .56, 0)
+				get_tree().create_timer(1.8).timeout.connect(n.queue_free)
+
+# ---- the soil
+func seeds() -> Array:
+	return main.purse.mine().bag.filter(func(q): return str(q.k).begins_with("seed_")).map(func(q): return q.k)
+func crop_at(p: Vector2, r: float) -> int:
+	var o := -1
+	var l: Array = main.purse.mine().crops
+	for i in l.size():
+		var d := p.distance_to(Vector2(l[i][1], l[i][2]))
+		if d < r:
+			r = d
+			o = i
+	return o
+func age(q: Array) -> int:
+	return Purse.day() - int(q[3])
+func ripe(q: Array) -> bool:
+	return age(q) >= CROPS[q[0]].days
+func plot(p: Vector2) -> bool:
+	var h: Dictionary = main.haul.home(main.me.who)
+	return p.distance_to(Vector2(h.x, h.z)) < Haul.REACH and p.distance_to(Vector2(h.door[0], h.door[1])) > 1.2 and Place.stand(p, .22) and crop_at(p, .55) < 0 and not Haul.clash(p, .16, .16, 0.) and not Haul.on_road(p, .1) and main.purse.mine().crops.size() < PLOTS
+func sow() -> void:
+	var s := seeds()
+	var at := _ahead(.5)
+	if s.is_empty() or not plot(at):
+		return
+	var k: String = s[pick_n % s.size()]
+	_work("plant", func():
+		if main.purse.use(k, 1):
+			main.purse.mine().crops.append([k.trim_prefix("seed_"), snappedf(at.x, .01), snappedf(at.y, .01), Purse.day(), false])
+			main.keep()
+			lay(), .95)
+	job.clods = at
+func harvest(i: int) -> void:
+	var P = main.P
+	var q: Array = main.purse.mine().crops[i]
+	var k: String = q[0]
+	var n: int = CROPS[k].n + int(q[4])
+	var at := Vector2(q[1], q[2])
+	main.face(P, at)
+	var gap: float = P.p.distance_to(at)
+	if gap > .05 and Place.stand(at + (P.p - at) / gap * .42):
+		main.glide(at + (P.p - at) / gap * .42)
+	_work("pull", func():
+		if not main.purse.fits(k):
+			main.toast("가방이 꽉 찼어요")
+			return
+		for j in n:
+			main.purse.add(k, 0.)
+		if CROPS[k].again: # it bears again in a few days
+			q[3] = Purse.day() - CROPS[k].days + CROPS[k].again
+			q[4] = false
+		else:
+			main.purse.mine().crops.erase(q)
+		main.hud.gain("+ %s %d개" % [Goods.about(k).name, n])
+		main.keep()
+		clods(at, 9)
+		show_(k, 1.25 if k != "pumpkin" else 1.7)
+		lay(), 1.18)
+## Puts out what grows in your yard and today's cracked ground.
+func lay() -> void:
+	for n in beds:
+		n.queue_free()
+	beds = []
+	for q in main.purse.mine().crops:
+		var hold := Node3D.new()
+		var bed := Goods.make("bed")
+		if q[4]:
+			bed.scale = Vector3(1.12, 1.05, 1.12)
+			for m in bed.find_children("*", "MeshInstance3D", true, false): # wet soil is dark soil
+				var o := StandardMaterial3D.new()
+				o.albedo_color = Color("#543a28")
+				o.roughness = .5
+				m.material_override = o
+		hold.add_child(bed)
+		var a := age(q)
+		if a >= CROPS[q[0]].days or a > 0 and CROPS[q[0]].again and a >= CROPS[q[0]].days - 1:
+			var g := Goods.make("p_" + q[0])
+			g.position.y = .03
+			g.scale = Vector3.ONE * 1.25
+			hold.add_child(g)
+			if ripe(q) and q[0] in ["strawberry", "pumpkin"]:
+				var f := Goods.make(q[0])
+				f.scale = Vector3.ONE * (.62 if q[0] == "strawberry" else 1.15)
+				f.position = Vector3(.1, .03, .11)
+				hold.add_child(f)
+		elif a > 0:
+			var g := Goods.make("sprout")
+			g.position.y = .03
+			g.scale = Vector3.ONE * (.8 + .5 * a / CROPS[q[0]].days)
+			hold.add_child(g)
+		hold.position = Vector3(q[1], Place.walk_y(q[1], q[2]), q[2])
+		hold.rotation.y = float(q[1]) * 7.
+		add_child(hold)
+		beds.append(hold)
+	var tag := "%s %d" % [main.me.who, Purse.day()]
+	if tag == crack_of:
+		return
+	crack_of = tag
+	for q in cracks:
+		q.n.queue_free()
+	cracks = []
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("crack " + tag)
+	var i := 0
+	var tries := 0
+	while i < 6 and tries < 600:
+		tries += 1
+		var road: Dictionary = Place.d.roads[r.randi() % Place.d.roads.size()]
+		var c_: Array = road.c[r.randi_range(1, road.c.size() - 2)]
+		var p := Vector2(c_[0], c_[1]) + Vector2.from_angle(r.randf() * TAU) * r.randf_range(road.w + .9, 6.)
+		if not Place.stand(p, .5) or Haul.on_road(p, .3) or cracks.any(func(q): return p.distance_to(q.p) < 12.):
+			continue
+		i += 1
+		if i in main.purse.dug():
+			continue
+		var n := Goods.make("crack")
+		n.position = Vector3(p.x, Place.walk_y(p.x, p.y), p.y)
+		n.rotation.y = r.randf() * TAU
+		n.scale = Vector3.ONE * 1.4
+		add_child(n)
+		cracks.append({i = i, p = p, n = n, dug = false})
+func dig() -> void:
+	var P = main.P
+	var l := cracks.filter(func(q): return P.p.distance_to(q.p) < 1.3)
+	if l.is_empty():
+		return
+	var q: Dictionary = l[0]
+	main.face(P, q.p)
+	var gap: float = P.p.distance_to(q.p)
+	if gap > .05 and Place.stand(q.p + (P.p - q.p) / gap * .55):
+		main.glide(q.p + (P.p - q.p) / gap * .55)
+	_work("dig", func(): clods(q.p, 12), .85)
+	job.after = func():
+		if not q.dug:
+			q.dug = true
+			q.n.scale = Vector3(1.9, 1.6, 1.9)
+			main.toast("뭔가 단단한 게 닿았어요")
+			return
+		var k: String = ["fossil", "fossil", "stone", "glass"][hash(crack_of + str(q.i)) % 4]
+		if not main.purse.fits(k):
+			main.toast("가방이 꽉 찼어요")
+			return
+		main.purse.dug().append(q.i)
+		q.n.queue_free()
+		cracks.erase(q)
+		gain(k)
+		main.toast(Goods.about(k).name + "! " + Goods.about(k).say)
+		_work("peep", func(): P.fig.give_prop(null), 2.55)
+		show_(k, 1.1)
+
+# ---- the bench and the pot
+func make_(of: Dictionary, where: String, clips_: Array) -> void:
+	var P = main.P
+	var k: String = of.keys()[pick_n % of.size()]
+	for q in of[k]:
+		if have(q) < of[k][q]:
+			main.toast("%s %d개가 있어야 해요" % ["물고기" if q == "fish" else Goods.about(q).name, of[k][q]])
+			return
+	if not main.purse.fits(k):
+		main.toast("가방이 꽉 찼어요")
+		return
+	var s: Dictionary = spots[where]
+	var at := func(x: float) -> Vector2: return s.p + Vector2(x, .86 if where == "workbench" else .84).rotated(-s.a)
+	main.glide(at.call(-.36 if where == "kitchen" else 0.))
+	P.want = s.a + PI
+	_work(clips_[0], Callable())
+	job.after = func():
+		if where == "kitchen": # from the board to the pot
+			main.glide(at.call(.36))
+			P.want = s.a + PI
+		_work(clips_[1], Callable())
+		job.after = func():
+			for q in of[k]:
+				if have(q) < of[k][q]:
+					return
+			for q in of[k]:
+				main.purse.use(q, of[k][q])
+			gain(k)
+			main.toast(Goods.about(k).name + "! " + Goods.about(k).say)
+			_work("peep", func(): P.fig.give_prop(null), 2.75)
+			show_(k, 1.05)
+
+# ---- games
+const THROWS := ["모", "도", "개", "걸", "윷"]
+func _yut(dt: float) -> void:
+	if yut_t < 0.:
+		return
+	var was := yut_t
+	yut_t += dt
+	var f: Figure = main.P.fig
+	var m: Dictionary = spots.mat
+	var lp := f.palm("L")
+	var rp := f.palm("R")
+	for i in 4:
+		var n: Node3D = yut[i]
+		if yut_t < .92:
+			n.global_position = (lp if i < 2 else rp) + Vector3(0, .02 + .014 * (i % 2), .02 * (i % 2))
+			n.rotation = Vector3(yut_t * 14. * float(yut_t < .7) + i, f.root.rotation.y + PI / 2, i)
+		else:
+			if was < .92:
+				n.set_meta("from", n.position)
+				n.set_meta("flat", randf() < .55)
+				var o := Vector2.from_angle(i * 1.57 + randf()) * randf_range(.12, .38)
+				n.set_meta("to", m.n.position + Vector3(o.x, .036, o.y))
+				n.set_meta("turn", randf() * TAU)
+			var u := clampf((yut_t - .92 - i * .02) / .72, 0., 1.)
+			var a: Vector3 = n.get_meta("from")
+			var b: Vector3 = n.get_meta("to")
+			n.position = a.lerp(b, u) + Vector3(0, 1.5 * 4. * u * (1. - u) * .62, 0)
+			var last := PI if n.get_meta("flat") else 0.
+			n.rotation = Vector3((1. - u) * (15. + i * 3.), n.get_meta("turn"), last + (1. - u) * (9. - i * 4.))
+	if was < 1.75 and yut_t >= 1.75:
+		var flat := yut.filter(func(n): return n.get_meta("flat")).size()
+		main.toast(THROWS[flat] + ("!" if flat % 4 else "! 한 번 더!"))
+		var big := flat % 4 == 0
+		job.after = func(): if big: main.feel("hooray")
+		for q in main.crowd:
+			if q.p.distance_to(m.p) < 6.:
+				main.care[q.who] = 3.
+	if yut_t > 2.6:
+		yut_t = -1.
+
+func hit_note(i: int) -> void:
+	if tune == "":
+		return
+	var f: Figure = main.P.fig
+	f.hits[(i if tune == "janggu" else notes) % 2] = 1.
+	notes = notes + 1 if main.sky.clock - last_note < 1.6 else 1
+	last_note = main.sky.clock
+	var n := Feel.ball(.03, ["#d9645a", "#e2914a", "#f2c14e", "#9cc46a", "#5fae9a", "#6f9fd0", "#9a86c8", "#e29ab8"][i])
+	add_child(n)
+	n.global_position = f.palm() + Vector3(0, .12, 0)
+	bits.append({n = n, v = Vector3(randf_range(-.25, .25), .85 + i * .07, randf_range(-.25, .25)), t = 1.3, g = -.1, spin = 0.})
+	if notes % 12 == 0: # they clap along
+		main.caught = {}
+		main.spread("clap", main.P.p)
+
+func _throw(by: Figure, to: Vector2, who: String) -> void:
+	var n := Goods.make("snowball")
+	add_child(n)
+	n.global_position = by.palm("R") + Vector3(0, .05, 0)
+	var at := Vector2(n.global_position.x, n.global_position.z)
+	var way := (to - at).normalized()
+	ball = {n = n, v = Vector3(way.x * 8.5, 2.4, way.y * 8.5), by = who}
+func _flying(dt: float) -> void:
+	if ball.is_empty():
+		return
+	var n: Node3D = ball.n
+	ball.v.y -= 9.5 * dt
+	n.position += ball.v * dt
+	var at := Vector2(n.position.x, n.position.z)
+	var hit := ""
+	if ball.by == "me":
+		for q in [{who = "gabung", p = main.G.p, fig = main.G.fig}] + main.crowd:
+			if at.distance_to(q.p) < .5 and n.position.y < q.fig.root.position.y + 1.5:
+				hit = q.who
+	elif at.distance_to(main.P.p) < .5:
+		hit = "me"
+	if hit == "" and n.position.y > Place.walk_y(at.x, at.y) + .03:
+		return
+	burst(n.position, 12, "#f7fbff")
+	n.queue_free()
+	var by: String = ball.by
+	ball = {}
+	if hit == "me":
+		main.P.fig.show_feel("gasp" if randf() < .5 else "laugh")
+	elif hit:
+		main.catches.append({who = hit, k = "gasp", t = .05, on = false, sad = false})
+		main.care[hit] = 5.
+		if randf() < .6: # and one comes back
+			get_tree().create_timer(2.).timeout.connect(func():
+				var f: Figure = main.body_of(hit)
+				if f == null or main.talking or f.clip != "":
+					return
+				f.feel_on = false
+				f.clip = "snow_throw"
+				get_tree().create_timer(.43).timeout.connect(func(): _throw(f, main.P.p, hit)))
+	elif by == "me" and randf() < .3:
+		main.toast("아깝다!")
+
+# ---- flecks
+func burst(at: Vector3, n: int, c_: String, up := 1.6, r := .022) -> void:
+	for i in n:
+		var b := Feel.ball(r * randf_range(.6, 1.3), c_)
+		add_child(b)
+		b.global_position = at
+		var a := randf() * TAU
+		bits.append({n = b, v = Vector3(cos(a) * randf_range(.3, 1.1), randf_range(.6, 1.) * up, sin(a) * randf_range(.3, 1.1)), t = .75, g = 5.5, spin = 0.})
+func clods(p: Vector2, n: int) -> void:
+	burst(Vector3(p.x, Place.walk_y(p.x, p.y) + .05, p.y), n, "#7a5a40", 1.7, .026)
+func _bits(dt: float) -> void:
+	for b in bits.duplicate():
+		b.t -= dt
+		b.v.y -= b.g * dt
+		b.n.position += b.v * dt
+		b.n.scale = Vector3.ONE * clampf(b.t * 3., .01, 1.)
+		if b.t <= 0.:
+			b.n.queue_free()
+			bits.erase(b)
+
+# ---- the water
+const SWIM := .55 # as deep as this and your feet leave the bottom
+static func swims(q: Vector2, r := .3) -> bool:
+	if Place.water(q.x, q.y) - Place.ground(q.x, q.y) < SWIM or Place.ground(q.x, q.y) < -3.4 or absf(q.x) > Place.d.hx - 8. or absf(q.y) > Place.d.hz - 8.:
+		return false
+	return not Haul.clash(q, r, r, 0.)
+func edge() -> Variant: # deep water before you to jump into, or null
+	var P = main.P
+	var a = Place.shore(P.p, P.a)
+	if a == null:
+		return null
+	for i in 7:
+		var q: Vector2 = P.p + Vector2(sin(a), cos(a)) * (1.5 + i * .35)
+		if swims(q) and swims(q + Vector2(sin(a), cos(a)) * .5) and ashore(q, -Vector2(sin(a), cos(a))) != null: # only where you can climb out again
+			return q
+	return null
+## Ground to climb onto from the water at p, going that way, or null.
+func ashore(p: Vector2, d: Vector2) -> Variant:
+	var w := Place.water(p.x, p.y)
+	for r in [.5, .8, 1.1, 1.5, 1.9]:
+		var q: Vector2 = p + d * r
+		var top := Place.walk_y(q.x, q.y)
+		if top - w < 1.0 and top > w - .3 and Place.stand(q, .3):
+			return q
+	return null
+var came := Vector2.ZERO # where you jumped in
+func go_back() -> void: # no swimmer is ever lost
+	main.go(came)
+	main.toast("뛰어든 자리로 돌아왔어요")
+func jump_in() -> void:
+	var P = main.P
+	var to = edge()
+	if to == null or wet or not dip.is_empty():
+		return
+	main.stop()
+	empty()
+	P.goal = null
+	main.face(P, to)
+	P.act = "work"
+	P.fig.clip = "hold_nose"
+	came = P.p
+	dip = {t = 0., from = P.p, to = to, y0 = P.fig.root.position.y, y1 = Place.water(to.x, to.y) - .88, out = false}
+func _dipping(dt: float) -> void:
+	if dip.is_empty():
+		return
+	var P = main.P
+	var was: float = dip.t
+	dip.t += dt
+	var u := clampf((dip.t - (.0 if dip.out else .32)) / .5, 0., 1.)
+	P.p = (dip.from as Vector2).lerp(dip.to, u)
+	y = lerpf(dip.y0, dip.y1, u) + (1.9 if not dip.out else 1.5) * u * (1. - u)
+	if not dip.out:
+		if u >= 1. and not wet:
+			wet = true
+			P.act = "swim"
+			P.fig.clip = ""
+			burst(Vector3(P.p.x, dip.y1 + .9, P.p.y), 26, "#dff3f6", 2.8, .034)
+			y = dip.y1 - .55 # under for a moment, and only the head comes out
+			P.fig.pit = .2
+			dip = {}
+			sea_wait = 0.
+	elif u >= 1.:
+		wet = false
+		P.act = "idle"
+		P.fig.clip = "shake"
+		job = {clip = "shake", t = 0., then = Callable(), at = -1., len = 1.1, done = false, after = Callable()}
+		dip = {}
+		for q in sea:
+			q.n.queue_free()
+		sea = []
+	if was < .32 and dip and dip.t >= .32 and not dip.out:
+		P.fig.phase = 0.
+func paddle(d: Vector2, run: bool, dt: float) -> void:
+	var P = main.P
+	if not dip.is_empty():
+		return
+	P.v = lerpf(P.v, (2.3 if run else 1.5) * (.7 if deep else 1.) if d != Vector2.ZERO else 0., 1. - exp(-dt * 5.))
+	if d == Vector2.ZERO:
+		return
+	P.want = atan2(d.x, d.y)
+	var push := .55 + .75 * float(fposmod(P.fig.stroke, 1.) < .42) # faster while the arms pull
+	var to: Vector2 = P.p + d * P.v * push * dt
+	for a in [0., .6, -.6, 1.15, -1.15]:
+		var q: Vector2 = P.p + (to - P.p).rotated(a) * cos(a)
+		if swims(q):
+			P.p = q
+			return
+	if deep:
+		return
+	var q = ashore(P.p, d)
+	if q != null: # out you climb
+		dip = {t = 0., from = P.p, to = q, y0 = y, y1 = Place.walk_y(q.x, q.y), out = true}
+		P.act = "work"
+		P.fig.clip = "hold_nose"
+func _swimming(dt: float) -> void:
+	if not wet or not dip.is_empty():
+		return
+	var P = main.P
+	var f: Figure = P.fig
+	var top := Place.water(P.p.x, P.p.y) - .88
+	var floor_ := minf(Place.ground(P.p.x, P.p.y) - .42, top - .5)
+	if deep:
+		under += dt
+		f.pit_to = 2.5 if y > floor_ + .35 else 1.5
+		y = lerpf(y, floor_, 1. - exp(-dt * 2.6))
+		if under > .5 and int(under * 3.) != int((under - dt) * 3.):
+			var b := Feel.ball(randf_range(.02, .04), "#ffffff", true)
+			add_child(b)
+			b.global_position = f.root.global_position + Vector3(0, .95, 0)
+			bits.append({n = b, v = Vector3(0, .9, 0), t = 1.2, g = -.4, spin = 0.})
+		for q in sea.duplicate():
+			if P.p.distance_to(q.p) < .75 and y < floor_ + .45:
+				if main.purse.fits(q.k):
+					gain(q.k)
+					show_(q.k, 1.1)
+					q.n.queue_free()
+					sea.erase(q)
+					main.toast(Goods.about(q.k).name + "! " + Goods.about(q.k).say)
+				else:
+					main.toast("가방이 꽉 찼어요")
+				deep = false
+				break
+		if under > 7.: # no harm ever comes of it
+			deep = false
+		if not deep:
+			under = -.01
+	else:
+		var was := y
+		f.pit_to = .3 + .55 * clampf(P.v / 1.2, 0., 1.)
+		y = lerpf(y, top, 1. - exp(-dt * 3.4))
+		if was < top - .3 and y >= top - .3:
+			burst(Vector3(P.p.x, top + .9, P.p.y), 12, "#dff3f6", 1.8, .028)
+			f.clip = "shake"
+		if f.prop and f.clip == "" and y > top - .08:
+			f.give_prop(null)
+	# what lies on the bottom sends up a bubble now and then
+	sea_wait -= dt
+	if sea_wait <= 0.:
+		sea_wait = 1.
+		if sea.size() < 4 and absf(Place.water(P.p.x, P.p.y)) < .3:
+			var q: Vector2 = P.p + Vector2.from_angle(randf() * TAU) * randf_range(2.5, 9.)
+			if swims(q, .4) and Place.ground(q.x, q.y) < -1.1 and sea.all(func(e): return q.distance_to(e.p) > 2.):
+				var r := randi() % 100
+				var k := "conch" if r < SEA.conch else "urchin" if r < SEA.conch + SEA.urchin else "abalone"
+				var n := Goods.make(k)
+				n.position = Vector3(q.x, Place.ground(q.x, q.y) + .02, q.y)
+				n.rotation.y = randf() * TAU
+				n.scale = Vector3.ONE * 1.7
+				add_child(n)
+				sea.append({k = k, p = q, n = n})
+		for q in sea.duplicate():
+			if P.p.distance_to(q.p) > 16.:
+				q.n.queue_free()
+				sea.erase(q)
+			elif randf() < .7:
+				var b := Feel.ball(.035, "#ffffff", true)
+				add_child(b)
+				b.global_position = Vector3(q.p.x, -.02, q.p.y)
+				bits.append({n = b, v = Vector3(0, .03, 0), t = 1.1, g = 0., spin = 0.})
+
+# ---- every moment
+func step(dt: float) -> void:
+	var P = main.P
+	bugs.step(dt)
+	_bits(dt)
+	_yut(dt)
+	_flying(dt)
+	_dipping(dt)
+	_swimming(dt)
+	if not job.is_empty():
+		var q := job
+		q.t += dt
+		if q.has("pour") and q.t > .62 and q.t < 1.75 and int(q.t * 30.) != int((q.t - dt) * 30.):
+			var b := Feel.ball(.014, "#a9dbe6", true)
+			add_child(b)
+			b.global_position = P.fig.tool.global_transform * Vector3(randf_range(-.03, .03), -.09, .31) if P.fig.tool else P.fig.palm()
+			var to := Vector2(q.pour.x - b.global_position.x, q.pour.y - b.global_position.z)
+			bits.append({n = b, v = Vector3(to.x * 2.2, .1, to.y * 2.2), t = .42, g = 6., spin = 0.})
+		if not q.done and q.at >= 0. and q.t >= q.at:
+			q.done = true
+			if q.has("clods"):
+				clods(q.clods, 6)
+			if q.then.is_valid():
+				q.then.call()
+		if job == q and q.t >= q.len:
+			job = {}
+			if P.act == "work":
+				P.act = "idle"
+			if P.fig.prop:
+				P.fig.give_prop(null)
+			if q.after.is_valid():
+				q.after.call()
+	# Ctrl: on your toes. Keep still by a bush, a trunk or a wall and only your eyes show.
+	sneaking = not wet and main.sneak_key() and P.act == "idle" and job.is_empty() and not main.talking
+	P.fig.sneak = sneaking
+	still = still + dt if sneaking and P.v < .1 else 0.
+	var hid: bool = P.fig.clip == "hide"
+	if still > .9 and not hid and P.fig.clip == "" and P.fig.tool_k == "" and cover():
+		P.fig.clip = "hide"
+	elif hid and still <= 0.:
+		P.fig.clip = ""
+func cover() -> bool:
+	var p: Vector2 = main.P.p
+	if not Place.lean_at(p, 1.).is_empty():
+		return true
+	return bugs.places.bushes.any(func(q): return absf(q[0] - p.x) < 1.5 and absf(q[1] - p.y) < 1.5)

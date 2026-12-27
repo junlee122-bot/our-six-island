@@ -145,6 +145,92 @@ func _go(a: PackedStringArray) -> void:
 				root.get_viewport().get_texture().get_image().save_png("%s/faces-%03d.png" % [a[0], n])
 				n += 1
 			f.root.visible = false
+	elif a[1] == "clips": # written movements, one after another: <who> <name,name>; with "sheet" ten moments of each in one row of files
+		var f := person(a[2], 0., 0., .55)
+		var n := 0
+		for k in a[3].split(","):
+			var c: Dictionary = Figure.clips()[k]
+			f.clip = k
+			var steps := int((c.t + .25) * 20.)
+			for i in steps:
+				if c.loop and i % 6 == 0:
+					f.hits[(i / 6) % 2] = 1.
+				f.update(.05, 0., "idle", 0., .02, 0.)
+				if a.size() > 4 and i % maxi(1, steps / 10) != 0:
+					continue
+				cam.look_at_from_position(Vector3(0, 1.35, 5.2), Vector3(0, .74, 0))
+				await process_frame
+				await RenderingServer.frame_post_draw
+				root.get_viewport().get_texture().get_image().save_png("%s/mv-clips-%s%03d.png" % [a[0], k + "-" if a.size() > 4 else "", i if a.size() > 4 else n])
+				n += 1
+			f.clip = ""
+			f.take("")
+	elif a[1] == "swim": # treads water, swims off, goes under, comes up, shakes its head: a sheet of water at y 0
+		var sea := MeshInstance3D.new()
+		var pl := PlaneMesh.new()
+		pl.size = Vector2(60, 40)
+		sea.mesh = pl
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = Color(.35, .68, .74, .42)
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.roughness = .15
+		sea.material_override = sm
+		root.add_child(sea)
+		for q in root.get_children():
+			if q is MeshInstance3D and q != sea:
+				q.position.y = -2.5
+		var f := person(a[2], 0., 0., PI / 2 - .35)
+		var y := -.88
+		var x := -2.
+		var n := 0
+		var look := x
+		for beat in [["tread", 1.4], ["swim", 3.4], ["down", 1.0], ["under", 1.2], ["up", .7], ["shake", 1.2]]:
+			var t := 0.
+			while t < beat[1]:
+				t += .05
+				var v: float = {swim = 1.5, under = .9}.get(beat[0], 0.)
+				f.pit_to = {tread = .3, swim = .85, down = 2.5, under = 1.5, up = -.0, shake = .2}[beat[0]]
+				y = lerpf(y, {down = -1.9, under = -2.1, up = -.7}.get(beat[0], -.88), .12)
+				if beat[0] == "shake" and t < .06:
+					f.clip = "shake"
+				x += v * .05
+				f.root.position = Vector3(x, y, 0)
+				f.update(.05, v, "swim", 0., 0., 0.)
+				look = lerpf(look, x, .15)
+				cam.look_at_from_position(Vector3(look, .9, 5.4), Vector3(look, -.45, 0))
+				await process_frame
+				await RenderingServer.frame_post_draw
+				root.get_viewport().get_texture().get_image().save_png("%s/mv-swim-%03d.png" % [a[0], n])
+				n += 1
+	elif a[1] == "list": # any goods by name, each made about the same size, nine to a row
+		var l := a[2].split(",")
+		for i in l.size():
+			var g := Goods.make(l[i])
+			var hold := Node3D.new()
+			hold.add_child(g)
+			root.add_child(hold)
+			if ResourceLoader.exists("res://goods/%s_w.scn" % l[i]):
+				for s in [1., -1.]:
+					var w := Goods.make(l[i] + "_w")
+					w.scale.x = s
+					w.position = Vector3(0, .045, .012)
+					w.rotation.z = .35 * s
+					g.add_child(w)
+			var box := AABB()
+			for m in g.find_children("*", "MeshInstance3D", true, false):
+				var b: AABB = (g.global_transform.affine_inverse() * m.global_transform) * m.get_aabb()
+				box = b if box.size == Vector3.ZERO else box.merge(b)
+			var k := .82 / maxf(box.size.x, maxf(box.size.y, box.size.z))
+			g.scale = Vector3.ONE * k
+			g.position = -box.get_center() * k + Vector3(0, box.size.y * k * .5, 0)
+			hold.position = Vector3(-4. + i % 9, 0, -2.4 + i / 9 * 1.15)
+			hold.rotation.y = -.55
+		cam.look_at_from_position(Vector3(0, 6.4, 9.6), Vector3(0, .15, .1))
+		cam.fov = 30.
+		for q in 4:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_viewport().get_texture().get_image().save_png(a[0] + "/list.png")
 	elif a[1] == "yard": # everything that stands about a yard, and the tea
 		var i := 0
 		for k in ["crate", "stool", "planter", "table", "drawers", "deck", "teastand"]:

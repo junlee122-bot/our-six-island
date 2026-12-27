@@ -24,7 +24,8 @@ var v := 0.
 var blink := randf_range(1., 4.5)
 var smile := 0.
 var look := 0.
-var w := {sit = 0., dance = 0., fish = 0., wave = 0., eat = 0., hold = 0., lean = 0., push = 0., load = 0., cup = 0.}
+var w := {sit = 0., dance = 0., fish = 0., wave = 0., eat = 0., hold = 0., lean = 0., push = 0., load = 0., cup = 0., sneak = 0.}
+var sneak := false
 
 func _init(isle: Island, who: String, o: Dictionary) -> void:
 	leg = o.leg
@@ -202,7 +203,7 @@ var cast := {} # how to stand while fishing: Fishing.STANCE
 const RING := Vector3(-.405, .505, .09) # where the hanging thing is held, in its own drawing
 func _carry(act: String) -> void:
 	if held:
-		held.visible = not act in ["dance", "wave", "fish", "eat"] and not feel_on
+		held.visible = not act in ["dance", "wave", "fish", "eat", "swim"] and not feel_on and tool == null and clip == ""
 	if plumb:
 		var light := plumb.get_node_or_null("Light") as OmniLight3D
 		var greet: Array = GREET.get(wears.head, [])
@@ -401,6 +402,88 @@ func _cup(act: String) -> void:
 			n.position = sk.transform * at + Vector3(sin(t * 1.4 + i * 2.) * .012 * (1. + o), .06 + .15 * o, 0)
 	w.cup = lerpf(w.cup, 1. if on else 0., .16)
 
+## Movements written down in people/clips.json: where the hands are and when. `tool` is what they hold meanwhile.
+static var CLIPS: Dictionary
+static func clips() -> Dictionary:
+	if CLIPS.is_empty():
+		CLIPS = JSON.parse_string(FileAccess.get_file_as_string("res://people/clips.json"))
+	return CLIPS
+var tool: Node3D
+var tool_k := ""
+var tool_q := Vector3.ZERO
+var tool_at := "R"
+var tool2: Array = [] # the sticks of the drum
+var prop: Node3D # something between the two palms
+var clip_face := ["", ""]
+var hits := [0., 0.] # a note just struck, left and right; they die away
+var hop_w := 1.
+func take(k: String) -> void: # into the hands, or away with it
+	if k == tool_k:
+		return
+	tool_k = k
+	if tool:
+		tool.queue_free()
+	for n in tool2:
+		n.queue_free()
+	tool = null
+	tool2 = []
+	if k:
+		tool = Goods.make(k)
+		root.add_child(tool)
+		if k == "janggu":
+			for i in 2:
+				tool2.append(Goods.make("stick"))
+				root.add_child(tool2[i])
+func give_prop(n: Node3D) -> void:
+	if prop:
+		prop.queue_free()
+	prop = n
+	if n:
+		root.add_child(n)
+func _tools() -> void:
+	var lp: Vector3 = sk.transform * (sk.get_bone_global_pose(bone.handL) * Vector3(0, -.05, .02))
+	var rp: Vector3 = sk.transform * (sk.get_bone_global_pose(bone.handR) * Vector3(0, -.05, .02))
+	if tool:
+		var at: Vector3 = {L = lp, R = rp, B = (lp + rp) * .5, M = sk.transform * (sk.get_bone_global_pose(bone.head) * Vector3(0, .085, .285))}[tool_at]
+		tool.position = at
+		tool.basis = Basis.from_euler(tool_q)
+		for i in tool2.size():
+			var o := 1. if i == 0 else -1.
+			tool2[i].position = lp if i == 0 else rp
+			tool2[i].basis = Basis.from_euler(Vector3(.5, 0, o * (.9 - 1.3 * hits[i])))
+	if prop:
+		prop.position = (lp + rp) * .5 + Vector3(0, -.02, .03)
+## One moment of a written movement.
+func _written(c: Dictionary, x: float) -> Dictionary:
+	var ks: Array = c.keys
+	var i := 0
+	while i < ks.size() - 2 and x > ks[i + 1].at:
+		i += 1
+	var a: Dictionary = ks[i]
+	var b: Dictionary = ks[mini(i + 1, ks.size() - 1)]
+	var u := smoothstep(0., 1., clampf((x - a.at) / maxf(b.at - a.at, .001), 0., 1.))
+	var o := {eye = str((b if u > .5 else a).get("eye", "")), lip = str((b if u > .5 else a).get("lip", ""))}
+	for k in ["l", "r"]:
+		if a.has(k) or b.has(k):
+			var p0: Array = a.get(k, b.get(k))
+			var p1: Array = b.get(k, a.get(k))
+			o[k] = Vector4(p0[0], p0[1], p0[2], p0[3]).lerp(Vector4(p1[0], p1[1], p1[2], p1[3]), u)
+	for k in ["L", "K"]:
+		var p0: Array = a.get(k, [0, 0])
+		var p1: Array = b.get(k, [0, 0])
+		o[k] = Vector2(p0[0], p0[1]).lerp(Vector2(p1[0], p1[1]), u)
+	for k in ["hy", "lean", "hx", "hz", "tw", "bz", "turn"]:
+		o[k] = lerpf(a.get(k, 0.), b.get(k, 0.), u)
+	if a.has("q") or b.has("q"):
+		var p0: Array = a.get("q", b.get("q"))
+		var p1: Array = b.get("q", a.get("q"))
+		o.q = Vector3(p0[0], p0[1], p0[2]).lerp(Vector3(p1[0], p1[1], p1[2]), u)
+	return o
+
+## In the water: how far the body is tipped over, about the neck, and where in the stroke it is.
+var pit := 0.
+var pit_to := 0.
+var stroke := 0.
 var clip := "": # a thing done once from beginning to end: pick, give, take
 	set(v):
 		clip = v
@@ -486,6 +569,16 @@ func _face(dt: float, act: String) -> void:
 		e = Vector4(1, 1, -1, 0)
 	elif lie_t > 14.: # and slowly the eyes fall shut
 		e = Vector4(1, 1, -1, 0) if lie_t > 18. else Vector4(.55, .55, -1, 0)
+	match clip_face[0]:
+		"shut": e = Vector4(1, 1, -1, 0)
+		"half": e = Vector4(.42, .42, -1, 0)
+		"glad": e = Vector4(1, 1, 1, .12)
+		"wink": e = Vector4(1, 0, -1, 0)
+	match clip_face[1]:
+		"o": m = Vector4(.011, -.008, .016, .005)
+		"open": m = Vector4(.036, .011, .032, .002)
+		"smile": m = Vector4(.03, .011, .004, 0)
+		"tight": m = Vector4(.022, .001, 0, 0)
 	if feel and feel_on:
 		match feel:
 			"joy":
@@ -882,6 +975,108 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 				hx += .12 * rub
 			if clip_t > 1.62:
 				clip = ""
+	clip_face = ["", ""]
+	if clips().has(clip):
+		var cl: Dictionary = CLIPS[clip]
+		if cl.tool and tool_k != cl.tool:
+			take(cl.tool)
+		tool_at = cl.hand if cl.tool else tool_at
+		if not cl.loop and clip_t >= cl.t:
+			clip = ""
+			if cl.tool and cl.tool != "net": # the net stays in hand
+				take("")
+		else:
+			var o := _written(cl, fposmod(clip_t, cl.t) if cl.loop else clip_t)
+			var g := smoothstep(0., .14, clip_t) * (1. if cl.loop else 1. - smoothstep(cl.t - .16, cl.t, clip_t))
+			var st: float = (1. - w.sit) * g
+			L = L.lerp(o.L, st)
+			K = K.lerp(o.K, st)
+			hy += o.hy * st
+			lean += o.lean * g
+			hx += o.hx * g
+			hz += o.hz * g
+			tw += o.tw * g
+			bz += o.bz * g
+			turn_head += o.turn * g
+			if o.has("l"):
+				aL = aL.lerp(Vector3(o.l.x, o.l.y, o.l.z), g)
+				fL = lerpf(fL, o.l.w, g)
+			if o.has("r"):
+				aR = aR.lerp(Vector3(o.r.x, -o.r.y, -o.r.z), g)
+				fR = lerpf(fR, o.r.w, g)
+			if o.has("q"):
+				tool_q = o.q
+			clip_face = [o.eye, o.lip]
+			if clip == "guitar":
+				fR += .55 * (hits[0] - hits[1])
+				aL.z += .1 * sin(t * 1.7)
+				hx += .08 * maxf(hits[0], hits[1])
+			elif clip == "janggu":
+				fL -= .75 * hits[0]
+				fR -= .75 * hits[1]
+				aL.z += .5 * (1. - hits[0]) * .4
+				aR.z -= .5 * (1. - hits[1]) * .4
+				hy += .02 * maxf(hits[0], hits[1])
+				bz += .07 * (hits[0] - hits[1])
+			elif clip == "flute":
+				bz += .05 * sin(t * 1.9)
+				hy += .02 * maxf(hits[0], hits[1])
+	elif tool_k and clip == "" and tool_k != "net" and tool_k != "snowball":
+		take("")
+	for i in 2:
+		hits[i] = maxf(0., hits[i] - dt / .22)
+	if tool_k == "net" and clip == "": # over the shoulder, and it sways with the step
+		var cl: Dictionary = CLIPS.net_up
+		var r0: Array = cl.keys[0].r
+		aR = aR.lerp(Vector3(r0[0], -r0[1], -r0[2]), .9)
+		fR = lerpf(fR, r0[3], .9)
+		tool_q = Vector3(-.75 + .07 * sin(phase * 2.) * W, 0, .06 * sin(phase) * W)
+		tool_at = "R"
+	w.sneak = lerpf(w.sneak, 1. if sneak and clip != "hide" else 0., 1. - exp(-dt * 9.))
+	if w.sneak > .01: # low, shoulders up, on the toes; the head stays on what it is after
+		var g: float = w.sneak
+		L += Vector2(-.42, -.42) * g
+		K += Vector2(.8, .8) * g + Vector2(maxf(0., -s), maxf(0., s)) * .5 * g * W
+		hy = lerpf(hy, -.055, g)
+		lean += .2 * g
+		hx -= .1 * g
+		tw *= 1. - .6 * g
+		if tool_k == "net" and clip == "":
+			var e: Dictionary = CLIPS.net_up.keys[1]
+			aL = aL.lerp(Vector3(e.l[0], e.l[1], e.l[2]), g)
+			fL = lerpf(fL, e.l[3], g)
+			aR = aR.lerp(Vector3(e.r[0], -e.r[1], -e.r[2]), g)
+			fR = lerpf(fR, e.r[3], g)
+			tool_q = tool_q.lerp(Vector3(e.q[0], e.q[1], e.q[2]), g)
+		elif tool_k == "" and clip == "":
+			aL = aL.lerp(Vector3(-.75, -.2, .1), g)
+			aR = aR.lerp(Vector3(-.75, .2, -.1), g)
+			fL = lerpf(fL, -1.1, g)
+			fR = lerpf(fR, -1.1, g)
+	if act == "swim":
+		stroke += dt * (1. / 1.1 if v > .4 else .55)
+		var u_ := fposmod(stroke, 1.)
+		var go_ := clampf(v / 1.2, 0., 1.)
+		var draw_ := smoothstep(0., .34, u_) # out and back; then in under the chin; then ahead and glide
+		var home_ := smoothstep(.34, .56, u_)
+		var reach_ := smoothstep(.56, .8, u_)
+		var arm_ := Vector4(-2.2, 0, -.2, -.1).lerp(Vector4(-1.35, 0, .75, -.25), draw_).lerp(Vector4(-1.1, -.5, -.3, -1.5), home_).lerp(Vector4(-2.2, 0, -.2, -.1), reach_)
+		var scull_ := Vector4(-.95 + .12 * sin(t * 3.), 0, .42 + .28 * sin(t * 3.4), -.35)
+		arm_ = scull_.lerp(arm_, go_)
+		var kick_ := smoothstep(.4, .6, u_) * (1. - smoothstep(.62, .78, u_))
+		L = Vector2(-.35 + .3 * sin(t * 4.), -.35 - .3 * sin(t * 4.)).lerp(Vector2(-1.15, -1.15) * kick_, go_)
+		K = Vector2(.6 - .3 * sin(t * 4. + 1.), .6 + .3 * sin(t * 4. + 1.)).lerp(Vector2(1.9, 1.9) * kick_ + Vector2(.1, .1), go_)
+		aL = Vector3(arm_.x, arm_.y, arm_.z)
+		aR = Vector3(arm_.x, -arm_.y, -arm_.z)
+		fL = arm_.w
+		fR = arm_.w
+		lean = 0.
+		tw = 0.
+		hy = .012 * sin(t * 2.2) * (1. - go_)
+		if clip == "" and pit > 1.2: # going down, or along the bottom: hands ahead
+			aL = aL.lerp(Vector3(-2.2, 0, -.25), .8)
+			aR = aR.lerp(Vector3(-2.2, 0, .25), .8)
+	pit = lerpf(pit, pit_to if act == "swim" else 0., 1. - exp(-dt * 6.))
 	if clip != "take":
 		spin = 0.
 	sk_turn()
@@ -945,7 +1140,9 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		tw = lerpf(tw, .1 * sin(phase), g)
 		bz += .04 * sin(phase) * g
 	if sk:
-		sk.rotation.x = -.1 * w.lean + (.2 if low else .3) * w.push
+		sk.rotation.x = -.1 * w.lean + (.2 if low else .3) * w.push + pit
+		sk.position = Vector3(0, .84, 0) - Basis(Vector3.RIGHT, pit) * Vector3(0, .84, 0) if pit > .001 else Vector3.ZERO # tipped about the neck
+		hx -= minf(pit, 1.15) * .92 * (1. if pit < 1.5 else .35)
 	# Feelings.
 	if feel:
 		feel_t += dt * pace
@@ -1199,6 +1396,8 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	_rot("head", hx - lean * .7 + br * .012, clampf(look + tw * .4 + turn_head + seek * .5, -1.25, 1.25), hz + sin(t * .7) * .02)
 	_follow(dt)
 	if sk:
+		if tool or prop:
+			_tools()
 		_face(dt, act)
 		_feel_signs()
 	blink -= dt

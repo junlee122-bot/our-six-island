@@ -381,9 +381,24 @@ func leans() -> void:
 					trunks.append([c[0], c[1], c[2]])
 					seen[kind][2] += 1
 					break
+	var flowers := []
+	var bushes := []
+	var full := {}
+	for n in isle.get_children():
+		if n is MultiMeshInstance3D and n.get_meta("n") in ["tulipA", "tulipB", "tulipC", "daisy", "bloom", "canola", "lavender", "bedA", "bedB", "bedC", "shrub"]:
+			var bush: bool = n.get_meta("n") in ["shrub", "bloom"]
+			var g: PackedFloat32Array = n.multimesh.buffer
+			for i in int(n.multimesh.instance_count):
+				var x := g[i * 16 + 3]
+				var z := g[i * 16 + 11]
+				var q := [bush, floori(x / (1. if bush else 2.5)), floori(z / (1. if bush else 2.5))]
+				if not full.has(q) and Place.water(x, z) - Place.ground(x, z) < .05:
+					full[q] = true
+					(bushes if bush else flowers).append([snappedf(x, .01), snappedf(z, .01)])
+	print("flowers ", flowers.size(), " bushes ", bushes.size())
 	for k in seen:
 		print(k, " leaves from ", seen[k][0], " of ", seen[k][1].size(), " leaned on ", seen[k][2])
 	print("walls ", walls.size(), " trunks ", trunks.size())
 	var f := FileAccess.open("res://baked/leans.json", FileAccess.WRITE)
-	f.store_string(JSON.stringify({walls = walls, trunks = trunks}))
+	f.store_string(JSON.stringify({walls = walls, trunks = trunks, flowers = flowers, bushes = bushes}))
 	f.close()

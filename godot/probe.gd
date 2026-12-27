@@ -35,6 +35,13 @@ func _ready() -> void:
 		m.c.wide = j.has("wide")
 		if m.talking and not j.has("still"):
 			m.end_talk()
+		for g in j.get("gd", []): # calls on the game itself
+			var e := Expression.new()
+			if e.parse(g) != OK:
+				print("cannot read ", g)
+			e.execute([], m)
+			if e.has_execute_failed():
+				print("cannot do ", g, " ", e.get_error_text())
 		if j.has("do"):
 			m.doing(j.do)
 		if j.has("snap"):

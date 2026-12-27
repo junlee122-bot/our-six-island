@@ -152,6 +152,8 @@ func become(who: String) -> void:
 		carry.lay()
 	if haul.main:
 		haul.lay()
+	if play.main:
+		play.lay()
 
 var purse := Purse.new()
 var book := Book.new()
@@ -209,6 +211,8 @@ func recall() -> void:
 func open_book(mode: String) -> void:
 	if haul.busy():
 		toast("두 손이 차 있어요")
+		return
+	if play.wet or not play.job.is_empty():
 		return
 	if sea.busy() or carry.busy() or talking and not mode in ["gift", "sell", "clothes", "goods", "salon"]:
 		return
@@ -285,6 +289,7 @@ func hold_up(k: String, cm: float) -> void:
 
 var carry := Carry.new()
 var haul := Haul.new()
+var play := Play.new()
 var tea := 0 # sips left in your cup
 var how := 1
 var dawn := 0.
@@ -296,9 +301,12 @@ func _extras() -> void:
 	hud.root.add_child(book)
 	haul.setup(self)
 	add_child(haul)
+	play.setup(self)
+	add_child(play)
 	recall()
 	carry.lay()
 	haul.lay()
+	play.lay()
 
 	# A stick float: a slim painted body, a thin tip with rings of colour that stands out of the water.
 	for q in [[.034, .16, 0., "#e9d9b0"], [.0345, .034, .045, "#1f5c57"], [.007, .2, .15, "#fbf6e8"], [.0085, .035, .24, "#d8582c"], [.0085, .03, .175, "#e2b23c"], [.006, .1, -.12, "#4a3a2a"]]:
@@ -350,6 +358,10 @@ func choose(t: String, w: String, now := false) -> void:
 	hud.mark("weather", sky.weather)
 func go(to: Vector2) -> void:
 	haul.cancel()
+	play.wet = false
+	play.deep = false
+	play.dip = {}
+	P.act = "idle" if P.act == "swim" else P.act
 	stop()
 	P.p = to
 	P.goal = null
@@ -402,6 +414,9 @@ func neighbour(at := P.p, reach := 2.1) -> Dictionary:
 func nearest() -> Array:
 	if P.act == "fish":
 		return sea.button()
+	var o := play.offer()
+	if o or play.wet or not play.job.is_empty() or not play.dip.is_empty():
+		return o
 	if haul.carrying():
 		return ["put", "내려놓기   R 돌리기"]
 	if P.act == "push":
@@ -414,8 +429,11 @@ func nearest() -> Array:
 	var i: int = carry.near(P.p, .8 if n else 1.1)
 	if i >= 0:
 		return ["pick", Goods.about(carry.lying[i].get_meta("k")).name + " 줍기"]
-	if n:
+	if n and not play.at_work():
 		return ["talk", Talk.with(n.name) + " 말하기"]
+	o = play.offer_near()
+	if o and o[0] != "net":
+		return o
 	var it := haul.near(P.p, P.a)
 	if it:
 		var k: Dictionary = Haul.KINDS[it.k]
@@ -429,8 +447,12 @@ func nearest() -> Array:
 	bench = near_bench()
 	if bench:
 		return ["sit", "벤치에 앉기"]
+	if o: # the net
+		return o
 	if Place.shore(P.p, P.a) != null:
-		return ["fish", "낚시하기"]
+		return ["fish", "낚시하기" + ("   Z 헤엄치기" if play.edge() != null else "")]
+	if play.offer_last():
+		return play.offer_last()
 	if P.v < .4 and Place.lean_at(P.p, .6):
 		return ["lean", "기대기"]
 	return []
@@ -440,7 +462,16 @@ func glide(to: Vector2) -> void:
 	P.slip += P.p - to
 	P.p = to
 
+## Hands free and on your feet, but whatever is over the shoulder stays there.
+func stop_quiet() -> void:
+	stop()
+func sneak_key() -> bool:
+	return Input.is_physical_key_pressed(KEY_CTRL) or sneak_
+var sneak_ := false # held down by a test
 func stop() -> void:
+	if play.wet or not play.dip.is_empty():
+		return
+	play.leave()
 	carry.leave()
 	haul.leave()
 	if P.act == "lean" or P.act == "sit" and (P.fig.bed > 0. or P.fig.pose == "chair"): # to where feet can stand: straight ahead if they can
@@ -459,7 +490,7 @@ func stop() -> void:
 ## Shows what you feel. Sitting stays sitting; whoever is near may catch it.
 func feel(k: String) -> void:
 	hud.moods.visible = false
-	if talking or sea.busy() or carry.busy() or book.visible or not P.hop.is_empty():
+	if talking or sea.busy() or carry.busy() or book.visible or not P.hop.is_empty() or play.wet or not play.job.is_empty() or play.tune:
 		return
 	if haul.busy():
 		toast("두 손이 차 있어요")
@@ -536,6 +567,15 @@ func _catching(dt: float) -> void:
 		if care[w] <= 0.:
 			care.erase(w)
 	for q in crowd:
+		if q.has("busy"): # a tune does not end by itself
+			q.busy -= dt
+			if q.fig.clip == "guitar" and int(q.busy * 3.) != int((q.busy + dt) * 3.):
+				q.fig.hits[int(q.busy * 3.) % 2] = 1.
+			if q.busy <= 0.:
+				if Figure.clips().get(q.fig.clip, {}).get("loop", 0):
+					q.fig.clip = ""
+					q.fig.take("")
+				q.erase("busy")
 		if q.has("tea"):
 			q.tea[1] -= dt
 			if q.tea[1] <= 0.:
@@ -555,6 +595,10 @@ func _catching(dt: float) -> void:
 		if l:
 			var q: Dictionary = l.pick_random()
 			var own: Array = Feel.own(q.who)[3]
+			if Play.WORK.has(q.who) and randf() < .6 and q.fig.clip == "" and not q.has("tea") and not q.fig.parts.umbrella.visible:
+				q.fig.clip = Play.WORK[q.who]
+				q.busy = 7.
+				return
 			if q.who in Feel.DRINK and randf() < .5 and not q.has("tea") and not (Figure.LANTERNS.has(q.who) and sky.glow > .25):
 				q.fig.hold_cup(true)
 				q.tea = [3, 1.4]
@@ -574,6 +618,25 @@ func doing(k: String) -> void:
 		hud.moods.visible = not hud.moods.visible
 		return
 	hud.moods.visible = false
+	if k == "swim":
+		if haul.busy():
+			toast("두 손이 차 있어요")
+		elif play.wet:
+			play.go_back()
+		else:
+			play.jump_in()
+		return
+	if play.wet or not play.dip.is_empty():
+		var w := play.offer()
+		if k == "act" and w:
+			play.doing(w[0])
+		return
+	if k == "wave" and P.act == "idle" and not haul.busy() and play.other():
+		return
+	if k == "rest" and (play.empty() or play.tune):
+		if play.tune:
+			play.put_away()
+		return
 	if k == "turn" or haul.busy() and k == "wave": # R
 		haul.turn()
 		return
@@ -582,6 +645,15 @@ func doing(k: String) -> void:
 		return
 	if k != "act" and k != "sip":
 		P.fig.feel_on = false
+	if not haul.busy() and k in ["net", "swing", "sow", "water", "harvest", "dig", "buy_seed", "craft", "cook", "take_tune", "drop_tune", "yut", "snow", "throw"]:
+		if play.job.is_empty():
+			if not k in ["swing", "throw", "drop_tune"]:
+				play.empty()
+				stop()
+			play.doing(k)
+		return
+	if not k in ["act", "sip"]:
+		play.empty()
 	match k:
 		"act":
 			var n := nearest()
@@ -769,8 +841,14 @@ func talk() -> void:
 	if haul.busy():
 		toast("두 손이 차 있어요")
 		return
+	if play.wet:
+		return
+	play.empty()
 	mate = n
 	talking = true
+	if Figure.clips().has(mate.fig.clip): # they put down what they were doing
+		mate.fig.clip = ""
+		mate.fig.take("")
 	hud.moods.visible = false
 	P.fig.feel_on = false
 	mate.fig.feel_on = false
@@ -823,9 +901,15 @@ func _unhandled_input(e: InputEvent) -> void:
 				doing("wave")
 			KEY_X:
 				doing("rest")
+			KEY_Z:
+				doing("swim")
 			KEY_F:
 				doing("feel")
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
+				if play.tune:
+					if e.physical_keycode <= KEY_8:
+						play.hit_note(e.physical_keycode - KEY_1)
+					return
 				doing("feel-" + Feel.ORDER[e.physical_keycode - KEY_1])
 			KEY_0:
 				doing("feel-" + Feel.ORDER[9])
@@ -858,7 +942,7 @@ func _unhandled_input(e: InputEvent) -> void:
 						if sea.busy():
 							held = false
 							return
-						if P.act in ["sit", "fish", "dance", "eat", "lean", "push", "haul"]:
+						if P.act in ["sit", "fish", "dance", "eat", "lean", "push", "haul", "work", "tune"]:
 							stop()
 						var q := Vector2(hit.x, hit.z)
 						P.gt = 0.
@@ -917,13 +1001,13 @@ func move_player(dt: float) -> void:
 		var cs := cos(c.yaw)
 		var sn := sin(c.yaw)
 		d = Vector2(d.x * cs + d.y * sn, d.y * cs - d.x * sn)
-		if P.act == "push":
+		if P.act == "push" or play.wet or not play.dip.is_empty():
 			pass
 		elif sea.busy():
 			d = Vector2.ZERO
 		elif P.act != "idle":
 			stop()
-		if P.fig.clip in ["sip", "set"]:
+		if P.fig.clip in ["sip", "set", "shake", "hide"] and not play.wet:
 			P.fig.clip = ""
 	if P.act == "push":
 		if haul.shoving(d, dt):
@@ -939,9 +1023,15 @@ func move_player(dt: float) -> void:
 				talk()
 		else:
 			d = e.normalized()
+	if play.wet or not play.dip.is_empty():
+		play.paddle(d, run, dt)
+		turn(P, dt, 5.)
+		return
+	if play.sneaking:
+		run = false
 	var flight := Place.stair(P.p.x, P.p.y)
 	var laden := haul.carrying()
-	P.v = lerpf(P.v, (6.4 if run and not laden else 3.2) * (.74 if flight else 1.) * (.7 if laden else 1.) if d != Vector2.ZERO else 0., 1. - exp(-dt * 11.))
+	P.v = lerpf(P.v, (6.4 if run and not laden else 3.2) * (.74 if flight else 1.) * (.7 if laden else 1.) * (.42 if play.sneaking else 1.) if d != Vector2.ZERO else 0., 1. - exp(-dt * 11.))
 	P.fig.aim = angle_difference(P.a, atan2(d.x, d.y)) if d != Vector2.ZERO else 0.
 	if d != Vector2.ZERO:
 		P.want = atan2(d.x, d.y)
@@ -956,7 +1046,7 @@ func move_player(dt: float) -> void:
 			var drop := y - Place.walk_y(ahead.x, ahead.y) if not flight else 0.
 			# held up by a ledge, or at the brink of one
 			P.push = P.push + dt if r.distance_to(P.p) < P.v * dt * .45 or drop > .32 else 0.
-			if not laden and P.push > (.02 if drop > .32 else .1) and absf(angle_difference(P.a, P.want)) < .5:
+			if not laden and not play.sneaking and P.push > (.02 if drop > .32 else .1) and absf(angle_difference(P.a, P.want)) < .5:
 				var to = Place.ledge(P.p, d, y)
 				P.push = 0.
 				if to != null:
@@ -1140,7 +1230,7 @@ func tick(dt: float, now := false) -> void:
 	move_gab(dt)
 	var pt := P.fig.parts
 	pt.scarf.visible = sky.snow > .35
-	pt.umbrella.visible = sky.rain > .3 and not P.act in ["fish", "eat", "dance", "sit", "lean", "push", "haul"] and not haul.busy() and tea == 0
+	pt.umbrella.visible = sky.rain > .3 and not P.act in ["fish", "eat", "dance", "sit", "lean", "push", "haul", "work", "tune", "swim"] and not haul.busy() and tea == 0 and P.fig.tool_k == ""
 	pt.rod.visible = false
 	sea.step(dt)
 	_spin(dt)
@@ -1161,7 +1251,9 @@ func tick(dt: float, now := false) -> void:
 		if o.hop: # an arc that clears the edge, whichever way it goes
 			var u := clampf((o.hop.t - HOP[0]) / HOP[1], 0., 1.)
 			y = lerpf(o.hop.y0, o.hop.y1, smoothstep(0., .8, u) if o.hop.y1 > o.hop.y0 else smoothstep(.25, 1., u)) + .3 * 4. * u * (1. - u)
-		r.position = Vector3(o.p.x + o.slip.x, y if now or o.hop else lerpf(r.position.y, y, 1. - exp(-dt * 16.)), o.p.y + o.slip.y)
+		if o == P and (play.wet or not play.dip.is_empty()): # the water carries you
+			y = play.y
+		r.position = Vector3(o.p.x + o.slip.x, y if now or o.hop or o == P and (play.wet or not play.dip.is_empty()) else lerpf(r.position.y, y, 1. - exp(-dt * 16.)), o.p.y + o.slip.y)
 		var flight := Place.stair(o.p.x, o.p.y) if o.hop.is_empty() else {}
 		o.fig.climb = flight.up.dot(Vector2(sin(o.a), cos(o.a))) if flight else 0.
 		o.fig.rung = flight.u if flight else 0.
@@ -1187,6 +1279,7 @@ func tick(dt: float, now := false) -> void:
 		p.fig.update(dt, 0., "idle" if p.fig.feel_on else "wave" if p.hi > 0. else "idle" if p.act == "wave" else p.act, 1. if p.fig.parts.umbrella.visible or lit else 0., see, sky.glow)
 	_catching(dt)
 	haul.step(dt)
+	play.step(dt)
 	if tea == 0 and P.fig.cup and P.fig.clip != "sip": # the last of it
 		P.fig.hold_cup(false)
 		P.fig.smile = 1.6
@@ -1196,6 +1289,8 @@ func tick(dt: float, now := false) -> void:
 		dawn = 0.
 		if carry.pick.is_empty():
 			carry.lay()
+		if play.job.is_empty():
+			play.lay()
 	if a != P.step:
 		P.step = a
 		if P.v > 1.:

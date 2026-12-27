@@ -10,7 +10,7 @@ var all := {}
 var last := [] # the last thing sold, until you leave the shop: [pocket, 범]
 
 static func fresh() -> Dictionary:
-	return {beom = START, bag = [], own = [], best = {}, known = [], found = [0, []], yard = []}
+	return {beom = START, bag = [], own = [], best = {}, known = [], found = [0, []], yard = [], crops = [], dug = [0, []]}
 func mine() -> Dictionary:
 	if not all.has(who):
 		all[who] = fresh()
@@ -46,6 +46,25 @@ func take(i: int) -> String: # one out of a pocket, to give away
 	if m.bag[i].n <= 0:
 		m.bag.remove_at(i)
 	return k
+## Uses up n of a kind; "fish" is any fish, the cheapest first. All or nothing.
+func use(k: String, n: int) -> bool:
+	var m := mine()
+	var l: Array = m.bag.filter(func(q): return q.k == k or k == "fish" and Fish.KINDS.has(q.k))
+	if l.reduce(func(s, q): return s + q.n, 0) < n:
+		return false
+	l.sort_custom(func(a, b): return worth(a.k) < worth(b.k))
+	for q in l:
+		var t := mini(n, q.n)
+		q.n -= t
+		n -= t
+		if q.n <= 0:
+			m.bag.erase(q)
+	return true
+func dug(d := day()) -> Array:
+	var m := mine()
+	if int(m.dug[0]) != d:
+		m.dug = [d, []]
+	return m.dug[1]
 ## Which of today's things you have already picked up.
 func found(d := day()) -> Array:
 	var m := mine()
@@ -177,6 +196,12 @@ func open(path: String) -> void:
 		for q in o.get("yard", []): # where their things were left
 			if q is Array and q.size() == 4 and Haul.KINDS.has(str(q[0])) and (q[1] is float or q[1] is int) and (q[2] is float or q[2] is int) and (q[3] is float or q[3] is int):
 				m.yard.append([str(q[0]), float(q[1]), float(q[2]), float(q[3])])
+		for q in o.get("crops", []):
+			if q is Array and q.size() == 5 and Play.CROPS.has(str(q[0])) and m.crops.size() < Play.PLOTS and (q[1] is float or q[1] is int) and (q[2] is float or q[2] is int):
+				m.crops.append([str(q[0]), float(q[1]), float(q[2]), int(q[3]), bool(q[4])])
+		var e = o.get("dug")
+		if e is Array and e.size() == 2 and e[1] is Array:
+			m.dug = [int(e[0]), e[1].map(func(v): return int(v))]
 		all[w] = m
 
 ## 12,300

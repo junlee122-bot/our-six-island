@@ -11,15 +11,23 @@ const KINDS := {
 	stone = {name = "흰 띠 조약돌", sell = 30, say = "띠가 한 바퀴 끊기지 않았어요.", n = 4, roads = ["lake", "cove", "east", "peak"]},
 	apple = {name = "사과", sell = 90, say = "저절로 떨어졌는데 멍이 하나도 없어요.", n = 3, roads = ["fields", "farm"]},
 	honey = {name = "벌집 조각", sell = 220, say = "벌들이 두고 간 거예요. 아직 따뜻해요.", n = 2, roads = ["pines", "grove", "flower"]}}
-const LOVE := {lux = ["glass"], thresh = ["glass"], nasera = ["glass"], bongmison = ["glass"], himmel = ["glass", "camellia", "daisy"], gwen = ["camellia"], muzan = ["camellia"],
+const LOVE := {lux = ["glass"], thresh = ["glass"], nasera = ["glass", "fossil"], beatrice = ["fossil"], bongmison = ["glass"], himmel = ["glass", "camellia", "daisy"], gwen = ["camellia"], muzan = ["camellia"],
 	lumi = ["camellia", "daisy"], frieren = ["daisy", "camellia"], valkyrie = ["wood"], volibas = ["honey"], makima = ["honey"], fortune = ["seabream", "carp"], shanks = ["seabream"]}
 const HATE := {lux = ["stone"], himmel = ["stone"], nasera = ["stone"], valkyrie = ["camellia", "daisy"], jeong = ["minnow", "crucian", "carp", "mackerel", "seabream"]}
+## What is dug up, dived for, grown, made and cooked. Not lying about, so it has no roads.
+const MORE := {
+	fossil = {name = "암모나이트 화석", sell = 600, say = "빙글빙글, 아주 오래전에 멈춘 바다예요."},
+	conch = {name = "소라", sell = 350, say = "입술이 분홍색이에요."}, urchin = {name = "성게", sell = 480, say = "따가워 보여도 천천히 꼼지락거려요."}, abalone = {name = "전복", sell = 1200, say = "뒤집으면 안쪽이 무지개예요."},
+	seed_strawberry = {name = "딸기 씨앗", sell = 20, say = "사흘이면 열리고, 그 뒤로 이틀마다 또 열려요."}, seed_carrot = {name = "당근 씨앗", sell = 15, say = "사흘이면 세 뿌리."}, seed_radish = {name = "무 씨앗", sell = 25, say = "사흘이면 두 개."}, seed_pumpkin = {name = "호박 씨앗", sell = 70, say = "닷새를 기다리면 커다란 하나."},
+	strawberry = {name = "딸기", sell = 130, say = "씨가 콕콕 박혀 있어요."}, carrot = {name = "당근", sell = 130, say = "쑥 뽑힐 때 소리가 좋았어요."}, radish = {name = "무", sell = 180, say = "묵직하고 시원해요."}, pumpkin = {name = "호박", sell = 620, say = "품에 꽉 차요."},
+	chime = {name = "조개 풍경", sell = 380, say = "바람이 불면 바다 소리가 나요."}, duck = {name = "나무 오리", sell = 420, say = "아직 물에 띄워 본 적은 없어요."}, wreath = {name = "솔방울 리스", sell = 300, say = "문에 걸면 솔숲 냄새가 나요."},
+	stew = {name = "생선 맑은탕", sell = 640, say = "무를 넣어 국물이 달아요."}, compote = {name = "사과 꿀조림", sell = 560, say = "뚜껑을 열면 가을 냄새."}, soup = {name = "당근 수프", sell = 520, say = "끝까지 저은 보람이 있어요."}}
 static var isle: Island
 static var said := {}
 
 ## A fish or a thing found: its name, what it is worth, a word about it.
 static func about(k: String) -> Dictionary:
-	return Fish.KINDS[k] if Fish.KINDS.has(k) else KINDS.get(k, {})
+	return Fish.KINDS[k] if Fish.KINDS.has(k) else KINDS[k] if KINDS.has(k) else Bug.KINDS[k] if Bug.KINDS.has(k) else MORE.get(k, {})
 static func is_fish(k: String) -> bool:
 	return Fish.KINDS.has(k)
 
@@ -31,7 +39,7 @@ static func thanks(who: String, k: String, you: String) -> String:
 	return str(said[who][taste(who, k)]).replace("{me}", you)
 
 ## A thing to hold, about its own size; a fish is as long as an arm at most.
-static func make(k: String) -> Node3D:
+static func make(k: String, bare := false) -> Node3D:
 	var hold := Node3D.new()
 	if is_fish(k):
 		var f := Fish.make(k)
@@ -39,8 +47,12 @@ static func make(k: String) -> Node3D:
 		f.rotation = Vector3(0, PI / 2, 0)
 		f.position.y = .07
 		hold.add_child(f)
+	elif Bug.KINDS.has(k) and not k in ["cicada", "hopper", "rhino"] and not bare:
+		var b := Bug.body(k)
+		Bug.flap(b, k, .2, false)
+		hold.add_child(b)
 	else:
-		var n := (load("res://goods/%s.scn" % k) as PackedScene).instantiate()
+		var n := (load("res://goods/%s.scn" % ("seeds" if k.begins_with("seed_") else k)) as PackedScene).instantiate()
 		isle.dress(n, true)
 		hold.add_child(n)
 	return hold

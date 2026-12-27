@@ -98,11 +98,10 @@ func fits(it: Dictionary, p: Vector2, a: float, ease_ := 0.) -> bool: # ease_: a
 		if b.has("door") and p.distance_to(Vector2(b.door[0], b.door[1])) < 1.3 - ease_:
 			return false
 	var k: Dictionary = KINDS[it.k]
-	for r in Place.d.roads:
-		for i in r.c.size() - 1:
-			var u := Vector2(r.c[i][0], r.c[i][1])
-			if absf(u.x - p.x) < 14. and absf(u.y - p.y) < 14. and Geometry2D.get_closest_point_to_segment(p, u, Vector2(r.c[i + 1][0], r.c[i + 1][1])).distance_to(p) < r.w + k.d - ease_:
-				return false
+	if on_road(p, k.d - ease_):
+		return false
+	if main.play.main and main.play.crop_at(p, maxf(k.w, k.d) + .2) >= 0:
+		return false
 	var held: Array = Place.moving.get(it.n, [])
 	Place.drop_solid(it.n)
 	var yes := not clash(p, k.w - ease_, k.d - ease_, a)
@@ -128,6 +127,14 @@ func fits(it: Dictionary, p: Vector2, a: float, ease_ := 0.) -> bool: # ease_: a
 	if held:
 		Place.put_solid(it.n, held)
 	return yes and hi - lo < .2 + ease_
+
+static func on_road(p: Vector2, more: float) -> bool:
+	for r in Place.d.roads:
+		for i in r.c.size() - 1:
+			var u := Vector2(r.c[i][0], r.c[i][1])
+			if absf(u.x - p.x) < 14. and absf(u.y - p.y) < 14. and Geometry2D.get_closest_point_to_segment(p, u, Vector2(r.c[i + 1][0], r.c[i + 1][1])).distance_to(p) < r.w + more:
+				return true
+	return false
 
 ## Whether a rectangle on the ground touches anything solid: posts and people are rounds, walls, fences and furniture rectangles.
 static func clash(p: Vector2, w: float, d: float, a: float) -> bool:

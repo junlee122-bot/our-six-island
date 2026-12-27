@@ -202,7 +202,7 @@ func _init() -> void:
 	act.pressed.connect(func(): did.emit("act"))
 	_center(act, -92)
 	_center(_label(hint, 18), -160)
-	hint.text = "WASD 걷기 · Shift 달리기 · 누른 곳으로 걸어가요 · X 앉기, 눕기, 기대기 · F 마음 · 끌면 둘러봐요"
+	hint.text = "WASD 걷기 · Shift 달리기 · 누른 곳으로 걸어가요 · X 앉기, 눕기, 기대기 · F 마음 · Ctrl 살금살금 · Z 헤엄 · 끌면 둘러봐요"
 	# Ten small faces in a row: a key each, or a press.
 	moods.add_theme_constant_override("separation", 6)
 	moods.visible = false

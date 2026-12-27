@@ -28,3 +28,15 @@
 조각 이름이 잘못 붙으면 `godot-forge/friends-fix.json`에서 고쳐요. 안경은 `godot-forge/specs.mjs`가 얼굴 치수에 맞춰 만들고, 모양은 `looks.mjs`에서 고쳐요.
 
 글꼴(Yeon Sung, Gothic A1)은 SIL Open Font License예요.
+
+## 물건과 동작을 더할 때
+
+- **손에 드는 것, 줍는 것, 가구, 곤충, 작물, 음식**은 `godot-forge/goods/`의 네 파일(`goods.js`, `yard.js`, `tools.js`, `wild.js`)에 한 줄씩 짓고, 아래 두 줄로 굽는다. 곤충 날개는 `이름_w`로 한쪽만 짓는다.
+- **동작**은 `godot-forge/moves/clips.mjs`에 손이 있을 자리와 때를 적는다. 팔이 얼마나 돌아야 하는지는 저절로 셈한다. 보는 방법은 `look_moves.gd`의 `clips`.
+- 기댈 곳, 꽃, 덤불의 자리는 섬을 다시 구울 때 함께 적힌다(`bake.gd -- leans`만 따로 할 수도 있다).
+
+```
+node godot-forge/goods/forge.mjs <크로미움> godot/raw && godot --headless --path godot --script bake.gd -- goods
+node godot-forge/moves/clips.mjs
+godot --path godot --script look_moves.gd -- <폴더> clips minjae hammer,chop
+```
