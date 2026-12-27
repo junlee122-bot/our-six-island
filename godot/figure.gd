@@ -191,8 +191,9 @@ var held: MeshInstance3D
 var plumb: BoneAttachment3D
 var weighing := false # the hanging thing comes out only for work, such as weighing seed
 const LANTERNS := ["gabung"] # theirs is a light: it comes out with the dark
-const BELLS := ["lux"] # theirs is a bell: it rings when they greet somebody
-const FAIR := ["lux"] # light hair keeps its own colour
+## What comes out of a pocket to greet somebody: how far it leans away, how far it rocks, how fast.
+const GREET := {lux = [.45, .4, 22.], fortune = [.1, .06, 5.], jjajang = [.15, .05, 6.], hyungman = [0., .25, 14.], beatrice = [.12, .04, 4.], shanks = [.12, .1, 6.]}
+const FAIR := ["lux", "fortune", "beatrice", "shanks"] # light or bright hair keeps its own colour
 var dusk := 0.
 const RING := Vector3(-.405, .505, .09) # where the hanging thing is held, in its own drawing
 func _carry(act: String) -> void:
@@ -200,11 +201,11 @@ func _carry(act: String) -> void:
 		held.visible = not act in ["dance", "wave", "fish", "eat"]
 	if plumb:
 		var light := plumb.get_node_or_null("Light") as OmniLight3D
-		var bell: bool = wears.head in BELLS
-		plumb.visible = w.wave > .35 if bell else (dusk > .25 if light else weighing) and act in ["idle", "sit"]
+		var greet: Array = GREET.get(wears.head, [])
+		plumb.visible = w.wave > .35 if greet else (dusk > .25 if light else weighing) and act in ["idle", "sit"]
 		var q := plumb.global_basis.get_rotation_quaternion().inverse() * root.global_basis.get_rotation_quaternion()
-		if bell:
-			q *= Quaternion(Vector3(0, 0, 1), .45 + .4 * sin(t * 22.))
+		if greet:
+			q *= Quaternion(Vector3(0, 0, 1), greet[0] + greet[1] * sin(t * greet[2]))
 		var m := plumb.get_child(0) as Node3D
 		m.quaternion = q
 		m.position = Vector3(0, -.05, 0) - q * RING
@@ -351,7 +352,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		hz -= .08 * w.wave
 	if sk: # sleeves are one with the shirt, so arms go up in front, close in and not all the way
 		aL = Vector3(maxf(aL.x, -2.2), aL.y, minf(aL.z, .1))
-		var out: float = .42 * w.wave if wears.head in BELLS else 0. # the bell clear of her face
+		var out: float = .42 * w.wave if GREET.has(wears.head) else 0. # what they hold, clear of the face
 		aR = Vector3(maxf(aR.x, -2.2) + out, aR.y, maxf(aR.z, -.1) - out * 1.5)
 	if w.sit > .01:
 		L = L.lerp(Vector2(-1.5, -1.5), w.sit)

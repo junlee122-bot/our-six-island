@@ -98,7 +98,9 @@ func _ready() -> void:
 var crowd: Array = []
 const SPOTS := [["dowon", "도원", 3.2, 6.8, -2.6, "idle"], ["gangjae", "강재", -3.4, 6.2, 2.5, "dance"], ["minseo", "민서", -5.2, 2.2, 1.6, "idle"], ["minjae", "민재", 5.6, -1.6, -1.9, "idle"], ["jaemin", "재민", -4.4, 7.2, 2.2, "wave"], ["hohyeon", "호현", 2.0, 8.0, 3.0, "idle"], ["yuchan", "유찬", 6.4, 2.6, -1.4, "idle"]]
 ## Villagers, each in front of their own door.
-const VILLAGERS := [["nasera", "나세라", -36.2, -8.2, .2, "idle"], ["lux", "럭스", 29.1, 12.9, -.45, "idle"]]
+const VILLAGERS := [["nasera", "나세라", -36.2, -8.2, .2, "idle"], ["lux", "럭스", 29.1, 12.9, -.45, "idle"],
+	["fortune", "미스 포츈", 15.4, 35.9, -1.75, "idle"], ["jjajang", "신짜장", 19.0, -7.2, .1, "idle"], ["hyungman", "신형만", -26.0, -7.5, .1, "idle"],
+	["beatrice", "베아트리스", .3, -60.1, 0., "idle"], ["shanks", "샹크스", -30.1, 15.2, .62, "idle"]]
 
 func gather() -> void:
 	for s in SPOTS + VILLAGERS:
