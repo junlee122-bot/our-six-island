@@ -58,9 +58,14 @@ func texture(f: String) -> ImageTexture:
 func _init() -> void:
 	if "people" in OS.get_cmdline_user_args(): # only the wardrobe: `-- people`
 		friends()
+		sway()
 		quit()
 		return
 	DirAccess.make_dir_recursive_absolute("res://baked")
+	if "sway" in OS.get_cmdline_user_args(): # only how freely hair and hems swing: `-- sway`
+		sway()
+		quit()
+		return
 	if "rooms" in OS.get_cmdline_user_args(): # only the insides of the shops: `-- rooms`
 		rooms()
 		quit()
@@ -113,7 +118,7 @@ func _init() -> void:
 	f.store_buffer(part(j.water))
 	f.close()
 	var o := {}
-	for k in ["hx", "hz", "cell", "nx", "nz", "solids", "lamps", "floors", "smoke", "places", "spans", "marks", "roads"]:
+	for k in ["hx", "hz", "cell", "nx", "nz", "solids", "steps", "lamps", "floors", "smoke", "places", "spans", "marks", "roads"]:
 		o[k] = j[k]
 	var t := FileAccess.open("res://baked/land.json", FileAccess.WRITE)
 	t.store_string(JSON.stringify(o))
@@ -130,6 +135,7 @@ func _init() -> void:
 			r.set_meta("cape", texture("p%d.png" % int(j.cape)))
 		save(r, "res://people/%s.scn" % who)
 	friends()
+	sway()
 	quit()
 
 func person(d: Dictionary) -> Node3D:
@@ -238,3 +244,38 @@ func rooms() -> void:
 	var t := FileAccess.open("res://baked/rooms.json", FileAccess.WRITE)
 	t.store_string(JSON.stringify(o))
 	t.close()
+
+## How freely every point of the hair and the clothes swings, 0 to 1: one picture a surface, one dot a vertex.
+func sway() -> void:
+	var of := {}
+	for f in DirAccess.get_files_at("res://people"):
+		var kind := f.get_basename().get_slice("-", 1)
+		if not f.ends_with(".res") or not kind in ["hair", "tie", "top", "bottom"]:
+			continue
+		var m: ArrayMesh = load("res://people/" + f)
+		var l := []
+		var most := 0.
+		for s in m.get_surface_count():
+			var pt: PackedVector3Array = m.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+			var b := PackedByteArray()
+			b.resize(256 * ceili(pt.size() / 256.))
+			for i in pt.size():
+				var q := pt[i]
+				var w := 0.
+				if kind == "hair" or kind == "tie": # tips a little, what hangs below the chin a lot; the fringe hardly, or it would cross the eyes
+					w = .16 * smoothstep(1.45, 1.05, q.y) + .84 * smoothstep(1.02, .5, q.y) + .3 * smoothstep(.45, .62, absf(q.x))
+					if q.z > .1 and q.y > .9:
+						w *= 1. - .75 * smoothstep(.1, .22, q.z)
+				elif kind == "top": # coats and long hems
+					w = .8 * smoothstep(.47, .18, q.y) * smoothstep(.1, .17, Vector2(q.x, q.z).length())
+				else: # skirts: whatever stands away from the legs
+					w = smoothstep(.13, .23, Vector2(absf(q.x) - .115, q.z).length()) * smoothstep(.54, .3, q.y)
+				b[i] = roundi(clampf(w, 0., 1.) * 255.)
+				most = maxf(most, w)
+			l.append(b)
+		if most < .06:
+			continue
+		of[f.get_basename()] = l.map(func(b: PackedByteArray) -> ImageTexture: return ImageTexture.create_from_image(Image.create_from_data(256, b.size() / 256, false, Image.FORMAT_R8, b)))
+	var r := Resource.new()
+	r.set_meta("of", of)
+	print("sway ", of.size(), " ", ResourceSaver.save(r, "res://people/sway.res", ResourceSaver.FLAG_COMPRESS))

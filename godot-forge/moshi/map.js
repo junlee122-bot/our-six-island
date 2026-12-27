@@ -129,9 +129,18 @@ const PADS = PLACES.map((p) => ({ ...p, c: Math.cos(p.r), s: Math.sin(p.r) }));
 const boxD = (p, x, z, m = 0) => { const dx = x - p.x, dz = z - p.z, u = dx * p.c - dz * p.s, v = dx * p.s + dz * p.c; return Math.hypot(Math.max(0, Math.abs(u) - p.w / 2 - m), Math.max(0, Math.abs(v) - p.d / 2 - m)); };
 export const padOf = (x, z, m = 0) => PADS.find((p) => boxD(p, x, z, m) <= 0);
 for (const r of ROADS) { r.h = r.c.map(([x, z]) => Math.max(1.55, level(x, z, 3))); for (let k = 0; k < (r.id === 'stair' ? 5 : 9); k++) r.h = r.h.map((v, i) => (r.h[Math.max(0, i - 1)] + v * 2 + r.h[Math.min(r.h.length - 1, i + 1)]) / 4); if (r.id === 'prom') r.h = r.h.map(() => 1.75); }
+/** Where a road climbs, it climbs evenly, and in steps: stone on the paved roads, logs on the earth ones. */
+const RUNS = []; for (const r of ROADS) {
+  const on = (i) => SPANS.some((s) => { const v = [s.b[0] - s.a[0], s.b[1] - s.a[1]], p = [r.c[i][0] - s.a[0], r.c[i][1] - s.a[1]], L = Math.hypot(...v), t = (p[0] * v[0] + p[1] * v[1]) / L; return t > -1.4 && t < L + 1.4 && Math.abs(p[0] * v[1] - p[1] * v[0]) / L < 3; });
+  const len = (i) => Math.hypot(r.c[i + 1][0] - r.c[i][0], r.c[i + 1][1] - r.c[i][1]), steep = (i) => Math.abs(r.h[i + 1] - r.h[i]) / len(i) > (r.kind === 'stone' ? 0.16 : 0.2) && !on(i) && !on(i + 1);
+  for (let i = 0; i < r.c.length - 1; i++) { if (!steep(i)) continue; let k = i; while (k + 1 < r.c.length - 1 && steep(k + 1) && Math.sign(r.h[k + 2] - r.h[k + 1]) === Math.sign(r.h[i + 1] - r.h[i])) k++;
+    let L = 0; for (let q = i; q <= k; q++) L += len(q); const rise = r.h[k + 1] - r.h[i]; if (L > 1.8 && Math.abs(rise) > 0.7) { let s = 0; const a = r.h[i]; for (let q = i; q < k; q++) { s += len(q); r.h[q + 1] = a + (rise * s) / L; } RUNS.push({ r, i, k: k + 1, L, rise }); } i = k; }
+}
 const roadY = (x, z) => { let y = 0, w = 0; for (const r of ROADS) r.c.forEach(([a, b], i) => { const d = Math.hypot(a - x, b - z); if (d < 3) { y += r.h[i] / (d + 0.2); w += 1 / (d + 0.2); } }); return w ? y / w : null; };
 for (const s of SPANS) if (s.kind === 'arch' && s.y0 === undefined) { const w = river((s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2).y + 0.35; s.y0 = Math.max(roadY(...s.a) ?? w, w); s.y1 = Math.max(roadY(...s.b) ?? w, w); }
-export function ground(x, z) {
+let flights = []; // set below, once the land is known
+export function ground(x, z) { const h = land(x, z), s = flights.length ? stepAt(x, z, 0.3) : null; return s ? Math.min(h, s.y - 0.04) : h; }
+function land(x, z) {
   let h = base(x, z); const pd = Math.hypot(x - PLAZA.x, z - PLAZA.z);
   h = lerp(PLAZA.y, h, smooth(PLAZA.r + 0.4, PLAZA.r + (z > 4 ? 2.6 : 6), pd));
   let w = 0, y = 0, m = 0; for (const r of ROADS) { const [d, k, u] = near(r.c, x, z), t = smooth(r.w + (r.id === 'prom' ? 1.2 : 3), r.w + 0.2, d); if (t > 0) { const v = lerp(r.h[k], r.h[Math.min(k + 1, r.h.length - 1)], u); w += t; y += v * t; m = Math.max(m, t); } }
@@ -149,3 +158,10 @@ export function waterY(x, z) { for (const L of LAKES) if (Math.hypot(x - L.x, (z
 export function region(x, z) {
   if (Math.hypot(x - ISLE.x, z - ISLE.z) < 11) return 'isle'; if (step(x, z) < -78 || z < -96) return 'hill'; if (x < -92 && z < -20) return 'grove'; if (x < -98) return 'meadow'; if (x > 52 && z < -6) return 'woods'; if (x > 74 && z > 14) return 'cape'; if (z < -25) return 'terrace'; if (x < -54) return 'fields'; return 'village';
 }
+/** Every tread: middle, uphill direction, half depth, half width, height of its top. `n` counts along one flight. */
+export const STEPS = RUNS.flatMap(({ r, i, k, L, rise }, run) => {
+  const up = Math.sign(rise), n = Math.max(3, Math.round(Math.max(Math.abs(rise) / 0.21, L / 0.62))), P = [], at = (s) => { let q = i, a = 0; for (; q < k; q++) { const l = Math.hypot(r.c[q + 1][0] - r.c[q][0], r.c[q + 1][1] - r.c[q][1]); if (a + l >= s || q === k - 1) { const t = (s - a) / l; return [lerp(r.c[q][0], r.c[q + 1][0], t), lerp(r.c[q][1], r.c[q + 1][1], t)]; } a += l; } };
+  for (let j = 0; j < n; j++) { const s = up > 0 ? ((j + 0.5) / n) * L : L - ((j + 0.5) / n) * L, a = at(s - 0.1), b = at(s + 0.1), c = at(s), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = L / n, e = at(Math.min(L, Math.max(0, s + up * (d / 2 - 0.01)))); P.push({ road: r.id, kind: r.kind, run, n: j, x: c[0], z: c[1], dx: ((b[0] - a[0]) / l) * up, dz: ((b[1] - a[1]) / l) * up, d: d / 2, w: r.w + 0.05, y: ground(...e) + 0.02 }); }
+  const y0 = P[0].y, y1 = P[n - 1].y; P.forEach((p, j) => { p.y = y0 + ((y1 - y0) * j) / (n - 1); }); return P;
+}); flights = STEPS;
+export const stepAt = (x, z, m = 0) => (flights.length ? flights : STEPS).find((s) => { if (Math.abs(x - s.x) > 3 || Math.abs(z - s.z) > 3) return false; const u = (x - s.x) * s.dx + (z - s.z) * s.dz, v = (x - s.x) * -s.dz + (z - s.z) * s.dx; return Math.abs(u) <= s.d + m && Math.abs(v) <= s.w + m; });

@@ -72,6 +72,77 @@ func _go(a: PackedStringArray) -> void:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_viewport().get_texture().get_image().save_png(a[0] + "/moves-sits.png")
+	elif a[1] == "swing": # hair and hems as far as they ever go: to the side, ahead, back
+		var l := ["minseo", "gangjae", "yuchan", "gwen", "thresh", "frieren", "beatrice", "makima", "lumi"]
+		for i in l.size():
+			person(l[i], -4.2 + i * 1.05, 0., .3)
+		cam.look_at_from_position(Vector3(0, 1.7, 9.6), Vector3(0, .8, 0))
+		cam.fov = 32.
+		for n in 4:
+			for f in figs:
+				f.update(.05, 0., "idle", 0., .02, 0.)
+				var to: Vector3 = [Vector3.ZERO, Vector3(.17, .03, 0), Vector3(-.12, 0, .068), Vector3(0, .09, -.14)][n]
+				for m in f.loose.hair:
+					m.set_instance_shader_parameter("swing", to)
+				for m in f.loose.cloth:
+					m.set_instance_shader_parameter("swing", to * .5)
+			await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_viewport().get_texture().get_image().save_png("%s/swing-%d.png" % [a[0], n])
+	elif a[1] == "trip": # up six steps, a turn, a run, a stop, a hop up and down: one or more people, one after another
+		var stone := Color("#d3c9b6")
+		for i in 6:
+			slab(Vector3(2.2 + i * .6, .1 + i * .1, 0), Vector3(.6, .2 + i * .2, 1.8), stone.darkened(.04 * (i % 2)))
+		slab(Vector3(7.6, .6, 0), Vector3(4.8, 1.2, 1.8), stone)
+		slab(Vector3(12.4, .3, 0), Vector3(4.8, .6, 1.8), Color("#a9bd78"))
+		var n := 0
+		for who in a[2].split(","):
+			var f := person(who, .2, 0., PI / 2)
+			var x := .2
+			var v := 0.
+			var face := PI / 2
+			var y := 0.
+			var hop := {}
+			# until x, speed
+			for leg in [[1.7, 3.2], [5.6, 2.3], [8.4, 6.4], [8.9, 0.], [6.4, -3.2], [9.9, 5.6], [10.6, 0., "hop"], [12.6, 3.2], [14.0, 0., "hop"], [14.0, 0., "rest"]]:
+				var took := 0.
+				if leg[1] == 0. and leg.size() == 2:
+					f.fast = 2. # as after a longer run
+				if leg.size() > 2 and leg[2] == "hop":
+					hop = {t = 0., x0 = x, y0 = y}
+				while true:
+					took += .04
+					var want: float = -PI / 2 if leg[1] < 0. else PI / 2
+					if hop:
+						hop.t += .04
+						var u := clampf((hop.t - .12) / .36, 0., 1.)
+						x = lerpf(hop.x0, hop.x0 + 1.3, u)
+						var y1 := _floor(hop.x0 + 1.3)
+						y = lerpf(hop.y0, y1, smoothstep(0., .8, u) if y1 > hop.y0 else smoothstep(.25, 1., u)) + 1.2 * u * (1. - u)
+						f.hop = hop.t
+						if hop.t > .65:
+							hop = {}
+							f.hop = -1.
+					else:
+						v = lerpf(v, absf(leg[1]), 1. - exp(-.04 * 11.))
+						x += sin(face) * v * .04
+						y = lerpf(y, maxf(_floor(x), _floor(x + .24 * sin(face)) if x < 5.4 and v > .3 else 0.), 1. - exp(-.04 * 16.))
+					f.aim = angle_difference(face, want) if v > .2 and leg[1] != 0. else 0.
+					face = lerp_angle(face, want + (.02 if absf(angle_difference(face, want)) > 3. else 0.), 1. - exp(-.04 * 12.)) if leg[1] != 0. else face
+					var on := x > 1.9 and x < 5.5
+					f.climb = sin(face) if on else 0.
+					f.rung = (x - 1.9) / .6
+					f.root.position = Vector3(x, y, 0)
+					f.root.rotation.y = face
+					f.update(.04, v, "idle", 0., 0., 0.)
+					cam.look_at_from_position(Vector3(x + .3, y + 1.6, 5.6), Vector3(x + .3, y + .75, 0))
+					await process_frame
+					await RenderingServer.frame_post_draw
+					root.get_viewport().get_texture().get_image().save_png("%s/mv-trip-%03d.png" % [a[0], n])
+					n += 1
+					if hop.is_empty() and (leg.size() > 2 and leg[2] == "hop" or leg.size() > 2 and took > 1.1 or leg.size() == 2 and leg[1] == 0. and took > 2.0 or leg[1] > 0. and x >= leg[0] or leg[1] < 0. and x <= leg[0]):
+						break
+			f.root.visible = false
 	else:
 		# [seconds, act, speed, pose or habit]
 		var walk := a[1] == "walk"
@@ -98,3 +169,8 @@ func _go(a: PackedStringArray) -> void:
 				root.get_viewport().get_texture().get_image().save_png("%s/mv-%s-%03d.png" % [a[0], a[1], n])
 				n += 1
 	quit()
+
+func _floor(x: float) -> float:
+	if x < 1.9 or x > 14.8:
+		return 0.
+	return (floorf((x - 1.9) / .6) + 1.) * .2 if x < 5.5 else 1.2 if x < 10. else .6

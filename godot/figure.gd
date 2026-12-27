@@ -229,6 +229,9 @@ func dress(what: Dictionary) -> void:
 		plumb.queue_free()
 	plumb = null
 	held = null
+	loose = {hair = [], cloth = []}
+	if hang.is_empty() and FileAccess.file_exists("res://people/sway.res"):
+		hang = load("res://people/sway.res").get_meta("of")
 	var mine: Array = kit.people[wears.head].tones.get("head", [215, 165, 120])
 	# Somebody else's cut, or a colour of your own choosing: then your whole face is needed, forehead, brows and all.
 	var done_up: bool = Salon.list().friends.has(wears.head) and (wears.hair != wears.head or wears.get("dye", "") != "" or wears.get("tips", "") != "")
@@ -266,7 +269,13 @@ func dress(what: Dictionary) -> void:
 			mt.set_shader_parameter("soft", .0 if part[0] in ["hair", "tie", "brow", "glasses", "hat", "held", "hang", "top", "bottom", "shoes"] else .16)
 			mt.set_shader_parameter("slim", .004 if part[0] in ["arms", "legs"] else 0.)
 			mt.set_shader_parameter("lift", .3 if part[0] in ["head", "arms", "legs"] else .06)
+			var free: Array = hang.get("%s-%s" % [kit.stand.get(from, from), part[0]], [])
+			if free:
+				mt.set_shader_parameter("hang", free[i])
+				mt.set_shader_parameter("hangs", 1.)
 			m.set_surface_override_material(i, mt)
+		if hang.has("%s-%s" % [kit.stand.get(from, from), part[0]]):
+			loose["hair" if part[0] in ["hair", "tie"] else "cloth"].append(m)
 		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		if part[0] == "hang":
 			var at := BoneAttachment3D.new()
@@ -339,6 +348,52 @@ var fid := 0
 var fid_t := 9.
 var turn_head := 0.
 
+var aim := 0. # how far you still have to turn
+var seek := 0.
+var climb := 0. # 1 straight up a flight of steps, -1 straight down
+var rung := 0.
+var was_rung := 0.
+var on_steps := 0.
+var hop := -1. # seconds into a hop
+var fast := 0.
+var back := -1.
+var back_way := 1.
+
+## Hair and hems come after the body: a weight on a spring behind the head, another below the hips.
+static var hang: Dictionary # "minseo-hair" -> one picture for each surface: how freely each point swings
+var loose := {hair = [], cloth = []}
+var bob := {hair = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, false], cloth = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, false]}
+func _follow(dt: float) -> void:
+	if sk == null or not root.is_inside_tree() or dt <= 0.:
+		return
+	for kind in loose:
+		if loose[kind].is_empty():
+			continue
+		var b: Array = bob[kind]
+		var hair: bool = kind == "hair"
+		var at: Vector3 = sk.global_transform * (sk.get_bone_global_pose(bone.head if hair else bone.hips) * (Vector3(0, -.2, -.3) if hair else Vector3(0, -.26, .06)))
+		if not b[3] or at.distance_to(b[2]) > 1.2:
+			b[0] = at
+			b[1] = Vector3.ZERO
+			b[2] = at
+			b[3] = true
+		var go: Vector3 = (at - b[2]) / dt
+		var n := maxi(1, ceili(dt / .012))
+		var h := dt / n
+		for i in n: # one swing past and back: k 150, damping a little under half
+			var on: Vector3 = b[2].lerp(at, float(i + 1) / n)
+			b[1] += ((on - b[0]) * (150. if hair else 210.) + (go - b[1]) * (10.5 if hair else 14.)) * h
+			b[0] += b[1] * h
+		b[2] = at
+		var off: Vector3 = root.global_basis.orthonormalized().inverse() * (b[0] - at)
+		off += Vector3(sin(t * 1.3) * .006, 0, sin(t * 1.7 + 1.) * .006 - .011 * v) # air
+		if off.z > 0.: # forward is into the back or the legs
+			off.z *= .4
+		off.y = clampf(off.y, -.05, .09) if hair else clampf(off.y, -.015, .025)
+		off = off.limit_length(.17 if hair else .085)
+		for m in loose[kind]:
+			m.set_instance_shader_parameter("swing", off)
+
 ## Returns the count of footfalls so far.
 func update(dt: float, speed: float, act: String, hold: float, look_y: float, glow: float) -> int:
 	dusk = glow
@@ -346,7 +401,14 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	t += dt
 	var f := 1. - exp(-dt * 10.)
 	v = lerpf(v, speed, 1. - exp(-dt * 12.))
-	phase += v * dt * 3.35 / size
+	on_steps = lerpf(on_steps, climb, 1. - exp(-dt * 9.))
+	if absf(climb) > .5 and v > .3: # a foot to every step; at a run, to every other
+		var per := PI if v < 3.6 else PI * .5
+		phase += absf(rung - was_rung) * per if absf(rung - was_rung) < 1.5 else v * dt * 3.35 / size
+		phase += wrapf(rung * per * signf(climb) - phase, -PI * .5, PI * .5) * (1. - exp(-dt * 4.))
+	else:
+		phase += v * dt * 3.35 / size
+	was_rung = rung
 	for k in ["dance", "fish", "wave", "eat"]:
 		w[k] = lerpf(w[k], 1. if act == k else 0., f)
 	var going := sit_u < 1. and act == "sit"
@@ -372,6 +434,19 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	var hx := 0.
 	var hz := 0.
 	var bz := 0.
+	if absf(on_steps) > .02: # the knee comes up to the step, or reaches down for it; you watch your feet going down
+		var g := absf(on_steps) * W
+		var down := maxf(0., -on_steps) * W
+		L -= Vector2(maxf(0., s), maxf(0., -s)) * (.42 if on_steps > 0. else .12) * g
+		K += Vector2(maxf(0., s), maxf(0., -s)) * (.62 if on_steps > 0. else .2) * g
+		lean += .1 * maxf(0., on_steps) * W - .05 * down
+		hx += .2 * down
+		aL.z += .16 * down
+		aR.z -= .16 * down
+	# The eyes and head go first; shoulders after them; the feet last.
+	seek = lerpf(seek, clampf(aim, -1.5, 1.5), 1. - exp(-dt * (26. if absf(aim) > absf(seek) else 9.)))
+	hz -= .06 * seek * W
+	tw += .16 * seek
 	# Weight: you lean into a start, tip back past a stop, and into a bend.
 	var now_a: float = root.rotation.y if root.is_inside_tree() else 0.
 	var turning: float = angle_difference(was_a, now_a) / maxf(dt, .001)
@@ -429,6 +504,39 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 				aR = aR.lerp(Vector3(.45, 0, .05), q)
 	else:
 		turn_head = 0.
+	# After a good run they stop, and look back once at the way they came.
+	fast = fast + dt if v > 4.6 else maxf(0., fast - dt * .5) if v > .5 else fast
+	if v < .15 and act == "idle":
+		if fast > 1.1 and back < 0.:
+			back = 0.
+		fast = 0.
+	elif v > .3:
+		back = -1.
+	if back >= 0.:
+		back += dt / 1.5
+		var q := smoothstep(.12, .34, back) * (1. - smoothstep(.72, .95, back))
+		turn_head += 1.05 * q * back_way
+		tw += .34 * smoothstep(.2, .42, back) * (1. - smoothstep(.74, 1., back)) * back_way
+		hx -= .05 * q
+		if back > 1.:
+			back = -1.
+			back_way *= -1.
+	if hop >= 0.: # knees gather, arms swing up, the legs tuck, and the landing folds
+		var a0 := smoothstep(0., .1, hop) * (1. - smoothstep(.1, .19, hop))
+		var air := smoothstep(.1, .2, hop) * (1. - smoothstep(.4, .5, hop))
+		var land := smoothstep(.44, .51, hop) * (1. - smoothstep(.52, .65, hop))
+		var fold0 := maxf(a0, land)
+		W = 0.
+		L = Vector2(-.78, -.78) * fold0 + Vector2(-1.25, -.72) * air
+		K = Vector2(1.35, 1.35) * fold0 + Vector2(1.55, 1.7) * air
+		hy = -.085 * fold0
+		lean = .3 * a0 + .12 * air + .26 * land
+		aL = Vector3(.75 * a0 - 1.5 * air - .5 * land, 0, .16 + .12 * air)
+		aR = Vector3(.75 * a0 - 1.5 * air - .5 * land, 0, -.16 - .12 * air)
+		fL = -.35 - .3 * air
+		fR = fL
+		tw = 0.
+		hx = .12 * a0 - .14 * air + .14 * land
 	if w.dance > .01:
 		var q: float = w.dance
 		var u := sin(t * 7.4)
@@ -542,7 +650,8 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	_rot("hips", 0, tw * .5, bz)
 	_rot("chest", lean + br * .008, -tw)
 	look = lerpf(look, clampf(look_y, -1., 1.), 1. - exp(-dt * 6.))
-	_rot("head", hx - lean * .7 + br * .012, look + tw * .4 + turn_head, hz + sin(t * .7) * .02)
+	_rot("head", hx - lean * .7 + br * .012, clampf(look + tw * .4 + turn_head + seek * .5, -1.25, 1.25), hz + sin(t * .7) * .02)
+	_follow(dt)
 	blink -= dt
 	if blink < -.12:
 		blink = randf_range(1.8, 4.8)

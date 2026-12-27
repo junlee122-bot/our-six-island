@@ -4,6 +4,7 @@ static var d: Dictionary
 static var h: PackedFloat32Array
 static var w: PackedFloat32Array
 static var hash := {}
+static var treads := {} # steps by 4 m square
 const STEP := .5
 
 static func setup(info: Dictionary) -> void:
@@ -20,6 +21,23 @@ static func setup(info: Dictionary) -> void:
 				if not hash.has(q):
 					hash[q] = []
 				hash[q].append(s)
+
+	for s in d.get("steps", []):
+		for i in range(floori((s[0] - 3.) / 4.), floori((s[0] + 3.) / 4.) + 1):
+			for k in range(floori((s[1] - 3.) / 4.), floori((s[1] + 3.) / 4.) + 1):
+				var q := Vector2i(i, k)
+				if not treads.has(q):
+					treads[q] = []
+				treads[q].append(s)
+
+## The step under you: its top, and how far up the flight you are, counted in steps.
+static func stair(x: float, z: float) -> Dictionary:
+	var o := {}
+	for s in treads.get(Vector2i(floori(x / 4.), floori(z / 4.)), []):
+		var u: float = (x - s[0]) * s[2] + (z - s[1]) * s[3]
+		if absf(u) <= s[4] + .03 and absf((z - s[1]) * s[2] - (x - s[0]) * s[3]) <= s[5] and (o.is_empty() or s[6] > o.y):
+			o = {y = s[6], u = s[8] + .5 + u / (2. * s[4]), up = Vector2(s[2], s[3]), run = s[7]}
+	return o
 
 static func solids_add(x: float, z: float, r: float) -> void:
 	var q := Vector2i(floori(x / 4.), floori(z / 4.))
@@ -65,7 +83,8 @@ static func walk_y(x: float, z: float) -> float:
 	for f in d.floors:
 		if Vector2(x - f[0], z - f[1]).length() < f[2]:
 			return f[3]
-	return ground(x, z)
+	var t := stair(x, z)
+	return t.y if t else ground(x, z)
 
 static func _ok(p: Vector2, q: Vector2, y: float, r: float) -> bool:
 	var s := span(q.x, q.y)
@@ -78,7 +97,7 @@ static func _ok(p: Vector2, q: Vector2, y: float, r: float) -> bool:
 		if water(q.x, q.y) - ny > .22 or ny < -.25:
 			return false
 		var g := maxf(p.distance_to(q), .02)
-		if (ny - y) / g > 1.5 and ny - y > .08:
+		if (ny - y) / g > 1.5 and ny - y > .08 and not (ny - y < .34 and stair(q.x, q.y)):
 			return false
 	for c in hash.get(Vector2i(floori(q.x / 4.), floori(q.y / 4.)), []):
 		var dx: float = q.x - c[0]
@@ -101,6 +120,33 @@ static func slide(p: Vector2, q: Vector2, y: float, r := .3) -> Vector2:
 		if _ok(p, t, y, r):
 			return t
 	return p
+
+## A ledge ahead that can be hopped, up or down: where you land, or null. Never so high that you could not hop back.
+const HOP := 1.05
+static func ledge(p: Vector2, way: Vector2, y: float, r := .3) -> Variant:
+	if span(p.x, p.y):
+		return null
+	for k in [.7, .9, 1.1, 1.3, 1.5]:
+		var q: Vector2 = p + way * k
+		var ny := walk_y(q.x, q.y)
+		if absf(ny - y) < .3 or absf(ny - y) > HOP or not stand(q, r):
+			continue
+		# there must be room to stand, not only to touch
+		var flat := true
+		for a in 8:
+			var e := q + Vector2.from_angle(a * PI / 4.) * .3
+			if absf(walk_y(e.x, e.y) - ny) > .26:
+				flat = false
+		if flat:
+			return q
+	return null
+
+## Dry, clear of everything solid, and not on a bridge.
+static func stand(q: Vector2, r := .3) -> bool:
+	var y := walk_y(q.x, q.y)
+	if span(q.x, q.y) or water(q.x, q.y) - y > .02 or y < .2:
+		return false
+	return _ok(q, q, y, r)
 
 ## The top of whatever stands here, for the camera.
 static func top(x: float, z: float) -> float:

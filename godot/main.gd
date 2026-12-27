@@ -3,6 +3,8 @@ extends Node3D
 class Body:
 	var p := Vector2.ZERO
 	var slip := Vector2.ZERO # where the body still is, seen from p
+	var hop := {} # in the air: {t, from, to, y0, y1}
+	var push := 0. # how long a ledge has been in the way
 	var a := 0.
 	var want := 0.
 	var v := 0.
@@ -582,7 +584,23 @@ func _unhandled_input(e: InputEvent) -> void:
 			c.pitch = clampf(c.pitch + e.relative.y * .003, .24, 1.15)
 
 # ---- people
+## Gather, leap, land. The whole of it is under seven tenths of a second and you keep your way.
+const HOP := [.12, .36, .17]
+func hopping(o: Body, dt: float) -> bool:
+	if o.hop.is_empty():
+		return false
+	o.hop.t += dt
+	var u := clampf((o.hop.t - HOP[0]) / HOP[1], 0., 1.)
+	o.p = o.hop.from.lerp(o.hop.to, u)
+	o.fig.hop = o.hop.t
+	if o.hop.t >= HOP[0] + HOP[1] + HOP[2]:
+		o.hop = {}
+		o.fig.hop = -1.
+	return true
+
 func move_player(dt: float) -> void:
+	if hopping(P, dt):
+		return
 	var d := Vector2.ZERO
 	if not talking and hud.root.is_inside_tree() and not book.mirror():
 		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
@@ -617,7 +635,9 @@ func move_player(dt: float) -> void:
 				talk()
 		else:
 			d = e.normalized()
-	P.v = lerpf(P.v, (6.4 if run else 3.2) if d != Vector2.ZERO else 0., 1. - exp(-dt * 11.))
+	var flight := Place.stair(P.p.x, P.p.y)
+	P.v = lerpf(P.v, (6.4 if run else 3.2) * (.74 if flight else 1.) if d != Vector2.ZERO else 0., 1. - exp(-dt * 11.))
+	P.fig.aim = angle_difference(P.a, atan2(d.x, d.y)) if d != Vector2.ZERO else 0.
 	if d != Vector2.ZERO:
 		P.want = atan2(d.x, d.y)
 		var n := P.p + d * P.v * dt
@@ -626,9 +646,20 @@ func move_player(dt: float) -> void:
 			P.v = 0.
 		else:
 			var r := Place.slide(P.p, n, P.fig.root.position.y)
+			var y := Place.walk_y(P.p.x, P.p.y)
+			var ahead := P.p + d * .42
+			var drop := y - Place.walk_y(ahead.x, ahead.y) if not flight else 0.
+			# held up by a ledge, or at the brink of one
+			P.push = P.push + dt if r.distance_to(P.p) < P.v * dt * .45 or drop > .32 else 0.
+			if P.push > (.02 if drop > .32 else .1) and absf(angle_difference(P.a, P.want)) < .5:
+				var to = Place.ledge(P.p, d, y)
+				P.push = 0.
+				if to != null:
+					P.hop = {t = 0., from = P.p, to = to, y0 = y, y1 = Place.walk_y(to.x, to.y)}
+					return
 			if r == P.p:
 				P.v *= .5
-				P.goal = null
+				P.goal = null if P.push == 0. or P.push > .3 else P.goal
 			P.p = r
 	turn(P, dt, 12.)
 	if P.lock > 0.:
@@ -809,7 +840,17 @@ func tick(dt: float, now := false) -> void:
 		var y := Place.walk_y(o.p.x, o.p.y)
 		var r: Node3D = o.fig.root
 		o.slip = Vector2.ZERO if now else o.slip * exp(-dt * 7.)
-		r.position = Vector3(o.p.x + o.slip.x, y if now else lerpf(r.position.y, y, 1. - exp(-dt * 16.)), o.p.y + o.slip.y)
+		var nose: Vector2 = o.p + Vector2(sin(o.a), cos(o.a)) * .24
+		var next := Place.stair(nose.x, nose.y) if o.v > .3 and o.hop.is_empty() else {}
+		if next and next.y - y < .34: # up before the leading foot meets the next step
+			y = maxf(y, next.y)
+		if o.hop: # an arc that clears the edge, whichever way it goes
+			var u := clampf((o.hop.t - HOP[0]) / HOP[1], 0., 1.)
+			y = lerpf(o.hop.y0, o.hop.y1, smoothstep(0., .8, u) if o.hop.y1 > o.hop.y0 else smoothstep(.25, 1., u)) + .3 * 4. * u * (1. - u)
+		r.position = Vector3(o.p.x + o.slip.x, y if now or o.hop else lerpf(r.position.y, y, 1. - exp(-dt * 16.)), o.p.y + o.slip.y)
+		var flight := Place.stair(o.p.x, o.p.y) if o.hop.is_empty() else {}
+		o.fig.climb = flight.up.dot(Vector2(sin(o.a), cos(o.a))) if flight else 0.
+		o.fig.rung = flight.u if flight else 0.
 		r.rotation.y = o.a + (TAU * smoothstep(0., 1., spin) if o == P else 0.)
 	var near := P.p.distance_to(G.p) < 3.4
 	var look := func(o: Body, q: Body) -> float: return angle_difference(o.a, atan2(q.p.x - o.p.x, q.p.y - o.p.y)) if near and o.act == "idle" else 0.

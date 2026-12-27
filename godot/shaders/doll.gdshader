@@ -6,8 +6,12 @@ uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
 uniform vec3 tint = vec3(1.); uniform float rough = .62; uniform float soft = .12; uniform float slim = 0.; uniform float lift = 0.;
 // Hair in another colour: how light and dark the drawing is stays, the colour itself is laid over it; ends may take a second one.
 uniform float dyed = 0.; uniform vec3 dye = vec3(.5); uniform vec3 tip = vec3(.5); uniform float ground = .5; uniform float grain = .8;
+// What hangs comes after what carries it. How freely each point swings is kept in a picture, one dot a vertex.
+uniform sampler2D hang : filter_nearest, repeat_disable; uniform float hangs = 0.; instance uniform vec3 swing = vec3(0.);
 varying vec3 wn; varying vec3 wp;
-void vertex() { VERTEX -= NORMAL * slim; wn = normalize(mat3(MODEL_MATRIX) * NORMAL); wp = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; }
+void vertex() { VERTEX -= NORMAL * slim;
+	if (hangs > .5) { float w = texelFetch(hang, ivec2(VERTEX_ID % 256, VERTEX_ID / 256), 0).r; VERTEX += swing * w; VERTEX.y += dot(swing.xz, swing.xz) * w * w * 1.6; }
+ wn = normalize(mat3(MODEL_MATRIX) * NORMAL); wp = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; }
 void fragment() {
 	// Godot has already turned NORMAL toward the eye on back faces; turning it again would leave them dark.
 	vec3 c = texture(tex, UV).rgb;
