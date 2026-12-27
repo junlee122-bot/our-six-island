@@ -1,13 +1,13 @@
-// 바우 (moves in later; the name may change): works the forge. Short ash-grey hair pushed up by an indigo headband, a cream shirt open at the neck with
+// 뚜깡: works the forge. Short ash-grey hair pushed up by an indigo headband, a cream shirt open at the neck with
 // the sleeves turned up, a sailcloth apron with a leather hem, dark trousers, heavy boots. A horseshoe still glowing in the tongs says hello.
 import * as T from 'three'; import { armour } from '../armour.mjs'; import { hairdo } from '../hair.mjs'; import { smirk } from '../paint.mjs'; import { FIT } from '../../looks.mjs';
-export const name = '바우';
+export const name = '뚜깡';
 export default async (K) => {
   const { TAU, people, sweat, top, pants, shoes, band, collar, button, mul, mix, hex, noise, out, lerp, ss, clamp, Trim, bones, sweep } = K, A = armour(K);
   const linen = hex('#efe6d3'), shade = hex('#d9ccb2'), sail = hex('#7d8b94'), slate = hex('#5c6972'), hide = hex('#8a6247'), dark = hex('#4a3a34'), indigo = hex('#3f5480'), coal = hex('#4d4c55'), brass = hex('#c49a56'), iron = hex('#7f868f');
   const duck = (c, u, w) => mul(c, 0.94 + 0.05 * noise(u * 130, w * 130) + 0.025 * Math.sin(u * 700) + 0.02 * Math.sin(w * 500));
   const base = sweat(); for (const p of base) for (let i = 0; i < p.pos.length; i += 3) { const y = p.pos[i + 1], k = Math.abs(p.pos[i]) < 0.24 ? 1 + 0.03 * ss(0.62, 0.74, y) : 1; p.pos[i] *= k; }
-  let trim = null; await top('x_bau', name, 0, '', base, (q) => mul(linen, 0.96 + 0.05 * noise(q.u * 140, q.v * 140)), (t, S) => { trim = t;
+  let trim = null; await top('x_ttukkang', name, 0, '', base, (q) => mul(linen, 0.96 + 0.05 * noise(q.u * 140, q.v * 140)), (t, S) => { trim = t;
     A.close(t, () => {
       collar(t, S, linen, (d) => (d < 60 ? 0.052 - d * 0.0003 : 0.032), { gap: 15, stand: 0.012, o: 0.012 }); for (const y of [0.772, 0.75]) button(t, S, 0.0, y, 0.009, shade, 0.01);
       // The apron: a square bib, one strap round the neck, ties about the waist.
@@ -15,14 +15,14 @@ export default async (K) => {
       for (const e of [-1, 1]) { t.sheet(8, 18, (u, w) => S.P(e * lerp(0.52, 0.92, w) + (u - 0.5) * 0.2, lerp(0.712, 0.832, w), 0.03 - 0.008 * ss(0.8, 1, w)), (u) => (Math.min(u, 1 - u) < 0.14 ? dark : hide), { px: [26, 44] }); t.sheet(8, 18, (u, w) => S.P(Math.PI - e * lerp(0.86, 0.0, w) + (u - 0.5) * 0.2, lerp(0.83, 0.8, w), 0.018), (u) => (Math.min(u, 1 - u) < 0.14 ? dark : hide), { px: [26, 44] }); t.add(new T.SphereGeometry(1, 14, 10), brass, { p: S.P(e * 0.53, 0.708, 0.04), s: [0.0135, 0.0135, 0.007], look: [Math.sin(e * 0.53), 0.1, 1] }); }
       band(t, S, hide, { y: [0.505, 0.548], o: 0.018, h: 0.015, paint: (u, w) => (Math.min(w, 1 - w) < 0.14 ? dark : mul(hide, 0.94 + 0.08 * noise(u * 90, w * 20))), px: [220, 36] });
     });
-  }, 'minjae'); A.steady(out.x_bau, trim, bones);
-  await pants('y_bau', name, 0, '', 'seungjun', (q) => mul(coal, 0.93 + 0.08 * noise(q.u * 200, q.v * 200)), (x, y, z) => { const c = Math.sign(x) * 0.11, k = 1 - 0.24 * ss(0.32, 0.12, y); return [c + (x - c) * k, y, (z + 0.02) * k - 0.02]; });
+  }, 'minjae'); A.steady(out.x_ttukkang, trim, bones);
+  await pants('y_ttukkang', name, 0, '', 'seungjun', (q) => mul(coal, 0.93 + 0.08 * noise(q.u * 200, q.v * 200)), (x, y, z) => { const c = Math.sign(x) * 0.11, k = 1 - 0.24 * ss(0.32, 0.12, y); return [c + (x - c) * k, y, (z + 0.02) * k - 0.02]; });
   { const t = new Trim(), fall = (a, y, o) => { const r = lerp(0.156, 0.225, ss(0.55, 0.2, y)) + 0.015 * Math.abs(Math.sin(a)) + o; return [Math.sin(a) * r, y, Math.cos(a) * r]; };
     t.sheet(70, 24, (u, w) => { const s = (u - 0.5) * 2, a = s * lerp(1.16, 1.12, w); return fall(a, lerp(0.538, 0.222, w), 0.014 + 0.007 * Math.sin(a * 7) * w); }, (u, w) => (w > 0.87 ? (w < 0.885 ? dark : mul(hide, 0.92 + 0.08 * noise(u * 90, w * 40))) : Math.min(u, 1 - u) < 0.014 ? slate : Math.abs(w - 0.845) < 0.006 && ((u * 50) % 1) < 0.6 ? linen : duck(sail, u, w)), { px: [460, 200], sk: true });
     t.sheet(20, 12, (u, w) => { const a = lerp(0.3, 1.0, u), y = lerp(0.45, 0.345, w); return fall(a, y, 0.027 + 0.008 * Math.pow(Math.sin(Math.PI * clamp(u, 0.001, 0.999)) * Math.sin(Math.PI * clamp(0.1 + w * 0.88)), 0.4)); }, (u, w) => (w < 0.14 ? hide : Math.min(u, 1 - u) < 0.05 || w > 0.93 ? slate : duck(mul(sail, 1.05), u, w)), { px: [110, 80], sk: true });
     { const n = t.pos.length / 3, p = fall(0.62, 0.475, 0.036); t.add(new T.BoxGeometry(0.016, 0.09, 0.008).rotateZ(0.12), mul(hide, 1.2), { p, look: [0.6, 0, 0.8] }); t.add(new T.BoxGeometry(0.05, 0.022, 0.018).rotateZ(0.12), iron, { p: [p[0] - 0.004, p[1] + 0.05, p[2]], look: [0.6, 0, 0.8] }); for (let i = n; i < t.pos.length / 3; i++) t.skirt.push(i); }
-    out.y_bau.push(t.piece('bottom', out.y_bau.filter((p) => p.kind === 'bottom'), bones)); }
-  await shoes('z_bau', name, 0, '', 'minseo', (q) => (q.y < 0.028 ? hex('#33292a') : mul(dark, 0.98 + 0.1 * noise(q.x * 80, q.z * 80))), (t, at) => { A.greaves(t, at, 0.1, 0.2, 0, 0.09, 0.097, (u, w) => (w > 0.86 ? hide : mul(dark, 0.98 + 0.1 * noise(u * 60, w * 30))), [120, 70]); for (const e of [-1, 1]) for (const y of [0.112, 0.135, 0.158]) t.add(new T.CapsuleGeometry(0.005, 0.04, 4, 8).rotateZ(Math.PI / 2), brass, { p: [e * at[0], y, at[1] + 0.1] }); }, 0.98);
+    out.y_ttukkang.push(t.piece('bottom', out.y_ttukkang.filter((p) => p.kind === 'bottom'), bones)); }
+  await shoes('z_ttukkang', name, 0, '', 'minseo', (q) => (q.y < 0.028 ? hex('#33292a') : mul(dark, 0.98 + 0.1 * noise(q.x * 80, q.z * 80))), (t, at) => { A.greaves(t, at, 0.1, 0.2, 0, 0.09, 0.097, (u, w) => (w > 0.86 ? hide : mul(dark, 0.98 + 0.1 * noise(u * 60, w * 30))), [120, 70]); for (const e of [-1, 1]) for (const y of [0.112, 0.135, 0.158]) t.add(new T.CapsuleGeometry(0.005, 0.04, 4, 8).rotateZ(Math.PI / 2), brass, { p: [e * at[0], y, at[1] + 0.1] }); }, 0.98);
   // Hair: a crop swept up and back, held by the band.
   const ash = [150, 152, 160], own = K.dyed(people.gangjae.filter((p) => p.kind === 'hair'), { of: 40, to: ash, pow: 0.32 }), bare = people.gangjae.filter((p) => p.kind === 'head'), H = hairdo(K, A, own, bare, ash, hex('#6f727e')), { c, on, curve } = H;
   H.fringe([-0.3, 1.2], [[-1.3, -0.1, 0.064, 0.016], [-1.02, 0.1, 0.07, 0.022], [-0.72, 0.24, 0.066, 0.03], [-0.44, 0.32, 0.058, 0.034], [0.98, 0.1, 0.068, 0.022], [1.28, -0.1, 0.064, 0.016], [0.72, 0.2, 0.066, 0.03], [0.45, 0.12, 0.058, 0.034], [0.18, 0.26, 0.05, 0.036]], { y: 0.3, down: 0.6 });
@@ -32,6 +32,6 @@ export default async (K) => {
   const face = smirk(K, K.brows(K.skin(bare, FIT.skin, [hex('#4a2f22'), hex('#c08a5a')]), [98, 98, 108]), { tilt: 0.006, wide: 0.04 });
   // Tongs, and a horseshoe just out of the fire.
   const b = new Trim(), at = [-0.405, 0.505, 0.1]; for (const e of [-1, 1]) b.add(sweep([[at[0] + e * 0.014, at[1] - 0.12, at[2]], [at[0] + e * 0.012, at[1] + 0.02, at[2]], [at[0], at[1] + 0.09, at[2]], [at[0] - e * 0.024, at[1] + 0.13, at[2]], [at[0] - e * 0.006, at[1] + 0.175, at[2]]], 0.0065, { n: 7 }), iron); b.add(new T.CylinderGeometry(0.011, 0.011, 0.02, 12).rotateX(Math.PI / 2), dark, { p: [at[0], at[1] + 0.09, at[2]] }); b.add(sweep(Array.from({ length: 21 }, (_, i) => { const a = lerp(-2.45, 2.45, i / 20); return [at[0] + Math.sin(a) * 0.05, at[1] + 0.235 - Math.cos(a) * 0.056, at[2]]; }), 0.0125, { n: 8, ry: 0.6 }), hex('#ff9a4a')); for (const a of [-1.9, -1.2, 1.2, 1.9]) b.add(new T.SphereGeometry(0.0045, 8, 6), hex('#a8481f'), { p: [at[0] + Math.sin(a) * 0.05, at[1] + 0.235 - Math.cos(a) * 0.056, at[2] + 0.0085] });
-  const shoe = b.piece('hang', out.x_bau.filter((p) => p.kind === 'arms').map((p) => ({ ...p, kind: 'hang' })), bones); void mix;
-  return [own, locks, tie, face, out.x_bau, out.y_bau, out.z_bau, shoe];
+  const shoe = b.piece('hang', out.x_ttukkang.filter((p) => p.kind === 'arms').map((p) => ({ ...p, kind: 'hang' })), bones); void mix;
+  return [own, locks, tie, face, out.x_ttukkang, out.y_ttukkang, out.z_ttukkang, shoe];
 };

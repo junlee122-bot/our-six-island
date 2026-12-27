@@ -23,7 +23,7 @@ const ROOMS := {
 		["seed_strawberry", -1.74, -2.15, .7, ""], ["seed_carrot", -.58, -2.15, .7, ""], ["seed_radish", .58, -2.15, .7, ""], ["seed_pumpkin", 1.74, -2.15, .7, ""], ["lemon", -3.4, -.85, .9, "레몬나무 향기 맡기"]]},
 	wood = {door = "wood", name = "목공방", mat = [.2, 2.95], folk = {valkyrie = [-3.0, -3.0, .05]}, touch = [
 		["craft", -2.6, -1.35, 1.0, ""], ["bigchair", -4.7, -1.45, .8, "커다란 의자 올려다보기"], ["colors", 3.5, -1.0, 1.0, "색 견본 보기"]]},
-	tea = {door = "tea", name = "날개 찻집", mat = [0., 2.95], folk = {}, touch = [
+	tea = {door = "tea", name = "날개 찻집", mat = [0., 2.95], folk = {charong = [1.55, -1.75, -.35]}, touch = [
 		["pour", 0., .35, 1.0, "차 한 잔 따르기"], ["leaves", -3.55, -.75, .9, "찻잎 향기 맡기"]]},
 	museum = {door = "museum", name = "모시 박물관", mat = [0., 2.95], folk = {beatrice = [0., -2.3, 0.]}, touch = [["donate", 0., -.95, .8, ""]]},
 	realty = {door = "realty", name = "집 안내소", mat = [-.6, 2.95], folk = {hyungman = [-3.7, -2.15, .16], bongmison = [3.85, -2.35, -.16]}, touch = [

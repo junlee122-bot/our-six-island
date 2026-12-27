@@ -1,21 +1,21 @@
-// 보리 (moves in later; the name may change): looks after the pasture. Wheat-coloured waves cut at the shoulder under a wide straw hat with a sage
+// 몽글: looks after the pasture. Wheat-coloured waves cut at the shoulder under a wide straw hat with a sage
 // ribbon and a sprig of clover, a cream shirt, olive dungarees, short tan boots. A milk churn comes up in greeting.
 import * as T from 'three'; import { armour } from '../armour.mjs'; import { hairdo } from '../hair.mjs'; import { laugh, clear, forehead } from '../paint.mjs'; import { FIT } from '../../looks.mjs';
-export const name = '보리';
+export const name = '몽글';
 export default async (K) => {
   const { TAU, people, sweat, top, pants, shoes, collar, button, mul, mix, hex, noise, out, lerp, ss, clamp, Trim, bones, sweep } = K, A = armour(K);
   const cream = hex('#f6eedb'), shade = hex('#e2d5b8'), denim = hex('#9a9a72'), seam = hex('#7a7b56'), thread = hex('#e3c38a'), brass = hex('#d0a050'), straw = hex('#e8cd8e'), husk = hex('#c9a55e'), ribbon = hex('#7f9a86'), tan = hex('#b98558'), sole = hex('#5f4030'), tinC = hex('#cfd6d8');
   const twill = (c, u, w) => mul(c, 0.94 + 0.05 * noise(u * 170, w * 170) + 0.03 * Math.sin((u + w * 0.6) * 620));
   const base = sweat(); for (const p of base) for (let i = 0; i < p.pos.length; i += 3) { const y = p.pos[i + 1], k = Math.abs(p.pos[i]) < 0.24 ? 1 - 0.1 * ss(0.68, 0.57, y) * ss(0.42, 0.52, y) : 1; p.pos[i] *= k; p.pos[i + 2] *= k; }
-  let trim = null; await top('x_bori', name, 0, '', base, (q) => (q.part !== 'arm' && q.y < 0.56 ? twill(denim, q.u, q.v) : mul(cream, 0.965 + 0.04 * noise(q.u * 110, q.v * 110))), (t, S) => { trim = t;
+  let trim = null; await top('x_mongeul', name, 0, '', base, (q) => (q.part !== 'arm' && q.y < 0.56 ? twill(denim, q.u, q.v) : mul(cream, 0.965 + 0.04 * noise(q.u * 110, q.v * 110))), (t, S) => { trim = t;
     A.close(t, () => { collar(t, S, cream, (d) => (d < 60 ? 0.056 - d * 0.0003 : 0.034), { gap: 11, stand: 0.012, o: 0.012, edge: shade });
       const bib = (u, w) => { const s = (u - 0.5) * 2, a = s * lerp(0.6, 1.28, Math.pow(w, 1.3)); return [a, lerp(0.722, 0.53, w)]; }; t.sheet(44, 18, (u, w) => { const [a, y] = bib(u, w); return S.P(a, y, 0.013 + 0.01 * Math.pow(Math.sin(Math.PI * clamp(u, 0.001, 0.999)), 0.25)); }, (u, w) => (w < 0.06 || Math.min(u, 1 - u) < 0.025 ? seam : (Math.abs(w - 0.095) < 0.008 || Math.abs(Math.min(u, 1 - u) - 0.045) < 0.005) && (((u + w) * 40) % 1) < 0.6 ? thread : twill(denim, u, w)), { px: [260, 140] });
       t.sheet(18, 10, (u, w) => S.P(lerp(-0.34, 0.34, u), lerp(0.678, 0.6 - 0.012 * Math.sin(Math.PI * u), w), 0.03 + 0.005 * Math.pow(Math.sin(Math.PI * clamp(u, 0.001, 0.999)), 0.3)), (u, w) => (w < 0.14 || Math.min(u, 1 - u) < 0.05 || w > 0.92 ? seam : twill(mul(denim, 1.05), u, w)), { px: [90, 60] });
       for (const e of [-1, 1]) { t.sheet(8, 18, (u, w) => S.P(e * lerp(0.5, 0.74, w) + (u - 0.5) * 0.22, lerp(0.702, 0.828, w), 0.031 - 0.01 * ss(0.8, 1, w)), (u) => (Math.min(u, 1 - u) < 0.14 ? seam : denim), { px: [26, 44] }); t.sheet(8, 20, (u, w) => S.P(Math.PI - e * lerp(0.62, 0.18, w) + (u - 0.5) * 0.22, lerp(0.824, 0.53, w), 0.012), (u) => (Math.min(u, 1 - u) < 0.14 ? seam : denim), { px: [26, 60] }); t.add(new T.TorusGeometry(0.0155, 0.004, 8, 20), brass, { p: S.P(e * 0.5, 0.71, 0.04), look: [Math.sin(e * 0.5), 0.1, 1] }); button(t, S, e * 0.5, 0.692, 0.009, brass, 0.036); } });
     A.cloth(t, 0.5, 0.64, 0.077, 0.073, (u, w) => (Math.min(w, 1 - w) < 0.12 ? shade : cream));
-  }, 'minseo'); A.steady(out.x_bori, trim, bones);
-  await pants('y_bori', name, 0, '', 'seungjun', (q) => (q.y < 0.165 ? mul(mix(denim, cream, 0.5), 0.96 + 0.06 * noise(q.u * 160, q.v * 160)) : twill(denim, q.u, q.v)), (x, y, z) => { const c = Math.sign(x) * 0.11, k = 1 - 0.06 * ss(0.38, 0.14, y); return [c + (x - c) * k, y, (z + 0.02) * k - 0.02]; });
-  await shoes('z_bori', name, 0, '', 'minseo', (q) => (q.y < 0.026 ? sole : mul(tan, 0.95 + 0.07 * noise(q.x * 80, q.z * 80))), (t, at) => { for (const e of [-1, 1]) t.sheet(8, 10, (u, w) => [e * at[0] + (u - 0.5) * 0.026, lerp(0.1, 0.165, w), at[1] - 0.082 - 0.012 * Math.sin(Math.PI * w)], () => mul(tan, 0.75), { px: [10, 20] }); }, 0.95);
+  }, 'minseo'); A.steady(out.x_mongeul, trim, bones);
+  await pants('y_mongeul', name, 0, '', 'seungjun', (q) => (q.y < 0.165 ? mul(mix(denim, cream, 0.5), 0.96 + 0.06 * noise(q.u * 160, q.v * 160)) : twill(denim, q.u, q.v)), (x, y, z) => { const c = Math.sign(x) * 0.11, k = 1 - 0.06 * ss(0.38, 0.14, y); return [c + (x - c) * k, y, (z + 0.02) * k - 0.02]; });
+  await shoes('z_mongeul', name, 0, '', 'minseo', (q) => (q.y < 0.026 ? sole : mul(tan, 0.95 + 0.07 * noise(q.x * 80, q.z * 80))), (t, at) => { for (const e of [-1, 1]) t.sheet(8, 10, (u, w) => [e * at[0] + (u - 0.5) * 0.026, lerp(0.1, 0.165, w), at[1] - 0.082 - 0.012 * Math.sin(Math.PI * w)], () => mul(tan, 0.75), { px: [10, 20] }); }, 0.95);
   // Hair: a soft fringe under the brim, a plait on either side.
   const copper = [214, 184, 138], own = K.dyed(people.dowon.filter((p) => p.kind === 'hair'), { of: 104, to: copper, pow: 0.9 }), bare = people.dowon.filter((p) => p.kind === 'head');
   const H = hairdo(K, A, own, bare, copper, hex('#b08a5a')), { c } = H;
@@ -36,6 +36,6 @@ export default async (K) => {
   // The churn.
   const b = new Trim(), at = [-0.43, 0.4, 0.12], prof = [[0, 0.048], [0.05, 0.052], [0.6, 0.052], [0.76, 0.03], [0.88, 0.028], [0.94, 0.036], [1, 0.036]], rad = (w) => { let i = 0; while (i < prof.length - 2 && w > prof[i + 1][0]) i++; const [a, r] = prof[i], [d, s] = prof[i + 1]; return lerp(r, s, ss(0, 1, (w - a) / (d - a))); };
   b.sheet(30, 34, (u, w) => { const a = u * TAU, r = rad(w); return [at[0] + Math.sin(a) * r, at[1] - 0.08 + 0.17 * w, at[2] + Math.cos(a) * r]; }, (u, w) => (Math.abs(w - 0.12) < 0.02 || Math.abs(w - 0.56) < 0.02 ? mul(tinC, 0.8) : mul(tinC, 0.97 + 0.06 * Math.sin(u * TAU * 2 + 1))), { ring: true, px: [90, 80] }); b.add(new T.CylinderGeometry(0.04, 0.04, 0.014, 22), mul(tinC, 0.9), { p: [at[0], at[1] + 0.094, at[2]] }); b.add(new T.CylinderGeometry(0.047, 0.047, 0.004, 22), mul(tinC, 0.8), { p: [at[0], at[1] - 0.079, at[2]] }); b.add(sweep(Array.from({ length: 17 }, (_, i) => { const a = lerp(-1.5, 1.5, i / 16); return [at[0] + Math.sin(a) * 0.045, at[1] + 0.066 + 0.06 * Math.cos(a), at[2]]; }), 0.0048, { n: 7 }), husk);
-  const churn = b.piece('hang', out.x_bori.filter((p) => p.kind === 'arms').map((p) => ({ ...p, kind: 'hang' })), bones);
-  return [own, locks, hat, face, forehead(K, face), out.x_bori, out.y_bori, out.z_bori, churn];
+  const churn = b.piece('hang', out.x_mongeul.filter((p) => p.kind === 'arms').map((p) => ({ ...p, kind: 'hang' })), bones);
+  return [own, locks, hat, face, forehead(K, face), out.x_mongeul, out.y_mongeul, out.z_mongeul, churn];
 };

@@ -1,25 +1,25 @@
-// 은솔 (moves in later; the name may change): keeps the tea house. Chestnut hair half drawn up into one round knot with a twig of tea through it, a
+// 차롱: keeps the tea house. Chestnut hair half drawn up into one round knot with a twig of tea through it, a
 // sage wrap top, a long oat skirt, a brick-red sash. A small round pot comes up when she greets somebody. Drawn for this island.
 import * as T from 'three'; import { armour } from '../armour.mjs'; import { hairdo } from '../hair.mjs'; import { smirk, clear, forehead } from '../paint.mjs'; import { FIT } from '../../looks.mjs'; import { intoSkirt } from '../../clothes/workshop.mjs';
-export const name = '은솔';
+export const name = '차롱';
 export default async (K) => {
   const { TAU, people, sweat, top, shoes, bottom, under, band, bow, strap, mul, mix, hex, noise, out, lerp, ss, clamp, Trim, bones, sweep } = K, A = armour(K);
   const sage = hex('#a3b394'), moss = hex('#7f9272'), oat = hex('#eadfca'), sand = hex('#d3c2a3'), brick = hex('#b9705a'), cream = hex('#faf4e6'), bark = hex('#7a5238'), leaf = hex('#6f9a5c'), glaze = hex('#8fb0a8');
   const weft = (c, u, w) => mul(c, 0.96 + 0.05 * noise(u * 150, w * 150) + 0.02 * Math.sin(u * 420));
   const base = intoSkirt(sweat()); for (const p of base) for (let i = 0; i < p.pos.length; i += 3) { const y = p.pos[i + 1], k = Math.abs(p.pos[i]) < 0.24 ? 1 - 0.16 * ss(0.68, 0.56, y) : 1; p.pos[i] *= k; p.pos[i + 2] *= k; }
-  let trim = null; await top('x_eunsol', name, 0, '', base, (q) => weft(sage, q.u, q.v), (t, S) => { trim = t;
+  let trim = null; await top('x_charong', name, 0, '', base, (q) => weft(sage, q.u, q.v), (t, S) => { trim = t;
     A.close(t, () => { // two edges that cross over the chest, the left over the right
       for (const e of [1, -1]) t.sheet(12, 34, (u, w) => { const a = lerp(e * 1.02, -e * 0.62, Math.pow(w, 0.9)), y = lerp(0.835, 0.575, w), o = e < 0 ? 0.022 : 0.013; return S.P(a + (u - 0.5) * 0.5, y + (u - 0.5) * 0.03 * e, o + 0.016 + 0.006 * Math.sin(Math.PI * u)); }, (u) => ((e > 0 ? u > 0.7 : u < 0.3) ? moss : mul(cream, 0.94 + 0.06 * Math.sin(Math.PI * u))), { px: [40, 120] });
       band(t, S, brick, { y: [0.505, 0.578], o: 0.016, h: 0.014, paint: (u, w) => (Math.min(w, 1 - w) < 0.08 ? mul(brick, 0.82) : weft(brick, u, w)), px: [260, 40] }); bow(t, S.P(0.62, 0.542, 0.04), [0.58, 0, 0.8], 0.062, brick, { tails: 1.9, knot: mul(brick, 0.88) }); });
     A.cloth(t, 0.8, 0.97, 0.072, 0.078, (u, w) => (w > 0.84 ? cream : w > 0.76 ? moss : weft(sage, u, w)));
-  }, 'minjae'); A.steady(out.x_eunsol, trim, bones);
+  }, 'minjae'); A.steady(out.x_charong, trim, bones);
   // A long skirt that hangs straight and swings at the hem, a half apron the colour of moss over it.
   const t = new Trim(), fall = (a, y, o) => { const r = lerp(0.15, 0.222, Math.pow(ss(0.56, 0.17, y), 0.85)) + 0.013 * Math.abs(Math.sin(a)) + o; return [Math.sin(a) * r, y, Math.cos(a) * r]; };
   t.sheet(170, 26, (u, w) => { const a = (u - 0.5) * TAU; return fall(a, lerp(0.552, 0.168, w), 0.004 + 0.009 * Math.sin(a * 13) * ss(0.1, 1, w)); }, (u, w) => (Math.abs(w - 0.93) < 0.008 ? brick : w > 0.975 ? sand : mul(oat, 0.93 + 0.07 * Math.sin(u * TAU * 13 + 0.5))), { ring: true, px: [860, 180], sk: true });
   t.sheet(50, 20, (u, w) => { const s = (u - 0.5) * 2, a = s * lerp(0.92, 1.02, w); return fall(a, lerp(0.535, 0.265 + 0.05 * s ** 4, w), 0.02 + 0.007 * Math.sin(a * 9) * w); }, (u, w) => (Math.min(u, 1 - u) < 0.016 || w > 0.95 ? mul(moss, 0.86) : weft(moss, u, w)), { px: [340, 170], sk: true });
   { const g = (k, a, y) => { const p = fall(a, y, 0.034); return t.add(new T.SphereGeometry(1, 12, 8), mul(cream, k), { p, s: [0.015, 0.006, 0.004], look: [Math.sin(a), 0, Math.cos(a)] }); }; const n = t.pos.length / 3; for (const [a, y] of [[0.42, 0.33], [0.5, 0.345], [0.46, 0.315]]) g(1, a, y); for (let i = n; i < t.pos.length / 3; i++) t.skirt.push(i); }
-  under(t, 0.3, 0.17, sand); bottom('y_eunsol', name, 0, '', [], t, true);
-  await shoes('z_eunsol', name, 0, '', 'minseo', (q) => (q.y < 0.02 ? hex('#5a3d2c') : mul(brick, 0.95 + 0.05 * noise(q.x * 80, q.z * 80))), (t, at) => strap(t, mul(brick, 0.8), cream, at), 0.92, true);
+  under(t, 0.3, 0.17, sand); bottom('y_charong', name, 0, '', [], t, true);
+  await shoes('z_charong', name, 0, '', 'minseo', (q) => (q.y < 0.02 ? hex('#5a3d2c') : mul(brick, 0.95 + 0.05 * noise(q.x * 80, q.z * 80))), (t, at) => strap(t, mul(brick, 0.8), cream, at), 0.92, true);
   // Hair: drawn back from a side parting, two loose locks, the plait coiled low behind.
   const nut = [124, 82, 62], own = K.dyed(people.dowon.filter((p) => p.kind === 'hair'), { of: 104, to: nut, pow: 0.9 }), bare = people.dowon.filter((p) => p.kind === 'head');
   for (const p of own) for (let i = 0; i < p.pos.length; i += 3) { const y = p.pos[i + 1], k = ss(0.16, 0.02, p.pos[i + 2]) * ss(1.12, 1.0, y), n = 1 - 0.36 * k * ss(1.06, 0.86, y); p.pos[i + 1] = lerp(y, 1.0 - (1.0 - y) * 0.7, k * ss(1.0, 0.95, y)); p.pos[i] *= n; p.pos[i + 2] = (p.pos[i + 2] + 0.02) * n - 0.02; }
@@ -33,6 +33,6 @@ export default async (K) => {
   const face = smirk(K, K.brows(K.skin(clear(K, bare), FIT.skin, [hex('#4a3a1c'), hex('#a8b060')]), [104, 72, 54]), { tilt: 0.002, wide: 0.036 });
   // The pot.
   const b = new Trim(), at = [-0.42, 0.44, 0.12]; b.sheet(34, 20, (u, w) => { const a = u * TAU, v = lerp(-1.25, 1.3, w), r = 0.066 * Math.pow(Math.cos(v), 0.7); return [at[0] + Math.sin(a) * r, at[1] + Math.sin(v) * 0.05, at[2] + Math.cos(a) * r]; }, (u, w) => (Math.abs(w - 0.62) < 0.03 ? cream : mul(glaze, 0.95 + 0.06 * noise(u * 30, w * 20))), { ring: true, px: [120, 70] }); b.add(new T.CylinderGeometry(0.022, 0.026, 0.01, 18), glaze, { p: [at[0], at[1] + 0.05, at[2]] }); b.add(new T.SphereGeometry(0.009, 12, 8), cream, { p: [at[0], at[1] + 0.062, at[2]] }); b.add(sweep([[at[0] - 0.05, at[1] - 0.005, at[2]], [at[0] - 0.09, at[1] + 0.015, at[2]], [at[0] - 0.108, at[1] + 0.05, at[2]]], 0.0105, { n: 8 }), glaze); b.add(sweep(Array.from({ length: 17 }, (_, i) => { const a = lerp(-1.35, 1.35, i / 16); return [at[0] + Math.sin(a) * 0.058, at[1] + 0.026 + 0.062 * Math.cos(a), at[2]]; }), 0.0055, { n: 7 }), bark);
-  const pot = b.piece('hang', out.x_eunsol.filter((p) => p.kind === 'arms').map((p) => ({ ...p, kind: 'hang' })), bones); void clamp;
-  return [own, locks, twig, face, forehead(K, face), out.x_eunsol, out.y_eunsol, out.z_eunsol, pot];
+  const pot = b.piece('hang', out.x_charong.filter((p) => p.kind === 'arms').map((p) => ({ ...p, kind: 'hang' })), bones); void clamp;
+  return [own, locks, twig, face, forehead(K, face), out.x_charong, out.y_charong, out.z_charong, pot];
 };

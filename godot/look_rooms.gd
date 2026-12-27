@@ -11,7 +11,7 @@ const SHOTS := { # who stands where; who sits on which seat
 	harbor = {who = {keeper = "lux"}, sit = [["hohyeon", 0]]},
 	seed = {who = {keeper = "nasera"}, sit = [["hohyeon", 0]]},
 	wood = {who = {keeper = "valkyrie"}, sit = []},
-	tea = {who = {}, sit = [["minseo", 0], ["jaemin", 1]]},
+	tea = {who = {keeper = "charong"}, sit = [["minseo", 0], ["jaemin", 1]]},
 	museum = {who = {keeper = "beatrice"}, sit = []},
 	realty = {who = {keeper = "hyungman", second = "bongmison"}, sit = [["jaemin", 0]]},
 }

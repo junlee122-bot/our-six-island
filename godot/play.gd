@@ -8,7 +8,7 @@ const TUNES := {guitar = "기타", janggu = "장구", flute = "피리"}
 const SEA := {conch = 50, urchin = 30, abalone = 20}
 ## What stands where: kind, x, z, which way it faces, half sizes.
 const PLACES := [["seedstand", -40.4, -6.9, 0., .54, .24], ["workbench", -47.2, -6.85, .05, .66, .32], ["kitchen", 23.85, -7.45, .08, .74, .34], ["rack", -5.2, -10.2, .25, .68, .24], ["mat", 7.4, 8.6, -.5, 0., 0.]]
-const WORK := {valkyrie = "hammer", himmel = "stir", nasera = "water", lumi = "guitar"}
+const WORK := {valkyrie = "hammer", himmel = "stir", nasera = "water", lumi = "guitar", ttukkang = "hammer"}
 var main: Node3D
 var bugs := Bug.new()
 var spots := {} # kind -> {p, a, n}
