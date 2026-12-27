@@ -1,0 +1,36 @@
+// 나세라's everyday robe, kept for later: she wears armour for now.
+// From her old picture: long black hair, bronze skin, teal eyes, a gold-trimmed hood with
+// tall ears, a violet front panel, a green ledger with an ear of wheat. Armour became a long cream robe.
+import * as T from 'three';
+export const name = '나세라 평상복';
+export default async (K) => {
+  const { C, TAU, people, coat, band, collar, pants, shoes, mul, mix, hex, noise, out, lerp, ss, clamp, Trim, bones } = K, cream = hex('#f3e8d2'), sand = hex('#ead7ae'), gold = hex('#d9ab4e'), violet = hex('#6f5291'), teal = hex('#2f9c98'), deep = hex('#28505c'), bronze = [206, 150, 116];
+  const linen = (c) => (q) => mul(c, 0.96 + 0.035 * noise(q.u * 26, q.v * 240) + 0.035 * noise(q.u * 240, q.v * 26)), gem = (t, p, r, look) => { t.add(new T.SphereGeometry(1, 18, 12), gold, { p, s: [r * 1.32, r * 1.32, r * 0.42], look }); const n = new T.Vector3(...look).normalize(); t.add(new T.IcosahedronGeometry(r, 1).scale(0.82, 1.06, 0.6), teal, { p: [p[0] + n.x * r * 0.3, p[1] + n.y * r * 0.3, p[2] + n.z * r * 0.3], look }); };
+  const cloth = linen(cream); await coat('x_daily', name, 0, '', (q) => (q.part === 'arm' ? (Math.abs(q.t - 0.66) < 0.03 ? gold : cloth(q)) : q.y < 0.236 && q.y > 0.214 ? gold : cloth(q)), cream, { y1: 0.185, flare: 0.05, trims: (t, S) => {
+    // The violet panel, gold at its edge, ending in a point.
+    t.sheet(22, 34, (u, w) => { const tip = 0.055 * (1 - Math.abs(u - 0.5) * 2), y = lerp(0.55, 0.275 - tip, w), a = (u - 0.5) * lerp(0.5, 0.62, w); return S.P(a, y, 0.013 + 0.006 * Math.pow(Math.sin(Math.PI * u), 0.4) + 0.004 * Math.sin(w * 7) * w); }, (u, w) => { const e = Math.min(u, 1 - u); return e < 0.09 || w > 0.945 ? gold : Math.abs(w - 0.72 - (0.5 - Math.abs(u - 0.5)) * 0.22) < 0.018 && e > 0.16 ? gold : mul(violet, 0.92 + 0.1 * noise(u * 60, w * 160)); }, { px: [150, 380], sk: true });
+    band(t, S, violet, { y: [0.508, 0.588], o: 0.012, h: 0.016, paint: (u, w) => (w < 0.13 || w > 0.87 ? gold : mul(violet, 0.92 + 0.1 * Math.abs(Math.sin(w * Math.PI * 3)))), px: [64, 64] });
+    gem(t, S.P(0, 0.548, 0.034), 0.027, [0, 0, 1]);
+    collar(t, S, cream, (a) => lerp(0.13, 0.105, ss(20, 120, a)), { gap: 3, o: 0.012, edge: gold });
+    gem(t, S.P(0, 0.775, 0.03), 0.015, [0, 0.25, 1]);
+  } });
+  await pants('y_daily', name, 0, '', 'seungjun', linen(hex('#4b4354')));
+  await shoes('z_daily', name, 0, '', 'minseo', (q) => (q.y < 0.02 ? gold : q.y > 0.128 && q.y < 0.146 ? gold : mul(deep, 0.97 + 0.05 * noise(q.x * 90, q.z * 90 + q.y * 60))), null, 0.98);
+  const hair = K.dyed(people.minseo.filter((p) => p.kind === 'hair'), { of: 34, to: [47, 38, 44], pow: 0.75 });
+  // The hood: how far the hair reaches in every direction from the middle of the head, eased, and a little more.
+  const c = [0, 1.19, -0.03], NA = 96, NP = 48, R = new Float32Array(NA * NP), dir = (al, ps) => [Math.sin(ps) * Math.cos(al), Math.sin(ps) * Math.sin(al), Math.cos(ps)];
+  for (const p of hair) for (let i = 0; i < p.pos.length; i += 3) { const x = p.pos[i] - c[0], y = p.pos[i + 1] - c[1], z = p.pos[i + 2] - c[2], r = Math.hypot(x, y, z), a = Math.floor((Math.atan2(y, x) / TAU + 1) * NA) % NA, q = Math.min(NP - 1, Math.floor((Math.acos(clamp(z / r, -1, 1)) / Math.PI) * NP)); if (p.pos[i + 1] > 0.8) R[q * NA + a] = Math.max(R[q * NA + a], Math.min(r, 0.47)); }
+  let G = R; for (let k = 0; k < 12; k++) { const o = G.slice(); for (let q = 0; q < NP; q++) for (let a = 0; a < NA; a++) { let s = 0, n = 0, m = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const Q = q + j; if (Q < 0 || Q >= NP) continue; const v = G[Q * NA + ((a + i + NA) % NA)]; if (v) { s += v; n++; m = Math.max(m, v); } } o[q * NA + a] = n ? (k < 2 ? m : s / n) : 0; } G = o; }
+  const rad = (al, ps) => { const A = ((al / TAU + 1) % 1) * NA - 0.5, Q = clamp((ps / Math.PI) * NP - 0.5, 0, NP - 1.001), i = Math.floor(A), j = Math.floor(Q), u = A - i, v = Q - j, g = (a, q) => G[q * NA + ((a + NA) % NA)] || 0.4; return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v; };
+  let back = 0; for (let k = 0; k < 24; k++) back += rad((k / 24) * TAU, 2.55) / 24;
+  const t = new Trim(), rim = (al) => { const up = Math.sin(al); return lerp(1.2, up > 0 ? 0.86 : 1.72, ss(0, 1, Math.abs(up))); }, hood = (al, w) => { const edge = clamp(w / 0.12), ps = lerp(rim(al), Math.PI, Math.pow(w, 0.9)), d = dir(al, ps); let r = lerp(rad(al, ps), back, ss(2.35, 3.05, ps)) + 0.012 + 0.017 * Math.sin(Math.PI * edge * 0.5) - 0.014 * (1 - edge) + 0.005 * Math.sin(al * 5 + ps * 4) * ss(0.2, 0.6, w) * ss(1, 0.7, w); const low = 0.858 + 0.012 * Math.sin(al * 7); if (d[1] < 0 && c[1] + d[1] * r < low) r = (low - c[1]) / d[1]; return [c[0] + d[0] * r, c[1] + d[1] * r, c[2] + d[2] * r]; };
+  t.sheet(120, 44, (u, w) => hood(u * TAU - Math.PI / 2, w), (u, w) => (w < 0.105 ? mul(gold, 0.94 + 0.12 * Math.sin((w / 0.105) * Math.PI)) : Math.abs(w - 0.145) < 0.011 ? violet : Math.abs(w - 0.175) < 0.006 ? gold : mul(sand, 0.98 + 0.035 * noise(u * 260, w * 60) * ss(1, 0.75, w))), { ring: true, px: [512, 360] });
+  const top = hood(Math.PI / 2, 0.055); gem(t, [0, top[1] + 0.004, top[2] + 0.008], 0.026, [0, 0.62, 0.8]);
+  for (const e of [-1, 1]) { const al = Math.PI / 2 + e * -0.5, d = dir(al, 1.42), r = rad(al, 1.42) - 0.012, m = new T.Matrix4().makeTranslation(c[0] + d[0] * r, c[1] + d[1] * r, c[2] + d[2] * r).multiply(new T.Matrix4().makeRotationZ(-e * 0.3)); for (const [k, col, z] of [[1, sand, 0], [0.86, gold, 0.007], [0.66, hex('#7d5a6a'), 0.017]]) { const g = new T.SphereGeometry(1, 24, 22), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i), taper = 1 - 0.5 * ss(-0.1, 1, y); P.setXYZ(i, P.getX(i) * 0.07 * taper * k, (y * (k < 1 ? k + 0.04 : 1) + 0.74) * 0.128, P.getZ(i) * 0.032 * taper * (k < 1 ? 0.62 : 1) + z); } g.computeVertexNormals(); g.applyMatrix4(m); t.add(g, col, {}); } }
+  const hat = t.piece('hat', hair.map((p) => ({ ...p, kind: 'hat' })), bones);
+  // The ledger rides with the left hand.
+  const b = new Trim(), hand = out.x_daily.filter((p) => p.kind === 'arms'), turn = new T.Matrix4().makeTranslation(0.405, 0.462, 0.075).multiply(new T.Matrix4().makeRotationZ(0.12)), put = (g, col, x, y, z, rz = 0) => { g.rotateZ(rz); g.translate(x, y, z); g.applyMatrix4(turn); b.add(g, col, {}); }, green = hex('#2f6047');
+  put(new T.BoxGeometry(0.13, 0.17, 0.046), green, 0, 0, 0); put(new T.BoxGeometry(0.126, 0.158, 0.034), C.ecru, 0.005, 0, 0); for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) put(new T.BoxGeometry(0.024, 0.024, 0.049), gold, x * 0.054, y * 0.074, 0); put(new T.CapsuleGeometry(0.0022, 0.07, 3, 6), gold, 0, -0.008, 0.024); for (let i = 0; i < 4; i++) for (const e of [-1, 1]) put(new T.SphereGeometry(1, 8, 6).scale(0.0055, 0.012, 0.003), gold, e * 0.009, 0.004 + i * 0.013, 0.025, -e * 0.5);
+  const book = b.piece('held', hand.map((p) => ({ ...p, kind: 'held' })), bones), body = out.x_daily.map((p) => (p.kind === 'arms' ? K.skin([p], bronze)[0] : p));
+  return [hair, K.skin(people.minseo.filter((p) => p.kind === 'head'), bronze, [hex('#17303c'), hex('#4fc0b8')]), hat, body, out.y_daily, out.z_daily, book];
+};

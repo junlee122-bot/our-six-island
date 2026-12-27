@@ -194,7 +194,7 @@ func dress(what: Dictionary) -> void:
 		if c is MeshInstance3D:
 			c.queue_free()
 	var mine: Array = kit.people[wears.head].tones.get("head", [215, 165, 120])
-	for part in [["hair", "hair"], ["head", "head"], ["glasses", "glasses"], ["top", "top"], ["arms", "top"], ["bottom", "bottom"], ["legs", "bottom"], ["shoes", "shoes"]]:
+	for part in [["hair", "hair"], ["head", "head"], ["glasses", "glasses"], ["hat", "head"], ["held", "head"], ["top", "top"], ["arms", "top"], ["bottom", "bottom"], ["legs", "bottom"], ["shoes", "shoes"]]:
 		var from: String = wears.get(part[1], "")
 		if from == "" or not part[0] in kit.people[from].slots:
 			continue
@@ -219,7 +219,7 @@ func dress(what: Dictionary) -> void:
 			if part[0] == "hair": # the evening sun is warm: keep black hair black, not brown
 				mt.set_shader_parameter("tint", Vector3(.84, .93, 1.16))
 			mt.set_shader_parameter("rough", .5 if part[0] in ["hair", "glasses"] else .66)
-			mt.set_shader_parameter("soft", .0 if part[0] in ["hair", "glasses", "top", "bottom", "shoes"] else .16)
+			mt.set_shader_parameter("soft", .0 if part[0] in ["hair", "glasses", "hat", "held", "top", "bottom", "shoes"] else .16)
 			mt.set_shader_parameter("slim", .004 if part[0] in ["arms", "legs"] else 0.)
 			mt.set_shader_parameter("lift", .3 if part[0] in ["head", "arms", "legs"] else .06)
 			m.set_surface_override_material(i, mt)

@@ -89,11 +89,12 @@ func _ready() -> void:
 
 ## The other friends stand about the plaza until they can really come online.
 var crowd: Array = []
-## 유찬 joins as [..., 6.4, 2.6, -1.4] once the new model is in.
-const SPOTS := [["dowon", "도원", 3.2, 6.8, -2.6, "idle"], ["gangjae", "강재", -3.4, 6.2, 2.5, "dance"], ["minseo", "민서", -5.2, 2.2, 1.6, "idle"], ["minjae", "민재", 5.6, -1.6, -1.9, "idle"], ["jaemin", "재민", -4.4, 7.2, 2.2, "wave"], ["hohyeon", "호현", 2.0, 8.0, 3.0, "idle"]]
+const SPOTS := [["dowon", "도원", 3.2, 6.8, -2.6, "idle"], ["gangjae", "강재", -3.4, 6.2, 2.5, "dance"], ["minseo", "민서", -5.2, 2.2, 1.6, "idle"], ["minjae", "민재", 5.6, -1.6, -1.9, "idle"], ["jaemin", "재민", -4.4, 7.2, 2.2, "wave"], ["hohyeon", "호현", 2.0, 8.0, 3.0, "idle"], ["yuchan", "유찬", 6.4, 2.6, -1.4, "idle"]]
+## Villagers, each in front of their own door.
+const VILLAGERS := [["nasera", "나세라", -36.2, -8.2, .2, "idle"]]
 
 func gather() -> void:
-	for s in SPOTS:
+	for s in SPOTS + VILLAGERS:
 		var props := (load("res://people/me.scn") as PackedScene).instantiate()
 		isle.dress(props, true)
 		var f := Figure.friend(s[0], props)
@@ -107,7 +108,7 @@ func gather() -> void:
 		Place.solids_add(s[2], s[3], .3)
 
 ## Who you are and what you wear. Taking a friend's place sends you to stand in for them.
-const FRIENDS := ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon"]
+const FRIENDS := ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan"]
 const NAMES := {seungjun = "승준", dowon = "도원", gangjae = "강재", minseo = "민서", minjae = "민재", jaemin = "재민", hohyeon = "호현", yuchan = "유찬"}
 var me := {who = "seungjun", top = "seungjun", bottom = "seungjun", shoes = "seungjun"}
 

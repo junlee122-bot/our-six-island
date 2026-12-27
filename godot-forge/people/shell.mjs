@@ -1,0 +1,17 @@
+// A shell over somebody's hair: hoods, caps, helmets. It asks how far the hair reaches in every direction from the
+// middle of the head, eases that, and gives back points a little outside it.
+import * as T from 'three';
+export function shell(K, hair, { front = [1.2, 0.86, 1.72], low = 0.858, dip = 0, wave = 0.012, lift = 0.012 } = {}) {
+  const { TAU, lerp, ss, clamp } = K;
+  const c = [0, 1.19, -0.03], NA = 96, NP = 48, R = new Float32Array(NA * NP), dir = (al, ps) => [Math.sin(ps) * Math.cos(al), Math.sin(ps) * Math.sin(al), Math.cos(ps)];
+  for (const p of hair) for (let i = 0; i < p.pos.length; i += 3) { const x = p.pos[i] - c[0], y = p.pos[i + 1] - c[1], z = p.pos[i + 2] - c[2], r = Math.hypot(x, y, z), a = Math.floor((Math.atan2(y, x) / TAU + 1) * NA) % NA, q = Math.min(NP - 1, Math.floor((Math.acos(clamp(z / r, -1, 1)) / Math.PI) * NP)); if (p.pos[i + 1] > 0.8) R[q * NA + a] = Math.max(R[q * NA + a], Math.min(r, 0.47)); }
+  let G = R; for (let k = 0; k < 12; k++) { const o = G.slice(); for (let q = 0; q < NP; q++) for (let a = 0; a < NA; a++) { let s = 0, n = 0, m = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const Q = q + j; if (Q < 0 || Q >= NP) continue; const v = G[Q * NA + ((a + i + NA) % NA)]; if (v) { s += v; n++; m = Math.max(m, v); } } o[q * NA + a] = n ? (k < 2 ? m : s / n) : 0; } G = o; }
+  const rad = (al, ps) => { const A = ((al / TAU + 1) % 1) * NA - 0.5, Q = clamp((ps / Math.PI) * NP - 0.5, 0, NP - 1.001), i = Math.floor(A), j = Math.floor(Q), u = A - i, v = Q - j, g = (a, q) => G[q * NA + ((a + NA) % NA)] || 0.4; return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v; };
+  let back = 0; for (let k = 0; k < 24; k++) back += rad((k / 24) * TAU, 2.55) / 24;
+  /** `front`: how far round the face the edge sits at the ears, on top and below; `dip`: a point down the forehead. */
+  const rim = (al) => { const up = Math.sin(al); return lerp(front[0], up > 0 ? front[1] : front[2], ss(0, 1, Math.abs(up))) - dip * Math.max(0, 1 - Math.abs(al - Math.PI / 2) / 0.34); };
+  const at = (al, w, out = 0) => { const edge = clamp(w / 0.12), ps = lerp(rim(al), Math.PI, Math.pow(w, 0.9)), d = dir(al, ps); let r = lerp(rad(al, ps), back, ss(2.35, 3.05, ps)) + lift + out + 0.017 * Math.sin(Math.PI * edge * 0.5) - 0.014 * (1 - edge) + 0.005 * Math.sin(al * 5 + ps * 4) * ss(0.2, 0.6, w) * ss(1, 0.7, w) * (wave ? 1 : 0); const y0 = low + wave * Math.sin(al * 7); if (d[1] < 0 && c[1] + d[1] * r < y0) r = (y0 - c[1]) / d[1]; return [c[0] + d[0] * r, c[1] + d[1] * r, c[2] + d[2] * r]; };
+  /** Two ears. `cols`: outside, edge, inside. */
+  const ears = (t, cols, { w = 0.07, h = 0.128, lean = 0.3, side = 0.5, tip = 0.5 } = {}) => { for (const e of [-1, 1]) { const al = Math.PI / 2 - e * side, d = dir(al, 1.42), r = rad(al, 1.42) - 0.012, m = new T.Matrix4().makeTranslation(c[0] + d[0] * r, c[1] + d[1] * r, c[2] + d[2] * r).multiply(new T.Matrix4().makeRotationZ(-e * lean)); for (const [k, col, z] of [[1, cols[0], 0], [0.86, cols[1], 0.007], [0.66, cols[2], 0.017]]) { const g = new T.SphereGeometry(1, 24, 22), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i), taper = 1 - tip * ss(-0.1, 1, y); P.setXYZ(i, P.getX(i) * w * taper * k, (y * (k < 1 ? k + 0.04 : 1) + 0.74) * h, P.getZ(i) * 0.032 * taper * (k < 1 ? 0.62 : 1) + z); } g.computeVertexNormals(); g.applyMatrix4(m); t.add(g, col, {}); } } };
+  return { at, ears };
+}
