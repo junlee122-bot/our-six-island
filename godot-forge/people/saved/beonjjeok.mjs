@@ -28,7 +28,7 @@ export default async (K) => {
   for (const [a, d] of [[-0.35, 0.11], [0.15, 0.13], [0.6, 0.09]]) H.lock(H.ease(curve(16, (t) => { const p = on(a + 2.6, lerp(1.45, 1.25, t), 0.0 + d * Math.sin(t * 1.4)); return [p[0] + a * 0.1 * t, p[1] + 0.02 * t, p[2]]; }), 1), 0.04, k++, { up: 0.15, down: 0.35, flat: 0.5, y: 0.5, mid: c });
   const locks = H.piece(), h = new Trim(); { const p = on(0.95, 0.18, 0.04); for (const r of [0.45, -0.45]) h.add(new T.BoxGeometry(0.058, 0.0095, 0.008).rotateZ(r), stripe, { p, look: [0.8, 0.15, 0.6] }); }
   const pins = h.piece('hat', own.map((p) => ({ ...p, kind: 'hat' })), bones);
-  let face = K.brows(K.skin(bare, FIT.skin, [hex('#23413c'), hex('#6fc0ac')]), FIT.skin);
+  let face = K.brows(K.skin(bare.filter((p) => p.kind !== 'brow'), FIT.skin, [hex('#23413c'), hex('#6fc0ac')]), FIT.skin);
   // Brows drawn together, and one small sharp tooth in a wide grin.
   const brow = [104, 56, 36]; face = draw(K, face, (X, Y) => { const x = Math.abs(X); if (x < 0.052 || x > 0.165) return null; const s = (x - 0.052) / 0.113, y = 1.108 + 0.04 * s - 0.014 * s * s, w = lerp(0.0085, 0.004, s), k = ss(w + 0.0015, w - 0.0015, Math.abs(Y - y)); return k > 0 ? [brow, k] : null; }, [-0.17, 0.17, 1.08, 1.17]);
   face = laugh(K, face, { wide: 0.044, deep: 0.026 }); face = draw(K, face, (X, Y) => { const d = 0.9445 - Y, k = d > 0 && d < 0.0135 && Math.abs(X - 0.026) < 0.0055 * (1 - d / 0.0135) ? 1 : 0; return k ? [[252, 248, 244], 1] : null; }, [0.015, 0.04, 0.92, 0.95]);

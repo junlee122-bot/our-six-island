@@ -42,3 +42,7 @@ g_glow={"type": "float", "value": 0.0}
 g_lit={"type": "float", "value": 1.0}
 g_player={"type": "vec3", "value": Vector3(0, 0, 0)}
 g_cut={"type": "float", "value": 0.0}
+g_rim={"type": "vec3", "value": Vector3(0.8, 0.87, 0.82)}
+g_mid={"type": "vec3", "value": Vector3(0.29, 0.61, 0.82)}
+g_orb={"type": "vec3", "value": Vector3(1, 0.9, 0.63)}
+g_at={"type": "vec3", "value": Vector3(-0.62, 0.62, 0.5)}

@@ -28,7 +28,7 @@ var hud := Hud.new()
 var cam := Camera3D.new()
 var isle: Island
 var area := ""
-var c := {yaw = 0., tyaw = 0., pitch = .36, dist = 13.5, zoom = 13.5, x = 0., y = 1., z = 0., over = 1., talk = 0., fish = 0., show = 0., mirror = 0., lift = 0., near = 0., wide = false, d = 60., o = 1.}
+var c := {yaw = 0., tyaw = 0., pitch = .36, dist = 13.5, zoom = 13.5, x = 0., y = 1., z = 0., over = 1., talk = 0., fish = 0., show = 0., mirror = 0., lift = 0., near = 0., up = 0., free = 13.5, sky = 0., wide = false, d = 60., o = 1.}
 var started := false
 var talking := false
 var hint_t := 0.
@@ -967,9 +967,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	elif e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
-			c.zoom = clampf(c.zoom * .9, 7.5, 24.)
+			c.zoom = clampf(c.zoom * .9, 3.6, 30.)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
-			c.zoom = clampf(c.zoom * 1.11, 7.5, 24.)
+			c.zoom = clampf(c.zoom * 1.11, 3.6, 30.)
 		elif e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed:
 				held = true
@@ -1000,11 +1000,10 @@ func _unhandled_input(e: InputEvent) -> void:
 							P.near = 1.5
 							P.then = "talk"
 				held = false
-	elif e is InputEventMouseMotion and held and not sea.busy():
+	elif e is InputEventMouseMotion and (held and not sea.busy() or e.button_mask & MOUSE_BUTTON_MASK_RIGHT): # the right button looks about even with a line out
 		drag += e.relative.length()
-		if drag > 9.:
-			c.yaw = wrapf(c.yaw - e.relative.x * .005, -PI, PI)
-			c.pitch = clampf(c.pitch + e.relative.y * .003, .24, 1.15)
+		if drag > 9. or e.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+			look_about(e.relative)
 
 # ---- people
 ## Gather, leap, land. The whole of it is under seven tenths of a second and you keep your way.
@@ -1181,6 +1180,11 @@ func footstep(o: Body, s: float) -> void:
 	mm.visible_instance_count = mini(pi_, 240)
 
 # ---- camera
+## All the way round, from straight above to the sky overhead, standing, sitting or lying.
+func look_about(by: Vector2) -> void:
+	c.yaw = wrapf(c.yaw - by.x * .005, -PI, PI)
+	c.pitch = clampf(c.pitch + by.y * .0032, -1.25, 1.45)
+
 func move_cam(dt: float, now: bool) -> void:
 	var k := func(s: float) -> float: return 1. if now else 1. - exp(-dt * s)
 	c.over = lerpf(c.over, 1. if c.wide or not started else 0., k.call(1.7))
@@ -1222,12 +1226,17 @@ func move_cam(dt: float, now: bool) -> void:
 			c.yaw = lerp_angle(c.yaw, shop.yaw_in(c.yaw), k.call(4.))
 	c.near = lerpf(c.near, 1. if book.visible and book.mode == "salon" else 0., k.call(4.2))
 	at = at.lerp(P.fig.root.position + Vector3(0, .98 - .1 * c.mirror + .16 * c.near, 0), c.show)
-	var pit := lerpf(maxf(lerpf(c.pitch, .24, q), minf(c.lift, lerpf(1.28, .42, q))), .82, o)
+	# Tipped down to the horizon and past it, the camera stays by the ground, comes close and opens its eye: that is how you look at the sky.
+	c.up = lerpf(c.up, 0. if talking or c.show > .5 else smoothstep(.2, -.16, c.pitch), k.call(6.))
+	var sky_: float = c.up * (1. - o) * (1. - c.show) * (1. - q)
+	var pit := lerpf(maxf(lerpf(maxf(c.pitch, .07), .24, q), minf(c.lift, lerpf(1.28, .42, q)) * smoothstep(.16, .34, maxf(c.pitch, q))), .82, o)
 	var d := lerpf(lerpf(lerpf(c.dist, 8.2, q), 5.2 - 1.1 * c.near, c.show), 345. * clampf(1.62 / asp, 1., 2.6), o)
 	if room:
-		pit = lerpf(c.pitch + .05, .34, q)
+		pit = lerpf(maxf(c.pitch, .02) + .05, .34, q)
 		d = lerpf(lerpf(c.dist, 7.6, q), 4.4 - 1. * c.near, c.show)
-	cam.fov = 34. if room else 27.
+	d = lerpf(d, minf(d, 5.2), sky_)
+	at.y -= .55 * sky_
+	cam.fov = lerpf(34. if room else 27., 52., sky_)
 	# Rise over whatever roof or hill stands behind you.
 	var need := 0.
 	for i in range(2, int(c.dist * 2.)):
@@ -1237,7 +1246,24 @@ func move_cam(dt: float, now: bool) -> void:
 	at -= Vector3(cos(yaw), 0, -sin(yaw)) * (.78 - .12 * c.near) * c.mirror # you to the right, the page to the left
 	at += Vector3(cos(yaw), 0, -sin(yaw)) * -.95 * q * clampf(asp - .9, 0., 1.)
 	pit = lerpf(pit, maxf(.1, minf(c.lift, .8)), c.show * (1. - o))
-	cam.position = at + Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit)) * d
+	var out := Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit))
+	var eye := false
+	if not room and o < .5 and c.pitch < .34 and c.show < .5 and q < .4 and c.sky < .05: # low down there is no rising over things: it stops short of them
+		var free := d
+		for i in range(1, int(d * 4.) + 2):
+			var f: Vector3 = at + out * (i / 4.)
+			if f.y < maxf(Place.top(f.x, f.z), Place.water(f.x, f.z)) + .22:
+				free = (i - 1) / 4.
+				break
+		c.free = minf(lerpf(c.free, free, k.call(5.)), free)
+		eye = c.free < 1.2 # with your back to a wall you look out through your own eyes
+		d = 0. if eye else minf(d, c.free)
+	else:
+		c.free = d
+	P.fig.root.visible = not eye
+	if eye:
+		at = P.fig.root.position + Vector3(0, 1.02 if P.act == "sit" else 1.05, 0) - Vector3(out.x, 0, out.z) * .1
+	cam.position = at + out * d
 	c.sky = lerpf(c.get("sky", 0.), 1. if P.fig.lie_t > 2.5 and not room and not held and not talking and not book.visible and not c.wide else 0., k.call(1.1))
 	if c.sky > .002: # from beside the feet, over the face, to the clouds and the stars
 		var u := smoothstep(0., 1., c.sky)
@@ -1245,14 +1271,18 @@ func move_cam(dt: float, now: bool) -> void:
 		var me_: Vector3 = P.fig.root.position + Vector3(0, P.fig.bed, 0)
 		cam.position = cam.position.lerp(me_ + fwd * 3.9 + Vector3(0, .8, 0) + Vector3(fwd.z, 0, -fwd.x) * 1.1, u)
 		at = at.lerp(me_ - fwd * 1.2 + Vector3(0, 1.22, 0), u)
-	cam.look_at(at)
+	cam.look_at(at if not eye else at - out)
+	if eye:
+		cam.rotation.x = -c.pitch
+	elif sky_ > .001 and c.sky < .5:
+		cam.rotation.x = lerpf(cam.rotation.x, -minf(c.pitch, .07), sky_ * (1. - c.sky))
 	c.d = d
 	c.o = o
 	if room:
 		return
 	var a := sky.cam_attr
-	a.dof_blur_amount = lerpf(.07, .045, o)
-	a.dof_blur_far_enabled = sky.quality < 2 and o < .5
+	a.dof_blur_amount = lerpf(.07, .045, o) * (1. - minf(1., sky_ * 2.6))
+	a.dof_blur_far_enabled = sky.quality < 2 and o < .5 and sky_ < .35
 	a.dof_blur_near_enabled = a.dof_blur_far_enabled
 	a.dof_blur_far_distance = d * 1.16
 	a.dof_blur_far_transition = d * .55

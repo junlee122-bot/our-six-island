@@ -6,6 +6,7 @@ uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mi
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec3 deep : source_color = vec3(.12, .36, .42); uniform vec3 shallow : source_color = vec3(.4, .7, .66);
 uniform float flow = .5; uniform float river = 0.; uniform float clear = 2.4; uniform float side = 0.; uniform float along = 0.; uniform float sea = 0.; uniform float fall = 0.; // a bowl with water dropping into it
+global uniform vec3 g_rim; global uniform vec3 g_mid; global uniform vec3 g_orb; global uniform vec3 g_at; // the sky, for the sea to give back
 varying vec3 wp; varying vec2 uvv; varying vec3 lp;
 float hh(vec2 p) { vec2 q = p + vec2(g_time * flow, 0.); return vn(vec3(q * vec2(1.3, 2.6), g_time * .15)) * .6 + vn(vec3(q * vec2(3.1, 5.) + vec2(g_time * .3, 4.), 1.)) * .3 + vn(vec3(q * 8. - g_time * .5, 2.)) * .1; }
 void vertex() { if (sea > .5) VERTEX.y += sin(VERTEX.x * .23 + g_time * .9) * .05 + sin(VERTEX.z * .31 - g_time * 1.1) * .05 - .02; uvv = UV; lp = VERTEX; wp = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; }
@@ -41,6 +42,11 @@ void fragment() {
 			foam += smoothstep(.83, .87, vn(vec3(wp.xz * vec2(1.1, 2.3) + g_time * .22, g_time * .5))) * .55 * smoothstep(150., 30., -VERTEX.z);
 		}
 		ALBEDO = mix(c * k * (sea > .5 ? .8 : .6) + vec3(foam), vec3(.78, .87, .93), ice); EMISSION = bed * (1. - k) * (1. - foam) * (1. - ice) * (sea > .5 ? vec3(.86, 1.04, 1.) : mix(vec3(1.), shallow * 1.5, .5));
+		if (sea > .5) { // seen along its back the sea is all sky, with a road of light under the sun
+			vec3 V = normalize(CAMERA_POSITION_WORLD - wp); float far = smoothstep(20., 160., -VERTEX.z); vec3 m = normalize(mix(n, vec3(0., 1., 0.), .45 + .3 * far)), R = reflect(-V, m); R.y = abs(R.y);
+			float fr = pow(1. - clamp(V.y, 0., 1.), 4.) * .78; float low = 1. - smoothstep(.15, .5, g_at.y); vec3 sk = mix(mix(g_mid * vec3(.62, .84, .98), g_rim, .25 + .75 * low), g_mid, smoothstep(.02, .5, R.y));
+			vec2 h1 = normalize(-V.xz), h2 = normalize(g_at.xz + 1e-5); float road = pow(max(dot(h1, h2), 0.), mix(26., 90., far)) * smoothstep(.75, .2, abs(V.y - g_at.y * .7)) , wink = smoothstep(.46, .7, a + .12 * vn(vec3(wp.xz * 2.3, g_time * 1.6)));
+			ALBEDO *= 1. - fr; EMISSION = mix(EMISSION, sk * .82, fr) + g_orb * road * (.1 + wink * .9) * fr * (.35 + 2.6 * low); }
 		ROUGHNESS = mix(.06, .35, ice); SPECULAR = .6; METALLIC = 0.;
 	}
 }

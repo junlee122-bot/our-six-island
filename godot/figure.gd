@@ -340,6 +340,9 @@ const SITS := {
 }
 ## How each friend likes to sit on the ground.
 const FLOOR := {seungjun = "hug", dowon = "out", gangjae = "out", minseo = "hug", minjae = "cross", jaemin = "out", hohyeon = "cross", yuchan = "cross"}
+## How far the thigh bones run above what you sit on, and how far to the front of it, so that legs lie on a seat and knees bend past its edge.
+const PLUMP := .095
+const PERCH := .115
 const FIDGET: Array[float] = [2.6, 2.2, 3.2, 2.4]
 var pose := "chair"
 var sit_u := 0.
@@ -849,11 +852,11 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 				p[k] = SITS[pose][k] if anew else lerp(p[k], SITS[pose][k], 1. - exp(-dt * 7.))
 		var mid := sin(sit_u * PI) # half way, bent over, hands to the knees
 		var hop := sin(clampf((sit_u - .74) / .26, 0., 1.) * PI) if going else 0.
-		var h: float = seat + .02 if pose == "chair" else p.h + bed
+		var h: float = seat + PLUMP if pose == "chair" else p.h + bed
 		var th: float = p.leg
 		var kn2 := Vector2(p.knee, p.knee)
 		if pose == "chair":
-			var drop := seat - .03
+			var drop := seat + PLUMP - .05
 			var hang := smoothstep(.27, .36, drop)
 			kn2 = Vector2.ONE * (th * -1. - acos(clampf(drop / .25, .2, 1.)))
 			var sw := sin(t * 3.1) * .3 * hang * smoothstep(.1, .7, sin(t * .43)) # feet that do not reach swing now and then
@@ -1388,7 +1391,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	_rot("foreL", fL)
 	_rot("foreR", fR)
 	if sk:
-		sk.set_bone_pose_position(bone.hips, Vector3(0, leg + hy, 0))
+		sk.set_bone_pose_position(bone.hips, Vector3(0, leg + hy, PERCH * w.sit if pose == "chair" else 0.))
 	else:
 		j.hips.position.y = leg + hy
 	_rot("hips", -1.22 * float(p.get("lay", 0.)) * w.sit, tw * .5, bz)

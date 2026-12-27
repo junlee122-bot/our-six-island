@@ -23,6 +23,12 @@ func _go() -> void:
 		for i in 40:
 			m.tick(.05, false)
 		ok("on the plank", m.P.p.distance_to(Vector2(b[0], b[2])) < .62 and absf(angle_difference(m.P.a, b[3])) < .05)
+		var g: Figure = m.P.fig
+		for l in ["legL", "shinL", "legR", "shinR"]: # thighs lie on the planks, and the knees bend beyond the front one
+			var at: Vector3 = g.sk.global_transform * g.sk.get_bone_global_pose(g.bone[l]).origin
+			ok("%s over the planks %.2f" % [l, at.y - m.P.fig.root.position.y], at.y - m.P.fig.root.position.y > .53)
+			if l.begins_with("shin"):
+				ok("knee past the edge", (Vector2(at.x, at.z) - Vector2(b[0], b[2])).dot(side) > .33)
 		m.doing("act")
 		ok("up again", m.P.act == "idle")
 		for i in 30:

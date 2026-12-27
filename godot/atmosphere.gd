@@ -2,9 +2,9 @@ class_name Atmosphere extends Node3D
 ## Hour and weather, and what Godot does with them: bounced light, fog that
 ## catches the lamps, reflections in puddles, rain that stops at the eaves.
 const TIMES := {
-	day = {dir = Vector3(-.62, .86, .5), sun = "#ffeccb", si = 2.1, amb = "#cfe2ee", ak = .95, top = "#a5cfe0", bot = "#eeeadb", glow = 0., lit = 1., fog = .0, ex = 1.},
-	dusk = {dir = Vector3(-.93, .4, .42), sun = "#ffa564", si = 3.1, amb = "#93a4dc", ak = .62, top = "#7e7fa8", bot = "#f0ae82", glow = .55, lit = .72, fog = .003, ex = 1.05},
-	night = {dir = Vector3(.5, .88, .32), sun = "#8fb0ff", si = .6, amb = "#4668b4", ak = .24, top = "#1a2a54", bot = "#22385a", glow = 1., lit = .2, fog = .006, ex = .84},
+	day = {dir = Vector3(-.62, .86, .5), sun = "#ffeccb", si = 2.1, amb = "#cfe2ee", ak = .95, top = "#a5cfe0", bot = "#eeeadb", glow = 0., lit = 1., fog = .0, ex = 1., zen = "#4d9bd8", mid = "#93cdea", rim = "#eaf1ea", cl = "#ffffff", cd = "#b9cbe0", orb = "#fff3d0", at = Vector3(-.62, .62, .5)},
+	dusk = {dir = Vector3(-.93, .4, .42), sun = "#ffa564", si = 3.1, amb = "#93a4dc", ak = .62, top = "#7e7fa8", bot = "#f0ae82", glow = .55, lit = .72, fog = .003, ex = 1.05, zen = "#45508f", mid = "#c983a4", rim = "#ffb878", cl = "#ffc3a0", cd = "#86699a", orb = "#ffb066", at = Vector3(-.93, .13, .42)},
+	night = {dir = Vector3(.5, .88, .32), sun = "#8fb0ff", si = .6, amb = "#4668b4", ak = .24, top = "#1a2a54", bot = "#22385a", glow = 1., lit = .2, fog = .006, ex = .84, zen = "#0f1b44", mid = "#24407c", rim = "#4c78a8", cl = "#4a639c", cd = "#1c2a58", orb = "#fff4d6", at = Vector3(.5, .5, .32)},
 }
 var time := "day"
 var weather := "clear"
@@ -326,7 +326,23 @@ func step(dt: float, focus: Vector3, far := 0.) -> void:
 	sky_mat.set_shader_parameter("bot", bot.linear_to_srgb())
 	sky_mat.set_shader_parameter("amb", _mixc("amb").linear_to_srgb())
 	sky_mat.set_shader_parameter("amb_k", _mix("ak") * (1. + .35 * dull * lit) * (1.25 if quality > 0 else 1.))
-	sky_mat.set_shader_parameter("star", w.night * (1. - dull))
+	for q in {zen = "zen", mid = "mid", rim = "rim", lit = "cl", dim = "cd", orb = "orb"}: # a wet sky is grey right up
+		var of: String = {zen = "zen", mid = "mid", rim = "rim", lit = "cl", dim = "cd", orb = "orb"}[q]
+		var hue: Color = _mixc(of).lerp(grey * {zen = .8, mid = 1.05, rim = 1.4, lit = 1.35, dim = .75, orb = 1.}[q], dull * .85)
+		sky_mat.set_shader_parameter(q, hue.linear_to_srgb())
+		if q in ["rim", "mid", "orb"]: # the sea gives them back
+			RenderingServer.global_shader_parameter_set("g_" + q, Vector3(hue.r, hue.g, hue.b) * ((1. - dull) if q == "orb" else 1.))
+	var at := Vector3.ZERO
+	for k in w:
+		at += TIMES[k].at * w[k]
+	sky_mat.set_shader_parameter("at", at.normalized())
+	RenderingServer.global_shader_parameter_set("g_at", at.normalized())
+	sky_mat.set_shader_parameter("dusk", w.dusk)
+	sky_mat.set_shader_parameter("night", w.night)
+	sky_mat.set_shader_parameter("dull", dull)
+	sky_mat.set_shader_parameter("cover", lerpf(.3, .95, dull))
+	sky_mat.set_shader_parameter("now", clock)
+	sky_mat.set_shader_parameter("cheap", 1. if quality > 1 else 0.)
 	env.tonemap_exposure = _mix("ex") * (1. - .1 * snow * lit)
 	env.volumetric_fog_density = (_mix("fog") + .005 * rain + .003 * snowing) * (1. - .85 * far)
 	env.volumetric_fog_albedo = Color(.9, .93, 1.)
