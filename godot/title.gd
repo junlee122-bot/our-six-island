@@ -1,0 +1,453 @@
+class_name Title extends Control
+## The first screen. A mark on cream, the island at the hour it is with you on the bench by the sea, one key, a short list, and you wake up at home.
+var main: Node3D
+var step := "" # mark, press, list, who, set
+var t := 0.
+var sheet := ColorRect.new()
+var mark := Control.new()
+var name_ := Control.new()
+var fill := Control.new() # the letters' faces, light above and warm below
+var petal: StandardMaterial3D
+var extra := Node3D.new() # a cherry tree by the bench and its petals; only here
+var press := Label.new()
+var list := VBoxContainer.new()
+var who := Control.new()
+var setting := PanelContainer.new()
+var new_here := true
+
+func setup(m: Node3D) -> void:
+	main = m
+	visible = false
+	z_index = 30
+	set_anchors_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_STOP
+	gui_input.connect(func(e): input(e))
+	var shade := TextureRect.new() # the words stand out against any sky
+	var g := Gradient.new()
+	g.set_color(0, Color(.1, .07, .12, .1))
+	g.set_color(1, Color(.1, .07, .12, 0.))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_to = Vector2(0, 1)
+	shade.texture = gt
+	shade.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
+	shade.custom_minimum_size.y = 460
+	shade.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(shade)
+	name_.set_anchors_preset(PRESET_FULL_RECT)
+	name_.mouse_filter = MOUSE_FILTER_IGNORE
+	name_.draw.connect(_name)
+	add_child(name_)
+	fill.set_anchors_preset(PRESET_FULL_RECT)
+	fill.mouse_filter = MOUSE_FILTER_IGNORE
+	fill.draw.connect(func(): _letters(func(f, ch, px, _k): fill.draw_string(f, Vector2.ZERO, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color.WHITE), fill))
+	var sh := Shader.new()
+	sh.code = "shader_type canvas_item; uniform float px = 150.; varying float y; void vertex() { y = clamp(-VERTEX.y / px, 0., 1.); } void fragment() { COLOR.rgb = mix(vec3(1., .80, .56), vec3(1., .985, .93), smoothstep(.02, .52, y)); }"
+	fill.material = ShaderMaterial.new()
+	fill.material.shader = sh
+	name_.add_child(fill)
+	_scenery()
+	main.hud._label(press, 30, Color.WHITE, Color(0, 0, 0, 0))
+	press.text = "아무 키나 눌러 섬으로"
+	press.add_theme_color_override("font_outline_color", Color("#27696f"))
+	press.add_theme_constant_override("outline_size", 12)
+	_low(press, -150, SIDE)
+	list.add_theme_constant_override("separation", 14)
+	_low(list, -64, SIDE)
+	_who()
+	setting.add_theme_stylebox_override("panel", Hud.flat(Hud.CREAM, 26, Vector2(38, 30)))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 16)
+	setting.add_child(v)
+	main.hud.fill_settings(v, false)
+	v.add_child(_button("돌아가기", func(): go("list")))
+	_low(setting, -56)
+	sheet.color = Color("#fbf4e4")
+	sheet.set_anchors_preset(PRESET_FULL_RECT)
+	sheet.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(sheet)
+	mark.set_anchors_preset(PRESET_FULL_RECT)
+	mark.mouse_filter = MOUSE_FILTER_IGNORE
+	mark.draw.connect(_mark)
+	add_child(mark)
+	if main.kept():
+		new_here = not FileAccess.file_exists("user://me.json") or not FileAccess.file_exists("user://been.txt")
+		open.call_deferred(true)
+
+const SIDE := .635 # the words keep to the right of the bench
+func _low(c: Control, y: float, x := .5) -> void:
+	c.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
+	c.anchor_left = x
+	c.anchor_right = x
+	c.grow_horizontal = GROW_DIRECTION_BOTH
+	c.grow_vertical = GROW_DIRECTION_BEGIN
+	c.offset_bottom = y
+	c.offset_top = y
+	c.visible = false
+	add_child(c)
+func _button(s: String, act: Callable, strong := false, wide := 380.) -> Button:
+	var b: Button = main.hud._btn(Button.new(), s, Hud.TEAL if strong else Hud.CREAM, Color.WHITE if strong else Hud.INK_, 30)
+	b.add_theme_font_size_override("font_size", 25 if strong else 21)
+	b.custom_minimum_size = Vector2(wide, 66 if strong else 54)
+	for k in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		var st := Hud.flat((Color("#1f5c57") if k == "normal" else Color("#2b746c")) if strong else Color(.985, .957, .894, .94) if k == "normal" else Color("#fffdf6"), 33 if strong else 27, Vector2(24, 8))
+		st.shadow_color = Color(.12, .07, .1, .22)
+		st.shadow_size = 7
+		st.shadow_offset = Vector2(0, 4)
+		st.set_border_width_all(3 if strong else 0)
+		st.border_color = Color("#fff4dc")
+		b.add_theme_stylebox_override(k, st)
+	b.pressed.connect(act)
+	b.draw.connect(func(): # a blossom at either end of the one you want, or of the one you are over
+		if strong or b.is_hovered():
+			for x in [30., b.size.x - 30.]:
+				_blossom(b, Vector2(x, b.size.y * .5), 9.))
+	return b
+
+## The island's cherry, placed to frame the page, and petals on the evening wind.
+func _scenery() -> void:
+	main.isle.root.add_child(extra)
+	extra.visible = false
+	var a := 2.12
+	var left := Vector2(-cos(a), sin(a))
+	var far := Vector2(-sin(a), -cos(a))
+	var seen := []
+	for n in main.isle.root.get_children():
+		if n is MultiMeshInstance3D and n.get_meta("n", "") == "cherry" and not n.get_meta("k") in seen:
+			seen.append(n.get_meta("k"))
+			for q in [[left * 3.5 + far * .9, 1.02, 1.4], [left * 5.2 + far * 5., .8, 4.]]:
+				var m := MeshInstance3D.new()
+				m.mesh = n.multimesh.mesh
+				m.set_meta("k", n.get_meta("k"))
+				main.isle.dress(m)
+				var at := Vector2(-124., 63.) + Vector2(q[0])
+				m.position = Vector3(at.x, Place.walk_y(at.x, at.y) - .04, at.y)
+				m.rotation.y = q[2]
+				m.scale = Vector3.ONE * float(q[1])
+				extra.add_child(m)
+	var im := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 32:
+			var v := Vector2(x - 15.5, y - 15.5) / 15.5
+			var d := Vector2(v.x / (.62 - .2 * v.y), v.y).length() + (.34 * maxf(0., 1. - absf(v.x) * 7.) if v.y > .55 else 0.)
+			im.set_pixel(x, y, Color(1, 1, 1, clampf((1. - d) * 9., 0., 1.)))
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(im)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.vertex_color_use_as_albedo = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED # lit through, never a dark speck against the sun
+	petal = mat
+	var leaf := QuadMesh.new()
+	leaf.size = Vector2(.075, .095)
+	leaf.material = mat
+	var fall := CPUParticles3D.new()
+	fall.mesh = leaf
+	fall.amount = 70
+	fall.lifetime = 9.
+	fall.preprocess = 9.
+	fall.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	fall.emission_box_extents = Vector3(4.2, .8, 4.2)
+	fall.direction = Vector3(-left.x, -.3, -left.y)
+	fall.spread = 30.
+	fall.gravity = Vector3(-left.x * .03, -.05, -left.y * .03)
+	fall.initial_velocity_min = .3
+	fall.initial_velocity_max = .75
+	fall.particle_flag_rotate_y = true
+	fall.angle_max = 360.
+	fall.angular_velocity_min = -70.
+	fall.angular_velocity_max = 70.
+	fall.scale_amount_min = .7
+	fall.scale_amount_max = 1.25
+	fall.color = Color("#fbc6cf")
+	var o := Vector2(-124., 63.) + left * 2.6 - far * 1.4
+	fall.position = Vector3(o.x, Place.walk_y(-124., 63.) + 3.6, o.y)
+	extra.add_child(fall)
+	visibility_changed.connect(func(): extra.visible = visible)
+
+## By the clock on the wall.
+static func hour() -> String:
+	var h: int = Time.get_datetime_dict_from_system().hour
+	return "night" if h < 6 or h >= 20 else "dusk" if h >= 17 else "day"
+func open(first := false) -> void:
+	main.stop()
+	if main.shop.inside():
+		main.go(Vector2(1., 5.4))
+	main.c.wide = false
+	main.hud.note("", "")
+	for b in main.hud.bars:
+		b.visible = false
+	if first:
+		main.choose(hour(), "clear", true)
+	var b: Array = main.isle.info.marks.bench.filter(func(q): return absf(q[0] + 124.) < .5)[0]
+	var fwd := Vector2(sin(b[3]), cos(b[3]))
+	main.go(Vector2(b[0], b[2]) + fwd * .9)
+	main.bench = b
+	main.P.act = "sit"
+	main.P.fig.pose = "chair"
+	main.P.fig.seat = .48
+	main.P.fig.sit_u = 1.
+	main.P.want = b[3]
+	main.P.a = b[3]
+	main.P.p = Vector2(b[0], b[2]) + fwd * .06
+	main.P.slip = Vector2.ZERO
+	visible = true
+	go("mark" if first else "list")
+func go(s: String) -> void:
+	step = s
+	t = 0.
+	press.visible = s == "press"
+	setting.visible = s == "set"
+	who.visible = s in ["who", "sure"]
+	who.get_child(0).get_child(0).visible = s == "who"
+	sure.visible = s == "sure"
+	list.visible = s == "list"
+	if s == "list":
+		for q in list.get_children():
+			list.remove_child(q)
+			q.queue_free()
+		if new_here:
+			list.add_child(_button("섬으로 들어가기", func(): go("who"), true))
+		else:
+			list.add_child(_button("%s, 이어하기" % main.NAMES[main.me.who], enter, true))
+		var two := HBoxContainer.new()
+		two.add_theme_constant_override("separation", 14)
+		two.add_child(_button("설정", func(): go("set"), false, 183.))
+		two.add_child(_button("끝내기", func(): get_tree().quit(), false, 183.))
+		list.add_child(two)
+	name_.queue_redraw()
+	fill.queue_redraw()
+func input(e: InputEvent) -> void:
+	var hit: bool = (e is InputEventKey or e is InputEventMouseButton or e is InputEventJoypadButton) and e.is_pressed() and not e.is_echo()
+	if not hit:
+		return
+	if step == "mark":
+		t = maxf(t, 1.9)
+	elif step == "press":
+		go("list")
+	elif e is InputEventKey and e.physical_keycode == KEY_ESCAPE and step in ["who", "set", "sure"]:
+		go("who" if step == "sure" else "list")
+	elif e is InputEventKey and e.physical_keycode in [KEY_ENTER, KEY_SPACE, KEY_E] and step == "list":
+		if new_here:
+			go("who")
+		else:
+			enter()
+	elif step == "out":
+		pass
+
+## The first time only: who you are. This computer remembers, and there is no way to change it. Once there is a server the invitation says it instead.
+var sure := VBoxContainer.new()
+func _ask(w: String) -> void:
+	main.become(w) # they are on the bench already
+	for q in sure.get_children():
+		sure.remove_child(q)
+		q.queue_free()
+	var l: Label = main.hud._label(Label.new(), 34, Hud.INK_, Color(0, 0, 0, 0), main.hud.sign_font)
+	l.text = "%s, 맞나요?" % main.NAMES[w]
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sure.add_child(l)
+	var n: Label = main.hud._label(Label.new(), 20, Color("#7d7164"), Color(0, 0, 0, 0))
+	n.text = "이 컴퓨터는 앞으로 늘 %s의 섬이에요. 나중에 바꿀 수 없어요." % main.NAMES[w]
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sure.add_child(n)
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 16)
+	h.add_child(_button("네, 저예요", enter, true, 300.))
+	h.add_child(_button("다시 고르기", func(): go("who"), false, 220.))
+	sure.add_child(h)
+	go("sure")
+func _who() -> void:
+	who.set_anchors_preset(PRESET_FULL_RECT)
+	who.mouse_filter = MOUSE_FILTER_IGNORE
+	who.visible = false
+	add_child(who)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Hud.flat(Hud.CREAM, 28, Vector2(34, 26)))
+	p.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
+	p.grow_horizontal = GROW_DIRECTION_BOTH
+	p.grow_vertical = GROW_DIRECTION_BEGIN
+	p.offset_bottom = -44
+	who.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	p.add_child(v)
+	sure.add_theme_constant_override("separation", 18)
+	p.add_child(sure)
+	var q: Label = main.hud._label(Label.new(), 34, Hud.INK_, Color(0, 0, 0, 0), main.hud.sign_font)
+	q.text = "누가 왔나요?"
+	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(q)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	v.add_child(h)
+	for w in main.FRIENDS:
+		var b: Button = main.hud._btn(Button.new(), "", Color("#f0e6cb"), Hud.INK_, 18)
+		b.custom_minimum_size = Vector2(124, 156)
+		b.pressed.connect(func():
+			_ask(w))
+		var im := TextureRect.new()
+		im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		im.position = Vector2(4, 4)
+		im.size = Vector2(116, 112)
+		im.mouse_filter = MOUSE_FILTER_IGNORE
+		im.set_meta("key", "cut:%s:%s" % [w, w])
+		b.add_child(im)
+		var l: Label = main.hud._label(Label.new(), 21, Hud.INK_, Color(0, 0, 0, 0))
+		l.text = main.NAMES[w]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.position = Vector2(0, 118)
+		l.size = Vector2(124, 30)
+		b.add_child(l)
+		h.add_child(b)
+	visibility_changed.connect(func(): # drawn while the first page is looked at
+		if visible:
+			for b in h.get_children():
+				b.get_child(0).texture = main.book.studio.icon(b.get_child(0).get_meta("key")))
+
+## Home, in bed; and up.
+func enter() -> void:
+	if step == "out":
+		return
+	go("out")
+	var f := FileAccess.open("user://been.txt", FileAccess.WRITE) if main.kept() else null
+	if f:
+		f.store_string("1")
+	new_here = false
+func _process(dt: float) -> void:
+	if not visible:
+		return
+	t += dt
+	petal.albedo_color = {day = Color(1.05, 1., 1.), dusk = Color(1.08, .8, .8), night = Color(.5, .52, .8)}.get(main.sky.time, Color.WHITE)
+	press.modulate.a = .55 + .45 * sin(t * 2.4)
+	match step:
+		"mark":
+			sheet.color.a = 1. - smoothstep(2.1, 3.2, t)
+			mark.modulate.a = smoothstep(.15, .7, t) * (1. - smoothstep(1.7, 2.2, t))
+			name_.modulate.a = smoothstep(2.6, 3.6, t)
+			if t > 3.6:
+				go("press")
+		"out":
+			sheet.color.a = smoothstep(0., .6, t)
+			if t > .7:
+				wake()
+		_:
+			sheet.color.a = 0.
+			mark.modulate.a = 0.
+			name_.modulate.a = 1.
+func wake() -> void:
+	visible = false
+	step = ""
+	sheet.color.a = 0.
+	main.begin()
+	main.stop()
+	main.P.act = "idle"
+	main.P.fig.bed = 0.
+	var id: String = main.homes.my_home()
+	main.shop.lay_floor(id)
+	main.go(main.shop.mats[id])
+	main.shop.step(0.)
+	for b in main.hud.bars:
+		b.visible = true
+	main.c.yaw = 0.
+	main.c.pitch = .36
+	main.shop.going = {t = Shop.DARK + .12, to = main.shop.mats[id], a = 0., went = true} # the cream lifts
+	if not main.nap.morning():
+		main.toast("%s, 어서 와요" % main.NAMES[main.me.who])
+
+# ---- what is drawn
+## A crescent of island with one light on it.
+func _mark() -> void:
+	var c := size * .5 - Vector2(0, 40)
+	mark.draw_circle(c, 74., Color("#27696f"), true, -1., true)
+	mark.draw_circle(c + Vector2(24, -20), 62., Color("#fbf4e4"), true, -1., true)
+	mark.draw_circle(c + Vector2(26, -14), 9., Color("#e2703a"), true, -1., true)
+	var f: Font = main.hud.sign_font
+	var s := "모시모시 섬"
+	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
+	mark.draw_string(f, c + Vector2(-w * .5, 142), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color("#3a322b"))
+static func _blossom(on: CanvasItem, at: Vector2, r: float, turn := 0., c := Color("#f7aebb"), eye := Color("#ffd77a")) -> void:
+	for i in 5:
+		on.draw_circle(at + Vector2.from_angle(turn + i * TAU / 5. - PI * .5) * r * .72, r * .56, c, true, -1., true)
+	on.draw_circle(at, r * .4, eye, true, -1., true)
+## Each letter stands by itself, a little up or down, a little to one side.
+const DANCE := [[-5., 0.], [3.5, -9.], [-2., -13.], [4., -7.], [-3.5, 3.], [6., -8.]] # the long foot of the third stays off the ribbon
+func _letters(ink: Callable, on: Control) -> Dictionary:
+	var f: Font = main.hud.sign_font
+	var k := minf(size.x / 1600., size.y / 900.)
+	var small := step in ["who", "set", "sure"]
+	var px := int((112 if small else 176) * k)
+	fill.material.set_shader_parameter("px", float(px))
+	var word := "범타듀밸리2"
+	var gap := px * -.015
+	var w := -gap
+	for ch in word:
+		w += f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + gap
+	var x := size.x * (.5 if small else SIDE) - w * .5
+	var y := (150. if small else 262.) * k
+	var left := x
+	for i in word.length():
+		var cw := f.get_string_size(word[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var turn := deg_to_rad(DANCE[i][0])
+		var mid := Vector2(x + cw * .5, y + DANCE[i][1] * k * px / 150. - px * .36)
+		on.draw_set_transform(mid - Vector2(cw * .5, -px * .36).rotated(turn), turn)
+		ink.call(f, word[i], px, k)
+		x += cw + gap
+	on.draw_set_transform(Vector2.ZERO)
+	return {left = left, right = x, y = y, px = px, k = k, f = f}
+func _name() -> void:
+	var cut := func(wide: float, c: Color, drop := 0.) -> Dictionary:
+		return _letters(func(f, ch, px, k): name_.draw_string_outline(f, Vector2(0, drop * k), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, px, int(wide * k * px / 150.), c), name_)
+	cut.call(46., Color(.2, .08, .12, .1), 12.)
+	cut.call(38., Color(.2, .08, .12, .16), 9.)
+	cut.call(38., Color("#fff4dc"))
+	cut.call(25., Color("#17494b"), 3.)
+	var l: Dictionary = cut.call(24., Color("#27696f"))
+	var k: float = l.k * l.px / 150.
+	var f: Font = l.f
+	_blossom(name_, Vector2(l.left - 8 * k, l.y - 118 * k), 25 * k, .2, Color("#fff4dc"), Color("#fff4dc"))
+	_blossom(name_, Vector2(l.left - 8 * k, l.y - 118 * k), 19 * k, .2)
+	_blossom(name_, Vector2(l.right + 12 * k, l.y - 4 * k), 18 * k, .7, Color("#fff4dc"), Color("#fff4dc"))
+	_blossom(name_, Vector2(l.right + 12 * k, l.y - 4 * k), 13 * k, .7, Color("#fbd0a0"), Color("#e2703a"))
+	# the ribbon beneath
+	var u := "모시모시 섬"
+	var up := int(42 * k)
+	var uw := f.get_string_size(u, HORIZONTAL_ALIGNMENT_LEFT, -1, up).x
+	var mid := Vector2((l.left + l.right) * .5, l.y + 92 * k)
+	var hw := uw * .5 + 34 * k
+	var hh := 31 * k
+	var bend := func(x: float) -> float: return 5. * k * (x / hw) * (x / hw)
+	var band := func(off: Vector2, grow: float, c: Color) -> void:
+		var pts := PackedVector2Array()
+		for i in 25:
+			var x := lerpf(-hw - grow, hw + grow, i / 24.)
+			pts.append(mid + off + Vector2(x, bend.call(x) - hh - grow))
+		for i in 25:
+			var x := lerpf(hw + grow, -hw - grow, i / 24.)
+			pts.append(mid + off + Vector2(x, bend.call(x) + hh + grow))
+		name_.draw_colored_polygon(pts, c)
+		name_.draw_polyline(pts + PackedVector2Array([pts[0]]), c, 1.4, true)
+	for sx in [-1., 1.]:
+		for q in [[4. * k, Color("#fff4dc")], [0., Color("#b8502a")]]:
+			var g: float = q[0]
+			var a := mid + Vector2(sx * (hw - 20 * k - g), 15 * k - hh - g)
+			var tail := PackedVector2Array([a, a + Vector2(sx * (64 * k + g * 3.), 4 * k), a + Vector2(sx * (46 * k + g), hh + g + 4 * k), a + Vector2(sx * (64 * k + g * 3.), hh * 2. + g * 2. + 4 * k), a + Vector2(0, hh * 2. + g * 2.)])
+			name_.draw_colored_polygon(tail, q[1])
+			name_.draw_polyline(tail + PackedVector2Array([tail[0]]), q[1], 1.4, true)
+	band.call(Vector2(0, 5 * k), 4 * k, Color(.2, .08, .12, .18))
+	band.call(Vector2.ZERO, 4 * k, Color("#fff4dc"))
+	band.call(Vector2.ZERO, 0., Color("#e2703a"))
+	name_.draw_string(f, mid + Vector2(-uw * .5, up * .36), u, HORIZONTAL_ALIGNMENT_LEFT, -1, up, Color("#fff8e8"))
+## Behind the bench, a little to one side, breathing very slowly.
+func look(cam: Camera3D, _dt: float) -> void:
+	var s: float = main.sky.clock
+	var b := Vector2(-124., 63.)
+	var y := Place.walk_y(b.x, b.y)
+	var a := 2.12 + .07 * sin(s * .09)
+	var eye := Vector3(b.x + sin(a) * 6.4, y + 1.35 + .12 * sin(s * .13), b.y + cos(a) * 6.4)
+	eye += Vector3(cos(a), 0, -sin(a)) * 1.55 * minf(1., main.get_viewport().get_visible_rect().size.aspect() / 1.7) # the bench stands to the left
+	cam.fov = 46.
+	cam.look_at_from_position(eye, eye + Vector3(-sin(a) * cos(.13), sin(.13), -cos(a) * cos(.13)))
+	main.sky.cam_attr.dof_blur_far_enabled = false
+	main.sky.cam_attr.dof_blur_near_enabled = false

@@ -340,7 +340,7 @@ func step(dt: float, focus: Vector3, far := 0.) -> void:
 	sky_mat.set_shader_parameter("dusk", w.dusk)
 	sky_mat.set_shader_parameter("night", w.night)
 	sky_mat.set_shader_parameter("dull", dull)
-	sky_mat.set_shader_parameter("cover", lerpf(.3, .95, dull))
+	sky_mat.set_shader_parameter("cover", lerpf(.22, .95, dull))
 	sky_mat.set_shader_parameter("now", clock)
 	sky_mat.set_shader_parameter("cheap", 1. if quality > 1 else 0.)
 	env.tonemap_exposure = _mix("ex") * (1. - .1 * snow * lit)

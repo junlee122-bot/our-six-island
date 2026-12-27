@@ -3,7 +3,7 @@ uniform float k_snow = 1.; uniform float k_wet = 1.; uniform float k_grain = 1.;
 uniform float k_ground = 0.; uniform float k_sway = 0.; uniform float k_bury = 0.; uniform float k_glow = 0.;
 uniform float rough = .82; uniform float metal = 0.; uniform float sss = 0.; uniform float leaf = 0.;
 uniform bool use_tex = false; uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
-uniform float k_thin = 0.;
+uniform float k_thin = 0.; uniform vec3 k_tint = vec3(1.); // a wash of colour over plain plaster
 global uniform vec3 g_player;
 global uniform float g_cut;
 varying vec3 wp; varying vec3 wn; varying vec3 col;
@@ -53,6 +53,7 @@ void fragment() {
 	float edge = (n1 - .5) * .5 + (n2 - .5) * .22;
 	float s = k_snow * smoothstep(0., .16, g_snow * 1.35 - .62 + wn.y * .62 + edge * .55 - (1. - wn.y) * .25) * smoothstep(.12, .42, wn.y) * step(.01, g_snow);
 	s = clamp(s, 0., 1.);
+	c *= k_tint;
 	ALBEDO = mix(c, vec3(.86, .9, .95) * (.97 + .05 * n2), s);
 	ROUGHNESS = mix(r, .8, s); METALLIC = metal * (1. - s); SPECULAR = .4;
 	if (sss > 0.) SSS_STRENGTH = sss;

@@ -52,10 +52,18 @@ const TELL := {
 	doll = ["인형 집", "drawer", .95, [0., -3.8], ["이층 침대에 이불이 개어져 있어요. 누가 매일 개나 봐요.", "부엌 식탁에 쌀알만 한 빵이 놓여 있어요.", "책장에 책이 열두 권이에요. 정말로 글씨가 적혀 있어요.", "봉미선이 말해요. \"거기 소파, 저 주세요. 크게요.\""]]}
 const RUNG := {jjajang = .22, shanks = .24, lux = .2, beatrice = .24, muzan = .1, hyungman = .12, bongmison = .12, nasera = .3, thresh = .26, himmel = .2} # a board behind the counter, so that they can look over it
 const LOAVES := ["단팥빵", "크루아상", "딸기 크림빵", "소금빵", "밤식빵"]
+## The friends' homes stand behind the shops, each with its upstairs.
+static var HOUSES := {}
+static var order: Array = []
+static func about(k: String) -> Dictionary:
+	return ROOMS[k] if ROOMS.has(k) else HOUSES.get(k, {})
+static func is_home(k: String) -> bool:
+	return HOUSES.has(k)
 static var CREAM := Color("#f6ecd9")
 var main: Node3D
 var id := "" # the room you stand in, or nothing
 var room: Room
+var garden: Garden
 var made := {}
 var mats := {} # room -> where you come in and go out
 var doors: Array = [] # {id, p, out, a}
@@ -66,8 +74,15 @@ var lines := {} # how many of a kind have been read
 var in_folk := {} # villager -> room
 var night := 0.
 
+static func order_() -> Array:
+	if order.is_empty():
+		order = ROOMS.keys()
+		for up in ["home", "up"]:
+			for i in 9:
+				order.append("%s%d" % [up, i])
+	return order
 static func base(k: String) -> Vector2:
-	return Vector2(FAR + ROOMS.keys().find(k) * GAP, 0.)
+	return Vector2(FAR + order_().find(k) * GAP, 0.)
 static func home_of(who: String) -> Array: # [x, z, which way, seat or nothing]
 	for k in ROOMS:
 		if ROOMS[k].folk.has(who):
@@ -79,6 +94,7 @@ static func home_of(who: String) -> Array: # [x, z, which way, seat or nothing]
 
 func setup(m: Node3D) -> void:
 	main = m
+	Room.over = main.sky.env.sky
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://baked/rooms.json"))
 	for k in ROOMS:
 		Place.add_room(base(k), info[k].floor, ROOMS[k].name)
@@ -92,12 +108,40 @@ func setup(m: Node3D) -> void:
 						break
 					out += way * .2
 				doors.append({id = k, p = Vector2(b.door[0], b.door[1]), out = out, a = b.r})
+	for i in main.FRIENDS.size():
+		var name: String = main.NAMES[main.FRIENDS[i]] + "네 집"
+		HOUSES["home%d" % i] = {door = "home%d" % i, name = name, mat = [0., 2.1], folk = {}, touch = []}
+		HOUSES["up%d" % i] = {door = "", name = name + " 2층", mat = [Homes.HATCH.x, Homes.HATCH.y + .95], folk = {}, touch = []}
+		for k in ["home%d" % i, "up%d" % i]:
+			mats[k] = base(k) + Vector2(HOUSES[k].mat[0], HOUSES[k].mat[1])
+		for b in main.isle.info.places:
+			if b.id == "home%d" % i:
+				var out := Vector2(b.door[0], b.door[1])
+				for n in 12:
+					if Place.stand(out, .3):
+						break
+					out += Vector2(sin(b.r), cos(b.r)) * .2
+				doors.append({id = b.id, p = Vector2(b.door[0], b.door[1]), out = out, a = b.r})
+	floors = info
 	veil.color = Color(CREAM, 0.)
 	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	veil.z_index = 20
 	main.hud.root.add_child(veil)
 
+var floors := {}
+## The floor plan a home has now; after building, the room is made anew.
+func lay_floor(k: String) -> void:
+	Place.set_room(base(k), floors[main.homes.shell(k)].floor, HOUSES[k].name)
+func rebuilt(who: String) -> void:
+	var i: int = main.FRIENDS.find(who)
+	for k in ["home%d" % i, "up%d" % i]:
+		lay_floor(k)
+		if id == k: # you stand in it: everything round you is new
+			_move("")
+			_move(k)
+			if not Place.stand(main.P.p, .2):
+				main.go(mats[k])
 func inside() -> bool:
 	return id != ""
 
@@ -112,6 +156,8 @@ func offer() -> Array:
 	var P = main.P
 	if not going.is_empty():
 		return []
+	if is_home(id):
+		return main.homes.offer()
 	var best := []
 	var least := 9.
 	for q in ROOMS[id].touch:
@@ -220,7 +266,12 @@ func doing(k: String) -> bool:
 			if not d.is_empty():
 				through(d.id, true)
 		"leave":
-			through(id, false)
+			if id.begins_with("up"):
+				climb(false)
+			else:
+				through(id, false)
+		"climb":
+			climb(true)
 		"seat":
 			var s := seat_near(P.p, 1.3)
 			if not s.is_empty():
@@ -241,7 +292,7 @@ func doing(k: String) -> bool:
 			main.open_book(k)
 		"today":
 			look(Vector2(1.8, .7))
-			main.toast("오늘의 가구예요. 가구 가게가 열리면 살 수 있어요")
+			main.open_book("furniture")
 		"box":
 			look(Vector2(-1.9, -3.))
 			main.play._work("drawer", func(): say("내 편지 칸", "아직 비어 있어요. 편지가 오면 이 칸에 불이 켜져요."), .95)
@@ -335,13 +386,27 @@ func through(k: String, inward: bool) -> void:
 	P.goal = null
 	var d: Dictionary = doors.filter(func(q): return q.id == k)[0]
 	if inward:
+		if is_home(k):
+			lay_floor(k)
 		main.face(P, d.p - Vector2(sin(d.a), cos(d.a)) * 1.6)
 		P.fig.clip = "door"
-		ResourceLoader.load_threaded_request("res://baked/room-%s.scn" % k)
+		ResourceLoader.load_threaded_request("res://baked/room-%s.scn" % (main.homes.shell(k) if is_home(k) else k))
 	else:
 		P.want = 0.
 	going = {t = 0., to = mats[k] if inward else d.out, a = PI if inward else d.a, went = false}
 	main.hud.note("", "")
+
+## Between the floors of a home.
+func climb(up: bool) -> void:
+	if not going.is_empty() or main.haul.busy():
+		return
+	var i: int = Homes.owner_of(id)
+	var to := ("up%d" if up else "home%d") % i
+	main.stop()
+	main.P.goal = null
+	lay_floor(to)
+	var at: Vector2 = mats[to] if up else base(to) + main.homes.stair_at(int(main.homes.of(main.homes.who_of(to)).size)) + Vector2(0, 1.4)
+	going = {t = 0., to = at, a = 0., went = false}
 
 const DARK := .42 # when the veil is shut
 func step(dt: float) -> void:
@@ -376,29 +441,44 @@ func step(dt: float) -> void:
 static func inside_at(p: Vector2) -> String:
 	if p.x < FAR - GAP * .5:
 		return ""
-	return ROOMS.keys()[clampi(roundi((p.x - FAR) / GAP), 0, ROOMS.size() - 1)]
+	return order_()[clampi(roundi((p.x - FAR) / GAP), 0, order_().size() - 1)]
 
 func _move(to: String) -> void:
 	if room:
 		room.sleep(true)
+	if is_home(id): # a home is put away when you leave; the shops, a megabyte or two each, stay as they are
+		main.homes.leave()
+		made[id].queue_free()
+		made.erase(id)
 	id = to
 	room = null
 	var out := id == ""
 	main.isle.root.visible = out
 	main.sky.visible = out
-	main.hud.wide.visible = out
 	if out:
+		if garden:
+			garden.visible = false
 		main.cam.environment = null
 		main.cam.attributes = main.sky.cam_attr
 		return
 	if not made.has(id):
-		made[id] = Room.new(id, main.isle)
+		if is_home(id):
+			lay_floor(id)
+		made[id] = Room.new(main.homes.shell(id) if is_home(id) else id, main.isle)
 		made[id].position = Vector3(base(id).x, 0., base(id).y)
 		add_child(made[id])
-		var rug := Goods.make("doormat")
-		rug.position = Vector3(ROOMS[id].mat[0], .014, ROOMS[id].mat[1])
-		made[id].add_child(rug)
+		if not id.begins_with("up"):
+			var rug := Goods.make("doormat")
+			rug.position = Vector3(about(id).mat[0], .014, about(id).mat[1])
+			made[id].add_child(rug)
+		if is_home(id):
+			main.homes.enter(id, made[id])
 	room = made[id]
+	if garden == null:
+		garden = Garden.new(main.isle)
+		add_child(garden)
+	garden.visible = true
+	garden.position = Vector3(base(id).x, -2.6 if id.begins_with("up") else 0., base(id).y) # upstairs you look down on it
 	room.sleep(false)
 	room.fine(main.sky.quality)
 	main.cam.environment = room.env
@@ -410,6 +490,7 @@ func _move(to: String) -> void:
 func _light(dt: float) -> void:
 	night = lerpf(night, main.sky.glow, 1. - exp(-dt * 2.))
 	room.hour(night, main.sky.rain)
+	garden.hour(night, main.sky.rain)
 	for k in {g_snow = 0., g_wet = 0., g_rain = 0.}:
 		RenderingServer.global_shader_parameter_set(k, 0.)
 	RenderingServer.global_shader_parameter_set("g_glow", maxf(.25, night))

@@ -211,7 +211,7 @@ func friends() -> void:
 						tall.append(Color(clampf((q.y - low) / (1.5 - low), 0., 1.), 0, 0))
 					a[Mesh.ARRAY_COLOR] = tall
 				im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
-				tex.append(packed("friends/%s.png" % p.file))
+				tex.append(packed("friends/%s.png" % p.file, k))
 			im.generate_lods(60., 25., [])
 			var m := im.get_mesh()
 			m.set_meta("tex", tex)
@@ -221,11 +221,17 @@ func friends() -> void:
 	t.store_string(JSON.stringify(o, "", false)) # keep the joints in order: the meshes count on it
 	t.close()
 
-func packed(f: String) -> PortableCompressedTexture2D:
-	var im := Image.load_from_file(ProjectSettings.globalize_path("res://raw/" + f))
+## A picture as the graphics card keeps it, small versions and all: a quarter or an eighth of the room it took unpacked, and quicker to open.
+## Skin and hair, where a soft shade would show steps, get the finer kind.
+static func packed(f: String, kind := "") -> PortableCompressedTexture2D:
+	return pack(Image.load_from_file(ProjectSettings.globalize_path("res://raw/" + f)), kind)
+static func pack(im: Image, kind: String) -> PortableCompressedTexture2D:
+	if kind in ["hair", "tie"] and im.get_width() > 1024: # nearly one colour
+		im.resize(1024, 1024 * im.get_height() / im.get_width(), Image.INTERPOLATE_LANCZOS)
+	im.generate_mipmaps()
 	var t := PortableCompressedTexture2D.new()
 	t.keep_compressed_buffer = true
-	t.create_from_image(im, PortableCompressedTexture2D.COMPRESSION_MODE_LOSSY, false, .9)
+	t.create_from_image(im, PortableCompressedTexture2D.COMPRESSION_MODE_BPTC if kind in ["head", "arms", "legs", "hair", "tie", "face"] else PortableCompressedTexture2D.COMPRESSION_MODE_S3TC, false, .9)
 	return t
 
 ## The insides of the shops, one scene each, with a list of lights and places.

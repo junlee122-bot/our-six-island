@@ -83,7 +83,11 @@ func _ready() -> void:
 	hud.time_picked.connect(func(k): choose(k, ""))
 	hud.weather_picked.connect(func(k): choose("", k))
 	hud.did.connect(doing)
-	hud.wide_toggled.connect(func(): c.wide = not c.wide; begin(); hud.wide.text = "가까이 보기" if c.wide else "섬 전체 보기")
+	hud.wide_toggled.connect(look_wide)
+	hud.menu_called.connect(func(): call_menu())
+	hud.title_called.connect(func(): nap.night(func(): title.open()))
+	hud.quit_called.connect(func(): nap.night(func(): get_tree().quit()))
+	get_tree().auto_accept_quit = not kept()
 	hud.quality_picked.connect(func(q): auto = false; quality(q))
 	hud.talk_tapped.connect(func(): if not hud.picks.visible: next_line())
 	hud.picked.connect(pick)
@@ -95,7 +99,7 @@ func _ready() -> void:
 
 ## The other friends stand about the plaza until they can really come online.
 var crowd: Array = []
-const SPOTS := [["dowon", "도원", 3.2, 6.8, -2.6, "idle"], ["gangjae", "강재", -3.4, 6.2, 2.5, "dance"], ["minseo", "민서", -5.2, 2.2, 1.6, "idle"], ["minjae", "민재", 5.6, -1.6, -1.9, "idle"], ["jaemin", "재민", -4.4, 7.2, 2.2, "wave"], ["hohyeon", "호현", 2.0, 8.0, 3.0, "idle"], ["yuchan", "유찬", 6.4, 2.6, -1.4, "idle"]]
+const SPOTS := [["dowon", "도원", 3.2, 6.8, -2.6, "idle"], ["gangjae", "강재", -3.4, 6.2, 2.5, "dance"], ["minseo", "민서", -5.2, 2.2, 1.6, "idle"], ["minjae", "민재", 5.6, -1.6, -1.9, "idle"], ["jaemin", "유하", -4.4, 7.2, 2.2, "wave"], ["hohyeon", "호현", 2.0, 8.0, 3.0, "idle"], ["yuchan", "유찬", 6.4, 2.6, -1.4, "idle"], ["chaerin", "채린", -1.2, 8.6, 2.9, "idle"]]
 ## Villagers, each in front of their own door.
 const VILLAGERS := [["nasera", "나세라", -36.2, -8.2, .2, "idle"], ["lux", "럭스", 29.1, 12.9, -.45, "idle"],
 	["fortune", "미스 포츈", 15.4, 35.9, -1.75, "idle"], ["jjajang", "신짜장", 19.0, -7.2, .1, "idle"], ["hyungman", "신형만", -26.0, -7.5, .1, "idle"],
@@ -114,7 +118,7 @@ func lift(f: Figure) -> void:
 	f.hold_fore = -.75
 
 func gather() -> void:
-	for s_ in SPOTS + VILLAGERS:
+	for s_ in ([] if kept() else SPOTS) + VILLAGERS: # friends are in the village only while they are playing; tests and photographs have stand-ins
 		var s: Array = s_.duplicate()
 		var room := Shop.home_of(s[0])
 		if room: # behind their own counter, not on the doorstep
@@ -145,8 +149,8 @@ func gather() -> void:
 			Place.put_solid(s[0], [s[2], s[3], .3, 0., 0.])
 
 ## Who you are and what you wear. Taking a friend's place sends you to stand in for them.
-const FRIENDS := ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan"]
-const NAMES := {seungjun = "승준", dowon = "도원", gangjae = "강재", minseo = "민서", minjae = "민재", jaemin = "재민", hohyeon = "호현", yuchan = "유찬"}
+const FRIENDS := ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan", "chaerin"]
+const NAMES := {seungjun = "승준", dowon = "도원", gangjae = "강재", minseo = "민서", minjae = "민재", jaemin = "유하", hohyeon = "호현", yuchan = "유찬", chaerin = "채린"}
 var me := own("seungjun")
 
 func own(who: String) -> Dictionary:
@@ -230,7 +234,7 @@ func open_book(mode: String) -> void:
 		return
 	if play.wet or not play.job.is_empty():
 		return
-	if sea.busy() or carry.busy() or talking and not mode in ["gift", "sell", "clothes", "goods", "salon"]:
+	if sea.busy() or carry.busy() or talking and not mode in ["gift", "sell", "clothes", "goods", "salon", "furniture", "house"]:
 		return
 	begin()
 	if book.visible:
@@ -256,7 +260,7 @@ func book_closed(mode: String, did: bool) -> void:
 		hud.box.visible = true
 		choices()
 		return
-	if talking and did and mode != "salon": # what was sold goes over the counter, and what was bought comes back
+	if talking and did and not mode in ["salon"] and not Book.ROOMS_.has(mode): # what was sold goes over the counter, and what was bought comes back
 		var line: String = (Book.SAID.sold if mode == "sell" else Book.SAID.bought[mate.who]).pick_random()
 		var told := func():
 			hud.box.visible = true
@@ -310,6 +314,9 @@ var tea := 0 # sips left in your cup
 var how := 1
 var dawn := 0.
 var shop := Shop.new()
+var homes := Homes.new()
+var nap := Nap.new()
+var title := Title.new()
 func _extras() -> void:
 	shop.setup(self) # the rooms first: some live in them
 	add_child(shop)
@@ -319,6 +326,10 @@ func _extras() -> void:
 	book.main = self
 	hud.root.add_child(book)
 	haul.setup(self)
+	homes.setup(self)
+	add_child(nap)
+	nap.setup(self)
+	add_child(homes)
 	add_child(haul)
 	play.setup(self)
 	add_child(play)
@@ -326,6 +337,8 @@ func _extras() -> void:
 	carry.lay()
 	haul.lay()
 	play.lay()
+	title.setup(self)
+	hud.root.add_child(title)
 
 	# A stick float: a slim painted body, a thin tip with rings of colour that stands out of the water.
 	for q in [[.034, .16, 0., "#e9d9b0"], [.0345, .034, .045, "#1f5c57"], [.007, .2, .15, "#fbf6e8"], [.0085, .035, .24, "#d8582c"], [.0085, .03, .175, "#e2b23c"], [.006, .1, -.12, "#4a3a2a"]]:
@@ -390,8 +403,6 @@ func go(to: Vector2) -> void:
 	c.z = to.y
 	c.y = P.fig.root.position.y + 1.5
 	c.wide = false
-	hud.wide.set_pressed_no_signal(false)
-	hud.wide.text = "섬 전체 보기"
 
 func quality(q: int) -> void:
 	sky.set_quality(q)
@@ -399,6 +410,14 @@ func quality(q: int) -> void:
 	for g in isle.tufts:
 		g.multimesh.visible_instance_count = g.multimesh.instance_count / 2 if q == 2 else -1
 
+func look_wide() -> void:
+	begin()
+	if not shop.inside() and not talking:
+		c.wide = not c.wide
+func call_menu() -> void:
+	if not talking and not book.visible:
+		hud.menu.visible = not hud.menu.visible
+		hud.moods.visible = false
 func begin() -> void:
 	if not started:
 		started = true
@@ -460,7 +479,7 @@ func nearest() -> Array:
 	if n and not play.at_work():
 		return ["talk", Talk.with(n.name) + " 말하기"]
 	if way_in:
-		return ["enter", Shop.ROOMS[way_in.id].name + ("에 들어가기" if shop.open_now(way_in.id) else "은 해가 지면 열려요")]
+		return ["enter", Shop.about(way_in.id).name + ("에 들어가기" if shop.open_now(way_in.id) else "은 해가 지면 열려요")]
 	o = play.offer_near()
 	if o and o[0] != "net":
 		return o
@@ -504,6 +523,7 @@ func stop() -> void:
 	play.leave()
 	carry.leave()
 	haul.leave()
+	nap.leave()
 	if P.act == "lean" or P.act == "sit" and (P.fig.bed > 0. or P.fig.pose == "chair"): # to where feet can stand: straight ahead if they can
 		var way := Vector2(sin(P.want), cos(P.want))
 		for i in 60:
@@ -675,10 +695,31 @@ func doing(k: String) -> void:
 		return
 	if k != "act" and k != "sip":
 		P.fig.feel_on = false
-	if k in ["enter", "leave"]:
+	if k in ["enter", "leave", "climb"]:
 		shop.doing(k)
 		return
-	if shop.inside() and (k in ["sell", "clothes", "today", "warm", "bread", "seat", "box", "soup", "stage", "record", "pour", "craft", "donate", "case"] or Shop.TELL.has(k) or k.begins_with("seed_")) or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
+	if k == "deco":
+		if homes.mine() and not homes.deco:
+			open_book("store")
+		else:
+			homes.toggle()
+		return
+	if k == "away":
+		if homes.deco and not haul.busy():
+			var gone := haul.near(P.p, P.a, 1.1)
+			if gone:
+				toast(Haul.KINDS[gone.k].name + ", 창고에 넣었어요")
+				homes.put_away(gone)
+		return
+	if k == "use":
+		homes.use()
+		return
+	if k == "bed":
+		var bed: Dictionary = homes.thing()
+		if bed:
+			homes.lie_down(bed)
+		return
+	if shop.inside() and not homes.here and (k in ["sell", "clothes", "today", "warm", "bread", "seat", "box", "soup", "stage", "record", "pour", "craft", "donate", "case"] or Shop.TELL.has(k) or k.begins_with("seed_")) or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
 		if play.job.is_empty() and not haul.busy():
 			play.empty()
 			stop()
@@ -699,7 +740,10 @@ func doing(k: String) -> void:
 			if n:
 				doing(n[0])
 		"stop":
-			stop()
+			if nap.step == "asleep":
+				nap.rise()
+			elif nap.step != "stir":
+				stop()
 		"talk":
 			talk()
 		"dance", "wave":
@@ -925,6 +969,13 @@ func ground_at(at: Vector2):
 	return null
 
 func _unhandled_input(e: InputEvent) -> void:
+	if title.visible:
+		title.input(e)
+		return
+	if hud.menu.visible:
+		if e is InputEventKey and e.pressed and e.physical_keycode == KEY_ESCAPE:
+			hud.menu.visible = false
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_E, KEY_SPACE, KEY_ENTER:
@@ -943,6 +994,10 @@ func _unhandled_input(e: InputEvent) -> void:
 				doing("rest")
 			KEY_Z:
 				doing("swim")
+			KEY_B:
+				doing("deco")
+			KEY_T:
+				doing("away")
 			KEY_F:
 				doing("feel")
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
@@ -962,7 +1017,14 @@ func _unhandled_input(e: InputEvent) -> void:
 					book.close()
 				elif talking:
 					end_talk()
-				hud.moods.visible = false
+				elif hud.moods.visible:
+					hud.moods.visible = false
+				elif c.wide:
+					c.wide = false
+				else:
+					call_menu()
+			KEY_M:
+				look_wide()
 			KEY_F11:
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	elif e is InputEventMouseButton:
@@ -1024,7 +1086,7 @@ func move_player(dt: float) -> void:
 	if hopping(P, dt):
 		return
 	var d := Vector2.ZERO
-	if not talking and hud.root.is_inside_tree() and not book.mirror():
+	if not talking and hud.root.is_inside_tree() and not book.mirror() and not title.visible and not hud.menu.visible:
 		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
 			d.x -= 1.
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
@@ -1246,6 +1308,11 @@ func move_cam(dt: float, now: bool) -> void:
 	at -= Vector3(cos(yaw), 0, -sin(yaw)) * (.78 - .12 * c.near) * c.mirror # you to the right, the page to the left
 	at += Vector3(cos(yaw), 0, -sin(yaw)) * -.95 * q * clampf(asp - .9, 0., 1.)
 	pit = lerpf(pit, maxf(.1, minf(c.lift, .8)), c.show * (1. - o))
+	if room and nap.near > .002: # beside the bed
+		var u := smoothstep(0., 1., nap.near)
+		at = at.lerp(P.fig.root.position + Vector3(0, .7, 0) - Vector3(sin(P.a), 0, cos(P.a)) * .28 * smoothstep(.4, .9, nap.tip), u)
+		d = lerpf(d, minf(d, 5.3), u)
+		pit = lerpf(pit, nap.tip + (c.pitch - .36) * .5, u)
 	var out := Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit))
 	var eye := false
 	if not room and o < .5 and c.pitch < .34 and c.show < .5 and q < .4 and c.sky < .05: # low down there is no rising over things: it stops short of them
@@ -1271,6 +1338,9 @@ func move_cam(dt: float, now: bool) -> void:
 		var me_: Vector3 = P.fig.root.position + Vector3(0, P.fig.bed, 0)
 		cam.position = cam.position.lerp(me_ + fwd * 3.9 + Vector3(0, .8, 0) + Vector3(fwd.z, 0, -fwd.x) * 1.1, u)
 		at = at.lerp(me_ - fwd * 1.2 + Vector3(0, 1.22, 0), u)
+	if title.visible:
+		title.look(cam, dt)
+		return
 	cam.look_at(at if not eye else at - out)
 	if eye:
 		cam.rotation.x = -c.pitch
@@ -1291,12 +1361,12 @@ func move_cam(dt: float, now: bool) -> void:
 	sky.sun.directional_shadow_max_distance = d + 34. + 60. * o
 
 func labels() -> void:
-	var vis: bool = c.o < .25 and c.get("sky", 0.) < .3 and not talking and not book.visible
+	var vis: bool = not title.visible and c.o < .25 and c.get("sky", 0.) < .3 and not talking and not book.visible
 	var i := 0
 	for o in [P, G]:
 		var l: Label = hud.tags[i]
 		var at: Vector3 = o.fig.root.position + Vector3(0, [2.2, 2.2][i] if o == P and P.fig.parts.umbrella.visible else [1.82, 2.05][i], 0)
-		l.visible = vis and not cam.is_position_behind(at)
+		l.visible = vis and not cam.is_position_behind(at) and not (o == P and nap.step != "")
 		l.position = cam.unproject_position(at) - l.size * Vector2(.5, 1.)
 		i += 1
 	var laid: Array[Rect2] = []
@@ -1318,7 +1388,12 @@ func labels() -> void:
 		var at: Vector3 = p.fig.root.position + Vector3(0, 1.82, 0)
 		p.tag.visible = vis and not cam.is_position_behind(at) and at.distance_to(P.fig.root.position) < 16.
 		p.tag.position = cam.unproject_position(at) - p.tag.size * Vector2(.5, 1.)
-	var n := nearest() if started and not talking and not c.wide and not book.visible else []
+	hud.wide.visible = c.wide and c.o > .5
+	hud.icons.deco.visible = homes.mine()
+	hud.icons.deco.button_pressed = homes.deco
+	hud.icons.map.visible = not shop.inside()
+	hud.tell(sky.time, sky.weather, purse.mine().beom)
+	var n := nearest() if started and not title.visible and not nap.after.is_valid() and not talking and not c.wide and not book.visible else []
 	hud.act.visible = not n.is_empty() and not hud.moods.visible and c.get("sky", 0.) < .5
 	if n:
 		hud.act.text = "E   " + n[1]
@@ -1393,6 +1468,8 @@ func tick(dt: float, now := false) -> void:
 		p.fig.update(dt, 0., "sit" if p.act == "sit" else "idle" if p.fig.feel_on else "wave" if p.hi > 0. else "idle" if p.act == "wave" else p.act, 1. if p.fig.parts.umbrella.visible or lit else 0., see, glow)
 	_catching(dt)
 	haul.step(dt)
+	homes.step(dt)
+	nap.run(dt)
 	play.step(dt)
 	if tea == 0 and P.fig.cup and P.fig.clip != "sip": # the last of it
 		P.fig.hold_cup(false)
@@ -1426,7 +1503,7 @@ func tick(dt: float, now := false) -> void:
 		if started and not c.wide:
 			hud.enter(area)
 	hud.where_t = maxf(0., hud.where_t - dt)
-	hud.where.modulate.a = clampf(minf(hud.where_t, 3.2 - hud.where_t) * 2.5, 0., 1.) if not talking and not book.visible else 0.
+	hud.where.modulate.a = clampf(minf(hud.where_t, 3.2 - hud.where_t) * 2.5, 0., 1.) if not talking and not book.visible and not title.visible else 0.
 	RenderingServer.global_shader_parameter_set("g_player", P.fig.root.position + Vector3(0, .8, 0))
 	RenderingServer.global_shader_parameter_set("g_cut", 1. if c.o < .15 and not indoors else 0.)
 	hud.note_step(dt, talking or book.visible)
@@ -1453,10 +1530,20 @@ func _process(raw: float) -> void:
 		return
 	tick(minf(raw, .05))
 	var f := Engine.get_frames_per_second()
-	hud.fps.text = "초당 %d장" % f
+	hud.fps.text = "지금 초당 %d장 그리고 있어요" % f
 	# Drops the picture a level if this PC cannot keep up; a choice by hand stays.
 	if auto and Time.get_ticks_msec() > 6000:
 		slow = slow + raw if raw > .03 else maxf(0., slow - raw * .7)
 		if slow > 3. and sky.quality < 2:
 			slow = 0.
 			quality(sky.quality + 1)
+
+## The window's own cross also sends you to bed first. Pressed again it closes at once.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and kept():
+		if title.visible or not started:
+			keep()
+			get_tree().quit()
+		else:
+			hud.menu.visible = false
+			nap.night(func(): get_tree().quit())

@@ -81,7 +81,7 @@ static func friend(who: String, props: Node3D) -> Figure:
 		kit = JSON.parse_string(FileAccess.get_file_as_string("res://people/friends.json"))
 		var real: Array = kit.people.keys()
 		kit.stand = {} # friends whose new model is still to come borrow one that is ready
-		for q in ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan"]:
+		for q in ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan", "chaerin"]:
 			if not q in real:
 				kit.stand[q] = real[kit.stand.size() % real.size()]
 				kit.people[q] = kit.people[kit.stand[q]]
@@ -283,6 +283,8 @@ func dress(what: Dictionary) -> void:
 		if hang.has("%s-%s" % [kit.stand.get(from, from), part[0]]):
 			loose["hair" if part[0] in ["hair", "tie"] else "cloth"].append(m)
 		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		if part[0] == "glasses":
+			eyewear = m
 		if part[0] == "hang":
 			var at := BoneAttachment3D.new()
 			sk.add_child(at)
@@ -336,10 +338,12 @@ const SITS := {
 	cross = {h = .13, leg = -1.42, knee = 2.05, out = .86, roll = 1.25, aL = Vector3(-.5, 0, .2), f = -.35, lean = .04, nod = 0., lay = 0.},
 	hug = {h = .12, leg = -2.3, knee = 2.36, out = .03, roll = 0., aL = Vector3(-1.05, 0, -.12), f = -.55, lean = .2, nod = -.12, lay = 0.},
 	out = {h = .12, leg = -1.5, knee = .08, out = .2, roll = 0., aL = Vector3(.62, 0, .16), f = -.05, lean = -.2, nod = .12, lay = 0.},
+	snug = {h = .1, leg = -.15, knee = .03, out = .05, roll = 0., aL = Vector3(-.05, 0, .16), f = -.12, lean = .03, nod = .1, lay = 1.}, # under a quilt, flat on the back, arms down at the sides
+	bedup = {h = .13, leg = -1.5, knee = .06, out = .1, roll = 0., aL = Vector3(-.5, 0, .1), f = -.5, lean = .06, nod = .02, lay = 0.}, # sitting up in it, legs still inside
 	lie = {h = .17, leg = -.32, knee = .06, out = .07, roll = 0., aL = Vector3(-.74, -.64, -.42), f = -.49, lean = .16, nod = .1, lay = 1.}, # on the back, one arm for a pillow, one knee up
 }
 ## How each friend likes to sit on the ground.
-const FLOOR := {seungjun = "hug", dowon = "out", gangjae = "out", minseo = "hug", minjae = "cross", jaemin = "out", hohyeon = "cross", yuchan = "cross"}
+const FLOOR := {seungjun = "hug", dowon = "out", gangjae = "out", minseo = "hug", minjae = "cross", jaemin = "out", hohyeon = "cross", yuchan = "cross", chaerin = "hug"}
 ## How far the thigh bones run above what you sit on, and how far to the front of it, so that legs lie on a seat and knees bend past its edge.
 const PLUMP := .095
 const PERCH := .115
@@ -347,6 +351,8 @@ const FIDGET: Array[float] = [2.6, 2.2, 3.2, 2.4]
 var pose := "chair"
 var sit_u := 0.
 var p := {} # the way of sitting they are in, or on the way to
+var covered := 0.
+var eyewear: MeshInstance3D
 var was_a := 0.
 var was_v := 0.
 var bank := 0.
@@ -575,13 +581,16 @@ func _face(dt: float, act: String) -> void:
 		e = Vector4(1, 1, -1, 0) if lie_t > 18. else Vector4(.55, .55, -1, 0)
 	match clip_face[0]:
 		"shut": e = Vector4(1, 1, -1, 0)
+		"doze": e = Vector4(1, 1, -1, .38)
 		"half": e = Vector4(.42, .42, -1, 0)
 		"glad": e = Vector4(1, 1, 1, .12)
 		"wink": e = Vector4(1, 0, -1, 0)
 	match clip_face[1]:
 		"o": m = Vector4(.011, -.008, .016, .005)
 		"open": m = Vector4(.036, .011, .032, .002)
+		"doze": m = Vector4(.015, .006, 0, 0) # hardly a smile
 		"smile": m = Vector4(.03, .011, .004, 0)
+		"yawn": m = Vector4(.017, -.017, .034, .0135)
 		"tight": m = Vector4(.022, .001, 0, 0)
 	if feel and feel_on:
 		match feel:
@@ -849,7 +858,8 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		if act == "sit":
 			var anew := sit_u < .1 or p.is_empty()
 			for k in SITS[pose]:
-				p[k] = SITS[pose][k] if anew else lerp(p[k], SITS[pose][k], 1. - exp(-dt * 7.))
+				p[k] = SITS[pose][k] if anew else lerp(p[k], SITS[pose][k], 1. - exp(-dt * (4. if pose in ["snug", "bedup"] else 7.)))
+			covered = lerpf(covered, 1. if pose == "snug" else 0., 1. - exp(-dt * 7.)) if sit_u < 1. or not pose in ["snug"] else 1.
 		var mid := sin(sit_u * PI) # half way, bent over, hands to the knees
 		var hop := sin(clampf((sit_u - .74) / .26, 0., 1.) * PI) if going else 0.
 		var h: float = seat + PLUMP if pose == "chair" else p.h + bed
@@ -875,8 +885,8 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		tw *= 1. - q
 		if p.lay > .01: # the arm that is a pillow, and slow breathing
 			var y: float = p.lay * q
-			aR = aR.lerp(Vector3(-2.72, 0, -.3), y)
-			fR = lerpf(fR, -1.75, y)
+			aR = aR.lerp(Vector3(-2.72, 0, -.3), y * (1. - covered))
+			fR = lerpf(fR, -1.75, y * (1. - covered))
 			turn_head += .22 * sin(t * .23) * y
 			lean += .03 * sin(t * 1.3) * y
 			lie_t = lie_t + dt if y > .9 else 0.
@@ -888,9 +898,11 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 			var o := 1. if i == 0 else -1.
 			var thigh := Basis(Vector3.UP, p.out * o) * Basis(Vector3.RIGHT, th) * Basis(Vector3.UP, p.roll * o)
 			if i == 1: # one knee stands up
-				thigh = Basis(Vector3.UP, p.out * o) * Basis(Vector3.RIGHT, th - .82 * p.lay) * Basis(Vector3.UP, p.roll * o)
-				kn2.y += 1.5 * p.lay
+				thigh = Basis(Vector3.UP, p.out * o) * Basis(Vector3.RIGHT, th - .82 * p.lay * (1. - covered)) * Basis(Vector3.UP, p.roll * o)
+				kn2.y += 1.5 * p.lay * (1. - covered)
 			fold.append([thigh.get_rotation_quaternion(), Quaternion(Vector3.RIGHT, kn2[i])])
+	if is_instance_valid(eyewear): # nobody sleeps in their glasses; back on after the stretch
+		eyewear.visible = not (act == "sit" and pose in ["snug", "bedup"] and clip != "")
 	clip_t += dt
 	match clip:
 		"pick": # down on the haunches, one hand to it, a look at it, then across to the satchel
@@ -1394,7 +1406,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		sk.set_bone_pose_position(bone.hips, Vector3(0, leg + hy, PERCH * w.sit if pose == "chair" else 0.))
 	else:
 		j.hips.position.y = leg + hy
-	_rot("hips", -1.22 * float(p.get("lay", 0.)) * w.sit, tw * .5, bz)
+	_rot("hips", -(1.22 + .19 * covered) * float(p.get("lay", 0.)) * w.sit, tw * .5, bz)
 	_rot("chest", lean + br * .008, -tw)
 	look = lerpf(look, clampf(look_y, -1., 1.), 1. - exp(-dt * 6.))
 	_rot("head", hx - lean * .7 + br * .012, clampf(look + tw * .4 + turn_head + seek * .5, -1.25, 1.25), hz + sin(t * .7) * .02)

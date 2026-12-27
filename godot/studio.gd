@@ -54,6 +54,21 @@ func _next() -> void:
 			g.rotation = Vector3(.5, .5, 0)
 			stage.add_child(g)
 			box = AABB(Vector3(-.15, -.05, -.15), Vector3(.3, .3, .3))
+		elif p[0] == "home": # furniture, seen a little from above, as large as it is
+			var g := Goods.make(p[1])
+			var turn := Node3D.new()
+			turn.rotation = Vector3(.42, -.55, 0)
+			turn.add_child(g)
+			stage.add_child(turn)
+			box = turn.transform * Room._size(g)
+		elif p[0] == "quilt": # on a bed, seen from its foot
+			var g := Goods.make("cot")
+			(g.find_child("Quilt", true, false) as Quilt).look("cot", p[1])
+			var turn := Node3D.new()
+			turn.rotation = Vector3(.75, -.4, 0)
+			turn.add_child(g)
+			stage.add_child(turn)
+			box = turn.transform * AABB(Vector3(-.6, .2, -.9), Vector3(1.2, .7, 1.85))
 		elif p[0] == "cut": # your own face under that hair
 			var own := p[1] == p[2]
 			var l := [[p[2] if own else "bare-" + p[2], "head"], [p[1], "hair"]] + ([] if own else [["bare-" + p[2], "brow"]]) + ([[p[1], "tie"]] if "tie" in Figure.kit.people[p[1]].slots else [])

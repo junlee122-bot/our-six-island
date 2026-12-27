@@ -12,8 +12,8 @@ const SLOTS := {top = "윗옷", bottom = "아래옷", shoes = "신발"}
 const RAILS := {all = "전부", winter = "겨울옷", summer = "여름옷", always = "사계절", friends = "친구 옷"}
 const SAID := {
 	sold = ["어머, 물이 좋네요. 값은 여기요. 손은 차지 않으세요?", "고맙습니다. 손님이 주신 건 허투루 두지 않아요. 절대로요, 후후.", "이 아이는 오늘 저녁 등불 아래 둘게요."],
-	bought = {gwen = ["싹둑이도 기뻐해요! 정말, 정말 잘 어울려요!", "거울 보셨어요? 거울이 먼저 웃었어요!"], makima = ["잘 골랐어요. 오래 입어 주는 거예요. 이건 약속이에요.", "네, 그 옷이요. 처음부터 그걸 고를 줄 알았어요."], thresh = ["잘 고르셨어요. 물건도 손님을 고른 것 같네요, 후후."]},
-	left = {gwen = ["머리는 또 자라요. 마음도 천천히 정해요!"], makima = ["안 사도 괜찮아요. 대신 또 와서 입어 봐요. 약속."], thresh = ["구경만 하셔도 좋아요. 얼굴은 외워 두었으니까요, 후후."]}}
+	bought = {gwen = ["싹둑이도 기뻐해요! 정말, 정말 잘 어울려요!", "거울 보셨어요? 거울이 먼저 웃었어요!"], makima = ["잘 골랐어요. 오래 입어 주는 거예요. 이건 약속이에요.", "네, 그 옷이요. 처음부터 그걸 고를 줄 알았어요."], thresh = ["잘 고르셨어요. 물건도 손님을 고른 것 같네요, 후후."], valkyrie = ["잘 골랐네. 다리 흔들리면 가져온나. 안 흔들리겠지만.", "니 집까지 내가 지고 갔다. 무겁더라. 튼튼하단 소리다."], hyungman = ["자, 도장 쾅! 벽은 벌써 비켜섰습니다.", "넓어진 집에서는 첫날 한 바퀴 돌아보시는 겁니다. 한 바퀴가 길어졌거든요."], bongmison = ["어머, 넓어졌네요! 이제 소파를 어디 둘지 고민하셔야 해요. 좋은 고민이에요."]},
+	left = {gwen = ["머리는 또 자라요. 마음도 천천히 정해요!"], makima = ["안 사도 괜찮아요. 대신 또 와서 입어 봐요. 약속."], thresh = ["구경만 하셔도 좋아요. 얼굴은 외워 두었으니까요, 후후."], valkyrie = ["안 사도 된다. 앉아 보고 가라. 앉는 건 공짜다."], hyungman = ["급할 것 없습니다. 집은 도망 안 가거든요. 바퀴가 없어서요."], bongmison = ["천천히 정하세요. 저는 커튼 색 정하는 데 석 달 걸렸어요."]}}
 var main: Node3D
 var mode := "" # bag, sell, gift, clothes, goods, wardrobe, salon
 var studio := Studio.new()
@@ -47,6 +47,7 @@ func _process(_dt: float) -> void:
 
 func open(m: String) -> void:
 	mode = m
+	pages = PAGES.get(m, [])
 	sel = 0
 	at = 0
 	trial = {}
@@ -83,6 +84,7 @@ func _words(p: Control, t: String, r: Rect2, px: int, c := INK, center := false,
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if center else HORIZONTAL_ALIGNMENT_LEFT
 	l.mouse_filter = MOUSE_FILTER_IGNORE
 	p.add_child(l)
+	l.size = r.size # again: before it knew to wrap it had grown
 	return l
 func _style(c: Color, rad: int, edge := Color.TRANSPARENT, w := 0) -> StyleBoxFlat:
 	var s: StyleBoxFlat = Hud.flat(c, rad, Vector2(8, 4))
@@ -159,8 +161,223 @@ func draw_all() -> void:
 		_bag()
 	elif mode == "salon":
 		_salon()
+	elif ROOMS_.has(mode):
+		_home()
 	else:
 		_clothes()
+
+## Everything about your own home on one spread: what waits in the store room, what can be bought, how the house grows.
+## Which pages there are: at home what is yours, at the carpenter's what can be had, at the office the plans. Nothing is bought at home.
+const PAGES := {store = ["store", "quilt", "wall", "floor"], furniture = ["furniture", "quilt", "wall", "floor"], house = ["house"]}
+var pages: Array = []
+func _buying() -> bool:
+	return not "store" in pages
+const ROOMS_ := {store = "창고", furniture = "가구", quilt = "이불", wall = "벽지", floor = "바닥", house = "넓히기"}
+func _home() -> void:
+	var m: Dictionary = main.purse.mine()
+	var h: Dictionary = main.homes.of(main.me.who)
+	var p := _sheet(Rect2(130, 70, 1340, 760))
+	_words(p, "집 넓히기" if mode == "house" else "목공방" if _buying() else main.NAMES[main.me.who] + "네 집", Rect2(48, 34, 320, 60), 46, INK, false, true)
+	var x := 336.
+	for k in pages if pages.size() > 1 else []:
+		_press(p, ROOMS_[k], Rect2(x, 40, 136, 52), func(): mode = k; sel = 0; at = 0; scroll = null; draw_all(), k == mode)
+		x += 146.
+	_money(p, Rect2(1030, 52, 220, 40))
+	_press(p, "×", Rect2(1262, 24, 52, 52), close)
+	if mode == "house":
+		_house(p, m, h)
+		return
+	if not _buying():
+		_press(p, "가구 옮기기", Rect2(958, 676, 240, 50), func(): close(); main.homes.toggle(), true)
+	if Homes.LOOKS.has(mode):
+		_looks(p, m, h)
+		return
+	var l: Array = h.box.keys() if mode == "store" else Homes.list()
+	if l.is_empty():
+		_words(p, "창고가 비어 있어요", Rect2(48, 320, 1240, 60), 38, INK, true, true)
+		_words(p, "목공방에서 산 가구와, 방에서 넣어 둔 것이 여기에 모여요.", Rect2(48, 386, 1240, 40), 23, SOFT, true)
+		return
+	sel = clampi(sel, 0, l.size() - 1)
+	scroll = ScrollContainer.new()
+	scroll.position = Vector2(44, 124)
+	scroll.size = Vector2(784, 600)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	p.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	scroll.add_child(grid)
+	for i in l.size():
+		var k: String = l[i]
+		var b := _cell(grid, Rect2(0, 0, 142, 172), i == sel, func(): sel = i; draw_all())
+		_pic(b, "home:" + k, Rect2(10, 6, 122, 108))
+		_words(b, Haul.KINDS[k].name, Rect2(4, 114, 134, 26), 18, INK, true)
+		_words(b, "%d개" % h.box[k] if mode == "store" else "%s범" % Purse.num(Homes.price(k)), Rect2(4, 140, 134, 26), 18, BLUE if mode == "store" or m.beom >= Homes.price(k) else SOFT, true)
+	_scroll_to(scroll, at)
+	var k: String = l[sel]
+	var disc := Panel.new()
+	disc.add_theme_stylebox_override("panel", _style(CELL, 30))
+	disc.position = Vector2(866, 124)
+	disc.size = Vector2(424, 340)
+	p.add_child(disc)
+	_pic(p, "home:" + k, Rect2(898, 134, 360, 320))
+	_words(p, Haul.KINDS[k].name, Rect2(866, 478, 424, 56), 40, INK, true, true)
+	var have := int(h.box.get(k, 0))
+	var out: int = h.put.filter(func(q): return q[0] == k).size()
+	_words(p, "집에 %d개, 창고에 %d개" % [out, have] if out + have else "아직 없어요", Rect2(866, 538, 424, 32), 21, SOFT, true)
+	if mode == "store":
+		if main.homes.mine():
+			_press(p, "방에 꺼내기", Rect2(958, 600, 240, 62), func():
+				if main.homes.take_out(k):
+					if not main.homes.deco:
+						main.homes.deco = true
+					close()
+					main.toast("꺼냈어요. E로 옮기고 R로 돌려요. 다 되면 B")
+				else:
+					main.toast("놓을 자리가 없어요"), true)
+		else:
+			_words(p, "내 집 안에서 꺼낼 수 있어요", Rect2(866, 612, 424, 34), 21, BLUE, true)
+	else:
+		_press(p, "%s범에 사기" % Purse.num(Homes.price(k)), Rect2(938, 600, 280, 62), func():
+			if main.homes.buy(k):
+				done = true
+				main.toast(Haul.KINDS[k].name + ", 우리 집 창고로 보냈어요")
+			draw_all(), true, m.beom >= Homes.price(k))
+		if m.beom < Homes.price(k):
+			_words(p, "%s범이 더 있으면 돼요" % Purse.num(Homes.price(k) - m.beom), Rect2(866, 670, 424, 30), 20, SOFT, true)
+## Quilts, papers and floors: bought once, changed whenever you like.
+func _looks(p: Control, m: Dictionary, h: Dictionary) -> void:
+	var what := mode
+	var l: Array = [""] + Homes.LOOKS[what].keys()
+	sel = clampi(sel, 0, l.size() - 1)
+	scroll = ScrollContainer.new()
+	scroll.position = Vector2(44, 124)
+	scroll.size = Vector2(784, 600)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	p.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	scroll.add_child(grid)
+	for i in l.size():
+		var k: String = l[i]
+		var b := _cell(grid, Rect2(0, 0, 180, 196), i == sel, func(): sel = i; draw_all())
+		if what == "quilt":
+			_pic(b, "quilt:" + k, Rect2(14, 6, 152, 124))
+		else:
+			_swatch(b, what, k, Rect2(16, 16, 148, 112), .9 if what == "wall" else 1.5)
+		_words(b, Homes.look_of(what, k).get("name", Homes.PLAIN[what]), Rect2(4, 134, 172, 26), 18, INK, true)
+		var got: bool = main.homes.has_look(what, k)
+		if not got and not _buying(): # not yours yet: a veil over it
+			var veil := ColorRect.new()
+			veil.color = Color(.94, .9, .82, .74)
+			veil.position = Vector2(14, 6)
+			veil.size = Vector2(152, 126)
+			veil.mouse_filter = MOUSE_FILTER_IGNORE
+			b.add_child(veil)
+		_words(b, "쓰는 중" if h.look[what] == k else "가지고 있어요" if got else "잠겨 있어요" if not _buying() else "%s범" % Purse.num(Homes.LOOKS[what][k].price), Rect2(4, 162, 172, 26), 18, BLUE if got or _buying() and m.beom >= Homes.LOOKS[what][k].price else SOFT, true)
+	_scroll_to(scroll, at)
+	var k: String = l[sel]
+	var o := Homes.look_of(what, k)
+	var disc := Panel.new()
+	disc.add_theme_stylebox_override("panel", _style(CELL, 30))
+	disc.position = Vector2(866, 124)
+	disc.size = Vector2(424, 340)
+	p.add_child(disc)
+	if what == "quilt":
+		_pic(p, "quilt:" + k, Rect2(888, 134, 380, 320))
+	else: # a corner of your room with it
+		_swatch(p, "wall", k if what == "wall" else h.look.wall, Rect2(890, 148, 376, 168), 2.0)
+		_swatch(p, "floor", k if what == "floor" else h.look.floor, Rect2(890, 328, 376, 112), 2.6)
+		var rail := ColorRect.new()
+		rail.color = Color("#fffaf0")
+		rail.position = Vector2(890, 312)
+		rail.size = Vector2(376, 18)
+		p.add_child(rail)
+	_words(p, o.get("name", Homes.PLAIN[what]), Rect2(866, 478, 424, 56), 36, INK, true, true)
+	_words(p, {quilt = "우리 집 침대에 모두 깔려요", wall = "1층과 2층에 함께 발라요", floor = "1층과 2층에 함께 깔아요"}[what], Rect2(866, 538, 424, 32), 21, SOFT, true)
+	var mine: bool = main.homes.has_look(what, k)
+	if h.look[what] == k:
+		_words(p, "지금 쓰고 있어요", Rect2(866, 612, 424, 34), 23, BLUE, true)
+	elif not _buying():
+		if mine:
+			_press(p, "이걸로 바꾸기", Rect2(958, 600, 240, 62), func():
+				if main.homes.dress(what, k):
+					main.toast(Homes.look_of(what, k).get("name", Homes.PLAIN[what]) + ", 바꿨어요")
+				draw_all(), true)
+		else:
+			_words(p, "목공방에서 사면 열려요", Rect2(866, 612, 424, 34), 23, SOFT, true)
+	elif mine:
+		_words(p, "이미 가지고 있어요. 집에서 바꿀 수 있어요", Rect2(866, 612, 424, 34), 21, BLUE, true)
+	else:
+		_press(p, "%s범에 사기" % Purse.num(o.price), Rect2(938, 600, 280, 62), func():
+			if main.homes.unlock(what, k):
+				done = true
+				main.toast(o.name + ", 이제 집에서 고를 수 있어요")
+			draw_all(), true, m.beom >= o.price)
+		if m.beom < o.price:
+			_words(p, "%s범이 더 있으면 돼요" % Purse.num(o.price - m.beom), Rect2(866, 670, 424, 30), 20, SOFT, true)
+func _swatch(p: Control, what: String, k: String, r: Rect2, metres: float) -> void:
+	var c := ColorRect.new()
+	c.position = r.position
+	c.size = r.size
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	var o := Homes.look_of(what, k)
+	if o.is_empty():
+		o = {kind = 0, cover = Homes.WALL[main.FRIENDS.find(main.me.who)], second = "#ffffff"} if what == "wall" else {kind = 20, cover = "#cda678", second = "#e2c094"}
+	var mt := ShaderMaterial.new()
+	mt.shader = preload("res://shaders/swatch.gdshader")
+	Homes.cloth_on(mt, o)
+	mt.set_shader_parameter("metres", Vector2(metres, metres * r.size.y / r.size.x))
+	c.material = mt
+	p.add_child(c)
+func _house(p: Control, m: Dictionary, h: Dictionary) -> void:
+	var cards: Array = []
+	for i in 3:
+		cards.append([Homes.BUILD[i].name, Homes.BUILD[i].say, Homes.BUILD[i].price, "" if i == int(h.size) + 1 else "지금 집" if i == int(h.size) else "지나온 집" if i < int(h.size) else "앞 단계부터 지어요", "size", ["home1", "home2", "home3"][i]])
+	cards.append([Homes.UP.name, Homes.UP.say, Homes.UP.price, "지었어요" if h.up else "", "up", "loft"])
+	for i in cards.size():
+		var q: Array = cards[i]
+		var b := _cell(p, Rect2(44 + i * 314, 128, 300, 560), q[3] in ["지금 집", "지었어요"])
+		_plan(b, i, Rect2(20, 20, 260, 220))
+		_words(b, q[0], Rect2(10, 256, 280, 52), 38, INK, true, true)
+		_words(b, q[1], Rect2(24, 316, 252, 110), 21, INK, true)
+		if q[3]:
+			_words(b, q[3], Rect2(10, 474, 280, 34), 23, BLUE if q[3] in ["지금 집", "지었어요"] else SOFT, true)
+		else:
+			_words(b, "%s범" % Purse.num(q[2]), Rect2(10, 430, 280, 34), 25, BLUE if m.beom >= q[2] else SOFT, true)
+			_press(b, "짓기", Rect2(50, 474, 200, 58), func():
+				if main.homes.build(q[4]):
+					done = true
+					main.toast(q[0] + ", 다 지었어요!")
+				draw_all(), true, m.beom >= q[2])
+	_words(p, "값은 아직 임시예요. 넓혀도 놓아 둔 가구는 그대로 따라와요.", Rect2(48, 704, 1200, 32), 20, SOFT)
+## The room seen from above, drawn to one scale, a bed in its corner.
+func _plan(b: Control, i: int, r: Rect2) -> void:
+	var c := Control.new()
+	c.position = r.position
+	c.size = r.size
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	b.add_child(c)
+	var half: Array = Homes.HALF[mini(i, 2)] if i < 3 else [4.1, 2.7]
+	c.draw.connect(func():
+		var k := 22.5
+		var w: float = half[0] * 2. * k
+		var d: float = (half[1] + 2.75) * k
+		var o := Vector2((r.size.x - w) / 2., (r.size.y - d) / 2.)
+		c.draw_rect(Rect2(o - Vector2(6, 6), Vector2(w + 12, d + 12)), Color("#c39a6b"))
+		c.draw_rect(Rect2(o, Vector2(w, d)), Color("#e6cba0"))
+		for n in int(d / 9.):
+			c.draw_line(o + Vector2(0, n * 9.), o + Vector2(w, n * 9.), Color("#d9ba8b"), 1.)
+		if i < 3:
+			c.draw_rect(Rect2(o + Vector2(8, 8), Vector2(24, 42)), Color("#9db39a"))
+			c.draw_rect(Rect2(o + Vector2(8, 8), Vector2(24, 11)), Color("#fffaf0"))
+			c.draw_rect(Rect2(o + Vector2(w / 2. - 13, d - 5), Vector2(26, 11)), Color("#a9824f"))
+		else:
+			c.draw_rect(Rect2(o + Vector2(w - 44, d / 2.), Vector2(26, 24)), Color("#5b4334"))
+			c.draw_circle(o + Vector2(w / 2., 4), 11., Color("#cfe3ea")))
 
 func _bag() -> void:
 	var m: Dictionary = main.purse.mine()
@@ -412,10 +629,6 @@ func _clothes() -> void:
 			_words(b, "옷장에 있음" if got else "%s범" % Purse.num(Purse.price(s, id)), Rect2(6, h - 32, w - 12, 26), 17, SOFT if got else BLUE, true)
 	_scroll_to.call_deferred(scroll, at)
 	if mode == "wardrobe":
-		_words(p, "시험판이라 다른 친구로도 놀아 볼 수 있어요", Rect2(40, 728, 460, 28), 17, SOFT)
-		_press(p, "이전", Rect2(40, 756, 84, 42), func(): _swap(-1))
-		_words(p, "지금은 " + main.NAMES[main.me.who], Rect2(130, 762, 150, 34), 21, INK, true)
-		_press(p, "다음", Rect2(286, 756, 84, 42), func(): _swap(1))
 		_press(p, "처음 옷으로", Rect2(520, 756, 164, 42), _first)
 		return
 	_receipt()
@@ -480,10 +693,6 @@ func _pay() -> void:
 	main.keep()
 	draw_all()
 
-func _swap(step: int) -> void:
-	var l: Array = main.FRIENDS
-	main.become(l[posmod(l.find(main.me.who) + step, l.size())])
-	draw_all()
 func _first() -> void:
 	for s in SLOTS:
 		main.me[s] = main.me.who

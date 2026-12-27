@@ -21,7 +21,7 @@ func _go() -> void:
 	m.begin()
 	var sh: Shop = m.shop
 	var only := OS.get_cmdline_user_args()
-	ok("a door for every room", sh.doors.size() == Shop.ROOMS.size())
+	ok("a door for every room and home", sh.doors.size() == Shop.ROOMS.size() + m.FRIENDS.size())
 	var n := {seats = 0, things = 0, steps = 0, talks = 0, doors = 0}
 	for d in sh.doors:
 		if only and not d.id in only:

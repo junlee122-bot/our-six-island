@@ -55,6 +55,8 @@ static func make(k: String, bare := false) -> Node3D:
 		var n := (load("res://goods/%s.scn" % ("seeds" if k.begins_with("seed_") else k)) as PackedScene).instantiate()
 		isle.dress(n, true)
 		hold.add_child(n)
+		if Quilt.KINDS.has(k):
+			hold.add_child(Quilt.new(k))
 	return hold
 
 ## Where today's things lie: [kind, x, z]. The same all day long for one friend, another walk for the next.

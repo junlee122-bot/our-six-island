@@ -3,11 +3,21 @@ class_name Haul extends Node3D
 ## Half sizes, height; `seat` is how high you sit on it.
 const KINDS := {
 	crate = {name = "사과 상자", of = "사과 상자", w = .25, d = .2, h = .34, heavy = false},
-	stool = {name = "걸상", of = "걸상", w = .2, d = .2, h = .38, heavy = false, seat = .36},
-	planter = {name = "화분", of = "화분", w = .28, d = .15, h = .28, heavy = false},
+	stool = {name = "걸상", of = "걸상", w = .2, d = .2, h = .38, heavy = false, seat = .36, price = 600},
+	planter = {name = "화분", of = "화분", w = .28, d = .15, h = .28, heavy = false, price = 700},
 	deck = {name = "평상", of = "평상", w = .94, d = .58, h = .4, heavy = true, seat = .385, lie = true},
-	drawers = {name = "서랍장", of = "서랍장", w = .52, d = .27, h = .86, heavy = true},
-	table = {name = "둥근 탁자", of = "둥근 탁자", w = .53, d = .53, h = .59, heavy = true}}
+	drawers = {name = "서랍장", of = "서랍장", w = .52, d = .27, h = .86, heavy = true, price = 2400},
+	table = {name = "둥근 탁자", of = "둥근 탁자", w = .53, d = .53, h = .59, heavy = true, price = 1800},
+	# for a home: `price` puts it in the shop, `flat` is walked over, `one` seats one looking its own way, `spots` more than one
+	cot = {name = "포근한 침대", w = .55, d = .97, h = .6, heavy = true, seat = .5, lie = true, price = 2400}, bigbed = {name = "넓은 침대", w = .88, d = 1.03, h = .6, heavy = true, seat = .5, lie = true, price = 6500},
+	canopy = {name = "휘장 침대", w = .92, d = 1.05, h = .6, heavy = true, seat = .5, lie = true, price = 14000}, futon = {name = "솜 이부자리", w = .56, d = .97, h = .2, heavy = true, seat = .15, lie = true, price = 1800},
+	chair = {name = "살대 의자", w = .23, d = .24, h = .86, heavy = false, seat = .4, one = true, price = 900}, rocker = {name = "흔들의자", w = .29, d = .42, h = 1., heavy = true, seat = .39, one = true, price = 3000},
+	sofa = {name = "두 사람 소파", w = .9, d = .4, h = .8, heavy = true, seat = .42, spots = [-.345, .345], price = 4200}, desk = {name = "편지 책상", w = .61, d = .31, h = .66, heavy = true, price = 2600},
+	nightstand = {name = "머리맡 협탁", w = .25, d = .22, h = .5, heavy = false, price = 1000}, shelf = {name = "책장", w = .47, d = .16, h = 1.5, heavy = true, price = 2800},
+	wardrobe = {name = "두 짝 옷장", w = .6, d = .31, h = 1.8, heavy = true, price = 3600}, ruground = {name = "동그란 깔개", w = .67, d = .67, h = .03, heavy = true, flat = true, price = 1500},
+	ruglong = {name = "줄무늬 깔개", w = .97, d = .6, h = .03, heavy = true, flat = true, price = 1700}, floorlamp = {name = "키 큰 스탠드", w = .18, d = .18, h = 1.5, heavy = false, price = 1400},
+	bigplant = {name = "넓은잎 화분", w = .22, d = .22, h = 1.2, heavy = false, price = 1100}, phonograph = {name = "축음기", w = .29, d = .25, h = 1.2, heavy = true, price = 5200},
+	fireplace = {name = "벽돌 벽난로", w = .74, d = .26, h = 1., heavy = true, price = 7800}, fishbowl = {name = "어항 탁자", w = .32, d = .21, h = .95, heavy = true, price = 3400}, piano = {name = "작은 피아노", w = .73, d = .32, h = 1.1, heavy = true, price = 12000}}
 ## Where they first stand, seen from the house: across, toward the road.
 const FIRST := [["deck", -2.5, 5.9], ["table", 3.1, 6.4], ["drawers", 4.0, 1.4], ["stool", 1.9, 6.9], ["crate", -.9, 4.4], ["planter", 1.6, 3.4]]
 const REACH := 10.5 # a yard ends here
@@ -74,19 +84,35 @@ func lay() -> void:
 				if fits(it, q, h.r):
 					_at(it, q, h.r)
 					break
+	if main.homes.main:
+		main.homes.spawn()
+func clear_room() -> void:
+	for it in all:
+		if it.has("room"):
+			Place.drop_solid(it.n)
+			it.n.queue_free()
+	all = all.filter(func(it): return not it.has("room"))
 func _at(it: Dictionary, p: Vector2, a: float) -> void:
 	it.p = p
 	it.a = a
 	it.n.position = Vector3(p.x, Place.walk_y(p.x, p.y), p.y)
 	it.n.rotation = Vector3(0, a, 0)
 	var k: Dictionary = KINDS[it.k]
+	if k.has("flat"): # one over another without a shimmer
+		it.n.position.y = .004 + .003 * (all.find(it) % 5)
+		return
 	Place.put_solid(it.n, [p.x, p.y, k.w, k.d, a])
 func note() -> void:
-	main.purse.mine().yard = all.filter(func(it): return it.who == main.me.who).map(func(it): return [it.k, snappedf(it.p.x, .001), snappedf(it.p.y, .001), snappedf(it.a, .001)])
+	if main.homes.here:
+		main.homes.note()
+		return
+	main.purse.mine().yard = all.filter(func(it): return it.who == main.me.who and not it.has("room")).map(func(it): return [it.k, snappedf(it.p.x, .001), snappedf(it.p.y, .001), snappedf(it.a, .001)])
 	main.keep()
 
 ## In your own yard, on level dry ground, clear of doors, roads and everything else.
 func fits(it: Dictionary, p: Vector2, a: float, ease_ := 0.) -> bool: # ease_: a hair of grace for what was already standing there
+	if it.has("room"):
+		return _fits_in(it, p, a, ease_)
 	var h := home(it.who)
 	if p.distance_to(Vector2(h.x, h.z)) > REACH + ease_:
 		return false
@@ -127,6 +153,38 @@ func fits(it: Dictionary, p: Vector2, a: float, ease_ := 0.) -> bool: # ease_: a
 	if held:
 		Place.put_solid(it.n, held)
 	return yes and hi - lo < .2 + ease_
+
+## Indoors: all of it on the floor, off the mat and the foot of the stair, and nothing through anything.
+func _fits_in(it: Dictionary, p: Vector2, a: float, ease_: float) -> bool:
+	var k: Dictionary = KINDS[it.k]
+	var flat: bool = k.has("flat")
+	var c := cos(a)
+	var s := sin(a)
+	var nx := maxi(2, ceili(k.w * 2. / .2))
+	var nz := maxi(2, ceili(k.d * 2. / .2))
+	for i in nx + 1:
+		for j in nz + 1:
+			var u: float = lerpf(-k.w, k.w, float(i) / nx) * (1. - .02)
+			var v: float = lerpf(-k.d, k.d, float(j) / nz) * (1. - .02)
+			if Place._tile(p.x + u * c + v * s, p.y - u * s + v * c) != 0:
+				return false
+	if flat:
+		return true
+	var b := Shop.base(it.room)
+	var keep := [main.shop.mats[it.room]]
+	var h: Dictionary = main.homes.of(it.who)
+	if it.room.begins_with("home") and h.up:
+		keep.append(b + main.homes.stair_at(int(h.size)) + Vector2(0, 1.35))
+	for q in keep:
+		var o := (q - p as Vector2).rotated(a)
+		if Vector2(maxf(0., absf(o.x) - k.w), maxf(0., absf(o.y) - k.d)).length() < .42 - ease_:
+			return false
+	var held: Array = Place.moving.get(it.n, [])
+	Place.drop_solid(it.n)
+	var yes := not clash(p, k.w - ease_ - .005, k.d - ease_ - .005, a)
+	if held:
+		Place.put_solid(it.n, held)
+	return yes
 
 static func on_road(p: Vector2, more: float) -> bool:
 	for r in Place.d.roads:
@@ -172,9 +230,9 @@ static func gap(it: Dictionary, p: Vector2) -> float:
 func near(p: Vector2, a: float, reach := .95) -> Dictionary:
 	var o := {}
 	for it in all:
-		if it.p.distance_to(p) > 2.4 or it.who != main.me.who:
+		if it.p.distance_to(p) > 2.4 or it.who != main.me.who or it.has("room") and not main.homes.deco:
 			continue
-		var g := gap(it, p)
+		var g := gap(it, p) + (.3 if KINDS[it.k].has("flat") else 0.) # a rug comes after what stands on it
 		var ahead := Vector2(sin(a), cos(a)).dot((it.p - p as Vector2).normalized())
 		if g < reach and (ahead > .1 or g < .4):
 			reach = g
@@ -194,6 +252,16 @@ func seat(p: Vector2, reach := .9) -> Array:
 		reach = gap(it, p)
 		var k: Dictionary = KINDS[it.k]
 		var q := (p - it.p as Vector2).rotated(it.a)
+		if k.has("one"):
+			best = [it.p, it.a, k.seat, it]
+			continue
+		if k.has("spots"):
+			best = [it.p + Vector2(k.spots[0] if q.x < 0. else k.spots[1], .06).rotated(-it.a), it.a, k.seat, it]
+			continue
+		if it.has("room") and k.has("lie"): # on the edge you come from
+			var e := 1. if q.x >= 0. else -1.
+			best = [it.p + Vector2(e * (k.w - .16), clampf(q.y, -k.d + .6, k.d - .4)).rotated(-it.a), it.a + e * PI / 2, k.seat, it]
+			continue
 		if it.k == "stool":
 			best = [it.p, atan2(p.x - it.p.x, p.y - it.p.y) if q.length() > .05 else it.a, k.seat, it]
 			continue
@@ -220,7 +288,7 @@ func put() -> bool:
 		return false
 	var at := _place()
 	if not fits(hold.it, at[0], at[1]):
-		main.toast("내 마당의 평평하고 빈 자리에만 놓을 수 있어요")
+		main.toast("벽과 문 앞을 비켜 빈자리에 놓아 주세요" if hold.it.has("room") else "내 마당의 평평하고 빈 자리에만 놓을 수 있어요")
 		return false
 	hold.down = true
 	hold.t = 0.

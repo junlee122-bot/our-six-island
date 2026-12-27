@@ -1,0 +1,279 @@
+class_name Nap extends Node
+## Bed. You pull the quilt up and sleep; the game wakes you there with a yawn and a stretch, and puts you there again when you leave it.
+const UP := -.27 # the quilt's edge when it is under the chin, from the middle of the bed
+const WAIST := .13
+const OFF := .52
+const DOWN := .08 # the hips a little below the middle, so that the head is on the pillow
+const CHEST := -.12
+var main: Node3D
+var bed := {}
+var step := "" # in, asleep, stir, up; "" is on your feet
+var t := 0.
+var top := 0.
+var body := 0.
+var tip := .4 # how far down it looks: into the face of one who lies, across to one who sits
+var near := 0. # how close the camera comes
+var after := Callable() # what comes once you are asleep: the first page, or the end
+var bye := 0.
+var dark := ColorRect.new()
+var word := Label.new()
+var zs: Array[Label3D] = []
+
+func setup(m: Node3D) -> void:
+	main = m
+	dark.color = Color("#141c2c")
+	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dark.modulate.a = 0.
+	dark.z_index = 40
+	main.hud.root.add_child(dark)
+	main.hud._label(word, 38, Color("#fff4dc"), Color(0, 0, 0, 0), main.hud.sign_font)
+	word.add_theme_color_override("font_outline_color", Color(.08, .11, .17, .85))
+	word.add_theme_constant_override("outline_size", 14)
+	word.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	word.offset_bottom = -64
+	word.offset_top = -64
+	word.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	word.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	word.z_index = 41
+	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	word.modulate.a = 0.
+	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	main.hud.root.add_child(word)
+	for i in 3:
+		var z := Label3D.new()
+		z.text = "z"
+		z.font = main.hud.sign_font
+		z.font_size = 96
+		z.pixel_size = .0011 + .0005 * i
+		z.outline_size = 22
+		z.modulate = Color("#fff8e8")
+		z.outline_modulate = Color("#27696f")
+		z.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		z.no_depth_test = true
+		z.visible = false
+		main.add_child(z)
+		zs.append(z)
+
+func quilt() -> Quilt:
+	return bed.n.find_child("Quilt", true, false) if bed and is_instance_valid(bed.get("n")) else null
+## Your own bed on the ground floor: [thing], or nothing if you have put it away.
+func own() -> Dictionary:
+	for it in main.haul.all:
+		if it.has("room") and Haul.KINDS[it.k].has("lie"):
+			return it
+	return {}
+func _lie(it: Dictionary, side: float) -> void: # flat on the back, at once
+	var P = main.P
+	main.stop()
+	bed = it
+	var way := Vector2(sin(it.a), cos(it.a))
+	P.goal = null
+	P.act = "sit"
+	P.fig.pose = "snug"
+	P.fig.bed = Haul.KINDS[it.k].seat
+	P.fig.sit_u = 1.
+	P.want = it.a
+	P.a = it.a
+	P.v = 0.
+	P.p = it.p + Vector2(way.y, -way.x) * side + way * DOWN
+	P.slip = Vector2.ZERO
+
+# ---- going to sleep
+## You have just climbed in: main.homes.lie_down has put you there.
+func into(it: Dictionary) -> void:
+	bed = it
+	step = "in"
+	t = 0.
+	var q := quilt()
+	top = q.made if q else 0.
+## Asleep already, and it is morning, whatever the clock says.
+func morning() -> bool:
+	var it := own()
+	if it.is_empty():
+		return false
+	_lie(it, 0.)
+	step = "stir"
+	t = 0.
+	top = UP
+	body = 1.
+	near = 1.
+	main.P.fig.clip = "sleep"
+	return true
+## Home to bed from wherever you are, and then `then`.
+func night(then: Callable) -> void:
+	if after.is_valid(): # asked twice: at once
+		var f := after
+		after = Callable()
+		f.call()
+		return
+	main.keep()
+	after = then
+	bye = 0.
+	_bars(false)
+	word.text = "잘 자요, %s.\n오늘 한 일은 모두 적어 두었어요." % main.NAMES[main.me.who]
+	if step != "asleep":
+		step = "home"
+		t = 0.
+func _home() -> bool: # behind the dark
+	main.play.empty()
+	main.play.leave()
+	main.haul.leave()
+	if main.book.visible:
+		main.book.close()
+	main.stop()
+	main.hud.note("", "")
+	main.homes.deco = false
+	var id: String = main.homes.my_home()
+	if main.shop.id != id:
+		main.shop.going = {}
+		main.shop.lay_floor(id)
+		main.go(main.shop.mats[id])
+		main.shop.step(0.)
+	main.c.yaw = 0.
+	main.c.pitch = .36
+	var it := own()
+	if it.is_empty():
+		return false
+	_lie(it, 0.)
+	step = "in"
+	t = .9
+	top = OFF
+	body = 1.
+	near = 1.
+	main.P.fig.clip = "tuck"
+	return true
+
+# ---- getting up
+func rise() -> void:
+	if step == "asleep":
+		step = "stir"
+		t = 3.6 # no dawdling: straight to the yawn
+func _bars(on: bool) -> void:
+	for b in main.hud.bars:
+		b.visible = on
+func leave() -> void: # on your feet, however it came about
+	if step == "":
+		return
+	if after.is_valid() and step != "home": # you walked off: not going after all
+		after = Callable()
+		word.modulate.a = 0.
+		_bars(true)
+	step = ""
+	if main.P.fig.clip in ["tuck", "sleep", "toss", "yawn", "rub", "stretch"]:
+		main.P.fig.clip = ""
+func over() -> void: # the room is gone
+	leave()
+	bed = {}
+	near = 0.
+
+func _clip(k: String) -> void:
+	if main.P.fig.clip != k:
+		main.P.fig.clip = k
+func run(dt: float) -> void:
+	var P = main.P
+	t += dt
+	var q := quilt()
+	var goal := top
+	var pace := 5.
+	match step:
+		"home":
+			dark.modulate.a = smoothstep(0., .45, t)
+			if t > .5:
+				if not _home(): # no bed to go to
+					_end()
+				return
+		"in":
+			if t < .9:
+				goal = OFF
+				pace = 9.
+				body = move_toward(body, 1. if t > .5 else 0., dt * 3.)
+			else:
+				P.fig.pose = "snug"
+				_clip("tuck")
+				var u := t - .9
+				goal = OFF if u < .55 else UP
+				pace = 6.5
+				if u > 1.7:
+					step = "asleep"
+					t = 0.
+					_clip("sleep")
+					main.keep()
+					if not after.is_valid():
+						main.toast("포근해요. 지금까지 한 일은 적어 두었어요")
+		"asleep":
+			goal = UP
+			_clip("sleep")
+			if after.is_valid():
+				bye += dt
+				word.modulate.a = smoothstep(.2, .8, bye) * (1. - smoothstep(3.1, 3.6, bye))
+				dark.modulate.a = maxf(dark.modulate.a, smoothstep(2.4, 3.6, bye))
+				if bye > 3.8:
+					_end()
+					return
+		"stir": # asleep; turns this way and that; a yawn; up on the seat of the trousers; the eyes; and the arms as high as they go
+			if t < 1.5:
+				goal = UP
+				_clip("sleep")
+			elif t < 3.6:
+				_clip("toss")
+			elif t < 5.7:
+				goal = CHEST # one hand comes out
+				_clip("yawn")
+			elif t < 7.5:
+				P.fig.pose = "bedup"
+				goal = WAIST
+				_clip("rub")
+			elif t < 10.2:
+				P.fig.pose = "bedup"
+				goal = WAIST
+				_clip("stretch")
+			else:
+				step = "up"
+				P.fig.clip = ""
+				P.fig.smile = 2.5
+				main.toast({day = "잘 잤어요, %s? 볕이 좋아요", dusk = "낮잠이 길었네요, %s. 노을이 져요", night = "%s, 별이 많이 떴어요"}[main.sky.time] % main.NAMES[main.me.who])
+		"up":
+			goal = WAIST
+		"":
+			body = move_toward(body, 0., dt * 4.)
+			if q:
+				goal = OFF if t < .1 else q.made # and made again behind you
+				pace = 2.2
+	if step == "":
+		near = lerpf(near, 0., 1. - exp(-dt * 2.4))
+	else:
+		near = lerpf(near, .55 if step == "up" else 1., 1. - exp(-dt * 1.8))
+		if step != "home" and not (P.act == "sit" and P.fig.bed > 0.):
+			leave()
+	if dark.modulate.a > 0. and step in ["in", "", "stir"] and not after.is_null() or step == "in" and dark.modulate.a > 0.:
+		dark.modulate.a = move_toward(dark.modulate.a, 0., dt * 2.)
+	tip = lerpf(tip, .98 if P.fig.pose == "snug" else .36, 1. - exp(-dt * (1.6 if near > .3 else 9.)))
+	top = lerpf(top, goal, 1. - exp(-dt * pace))
+	if q:
+		var x: float = (P.p - bed.p as Vector2).rotated(bed.a).x if step != "" else 0.
+		q.lay(top, body, x, sin(P.fig.t * 1.3) if step == "asleep" or step == "stir" and t < 3.6 else 0.)
+	_zs(step == "asleep" and t > .8 or step == "stir" and t < 1.4)
+func _zs(on: bool) -> void:
+	var way := Vector2(sin(main.P.a), cos(main.P.a))
+	var head: Vector2 = main.P.p - way * .42
+	for i in 3:
+		zs[i].visible = on
+		if on:
+			var u := fposmod(main.P.fig.t * .26 + i / 3., 1.)
+			zs[i].position = Vector3(head.x + .22 + .2 * u + .05 * sin(u * 9.), main.P.fig.root.position.y + 1.0 + .62 * u, head.y)
+			var a := smoothstep(0., .2, u) * (1. - smoothstep(.65, 1., u))
+			zs[i].modulate.a = a
+			zs[i].outline_modulate.a = a
+func _end() -> void:
+	var f := after
+	after = Callable()
+	word.modulate.a = 0.
+	_bars(true)
+	leave()
+	bed = {}
+	near = 0.
+	body = 0.
+	dark.modulate.a = 0.
+	if f.is_valid():
+		f.call()

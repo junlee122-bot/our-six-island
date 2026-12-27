@@ -11,6 +11,17 @@ const TEAL := Color("#1f5c57")
 const RED := Color("#c8412f")
 const PAPER := Color("#fbfcfa")
 const INK := Color("#1d2b2b")
+const INK_ := Color("#3a322b")
+const CREAM := Color("#fbf4e4")
+signal menu_called
+signal title_called
+signal quit_called
+var icons := {} # the row at the lower right, by name
+var hour := Badge.new()
+var hour_t := Label.new()
+var money := Label.new()
+var menu := Control.new()
+var settings := VBoxContainer.new()
 var ui: Font = load("res://fonts/GothicA1-Bold.ttf")
 var sign_font: Font = load("res://fonts/YeonSung.ttf")
 var root := Control.new()
@@ -25,7 +36,7 @@ var line := Label.new()
 var more := Label.new()
 var picks := HBoxContainer.new()
 var pic := TextureRect.new()
-var moods := HBoxContainer.new()
+var moods := VBoxContainer.new()
 var nm := Label.new()
 var segs := {}
 var wide := Button.new()
@@ -84,6 +95,99 @@ class Mood extends Button:
 		draw_string(font, Vector2((size.x - w) * .5, size.y - 13), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
 		draw_string(font, Vector2(8, 18), str(no), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#1f5c57"))
 
+## A round button with a small drawing on it, its name and key written underneath. All of one size, standing in one row.
+class Icon extends Button:
+	var k := ""
+	var word := ""
+	var key := ""
+	var font: Font
+	func _init(k_: String, word_: String, key_: String, font_: Font) -> void:
+		k = k_
+		word = word_
+		key = key_
+		font = font_
+		focus_mode = Control.FOCUS_NONE
+		custom_minimum_size = Vector2(72, 92)
+		for q in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			add_theme_stylebox_override(q, StyleBoxEmpty.new())
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+	func _draw() -> void:
+		var c := Vector2(size.x * .5, 34)
+		var on := is_hovered() or button_pressed
+		draw_circle(c + Vector2(0, 2.5), 32., Color(.1, .07, .03, .2), true, -1., true)
+		draw_circle(c, 32., TEAL if button_pressed else Color("#fffaf0") if on else CREAM, true, -1., true)
+		var i := CREAM if button_pressed else TEAL
+		var w := 3.2
+		match k:
+			"bag":
+				draw_polyline([c + Vector2(-13, -5), c + Vector2(-15, 13), c + Vector2(15, 13), c + Vector2(13, -5), c + Vector2(-13, -5)], i, w, true)
+				draw_arc(c + Vector2(0, -6), 7., PI, TAU, 14, i, w, true)
+				draw_line(c + Vector2(-6, 2), c + Vector2(6, 2), i, w, true)
+			"closet":
+				draw_polyline([c + Vector2(-5, -13), c + Vector2(-16, -7), c + Vector2(-12, 1), c + Vector2(-8, -1), c + Vector2(-8, 13), c + Vector2(8, 13), c + Vector2(8, -1), c + Vector2(12, 1), c + Vector2(16, -7), c + Vector2(5, -13)], i, w, true)
+				draw_arc(c + Vector2(0, -13), 5., 0., PI, 10, i, w, true)
+			"mood":
+				draw_arc(c, 15., 0., TAU, 40, i, w, true)
+				for q in [-1., 1.]:
+					draw_circle(c + Vector2(5.4 * q, -4), 2.2, i, true, -1., true)
+				draw_arc(c + Vector2(0, 1), 7., PI * .15, PI * .85, 14, i, w, true)
+			"map":
+				draw_polyline([c + Vector2(-15, -9), c + Vector2(-5, -13), c + Vector2(5, -9), c + Vector2(15, -13), c + Vector2(15, 9), c + Vector2(5, 13), c + Vector2(-5, 9), c + Vector2(-15, 13), c + Vector2(-15, -9)], i, w, true)
+				draw_line(c + Vector2(-5, -12), c + Vector2(-5, 8), i, 2.4, true)
+				draw_line(c + Vector2(5, -8), c + Vector2(5, 12), i, 2.4, true)
+			"deco":
+				draw_polyline([c + Vector2(-9, -14), c + Vector2(-9, 13)], i, w, true)
+				draw_polyline([c + Vector2(-9, 1), c + Vector2(10, 1), c + Vector2(10, 13)], i, w, true)
+				draw_line(c + Vector2(-9, -11), c + Vector2(-9, -2), i, 5., true)
+			"menu":
+				for q in [-8., 0., 8.]:
+					draw_line(c + Vector2(-12, q), c + Vector2(12, q), i, w + .4, true)
+		var t := word
+		var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var at := Vector2((size.x - tw) * .5, 86)
+		draw_string_outline(font, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Color(.1, .13, .13, .75))
+		draw_string(font, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+		if key:
+			var kw := font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 12.
+			var kr := Rect2(c + Vector2(30. - kw * .5, -34), Vector2(kw, 20))
+			draw_style_box(Hud.flat(INK_, 6, Vector2.ZERO), kr)
+			draw_string(font, kr.position + Vector2(6, 15), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, CREAM)
+
+## The hour and the weather, drawn; and a coin.
+class Badge extends Control:
+	var k := "day"
+	func _draw() -> void:
+		var c := size * .5
+		match k:
+			"day":
+				draw_circle(c, 6.5, Color("#e2a03a"), true, -1., true)
+				for i in 8:
+					var d := Vector2.from_angle(i * PI / 4)
+					draw_line(c + d * 10., c + d * 13.5, Color("#e2a03a"), 2.6, true)
+			"dusk":
+				draw_circle(c + Vector2(0, 1), 8., Color("#e2703a"), true, -1., true)
+				draw_rect(Rect2(c + Vector2(-14, 3), Vector2(28, 9)), CREAM)
+				draw_line(c + Vector2(-13, 4), c + Vector2(13, 4), Color("#e2703a"), 2.6, true)
+				draw_line(c + Vector2(-7, 9), c + Vector2(7, 9), Color("#e2703a"), 2.6, true)
+			"night":
+				draw_circle(c, 10., Color("#4c6a9a"), true, -1., true)
+				draw_circle(c + Vector2(5, -3), 8.5, CREAM, true, -1., true)
+			"rain", "snow":
+				for q in [[-6., 0., 5.], [0., -3., 7.], [7., 0., 5.]]:
+					draw_circle(c + Vector2(q[0], q[1] - 1), q[2], Color("#7f98a4"), true, -1., true)
+				for q in [-6., 0., 6.]:
+					if k == "rain":
+						draw_line(c + Vector2(q, 8), c + Vector2(q - 2, 13), Color("#4f8fb0"), 2.4, true)
+					else:
+						draw_circle(c + Vector2(q, 10), 1.9, Color("#8fb4c6"), true, -1., true)
+			"coin":
+				draw_circle(c, 11., Color("#d9a441"), true, -1., true)
+				draw_circle(c, 8., Color("#f0c569"), true, -1., true)
+				draw_line(c + Vector2(-3.4, -3), c + Vector2(-3.4, 4), Color("#a87a2a"), 2.2, true)
+				draw_line(c + Vector2(3.4, -3), c + Vector2(3.4, 4), Color("#a87a2a"), 2.2, true)
+				draw_line(c + Vector2(-3.4, .6), c + Vector2(3.4, .6), Color("#a87a2a"), 2.2, true)
+
 static func flat(c: Color, r := 8, pad := Vector2(16, 9)) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = c
@@ -122,19 +226,115 @@ func _label(l: Label, size: int, c := Color.WHITE, bg := Color(.08, .13, .14, .8
 func _seg(opts: Array, sig: Callable, id: String) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 2)
-	segs[id] = {}
+	if not segs.has(id):
+		segs[id] = {}
+	h.add_theme_constant_override("separation", 6)
 	for o in opts:
 		var b := Button.new()
 		b.toggle_mode = true
-		_btn(b, o[1], PAPER, INK, 6)
+		_btn(b, o[1], Color("#f0e6cb"), INK_, 12)
+		b.custom_minimum_size = Vector2(104, 44)
 		b.pressed.connect(func(): sig.call(o[0]))
 		h.add_child(b)
-		segs[id][o[0]] = b
+		if not segs[id].has(o[0]):
+			segs[id][o[0]] = []
+		segs[id][o[0]].append(b)
 	return h
+
+## One sheet: what you can do on the left, how the game looks on the right.
+func _menu() -> void:
+	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu.visible = false
+	menu.z_index = 15
+	root.add_child(menu)
+	var dim := ColorRect.new()
+	dim.color = Color(.07, .11, .13, .5)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu.add_child(dim)
+	var p := PanelContainer.new()
+	var st := flat(CREAM, 28, Vector2(44, 34))
+	st.shadow_color = Color(.1, .07, .03, .3)
+	st.shadow_size = 18
+	p.add_theme_stylebox_override("panel", st)
+	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	p.grow_vertical = Control.GROW_DIRECTION_BOTH
+	menu.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 22)
+	p.add_child(v)
+	var t := _label(Label.new(), 44, INK_, Color(0, 0, 0, 0), sign_font)
+	t.text = "메뉴"
+	v.add_child(t)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 48)
+	v.add_child(h)
+	var l := VBoxContainer.new()
+	l.add_theme_constant_override("separation", 10)
+	h.add_child(l)
+	for o in [["계속하기", func(): menu.visible = false, true], ["지도 보기", func(): menu.visible = false; wide_toggled.emit(), false], ["조작법 보기", func(): keys.visible = not keys.visible; settings.visible = not keys.visible, false], ["자고 첫 화면으로", func(): menu.visible = false; title_called.emit(), false], ["자고 게임 끝내기", func(): menu.visible = false; quit_called.emit(), false]]:
+		var b := _btn(Button.new(), o[0], TEAL if o[2] else Color("#f0e6cb"), Color.WHITE if o[2] else INK_, 14)
+		b.custom_minimum_size = Vector2(230, 54)
+		b.pressed.connect(o[1])
+		l.add_child(b)
+	var r := Control.new()
+	r.custom_minimum_size = Vector2(470, 310)
+	h.add_child(r)
+	settings.add_theme_constant_override("separation", 14)
+	r.add_child(settings)
+	fill_settings(settings, true)
+	keys.columns = 2
+	keys.add_theme_constant_override("h_separation", 26)
+	keys.add_theme_constant_override("v_separation", 7)
+	keys.visible = false
+	r.add_child(keys)
+	for o in [["걷기, 달리기", "WASD, Shift"], ["하기, 말 걸기", "E"], ["앉기, 눕기, 기대기", "X"], ["마음, 몸짓", "F"], ["헤엄치기", "Z"], ["살금살금", "Ctrl"], ["둘러보기", "끌기 (낚시할 땐 오른쪽 단추)"], ["가까이, 멀리", "휠"], ["내 집 꾸미기", "B, R, T"]]:
+		for i in 2:
+			var q := _label(Label.new(), 19, INK_ if i == 0 else TEAL, Color(0, 0, 0, 0))
+			q.text = o[i]
+			keys.add_child(q)
+var keys := GridContainer.new()
+func _tap(k: String) -> void:
+	if k == "map":
+		wide_toggled.emit()
+	elif k == "menu":
+		menu_called.emit()
+	else:
+		did.emit({deco = "deco", bag = "bag", closet = "wardrobe", mood = "feel"}[k])
+## Rows with the name on the left and the choices on the right, all starting on the same line. The first screen has them too.
+func fill_settings(v: VBoxContainer, all: bool) -> void:
+	var rows: Array = [["그래픽", [[0, "높음"], [1, "보통"], [2, "낮음"]], func(q): quality_picked.emit(q), "quality"], ["화면", [[false, "창"], [true, "전체 화면"]], func(q): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if q else DisplayServer.WINDOW_MODE_WINDOWED); mark("full", q), "full"]]
+	if all:
+		rows += [["시간", [["day", "낮"], ["dusk", "노을"], ["night", "밤"]], func(q): time_picked.emit(q), "time"], ["날씨", [["clear", "맑음"], ["rain", "비"], ["snow", "눈"]], func(q): weather_picked.emit(q), "weather"]]
+	for o in rows:
+		var h := HBoxContainer.new()
+		var l := _label(Label.new(), 21, INK_, Color(0, 0, 0, 0))
+		l.text = o[0]
+		l.custom_minimum_size = Vector2(110, 44)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		h.add_child(l)
+		h.add_child(_seg(o[1], o[2], o[3]))
+		v.add_child(h)
+	mark("full", DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN if DisplayServer.get_name() != "headless" else false)
+	if all:
+		_label(fps, 18, Color("#7d7164"), Color(0, 0, 0, 0))
+		v.add_child(fps)
+		var l := _label(Label.new(), 17, Color("#7d7164"), Color(0, 0, 0, 0))
+		l.text = "시간과 날씨는 시험하는 동안만 고를 수 있어요."
+		v.add_child(l)
+## Called every tick; writes only what has changed.
+func tell(time: String, weather: String, beom: int) -> void:
+	var k := time if weather == "clear" else weather
+	if hour.k != k or hour_t.text == "":
+		hour.k = k
+		hour.queue_redraw()
+	hour_t.text = {day = "낮", dusk = "노을", night = "밤"}[time] + {clear = "", rain = " · 비", snow = " · 눈"}[weather]
+	money.text = Purse.num(beom) + "범"
 
 func mark(id: String, k) -> void:
 	for o in segs[id]:
-		segs[id][o].set_pressed_no_signal(o == k)
+		for b in segs[id][o]:
+			b.set_pressed_no_signal(o == k)
 
 func _init() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -145,58 +345,51 @@ func _init() -> void:
 		l.text = t
 		root.add_child(l)
 		tags.append(l)
-	title = _label(Label.new(), 32, Color.WHITE, TEAL, sign_font)
-	title.text = "범타듀밸리2"
-	title.position = Vector2(22, 18)
-	var ts := flat(TEAL, 4, Vector2(18, 9))
-	ts.border_color = RED
-	ts.border_width_bottom = 5
-	title.add_theme_stylebox_override("normal", ts)
+	title = Label.new() # the name of the game stands on the first screen now
+	title.visible = false
 	root.add_child(title)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 12)
-	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	top.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	top.offset_top = 18
-	top.offset_right = -22
-	top.offset_left = -22
-	root.add_child(top)
-	top.add_child(_seg([["day", "낮"], ["dusk", "노을"], ["night", "밤"]], func(k): time_picked.emit(k), "time"))
-	top.add_child(_seg([["clear", "맑음"], ["rain", "비"], ["snow", "눈"]], func(k): weather_picked.emit(k), "weather"))
-	var bl := HBoxContainer.new()
-	bl.add_theme_constant_override("separation", 12)
-	bl.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	bl.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bl.offset_left = 22
-	bl.offset_bottom = -20
-	root.add_child(bl)
-	wide.toggle_mode = true
-	_btn(wide, "전체 보기")
-	wide.pressed.connect(func(): wide_toggled.emit())
-	bl.add_child(wide)
-	var gl := _label(Label.new(), 18, Color.WHITE)
-	gl.text = "그래픽"
-	bl.add_child(gl)
-	bl.add_child(_seg([[0, "높음"], [1, "보통"], [2, "낮음"]], func(k): quality_picked.emit(k), "quality"))
-	_label(fps, 18)
-	bl.add_child(fps)
+	# Upper left, one pill each: the hour, and what is in your purse.
+	var tl := HBoxContainer.new()
+	tl.add_theme_constant_override("separation", 12)
+	tl.position = Vector2(26, 22)
+	root.add_child(tl)
+	for q in [[hour, hour_t], [Badge.new(), money]]:
+		var pill := PanelContainer.new()
+		var st := flat(CREAM, 24, Vector2(16, 7))
+		st.shadow_color = Color(.1, .07, .03, .16)
+		st.shadow_size = 5
+		st.shadow_offset = Vector2(0, 2)
+		pill.add_theme_stylebox_override("panel", st)
+		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 9)
+		pill.add_child(h)
+		if q[1] == money:
+			q[0].k = "coin"
+		q[0].custom_minimum_size = Vector2(30, 32)
+		h.add_child(q[0])
+		h.add_child(_label(q[1], 21, INK_, Color(0, 0, 0, 0)))
+		tl.add_child(pill)
+	# Lower right, one row.
 	var br := HBoxContainer.new()
-	br.add_theme_constant_override("separation", 12)
+	br.add_theme_constant_override("separation", 8)
 	br.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	br.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	br.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	br.offset_right = -22
-	br.offset_left = -22
-	br.offset_bottom = -20
+	br.offset_right = -26
+	br.offset_left = -26
+	br.offset_bottom = -16
 	root.add_child(br)
-	for o in [["bag", "가방 Tab"], ["wardrobe", "옷장"]]:
-		var b := _btn(Button.new(), o[1], TEAL, Color.WHITE)
-		b.pressed.connect(func(): did.emit(o[0]))
+	for o in [["deco", "꾸미기", "B"], ["bag", "가방", "Tab"], ["closet", "옷장", "C"], ["mood", "마음", "F"], ["map", "지도", "M"], ["menu", "메뉴", "Esc"]]:
+		var b := Icon.new(o[0], o[1], o[2], ui)
+		b.pressed.connect(_tap.bind(o[0]))
 		br.add_child(b)
-	for o in [["wave", "인사"], ["dance", "춤"], ["rest", "쉬기 X"], ["feel", "마음 F"]]:
-		var b := _btn(Button.new(), o[1])
-		b.pressed.connect(func(): did.emit(o[0]))
-		br.add_child(b)
+		icons[o[0]] = b
+	icons.deco.visible = false
+	_btn(wide, "가까이 보기   M", CREAM, INK_, 24)
+	wide.pressed.connect(func(): wide_toggled.emit())
+	_center(wide, -28)
+	_menu()
 	_btn(act, "", RED, Color.WHITE)
 	act.add_theme_font_size_override("font_size", 22)
 	act.pressed.connect(func(): did.emit("act"))
@@ -204,9 +397,21 @@ func _init() -> void:
 	_center(_label(hint, 18), -160)
 	hint.text = "WASD 걷기 · Shift 달리기 · 누른 곳으로 걸어가요 · X 앉기, 눕기, 기대기 · F 마음 · Ctrl 살금살금 · Z 헤엄 · 끌면 하늘까지 둘러봐요"
 	# Ten small faces in a row: a key each, or a press.
-	moods.add_theme_constant_override("separation", 6)
+	moods.add_theme_constant_override("separation", 10)
+	moods.alignment = BoxContainer.ALIGNMENT_CENTER
+	var faces := HBoxContainer.new()
+	faces.add_theme_constant_override("separation", 6)
+	moods.add_child(faces)
+	var moves := HBoxContainer.new()
+	moves.alignment = BoxContainer.ALIGNMENT_CENTER
+	moves.add_theme_constant_override("separation", 10)
+	moods.add_child(moves)
+	for o in [["wave", "인사하기   R"], ["dance", "춤추기   Q"], ["rest", "앉아 쉬기   X"]]:
+		var b := _btn(Button.new(), o[1], CREAM, INK_, 22)
+		b.pressed.connect(func(): moods.visible = false; did.emit(o[0]))
+		moves.add_child(b)
 	moods.visible = false
-	_center(moods, -78)
+	_center(moods, -122)
 	for i in Feel.ORDER.size():
 		var b := Mood.new()
 		b.k = Feel.ORDER[i]
@@ -215,14 +420,14 @@ func _init() -> void:
 		b.font = ui
 		b.no = (i + 1) % 10
 		b.pressed.connect(func(): did.emit("feel-" + b.k))
-		moods.add_child(b)
+		faces.add_child(b)
 	_label(toast, 20, Color.WHITE, INK)
 	toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	toast.offset_top = 92
 	toast.visible = false
 	root.add_child(toast)
-	bars = [top, bl, br]
+	bars = [tl, br]
 	# Talk: the original drawing of whoever speaks, standing behind a paper box.
 	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	box.offset_left = -480

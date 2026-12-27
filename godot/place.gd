@@ -118,6 +118,10 @@ static func add_room(at: Vector2, f: Dictionary, name: String) -> void:
 		if r.at == at:
 			return
 	rooms.append({at = at, x = at.x + f.x, z = at.y + f.z, nx = int(f.nx), nz = int(f.nz), cell = float(f.cell), map = Marshalls.base64_to_raw(f.map), name = name})
+## A room whose walls can move.
+static func set_room(at: Vector2, f: Dictionary, name: String) -> void:
+	rooms = rooms.filter(func(r): return r.at != at)
+	add_room(at, f, name)
 ## The room around x, and its floor there in centimetres; 255 where nobody can stand.
 static func room_at(x: float) -> Dictionary:
 	for r in rooms:

@@ -1,6 +1,6 @@
 // 포롱 (draft, the name may change): looks after whoever feels poorly. Night-blue hair in long loose waves, an ivory robe that hangs to the shins, an
 // apricot shawl pinned with an amber drop, a band of dried flowers at the waist. A stoppered jar of herbs that glows like a small sun comes up in greeting.
-import * as T from 'three'; import { armour } from '../armour.mjs'; import { hairdo } from '../hair.mjs'; import { smirk, clear, forehead } from '../paint.mjs'; import { FIT } from '../../looks.mjs'; import { intoSkirt } from '../../clothes/workshop.mjs';
+import * as T from 'three'; import { armour } from '../armour.mjs'; import { hairdo } from '../hair.mjs'; import { smirk, spark } from '../paint.mjs'; import { FIT } from '../../looks.mjs'; import { bare as whole } from '../../salon/bare.mjs'; import { intoSkirt } from '../../clothes/workshop.mjs';
 export const name = '포롱';
 export default async (K) => {
   const { TAU, people, sweat, top, shoes, bottom, under, band, strap, mul, mix, hex, noise, out, lerp, ss, clamp, Trim, bones, sweep } = K, A = armour(K);
@@ -26,10 +26,11 @@ export default async (K) => {
   for (const e of [-1, 1]) H.lock(H.ease(curve(50, (t) => { const v = Math.min(1, t / 0.45), q = on(e * lerp(0.2, 1.02, Math.pow(v, 0.8)), lerp(1.2, -0.15, Math.pow(v, 1.15)), 0.02), y = t < 0.45 ? q[1] : lerp(on(e, -0.15)[1], 0.56, (t - 0.45) / 0.55), m = ss(0.34, 0.54, t); return [lerp(q[0], e * (0.31 + 0.02 * Math.sin(t * 11)), m), y, lerp(q[2], 0.16 + 0.03 * Math.sin(t * 8), m)]; }), 4), 0.05, e + 3, { up: 0.35, down: 0.5, flat: 0.45, y: 0.6 });
   const locks = H.piece(), h = new Trim(); { const g = on(-1.05, 0.28, 0.045), n = [-0.85, 0.3, 0.5]; for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.3; h.add(new T.SphereGeometry(1, 12, 8).scale(0.028, 0.016, 0.006).translate(0.026, 0, 0).rotateZ(a), ivory, { p: g, look: n }); } h.add(new T.SphereGeometry(0.014, 12, 8), amber, { p: g.map((v, k) => v + n[k] * 0.012) }); for (const [x, y] of [[0.0, -0.05], [-0.01, -0.082]]) h.add(new T.SphereGeometry(0.0095, 10, 8), brass, { p: [g[0] + x, g[1] + y, g[2] + 0.004] }); }
   const flower = h.piece('hat', own.map((p) => ({ ...p, kind: 'hat' })), bones);
-  const face = smirk(K, K.brows(K.skin(clear(K, bare), FIT.skin, [hex('#6a3c14'), hex('#f0b45a')]), [70, 80, 118]), { tilt: 0.0, wide: 0.034 });
+  // A whole forehead from the salon, brows and all taken off it: her fringe hangs where they would be, and half a brow only looks cut.
+  const face = smirk(K, spark(K, K.skin(whole(K, 'dowon').filter((p) => p.kind === 'head'), FIT.skin, [hex('#6a3c14'), hex('#f0b45a')]), [[-0.160, 1.009], [0.1645, 1.0155]]), { tilt: 0.0, wide: 0.034 });
   // The jar.
   const b = new Trim(), at = [-0.41, 0.44, 0.12]; b.sheet(30, 24, (u, w) => { const a = u * TAU, r = w < 0.72 ? 0.052 * Math.pow(Math.sin(Math.PI * clamp(0.16 + w * 0.75)), 0.35) : lerp(0.043, 0.024, ss(0.72, 0.86, w)); return [at[0] + Math.sin(a) * r, at[1] - 0.06 + 0.13 * w, at[2] + Math.cos(a) * r]; }, (u, w) => (w > 0.7 ? hex('#dfe9df') : mix(hex('#ffd27a'), hex('#f7a24a'), Math.abs(Math.sin(u * TAU * 2 + w * 5)) * 0.7)), { ring: true, px: [100, 70] }); b.add(new T.CylinderGeometry(0.022, 0.019, 0.03, 16), cork, { p: [at[0], at[1] + 0.08, at[2]] }); b.add(new T.TorusGeometry(0.029, 0.004, 7, 22).rotateX(Math.PI / 2), ink, { p: [at[0], at[1] + 0.052, at[2]] }); b.add(sweep(Array.from({ length: 15 }, (_, i) => { const a = lerp(-1.5, 1.5, i / 14); return [at[0] + Math.sin(a) * 0.028, at[1] + 0.054 + 0.05 * Math.cos(a), at[2]]; }), 0.0035, { n: 6 }), ink);
   const jar = b.piece('hang', out.x_porong.filter((p) => p.kind === 'arms').map((p) => ({ ...p, kind: 'hang' })), bones);
-  return [own, locks, flower, face, forehead(K, face), out.x_porong, out.y_porong, out.z_porong, jar];
+  return [own, locks, flower, face, out.x_porong, out.y_porong, out.z_porong, jar];
 };
 const pick = (l, i) => l[i % l.length];

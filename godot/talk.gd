@@ -96,7 +96,7 @@ const WORDS := {
 		dusk = ["해 질 때 풀밭이 제일 폭신해. 하루 종일 데워졌으니까."], night = ["별 많다. 누워서 봐. 목 아프게 서서 볼 이유가 없어."], any = ["어, 안녕. 발밑 봐. 거기 양이 자고 있어. 밟아도 안 깨긴 해."]},
 	asks = [["지금 뭐 해?", {night = ["이름 부르는 중이야. 다 들어왔나 하고."], any = ["젖 짜기 끝. 이제 다시 누울 거야. 양들도 그러잖아."]}], ["모자가 왜 그렇게 커?", ["낮잠용 지붕이야.", "너도 들어올래? 자리 있어."]], ["낚시 좋아해?", ["물고기도 이름 있어? 나는 있으면 못 먹겠더라."]], ["또 봐", ["울타리 문만 닫아 줘. 안 닫혀도 괜찮아. 돌아와, 다들."]]]}}
 ## What a shopkeeper offers before the talk: [what you say, which page of the notebook opens].
-const COUNTER := {thresh = [["물건 팔기", "sell"], ["구경하기", "goods"]], makima = [["옷 입어 보기", "clothes"]], gwen = [["머리 하기", "salon"]]}
+const COUNTER := {thresh = [["물건 팔기", "sell"], ["구경하기", "goods"]], makima = [["옷 입어 보기", "clothes"]], gwen = [["머리 하기", "salon"]], valkyrie = [["가구, 이불, 벽지 사기", "furniture"]], hyungman = [["집 넓히기", "house"]], bongmison = [["집 넓히기", "house"]]}
 static func asks(who: String) -> Array:
 	var l: Array = WORDS[who].asks
 	return COUNTER.get(who, []) + l.slice(0, -1) + [["선물하기", "gift"]] + l.slice(-1)

@@ -32,8 +32,9 @@
 | 도원 | 빨간 단발 | cherry-red chin-length bob, soft see-through bangs, inward curls; black relaxed tee with a small white four-petal flower; black high-waisted shorts; white socks, black canvas sneakers |
 | 강재 | 어깨까지 오는 검은 머리, 갈색 안경 | black shoulder-length wolf cut, centre-parted airy fringe; charcoal sleeveless knit top; black shorts; white sneakers |
 | 민서 | 긴 검은 생머리, 동그란 안경 | very long straight glossy black hair with full soft bangs; loose cream shirt with rolled sleeves; dark shorts; white socks, black loafers |
-| 재민 | 짧은 검은 머리 | short black textured hair with a light fringe; black tee; dark olive cargo shorts; white socks, black sneakers |
+| 유하 | 짧은 검은 머리 | short black textured hair with a light fringe; black tee; dark olive cargo shorts; white socks, black sneakers |
 | 호현 | 옆으로 넘긴 머리, 파란 재킷 | black side-swept hair showing the forehead; deep blue bomber jacket over a white tee; charcoal trousers; white sneakers |
+| 채린 | 초코색 물결머리, 토마토 머리핀 | 원화 없이 `godot-forge/people/cast/chaerin.mjs`에서 코드로 지었어요. 크림색 블라우스, 토마토 빨강 원피스 |
 | 유찬 | 흰 운동복과 빨간 깃 | dark brown short soft hair; white track jacket, red collar, two navy sleeve stripes; dark brown trousers; white sneakers |
 
 ## 얼굴 맑게

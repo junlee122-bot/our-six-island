@@ -4,7 +4,7 @@ import * as T from 'three';
 import { box, cyl, ball, lathe, blob, sweep, rr, lerp } from '../kit.js';
 import { Work, awning, crate, jar, chorong, BUILD as OLD } from '../build.js';
 const WOOD = '#9a6a3f', DARK = '#6a4429', CREAM = '#fbf1dc', STONE = '#c9c2b4', GLOW = '#ffe9b8';
-export const ROOF = { persimmon: '#e07a45', coral: '#e2796a', teal: '#3f8f8b', sea: '#4f8fb0', plum: '#8b6090', moss: '#7f9a56', honey: '#dfa74a', rose: '#dd8fa0', ink: '#4d5a70', brick: '#b9583f', mint: '#7dbba0', sky: '#83b4d3' };
+export const ROOF = { tomato: '#cf4b38', persimmon: '#e07a45', coral: '#e2796a', teal: '#3f8f8b', sea: '#4f8fb0', plum: '#8b6090', moss: '#7f9a56', honey: '#dfa74a', rose: '#dd8fa0', ink: '#4d5a70', brick: '#b9583f', mint: '#7dbba0', sky: '#83b4d3' };
 const PI = Math.PI;
 
 const prof = (t, D, H, p) => [D * (1 - t), H * (1 - (1 - t) ** p)];
@@ -108,7 +108,7 @@ const S = {
     b.add(cyl(0.05, 0.07, 3.0, 8), WOOD, { p: [-3.3, 1.5, 1.8] }); b.add(box(1.0, 0.6, 0.04, 0.02), '#e2796a', { p: [-2.78, 2.6, 1.8] }); k.sign('뱃머리 집', 1.5, 0.44, [-1.2, y + 1.98, d / 2 + 0.86], { bg: '#fff6e4', fg: '#2f5f80', rim: '#4f8fb0' }); k.solids.push([0, 0, w / 2 + 0.2, d / 2 + 0.2]); k.glow(1.2, 1.8, d / 2 + 1.2, 6, 1.1); k.top = y + h + HH; return k; },
 };
 const NH = [['coral', '#fdf0e2', 1, '#3f8f8b'], ['moss', '#fbf1dc', 0, '#c9584a'], ['sky', '#fff6ec', 0, '#e07a45'], ['honey', '#f7f0dc', 1, '#5f7d3c'], ['plum', '#f6ecf2', 0, '#dfa74a'], ['mint', '#fdf3e4', 1, '#e2796a'], ['persimmon', '#fbf1dc', 0, '#4f8fb0'], ['rose', '#fff3ee', 1, '#8b6090'], ['teal', '#f4f3e2', 0, '#e2796a'], ['brick', '#f8ecd6', 1, '#7f9a56']];
-const FR = [['sea', '#f1f5f5', '#e07a45'], ['coral', '#fff0ec', '#8f3b4c'], ['ink', '#f3f1ee', '#dfa74a'], ['rose', '#fff5f2', '#7dbba0'], ['mint', '#f4f8ee', '#4f8fb0'], ['persimmon', '#fff3e0', '#3f8f8b'], ['sky', '#eef5fa', '#c9584a'], ['honey', '#fdf6e0', '#8b6090']];
+const FR = [['sea', '#f1f5f5', '#e07a45'], ['coral', '#fff0ec', '#8f3b4c'], ['ink', '#f3f1ee', '#dfa74a'], ['rose', '#fff5f2', '#7dbba0'], ['mint', '#f4f8ee', '#4f8fb0'], ['persimmon', '#fff3e0', '#3f8f8b'], ['sky', '#eef5fa', '#c9584a'], ['honey', '#fdf6e0', '#8b6090'], ['tomato', '#fdf3e2', '#6f9a4c']];
 export const BUILD = { ...S };
 const SHAPE = {
   // two floors, narrow, a balcony
@@ -123,9 +123,11 @@ const SHAPE = {
   cabin: (o) => { const k = cottage({ ...o, w: 3.9, d: 3.7, h: 1.05, H: 3.7, gable: 1, p: 1.06, wins: [], bare: 1, chim: 0 }), b = k.b, y = 0.34, z = 1.85; b.add(box(3.2, 2.0, 0.12, 0.04, 2), o.wall, { p: [0, y + 1.0, z] }); archDoor(b, 0, y, z + 0.06, 1.05, 1.9, o.door, WOOD); for (const s of [-1, 1]) roundWin(b, s * 1.08, y + 1.15, z + 0.08, 0.3, WOOD); roundWin(b, 0, y + 2.75, z + 0.22, 0.42, WOOD); b.add(box(3.4, 0.14, 1.0, 0.05, 2), '#b98a5c', { p: [0, y - 0.1, z + 0.55] }); lampBy(k, 0.85, y + 1.5, z + 0.1); k.glow(0, 1.8, z + 1.2, 6, 1.1); return k; },
 };
 const footingAt = (b, x, z, w, d) => b.add(box(w + 0.1, 1.7, d + 0.2, 0.12, 2), '#a9a194', { p: [x, -0.51, z] }, 'stone');
-const NHS = ['tall', 'round', 'ell', 'tall', 'porch', 'round', 'ell', 'porch', 'tall', 'cabin'], FRS = ['porch', 'tall', 'ell', 'round', 'ell', 'porch', 'cabin', 'round'];
+const NHS = ['tall', 'round', 'ell', 'tall', 'porch', 'round', 'ell', 'porch', 'tall', 'cabin'], FRS = ['porch', 'tall', 'ell', 'round', 'ell', 'porch', 'cabin', 'round', 'round'];
 NH.forEach(([r, w, g, d], i) => { BUILD[`nh${i}`] = () => { const k = SHAPE[NHS[i]]({ roof: ROOF[r], wall: w, door: d, shutter: d }); pot(k.b, i % 2 ? 2.4 : -2.4, 2.75, PETAL[i % 4]); return k; }; });
-FR.forEach(([r, w, d], i) => { BUILD[`home${i}`] = () => { const k = SHAPE[FRS[i]]({ roof: ROOF[r], wall: w, door: d, shutter: d }); pot(k.b, -2.45, 2.95, PETAL[i % 4]); return k; }; });
+FR.forEach(([r, w, d], i) => { BUILD[`home${i}`] = () => { const k = SHAPE[FRS[i]]({ roof: ROOF[r], wall: w, door: d, shutter: d }); pot(k.b, -2.45, 2.95, PETAL[i % 4]); if (r === 'tomato') calyx(k.b, 5.32); return k; }; });
+/** The ninth house is a tomato: a green star and a stem on its red roof. */
+const calyx = (b, y) => { for (let i = 0; i < 6; i++) { const a = (i / 6) * 2 * PI + 0.2; b.add(sweep([[0, 0.1, 0], [Math.sin(a) * 0.42, 0.02, Math.cos(a) * 0.42], [Math.sin(a) * 0.86, -0.52, Math.cos(a) * 0.86], [Math.sin(a) * 1.02, -0.74, Math.cos(a) * 1.02]], (t) => 0.2 * Math.sin(PI * Math.min(1, 0.22 + t * 0.78)) + 0.015, { n: 8, ry: 0.35 }), i % 2 ? '#6f9a4c' : '#7fa957', { p: [0, y, 0] }); } b.add(sweep([[0, 0, 0], [0.03, 0.35, 0], [0.2, 0.62, 0.05]], 0.1, { n: 9 }), '#5f8a48', { p: [0, y, 0] }); };
 // Guests' cabins, and plots still waiting for someone: four pegs, a rope and a board.
 [['plum', '#f6ecf2', '#dfa74a'], ['coral', '#fdf0e2', '#4f8fb0'], ['teal', '#f1f5ea', '#e07a45']].forEach(([r, w, d], i) => { BUILD[`guest${i}`] = () => { const k = cottage({ w: 4.3, d: 3.7, roof: ROOF[r], wall: w, gable: 1, door: d, shutter: d, win: 'round', H: 1.9, chim: 0 }); k.sign('손님 집', 1.2, 0.38, [0, 2.75, 2.35], { bg: '#fff6e4', fg: '#5b3a26', rim: d }); pot(k.b, 1.9, 2.6, PETAL[i]); return k; }; });
 for (let i = 0; i < 8; i++) BUILD[`lot${i}`] = () => { const k = new Work(), b = k.b, w = 2.7, d = 2.2; for (const [x, z] of [[-w, -d], [w, -d], [w, d], [-w, d]]) { b.add(cyl(0.07, 0.08, 0.75, 8), WOOD, { p: [x, 0.35, z] }); b.add(ball(0.1, 9, 6), i < 4 ? '#f08a4b' : '#7dbba0', { p: [x, 0.76, z] }); } for (const [a, c] of [[[-w, -d], [w, -d]], [[w, -d], [w, d]], [[-w, -d], [-w, d]], [[-w, d], [-0.8, d]], [[0.8, d], [w, d]]]) b.add(sweep([0, 0.25, 0.5, 0.75, 1].map((t) => [lerp(a[0], c[0], t), 0.62 - 0.5 * t * (1 - t), lerp(a[1], c[1], t)]), 0.022, { n: 5 }), '#e9dcc0'); b.add(cyl(0.05, 0.06, 1.3, 7), WOOD, { p: [0, 0.6, 0] }); k.sign(i < 4 ? '집터' : '빈터', 0.95, 0.44, [0, 1.2, 0.04], { bg: '#fff6e4', fg: '#5b3a26', rim: i < 4 ? '#f08a4b' : '#7dbba0' }); k.solids.push([0, 0, 0.2, 0.2]); k.top = 1.5; return k; };

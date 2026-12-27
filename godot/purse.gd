@@ -11,7 +11,7 @@ var museum := {} # what stands in the museum: kind -> who brought the first
 var last := [] # the last thing sold, until you leave the shop: [pocket, 범]
 
 static func fresh() -> Dictionary:
-	return {beom = START, bag = [], own = [], best = {}, known = [], found = [0, []], yard = [], crops = [], dug = [0, []]}
+	return {beom = START, bag = [], own = [], best = {}, known = [], found = [0, []], yard = [], crops = [], dug = [0, []], home = Homes.new_home()}
 func mine() -> Dictionary:
 	if not all.has(who):
 		all[who] = fresh()
@@ -187,7 +187,7 @@ func open(path: String) -> void:
 			var p := str(k).split(":")
 			if p.size() == 2 and Salon.PRICE.has(p[0]) and Salon.known(p[0], p[1]):
 				m.own.append(k)
-			if p.size() == 2 and FIRST.has(p[0]) and (Figure.rail().has(p[1]) or p[1] in ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan"]):
+			if p.size() == 2 and FIRST.has(p[0]) and (Figure.rail().has(p[1]) or p[1] in ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan", "chaerin"]):
 				m.own.append(k)
 		for k in o.get("best", {}):
 			if Fish.KINDS.has(k):
@@ -204,6 +204,25 @@ func open(path: String) -> void:
 		for q in o.get("crops", []):
 			if q is Array and q.size() == 5 and Play.CROPS.has(str(q[0])) and m.crops.size() < Play.PLOTS and (q[1] is float or q[1] is int) and (q[2] is float or q[2] is int):
 				m.crops.append([str(q[0]), float(q[1]), float(q[2]), int(q[3]), bool(q[4])])
+		var y = o.get("home")
+		if y is Dictionary: # what is no longer made is left out; there is always the first bed
+			m.home.size = clampi(int(y.get("size", 0)), 0, 2)
+			m.home.up = bool(y.get("up", false))
+			if y.get("box") is Dictionary:
+				for k in y.box:
+					if Haul.KINDS.has(str(k)) and int(y.box[k]) > 0:
+						m.home.box[str(k)] = mini(99, int(y.box[k]))
+			if y.get("put") is Array:
+				m.home.put = []
+				for q in y.put:
+					if q is Array and q.size() == 5 and Haul.KINDS.has(str(q[0])) and q.slice(1).all(func(v): return v is float or v is int):
+						m.home.put.append([str(q[0]), int(q[1]), float(q[2]), float(q[3]), float(q[4])])
+			for q in Homes.LOOKS:
+				var got = y.own.get(q) if y.get("own") is Dictionary else null
+				if got is Array:
+					m.home.own[q] = Homes.LOOKS[q].keys().filter(func(k): return k in got)
+				var on := str(y.look.get(q, "")) if y.get("look") is Dictionary else ""
+				m.home.look[q] = on if on in m.home.own[q] else ""
 		var e = o.get("dug")
 		if e is Array and e.size() == 2 and e[1] is Array:
 			m.dug = [int(e[0]), e[1].map(func(v): return int(v))]

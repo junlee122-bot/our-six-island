@@ -4,6 +4,8 @@ var info: Dictionary
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
 var lamps: Array = [] # [light, how strong]
+static var pane: ShaderMaterial
+static var over: Sky # the island's own sky, over every room
 
 func _init(id: String, isle: Island) -> void:
 	info = JSON.parse_string(FileAccess.get_file_as_string("res://baked/rooms.json"))[id]
@@ -18,6 +20,11 @@ func _init(id: String, isle: Island) -> void:
 			n.set_meta("mirror", int(k.trim_prefix("mirror")) - 1)
 	isle.dress(shell)
 	for n in shell.get_children():
+		if n.get_meta("k") == "paper": # every pane looks out on the island
+			if pane == null:
+				pane = ShaderMaterial.new()
+				pane.shader = preload("res://shaders/window.gdshader")
+			n.material_override = pane
 		if n.has_meta("wall"):
 			n.layers = 4 # a mirror's eye stands behind the wall and must see through it
 		elif n.has_meta("mirror"):
@@ -38,13 +45,20 @@ func _init(id: String, isle: Island) -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#efe3cf")
 	env.background_energy_multiplier = 1.3
+	if over:
+		env.background_mode = Environment.BG_SKY
+		env.background_energy_multiplier = 1.
+		env.sky = over
+		env.fog_enabled = true # the far trees go soft
+		env.fog_density = .0035
+		env.fog_sky_affect = 0.
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#ffeedd")
 	env.ambient_light_energy = .8
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.18
-	env.adjustment_contrast = 1.03
+	env.adjustment_contrast = 1.1
 	env.glow_enabled = true
 	env.glow_intensity = .3
 	env.glow_hdr_threshold = 1.5
@@ -219,11 +233,12 @@ func fine(q: int) -> void:
 		lamps[i][0].shadow_enabled = i < [9, 2, 0][q]
 ## Day, dusk and night: daylight sinks away and the lamps take over. Rain only dims it.
 func hour(night: float, rain: float) -> void:
-	sun.light_energy = .8 * (1. - .86 * night) * (1. - .3 * rain)
+	sun.light_energy = 1. * (1. - .88 * night) * (1. - .3 * rain)
 	sun.light_color = Color("#fff0d8").lerp(Color("#8fa6e0"), night)
 	env.background_color = Color("#efe3cf").lerp(Color("#c9cfd2"), rain * .6).lerp(Color("#e6b58f"), smoothstep(0., .45, night)).lerp(Color("#3f4350"), smoothstep(.55, 1., night)) # cream, apricot, dark blue
+	env.fog_light_color = Color("#dfe9e4").lerp(Color("#e9b590"), smoothstep(0., .45, night)).lerp(Color("#2c3a5c"), smoothstep(.55, 1., night)).lerp(Color("#b9c4c8"), rain * .6)
 	env.ambient_light_color = Color("#ffeedd").lerp(Color("#f3cfae"), night)
-	env.ambient_light_energy = lerpf(.8, .5, night)
+	env.ambient_light_energy = lerpf(.66, .5, night)
 	for l in lamps:
 		l[0].light_energy = l[1] * lerpf(1., 1.75, night)
 
