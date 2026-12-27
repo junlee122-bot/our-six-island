@@ -220,7 +220,8 @@ func _carry(act: String) -> void:
 ## Puts on clothes: slot -> whose. Arms come with the top, legs with the bottom.
 func dress(what: Dictionary) -> void:
 	for slot in what:
-		wears[slot] = what[slot]
+		if slot != "who":
+			wears[slot] = what[slot]
 	for c in sk.get_children():
 		if c is MeshInstance3D:
 			c.queue_free()
@@ -229,8 +230,12 @@ func dress(what: Dictionary) -> void:
 	plumb = null
 	held = null
 	var mine: Array = kit.people[wears.head].tones.get("head", [215, 165, 120])
-	for part in [["hair", "hair"], ["head", "head"], ["glasses", "glasses"], ["hat", "head"], ["held", "head"], ["hang", "head"], ["top", "top"], ["arms", "top"], ["bottom", "bottom"], ["legs", "bottom"], ["shoes", "shoes"]]:
+	# Somebody else's cut, or a colour of your own choosing: then your whole face is needed, forehead, brows and all.
+	var done_up: bool = Salon.list().friends.has(wears.head) and (wears.hair != wears.head or wears.get("dye", "") != "" or wears.get("tips", "") != "")
+	for part in [["hair", "hair"], ["tie", "hair"], ["head", "head"], ["brow", "head"], ["glasses", "glasses"], ["hat", "head"], ["held", "head"], ["hang", "head"], ["top", "top"], ["arms", "top"], ["bottom", "bottom"], ["legs", "bottom"], ["shoes", "shoes"]]:
 		var from: String = wears.get(part[1], "")
+		if done_up and part[1] == "head" and part[0] in ["head", "brow"]:
+			from = "bare-" + from
 		if from == "" or not part[0] in kit.people[from].slots:
 			continue
 		if part[0] == "legs":
@@ -251,10 +256,14 @@ func dress(what: Dictionary) -> void:
 			mt.shader = preload("res://shaders/doll.gdshader")
 			mt.set_shader_parameter("tex", tex[i])
 			mt.set_shader_parameter("tint", tint)
-			if part[0] == "hair" and not from in FAIR: # the evening sun is warm: keep black hair black, not brown
+			if part[0] == "hair" and done_up:
+				Salon.paint(mt, from, wears.head, wears.get("dye", ""), wears.get("tips", ""))
+			elif part[0] == "brow":
+				mt.set_shader_parameter("tint", Salon.brow(wears.head, wears.get("dye", "")))
+			elif part[0] == "hair" and not from in FAIR: # the evening sun is warm: keep black hair black, not brown
 				mt.set_shader_parameter("tint", Vector3(.84, .93, 1.16))
-			mt.set_shader_parameter("rough", .5 if part[0] in ["hair", "glasses"] else .66)
-			mt.set_shader_parameter("soft", .0 if part[0] in ["hair", "glasses", "hat", "held", "hang", "top", "bottom", "shoes"] else .16)
+			mt.set_shader_parameter("rough", .5 if part[0] in ["hair", "glasses", "tie"] else .66)
+			mt.set_shader_parameter("soft", .0 if part[0] in ["hair", "tie", "brow", "glasses", "hat", "held", "hang", "top", "bottom", "shoes"] else .16)
 			mt.set_shader_parameter("slim", .004 if part[0] in ["arms", "legs"] else 0.)
 			mt.set_shader_parameter("lift", .3 if part[0] in ["head", "arms", "legs"] else .06)
 			m.set_surface_override_material(i, mt)

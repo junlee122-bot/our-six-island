@@ -56,6 +56,10 @@ func texture(f: String) -> ImageTexture:
 	return ImageTexture.create_from_image(im)
 
 func _init() -> void:
+	if "people" in OS.get_cmdline_user_args(): # only the wardrobe: `-- people`
+		friends()
+		quit()
+		return
 	DirAccess.make_dir_recursive_absolute("res://baked")
 	load_raw("island")
 	var root := Node3D.new()
@@ -154,9 +158,17 @@ func friends() -> void:
 			slots[p.kind].append(p)
 			if p.get("tone") and not tones.has(p.kind):
 				tones[p.kind] = p.tone
+		var only := Array(OS.get_cmdline_user_args()).slice(1) # `-- people h_airy bare-`: only those are made again
 		for k in slots:
+			if only and not only.any(func(q): return str(who).begins_with(q)):
+				continue
 			var im := ImporterMesh.new()
 			var tex := []
+			var low := 9.
+			if k == "hair":
+				for p in slots[k]:
+					for q in FileAccess.get_file_as_bytes("res://raw/friends/%s.bin" % p.file).slice(0, int(p.v) * 12).to_vector3_array():
+						low = minf(low, q.y)
 			for p in slots[k]:
 				var d := FileAccess.get_file_as_bytes("res://raw/friends/%s.bin" % p.file)
 				var v := int(p.v)
@@ -173,6 +185,12 @@ func friends() -> void:
 					ix[i + 1] = ix[i + 2]
 					ix[i + 2] = t
 				a[Mesh.ARRAY_INDEX] = ix
+				if k == "hair": # 1 at the crown, 0 at the longest tip: for dyed ends
+					var pt: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+					var tall := PackedColorArray()
+					for q in pt:
+						tall.append(Color(clampf((q.y - low) / (1.5 - low), 0., 1.), 0, 0))
+					a[Mesh.ARRAY_COLOR] = tall
 				im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
 				tex.append(packed("friends/%s.png" % p.file))
 			im.generate_lods(60., 25., [])

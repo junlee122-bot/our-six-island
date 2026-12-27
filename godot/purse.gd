@@ -69,9 +69,9 @@ func undo() -> bool:
 
 # ---- clothes. "slot:id"; your own first clothes need no line.
 func has(slot: String, id: String) -> bool:
-	return id == who or (slot + ":" + id) in mine().own
+	return id == who or id == "" or (slot + ":" + id) in mine().own
 static func price(slot: String, id: String) -> int:
-	return int(Figure.rail()[id].price) if Figure.rail().has(id) else FIRST[slot]
+	return Salon.price(slot) if Salon.PRICE.has(slot) else int(Figure.rail()[id].price) if Figure.rail().has(id) else FIRST[slot]
 ## Pays for everything in {slot: id} that is not yours yet, all or nothing. The 범 it cost, or -1.
 func buy(l: Dictionary) -> int:
 	var m := mine()
@@ -141,6 +141,8 @@ func open(path: String) -> void:
 				m.bag.append({k = q.k, n = clampi(int(q.n), 1, PILE), cm = float(q.get("cm", 0.))})
 		for k in o.get("own", []): # clothes that were renamed since then are left out
 			var p := str(k).split(":")
+			if p.size() == 2 and Salon.PRICE.has(p[0]) and Salon.known(p[0], p[1]):
+				m.own.append(k)
 			if p.size() == 2 and FIRST.has(p[0]) and (Figure.rail().has(p[1]) or p[1] in ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan"]):
 				m.own.append(k)
 		for k in o.get("best", {}):

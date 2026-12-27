@@ -84,7 +84,7 @@ const WORDS := {
 		dusk = ["맛있는 냄새가 나네요. 셋을 셀 테니 어느 집인지 맞혀 봐요."], night = ["강아지 산책 시간이에요. 같이 걸을래요, 아니면 같이 걸을까요?"], any = ["만나서 반가워요. 작은 약속 하나 할까요? 어울리는 옷을 찾을 때까지, 그냥 가지 않기로요."]},
 	asks = [["지금 뭐 해?", {night = ["옷걸이를 세고 있어요. 하나가 비었네요. 누가 사 갔는지 알아요."], any = ["앉아 볼래요? 네, 그 자리요. 거기가 제일 잘 어울려요."]}], ["옷은 누가 지어?", ["그웬 씨가 지어요. 저는 주인을 찾아 주고요. 옷도 기다리는 건 지루하거든요."]], ["낚시 좋아해?", ["미끼를 고르는 얼굴이 좋아요. 물고기도 그 얼굴을 봤을 거예요."]], ["또 봐", ["조심히 가요. 내일 만나요. 이것도 약속이에요."]]]}}
 ## What a shopkeeper offers before the talk: [what you say, which page of the notebook opens].
-const COUNTER := {thresh = [["물건 팔기", "sell"], ["구경하기", "goods"]], makima = [["옷 입어 보기", "clothes"]]}
+const COUNTER := {thresh = [["물건 팔기", "sell"], ["구경하기", "goods"]], makima = [["옷 입어 보기", "clothes"]], gwen = [["머리 하기", "salon"]]}
 static func asks(who: String) -> Array:
 	return COUNTER.get(who, []) + WORDS[who].asks
 static func by(d, sky: Atmosphere) -> Array:

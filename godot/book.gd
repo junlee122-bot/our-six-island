@@ -12,10 +12,10 @@ const SLOTS := {top = "윗옷", bottom = "아래옷", shoes = "신발"}
 const RAILS := {all = "전부", winter = "겨울옷", summer = "여름옷", always = "사계절", friends = "친구 옷"}
 const SAID := {
 	sold = ["어머, 물이 좋네요. 값은 여기요. 손은 차지 않으세요?", "고맙습니다. 손님이 주신 건 허투루 두지 않아요. 절대로요, 후후.", "이 아이는 오늘 저녁 등불 아래 둘게요."],
-	bought = {makima = ["잘 골랐어요. 오래 입어 주는 거예요. 이건 약속이에요.", "네, 그 옷이요. 처음부터 그걸 고를 줄 알았어요."], thresh = ["잘 고르셨어요. 물건도 손님을 고른 것 같네요, 후후."]},
-	left = {makima = ["안 사도 괜찮아요. 대신 또 와서 입어 봐요. 약속."], thresh = ["구경만 하셔도 좋아요. 얼굴은 외워 두었으니까요, 후후."]}}
+	bought = {gwen = ["싹둑이도 기뻐해요! 정말, 정말 잘 어울려요!", "거울 보셨어요? 거울이 먼저 웃었어요!"], makima = ["잘 골랐어요. 오래 입어 주는 거예요. 이건 약속이에요.", "네, 그 옷이요. 처음부터 그걸 고를 줄 알았어요."], thresh = ["잘 고르셨어요. 물건도 손님을 고른 것 같네요, 후후."]},
+	left = {gwen = ["머리는 또 자라요. 마음도 천천히 정해요!"], makima = ["안 사도 괜찮아요. 대신 또 와서 입어 봐요. 약속."], thresh = ["구경만 하셔도 좋아요. 얼굴은 외워 두었으니까요, 후후."]}}
 var main: Node3D
-var mode := "" # bag, sell, clothes, goods, wardrobe
+var mode := "" # bag, sell, clothes, goods, wardrobe, salon
 var studio := Studio.new()
 var stage := Control.new() # laid out for 1600 × 900, then scaled
 var sel := 0
@@ -36,9 +36,9 @@ func _init() -> void:
 	visible = false
 
 func mirror() -> bool: # you turn to face yourself
-	return visible and mode in ["clothes", "goods", "wardrobe"]
+	return visible and mode in ["clothes", "goods", "wardrobe", "salon"]
 func shop() -> bool:
-	return visible and mode in ["sell", "clothes", "goods"]
+	return visible and mode in ["sell", "clothes", "goods", "salon"]
 func _process(_dt: float) -> void:
 	if visible:
 		var k := minf(size.x / 1600., size.y / 900.)
@@ -51,7 +51,8 @@ func open(m: String) -> void:
 	at = 0
 	trial = {}
 	done = false
-	rail = "all"
+	rail = "month" if m == "salon" else "all"
+	slot = "hair" if m == "salon" else "top"
 	visible = true
 	draw_all()
 	stage.modulate.a = 0.
@@ -156,6 +157,8 @@ func draw_all() -> void:
 		q.queue_free()
 	if mode in ["bag", "sell"]:
 		_bag()
+	elif mode == "salon":
+		_salon()
 	else:
 		_clothes()
 
@@ -266,7 +269,80 @@ func rack() -> Array:
 				l += main.FRIENDS.filter(func(k): return k != main.me.who)
 	return l.map(func(k): return [slot, k])
 
+# ---- the salon
+const CHAIR := {hair = "머리 모양", dye = "머리색", tips = "끝 색"}
+const SHELF := {month = "이달의 머리", friends = "친구 머리", had = "해 본 머리", all = "모두 보기"}
+func shelf() -> Array:
+	var all := Salon.cuts().keys()
+	var pals: Array = main.FRIENDS
+	match rail:
+		"month": return [main.me.who] + Salon.board()
+		"friends": return pals
+		"had": return (pals + all).filter(func(k): return main.purse.has("hair", k))
+	return pals + Salon.board() + all.filter(func(k): return not Salon.on_board(k))
+func _salon() -> void:
+	var p := _sheet(Rect2(48, 44, 724, 812))
+	_words(p, "그웬 미용실", Rect2(40, 26, 380, 60), 44, INK, false, true)
+	_money(p, Rect2(380, 42, 230, 40))
+	_press(p, "×", Rect2(646, 24, 52, 52), close)
+	var x := 40
+	for k in CHAIR:
+		_press(p, CHAIR[k], Rect2(x, 100, 138, 46), func(): slot = k; at = 0; scroll = null; draw_all(), k == slot)
+		x += 148
+	var y := 158
+	if slot == "hair":
+		x = 40
+		for k in SHELF:
+			var b := _press(p, ("%d월의 머리" % Salon.month()) if k == "month" else SHELF[k], Rect2(x, y, 146, 38), func(): rail = k; at = 0; scroll = null; draw_all())
+			b.add_theme_font_size_override("font_size", 18)
+			if k == rail:
+				for q in ["normal", "hover"]:
+					b.add_theme_stylebox_override(q, _style(PAGE, 19, PERS, 3))
+			x += 154
+		y += 52
+	scroll = ScrollContainer.new()
+	scroll.position = Vector2(32, y)
+	scroll.size = Vector2(672, 812 - y - 92)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	p.add_child(scroll)
+	var bar := scroll.get_v_scroll_bar()
+	bar.custom_minimum_size.x = 10
+	bar.add_theme_stylebox_override("scroll", _style(CELL, 5))
+	for k in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		bar.add_theme_stylebox_override(k, _style(RULE.darkened(.12), 5))
+	var l: Array = shelf() if slot == "hair" else [""] + Salon.DYES.keys()
+	var grid := Control.new()
+	var h := 204. if slot == "hair" else 150.
+	grid.custom_minimum_size = Vector2(652, ceilf(l.size() / 4.) * (h + 12) + 8)
+	scroll.add_child(grid)
+	for i in l.size():
+		var s := slot
+		var id: String = l[i]
+		var on: bool = trial.get(s, main.me[s]) == id
+		var b := _cell(grid, Rect2(8 + (i % 4) * 162, 4 + (i / 4) * (h + 12), 152, h), on, func(): _try(s, id))
+		var got: bool = main.purse.has(s, id)
+		if s == "hair":
+			_pic(b, "cut:%s:%s" % [id, main.me.who], Rect2(6, 6, 140, 122))
+		else:
+			var disc := Panel.new()
+			disc.add_theme_stylebox_override("panel", _style(Salon.colour(main.me.who, id if id else main.me.dye if s == "tips" else ""), 40, PAGE, 5))
+			disc.position = Vector2(41, 14)
+			disc.size = Vector2(70, 70)
+			disc.mouse_filter = MOUSE_FILTER_IGNORE
+			b.add_child(disc)
+		_words(b, called(s, id), Rect2(3, h - (74 if s == "hair" else 60), 146, 42 if s == "hair" else 28), 16, INK, true)
+		var off: bool = s == "hair" and not got and not Salon.on_board(id)
+		_words(b, "언제든 다시" if got else "%d월에 걸려요" % Salon.when(id) if off else "%s범" % Purse.num(Purse.price(s, id)), Rect2(6, h - 32, 140, 26), 17, SOFT if got or off else BLUE, true)
+	_scroll_to.call_deferred(scroll, at)
+	var cut: String = trial.get("hair", main.me.hair)
+	_words(p, Salon.cuts()[cut].note if slot == "hair" and trial.has("hair") and Salon.cuts().has(cut) else "써 보는 건 언제나 공짜예요. 한 번 한 머리는 언제든 다시 할 수 있어요!", Rect2(40, 736, 644, 56), 19, SOFT, true)
+	_receipt()
+
 func called(s: String, id: String) -> String:
+	if s == "hair":
+		return Salon.cuts()[id].name if Salon.cuts().has(id) else ("내 처음 머리" if id == main.me.who else "%s의 머리" % main.NAMES[id])
+	if s in ["dye", "tips"]:
+		return Salon.DYES[id][0] if id else ("처음 색" if s == "dye" else "물들이지 않기")
 	if Figure.rail().has(id):
 		return Figure.rail()[id].name
 	return "%s 입고 온 %s" % ["내가" if id == main.me.who else main.NAMES[id] + ("이" if (main.NAMES[id].unicode_at(main.NAMES[id].length() - 1) - 0xAC00) % 28 else "가"), SLOTS[s]]
@@ -345,20 +421,25 @@ func _receipt() -> void:
 		if not main.purse.has(s, trial[s]):
 			want[s] = trial[s]
 	var h := 128 + 50 * want.size() if want else 118
+	var turn := _press(stage, "돌아보기", Rect2(1420, 856 - h - 66, 140, 50), func(): main.turned = (main.turned + 1) % 4)
+	turn.add_theme_stylebox_override("normal", _style(PAGE, 25))
+	var wait := 0 # a cut that is not on the board this month can be tried, not kept
+	if want.has("hair") and not Salon.on_board(want.hair):
+		wait = Salon.when(want.hair)
 	var p := _sheet(Rect2(1130, 856 - h, 430, h))
 	if want.is_empty():
-		_words(p, "옷을 누르면 바로 입어 볼 수 있어요.\n값은 살 때만 내요.", Rect2(26, 26, 380, 70), 21, SOFT, true)
+		_words(p, "누르면 바로 해 볼 수 있어요.\n값은 정할 때만 내요." if mode == "salon" else "옷을 누르면 바로 입어 볼 수 있어요.\n값은 살 때만 내요.", Rect2(26, 26, 380, 70), 21, SOFT, true)
 		return
 	var y := 20
 	for s in want:
-		_words(p, called(s, want[s]), Rect2(26, y + 6, 240, 32), 20)
+		_words(p, ("끝 " if s == "tips" else "") + called(s, want[s]), Rect2(26, y + 6, 240, 32), 20)
 		_words(p, Purse.num(Purse.price(s, want[s])), Rect2(250, y + 6, 100, 32), 20, SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		var b := _press(p, "벗기", Rect2(360, y + 2, 52, 36), func(): _try(s, main.me[s]))
+		var b := _press(p, "빼기" if mode == "salon" else "벗기", Rect2(360, y + 2, 52, 36), func(): _try(s, main.me[s]))
 		b.add_theme_font_size_override("font_size", 15)
 		y += 50
 	var sum: int = main.purse.cost(want)
 	var short: int = sum - main.purse.mine().beom
-	_press(p, "%s범에 사기" % Purse.num(sum) if short <= 0 else "%s범 모자라요" % Purse.num(short), Rect2(26, y + 14, 380, 62), _pay, true, short <= 0)
+	_press(p, "%d월에 할 수 있어요" % wait if wait else "%s범에 이대로 하기" % Purse.num(sum) if mode == "salon" and short <= 0 else "%s범에 사기" % Purse.num(sum) if short <= 0 else "%s범 모자라요" % Purse.num(short), Rect2(26, y + 14, 380, 62), _pay, true, short <= 0 and not wait)
 
 func _try(s: String, id: String) -> void:
 	if mode == "wardrobe":
@@ -374,6 +455,8 @@ func _try(s: String, id: String) -> void:
 	draw_all()
 
 func _pay() -> void:
+	if trial.has("hair") and not main.purse.has("hair", trial.hair) and not Salon.on_board(trial.hair):
+		return
 	var sum: int = main.purse.buy(trial)
 	if sum < 0:
 		return

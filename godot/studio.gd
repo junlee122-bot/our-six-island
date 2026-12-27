@@ -49,6 +49,27 @@ func _next() -> void:
 			f.rotation = Vector3(0, -PI * .5 + .25, 0)
 			stage.add_child(f)
 			box = AABB(Vector3(-.52, -.36, -.4), Vector3(1.24, .72, .8))
+		elif p[0] == "cut": # your own face under that hair
+			var own := p[1] == p[2]
+			var l := [[p[2] if own else "bare-" + p[2], "head"], [p[1], "hair"]] + ([] if own else [["bare-" + p[2], "brow"]]) + ([[p[1], "tie"]] if "tie" in Figure.kit.people[p[1]].slots else [])
+			for q in l:
+				var m := MeshInstance3D.new()
+				m.mesh = load("res://people/%s-%s.res" % q)
+				var tex: Array = m.mesh.get_meta("tex")
+				for i in tex.size():
+					var mt := ShaderMaterial.new()
+					mt.shader = preload("res://shaders/doll.gdshader")
+					mt.set_shader_parameter("tex", tex[i])
+					mt.set_shader_parameter("lift", .1)
+					if q[1] == "hair" and not own:
+						Salon.paint(mt, p[1], p[2], "", "")
+					if q[1] == "brow":
+						mt.set_shader_parameter("tint", Salon.brow(p[2], ""))
+					m.set_surface_override_material(i, mt)
+				stage.add_child(m)
+			for q in stage.get_children():
+				(q as Node3D).rotation.y = .55
+			box = AABB(Vector3(-.5, .62, -.5), Vector3(1., 1.06, 1.))
 		else:
 			var from: String = Figure.kit.stand.get(p[1], p[1])
 			var m := MeshInstance3D.new()

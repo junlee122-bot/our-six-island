@@ -25,7 +25,7 @@ var hud := Hud.new()
 var cam := Camera3D.new()
 var isle: Island
 var area := ""
-var c := {yaw = 0., tyaw = 0., pitch = .36, dist = 13.5, zoom = 13.5, x = 0., y = 1., z = 0., over = 1., talk = 0., fish = 0., show = 0., mirror = 0., lift = 0., wide = false, d = 60., o = 1.}
+var c := {yaw = 0., tyaw = 0., pitch = .36, dist = 13.5, zoom = 13.5, x = 0., y = 1., z = 0., over = 1., talk = 0., fish = 0., show = 0., mirror = 0., lift = 0., near = 0., wide = false, d = 60., o = 1.}
 var started := false
 var talking := false
 var hint_t := 0.
@@ -128,10 +128,10 @@ func gather() -> void:
 ## Who you are and what you wear. Taking a friend's place sends you to stand in for them.
 const FRIENDS := ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan"]
 const NAMES := {seungjun = "승준", dowon = "도원", gangjae = "강재", minseo = "민서", minjae = "민재", jaemin = "재민", hohyeon = "호현", yuchan = "유찬"}
-var me := {who = "seungjun", top = "seungjun", bottom = "seungjun", shoes = "seungjun"}
+var me := own("seungjun")
 
 func own(who: String) -> Dictionary:
-	return {hair = who, head = who, glasses = who, top = who, bottom = who, shoes = who}
+	return {who = who, hair = who, dye = "", tips = "", head = who, glasses = who, top = who, bottom = who, shoes = who}
 
 func become(who: String) -> void:
 	if not who in FRIENDS or who == me.who:
@@ -141,7 +141,7 @@ func become(who: String) -> void:
 			p.who = me.who
 			p.tag.text = NAMES[p.who]
 			p.fig.dress(own(p.who))
-	me = {who = who, top = who, bottom = who, shoes = who}
+	me = own(who)
 	purse.who = who
 	P.fig.dress(own(who))
 	keep()
@@ -150,9 +150,10 @@ var purse := Purse.new()
 var book := Book.new()
 const SAVE := "user://island.json"
 
+const WORN := ["top", "bottom", "shoes", "hair", "dye", "tips"] # what can change; the face stays
 func put_on(what: Dictionary) -> void:
 	var o := {}
-	for k in ["top", "bottom", "shoes"]:
+	for k in WORN:
 		if what.has(k):
 			o[k] = what[k]
 	P.fig.dress(o)
@@ -160,6 +161,7 @@ func put_on(what: Dictionary) -> void:
 ## A turn before the mirror; the clothes change while your back is to it.
 var spin := 0.
 var change := Callable()
+var turned := 0 # before the mirror: front, side, back
 func twirl(then: Callable) -> void:
 	if change.is_valid():
 		change.call()
@@ -190,7 +192,7 @@ func recall() -> void:
 		var d = JSON.parse_string(FileAccess.get_file_as_string("user://me.json")) if FileAccess.file_exists("user://me.json") else null
 		if d is Dictionary and d.get("who") in FRIENDS:
 			become(d.who)
-			for k in ["top", "bottom", "shoes"]:
+			for k in WORN:
 				if d.get(k) is String and purse.has(k, d[k]):
 					me[k] = d[k]
 			put_on(me)
@@ -198,7 +200,7 @@ func recall() -> void:
 
 ## Takes the notebook out, or stands you before the mirror.
 func open_book(mode: String) -> void:
-	if sea.busy() or talking and not mode in ["sell", "clothes", "goods"]:
+	if sea.busy() or talking and not mode in ["sell", "clothes", "goods", "salon"]:
 		return
 	begin()
 	if book.visible:
@@ -213,6 +215,7 @@ func open_book(mode: String) -> void:
 	hud.title.visible = false
 	if talking and mode != "sell": # the shopkeeper looks on from beside you
 		c.yaw = wrapf(atan2(mate.p.x - P.p.x, mate.p.y - P.p.y) + PI + .55, -PI, PI)
+	turned = 0
 	book.open(mode)
 func book_closed(mode: String, did: bool) -> void:
 	hud.title.visible = true
@@ -695,16 +698,17 @@ func move_cam(dt: float, now: bool) -> void:
 	c.tyaw = lerp_angle(c.tyaw, ty if talking else c.yaw, k.call(3.))
 	var at := Vector3(lerpf(c.x + sin(P.want) * 1.3 * c.fish, 6., o), lerpf(c.y, -4., o), lerpf(c.z + cos(P.want) * 1.3 * c.fish, -14., o))
 	var yaw := lerp_angle(lerp_angle(c.yaw, c.tyaw, q), sin(sky.clock * .12) * .12, o)
-	at = at.lerp(P.fig.root.position + Vector3(0, .98 - .1 * c.mirror, 0), c.show)
+	c.near = lerpf(c.near, 1. if book.visible and book.mode == "salon" else 0., k.call(4.2))
+	at = at.lerp(P.fig.root.position + Vector3(0, .98 - .1 * c.mirror + .16 * c.near, 0), c.show)
 	var pit := lerpf(maxf(lerpf(c.pitch, .24, q), minf(c.lift, lerpf(1.28, .42, q))), .82, o)
-	var d := lerpf(lerpf(lerpf(c.dist, 8.2, q), 5.2, c.show), 345. * clampf(1.62 / asp, 1., 2.6), o)
+	var d := lerpf(lerpf(lerpf(c.dist, 8.2, q), 5.2 - 1.1 * c.near, c.show), 345. * clampf(1.62 / asp, 1., 2.6), o)
 	# Rise over whatever roof or hill stands behind you.
 	var need := 0.
 	for i in range(2, int(c.dist * 2.)):
 		var f := at + Vector3(sin(yaw), 0, cos(yaw)) * i * .5
 		need = maxf(need, atan2(Place.top(f.x, f.z) + .1 - (at.y - 1.05), i * .5))
 	c.lift = lerpf(c.lift, clampf(need, 0., 1.28), k.call(2.2))
-	at -= Vector3(cos(yaw), 0, -sin(yaw)) * .78 * c.mirror # you to the right, the page to the left
+	at -= Vector3(cos(yaw), 0, -sin(yaw)) * (.78 - .12 * c.near) * c.mirror # you to the right, the page to the left
 	at += Vector3(cos(yaw), 0, -sin(yaw)) * -.95 * q * clampf(asp - .9, 0., 1.)
 	pit = lerpf(pit, maxf(.1, minf(c.lift, .8)), c.show * (1. - o))
 	cam.position = at + Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit)) * d
@@ -766,7 +770,7 @@ func tick(dt: float, now := false) -> void:
 	sea.step(dt)
 	_spin(dt)
 	if book.mirror():
-		P.want = c.yaw
+		P.want = c.yaw + [0., 1.25, PI, -1.25][turned]
 	P.fig.cast = sea.pose
 	pt.bun.visible = P.act == "eat"
 	for o in [P, G]:
