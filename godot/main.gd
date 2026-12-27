@@ -100,7 +100,9 @@ const VILLAGERS := [["nasera", "나세라", -36.2, -8.2, .2, "idle"], ["lux", "�
 	["fortune", "미스 포츈", 15.4, 35.9, -1.75, "idle"], ["jjajang", "신짜장", 19.0, -7.2, .1, "idle"], ["hyungman", "신형만", -26.0, -7.5, .1, "idle"],
 	["beatrice", "베아트리스", .3, -60.1, 0., "idle"], ["shanks", "샹크스", -30.1, 15.2, .62, "idle"],
 	["frieren", "프리렌", 26.9, -8.3, 0., "idle"], ["thresh", "쓰레쉬", 35.3, -8.0, -.08, "idle"], ["gwen", "그웬", 42.6, -5.1, -.36, "idle"],
-	["muzan", "무잔", 61.95, 2.2, -.42, "idle"], ["valkyrie", "발키리", -47.2, -7.6, .05, "idle"]]
+	["muzan", "무잔", 61.95, 2.2, -.42, "idle"], ["valkyrie", "발키리", -47.2, -7.6, .05, "idle"],
+	["lumi", "미쿠", -1.9, -10.5, .22, "idle"], ["jeong", "예림이", 2.1, -10.5, -.2, "idle"], ["bongmison", "봉미선", -28.7, -7.4, .18, "idle"],
+	["volibas", "볼리바스", 35.2, -60.6, -.1, "idle"], ["himmel", "힘멜", 24.2, -8.2, .08, "idle"]]
 
 ## A lantern goes up in the right hand after dark.
 func lift(f: Figure) -> void:

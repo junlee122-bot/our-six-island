@@ -194,8 +194,9 @@ var weighing := false # the hanging thing comes out only for work, such as weigh
 const LANTERNS := {gabung = ["#ffc46a", "#ffdf9a", "#ffb347"], thresh = ["#6ff0b4", "#b9ffdf", "#2fd896"]}
 ## What comes out of a pocket to greet somebody: how far it leans away, how far it rocks, how fast.
 const GREET := {lux = [.45, .4, 22.], fortune = [.1, .06, 5.], jjajang = [.15, .05, 6.], hyungman = [0., .25, 14.], beatrice = [.12, .04, 4.], shanks = [.12, .1, 6.],
-	frieren = [.1, .05, 3.], gwen = [.1, .12, 16.], muzan = [.05, .08, 4.], valkyrie = [.15, .2, 9.]}
-const FAIR := ["lux", "fortune", "beatrice", "shanks", "frieren", "thresh", "gwen", "valkyrie"] # light or bright hair keeps its own colour
+	frieren = [.1, .05, 3.], gwen = [.1, .12, 16.], muzan = [.05, .08, 4.], valkyrie = [.15, .2, 9.],
+	lumi = [.35, .12, 8.], jeong = [.08, .05, 3.], bongmison = [0., .1, 7.], volibas = [.1, .45, 12.], himmel = [.2, .08, 4.]}
+const FAIR := ["lux", "fortune", "beatrice", "shanks", "frieren", "thresh", "gwen", "valkyrie", "lumi", "volibas", "himmel"] # light or bright hair keeps its own colour
 var dusk := 0.
 const RING := Vector3(-.405, .505, .09) # where the hanging thing is held, in its own drawing
 func _carry(act: String) -> void:
