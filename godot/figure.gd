@@ -186,6 +186,21 @@ static func rail() -> Dictionary:
 		goods = JSON.parse_string(FileAccess.get_file_as_string("res://people/clothes.json"))
 	return goods
 
+## What a villager carries: a thing in the left hand, and one that hangs plumb from the right.
+var held: MeshInstance3D
+var plumb: BoneAttachment3D
+var weighing := false # the hanging thing comes out only for work, such as weighing seed
+const RING := Vector3(-.405, .505, .09) # where the hanging thing is held, in its own drawing
+func _carry(act: String) -> void:
+	if held:
+		held.visible = not act in ["dance", "wave", "fish", "eat"]
+	if plumb:
+		plumb.visible = weighing and act == "idle"
+		var q := plumb.global_basis.get_rotation_quaternion().inverse() * root.global_basis.get_rotation_quaternion()
+		var m := plumb.get_child(0) as Node3D
+		m.quaternion = q
+		m.position = Vector3(0, -.05, 0) - q * RING
+
 ## Puts on clothes: slot -> whose. Arms come with the top, legs with the bottom.
 func dress(what: Dictionary) -> void:
 	for slot in what:
@@ -193,8 +208,12 @@ func dress(what: Dictionary) -> void:
 	for c in sk.get_children():
 		if c is MeshInstance3D:
 			c.queue_free()
+	if plumb:
+		plumb.queue_free()
+	plumb = null
+	held = null
 	var mine: Array = kit.people[wears.head].tones.get("head", [215, 165, 120])
-	for part in [["hair", "hair"], ["head", "head"], ["glasses", "glasses"], ["hat", "head"], ["held", "head"], ["top", "top"], ["arms", "top"], ["bottom", "bottom"], ["legs", "bottom"], ["shoes", "shoes"]]:
+	for part in [["hair", "hair"], ["head", "head"], ["glasses", "glasses"], ["hat", "head"], ["held", "head"], ["hang", "head"], ["top", "top"], ["arms", "top"], ["bottom", "bottom"], ["legs", "bottom"], ["shoes", "shoes"]]:
 		var from: String = wears.get(part[1], "")
 		if from == "" or not part[0] in kit.people[from].slots:
 			continue
@@ -219,12 +238,21 @@ func dress(what: Dictionary) -> void:
 			if part[0] == "hair": # the evening sun is warm: keep black hair black, not brown
 				mt.set_shader_parameter("tint", Vector3(.84, .93, 1.16))
 			mt.set_shader_parameter("rough", .5 if part[0] in ["hair", "glasses"] else .66)
-			mt.set_shader_parameter("soft", .0 if part[0] in ["hair", "glasses", "hat", "held", "top", "bottom", "shoes"] else .16)
+			mt.set_shader_parameter("soft", .0 if part[0] in ["hair", "glasses", "hat", "held", "hang", "top", "bottom", "shoes"] else .16)
 			mt.set_shader_parameter("slim", .004 if part[0] in ["arms", "legs"] else 0.)
 			mt.set_shader_parameter("lift", .3 if part[0] in ["head", "arms", "legs"] else .06)
 			m.set_surface_override_material(i, mt)
-		m.skin = root.get_meta("skin")
 		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		if part[0] == "hang":
+			var at := BoneAttachment3D.new()
+			sk.add_child(at)
+			at.bone_name = "handR"
+			at.add_child(m)
+			plumb = at
+			continue
+		if part[0] == "held":
+			held = m
+		m.skin = root.get_meta("skin")
 		sk.add_child(m)
 		m.skeleton = NodePath("..")
 
@@ -242,6 +270,7 @@ func _upright(n: Node3D, h: Vector3) -> void:
 
 ## Returns the count of footfalls so far.
 func update(dt: float, speed: float, act: String, hold: float, look_y: float, glow: float) -> int:
+	_carry.call_deferred(act)
 	t += dt
 	var f := 1. - exp(-dt * 10.)
 	v = lerpf(v, speed, 1. - exp(-dt * 12.))

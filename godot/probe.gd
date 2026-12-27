@@ -52,6 +52,7 @@ func _ready() -> void:
 		for q in j.get("crew", []):
 			if q.has("wear"):
 				crew[q.i].dress(q.wear)
+			crew[q.i].weighing = q.has("weighing")
 			if q.has("act") and q.i > 0:
 				m.crowd[int(q.i) - 1].act = q.act
 		var n := int(j.get("frames", 24))
