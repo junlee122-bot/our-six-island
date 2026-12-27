@@ -88,7 +88,7 @@ func setup(isle: Island) -> void:
 	beam.light_specular = 0.
 	for p in isle.info.places:
 		if p.id == "lighthouse":
-			beam.position = Vector3(p.x, 5.2 + 10.7, p.z)
+			beam.position = Vector3(p.x, p.get("y", 5.2) + 10.75, p.z) # the lens
 	add_child(beam)
 	flakes = _fall(5200, Vector3(15, .1, 14), 7.5, .017, false)
 	drops = _fall(2200, Vector3(14, .1, 13), .75, .012, true)

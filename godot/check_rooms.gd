@@ -21,7 +21,7 @@ func _go() -> void:
 	m.begin()
 	var sh: Shop = m.shop
 	var only := OS.get_cmdline_user_args()
-	ok("a door for every room and home", sh.doors.size() == Shop.ROOMS.size() + m.FRIENDS.size())
+	ok("a door for every room and home", sh.doors.size() == Shop.ROOMS.size() - 1 + m.FRIENDS.size()) # the glass room is reached by the stair
 	var n := {seats = 0, things = 0, steps = 0, talks = 0, doors = 0}
 	for d in sh.doors:
 		if only and not d.id in only:
@@ -127,6 +127,39 @@ func _go() -> void:
 				for z in ["shell", "carp", "tiger", "apple", "soup"]:
 					m.purse.add(z, 0.)
 				ok("counts what is new: %s" % [sh.fresh_ones()], sh.fresh_ones().size() == 4)
+			if q[0] == "cards": # check_cards.gd
+				continue
+			if q[0] == "climb": # up to the glass room, with the island itself below, and 가붕 at his light by night
+				for hour in ["day", "night"]:
+					m.choose(hour, "clear", true)
+					m.go(p)
+					run(m, .1)
+					m.doing("climb")
+					run(m, 1.4)
+					ok("up in the glass room", sh.id == "lens" and m.isle.root.visible and m.sky.visible and m.cam.environment == null and m.isle.root.position.y < -5. and Place.stand(m.P.p, .3))
+					ok("가붕 keeps the light by night: %s" % m.G.post, m.G.post == ("lens" if hour == "night" else "") and (m.G.p.distance_to(Shop.base("lens")) < 3.) == (hour == "night"))
+					for z in Shop.ROOMS.lens.touch:
+						var w := Vector2.INF
+						for e in 80:
+							var at_: Vector2 = Shop.base("lens") + Vector2(z[1], z[2]) + Vector2.from_angle(e * 2.4) * (z[3] * .8 * sqrt(e / 80.))
+							if w == Vector2.INF and Place.stand(at_, .25):
+								w = at_
+						ok("lens %s can be reached" % z[0], w != Vector2.INF)
+						if w != Vector2.INF:
+							m.go(w)
+							run(m, .1)
+							ok("lens offers %s: %s" % [z[0], m.nearest()], m.nearest() and m.nearest()[0] in [z[0], "seat", "talk"])
+							m.doing(z[0])
+							run(m, 6.)
+							ok("lens %s is over: %s" % [z[0], m.P.act], m.P.act == "idle")
+					m.go(sh.mats.lens)
+					run(m, .2)
+					ok("the way down %s" % [m.nearest()], m.nearest() and m.nearest()[0] == "leave")
+					m.doing("leave")
+					run(m, 1.4)
+					ok("down again", sh.id == "light" and m.isle.root.position == Vector3.ZERO and Place.stand(m.P.p, .3))
+				m.choose("day", "clear", true)
+				continue
 			var beom: int = m.purse.mine().beom
 			var had: int = m.purse.mine().bag.reduce(func(a, z): return a + z.n, 0)
 			m.doing(q[0])

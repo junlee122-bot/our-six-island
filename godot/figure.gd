@@ -352,6 +352,13 @@ var pose := "chair"
 var sit_u := 0.
 var p := {} # the way of sitting they are in, or on the way to
 var covered := 0.
+## Soot in the face after a cork, and off again.
+func sooty(yes: bool) -> void:
+	if skull:
+		for i in skull.mesh.get_surface_count():
+			var mt := skull.get_surface_override_material(i) as ShaderMaterial
+			if mt:
+				mt.set_shader_parameter("soot", 1. if yes else 0.)
 var eyewear: MeshInstance3D
 var was_a := 0.
 var was_v := 0.

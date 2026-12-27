@@ -278,9 +278,9 @@ func _menu() -> void:
 		b.pressed.connect(o[1])
 		l.add_child(b)
 	var r := Control.new()
-	r.custom_minimum_size = Vector2(470, 310)
+	r.custom_minimum_size = Vector2(520, 506)
 	h.add_child(r)
-	settings.add_theme_constant_override("separation", 14)
+	settings.add_theme_constant_override("separation", 7)
 	r.add_child(settings)
 	fill_settings(settings, true)
 	keys.columns = 2
@@ -288,7 +288,7 @@ func _menu() -> void:
 	keys.add_theme_constant_override("v_separation", 7)
 	keys.visible = false
 	r.add_child(keys)
-	for o in [["걷기, 달리기", "WASD, Shift"], ["하기, 말 걸기", "E"], ["앉기, 눕기, 기대기", "X"], ["마음, 몸짓", "F"], ["헤엄치기", "Z"], ["살금살금", "Ctrl"], ["둘러보기", "끌기 (낚시할 땐 오른쪽 단추)"], ["가까이, 멀리", "휠"], ["내 집 꾸미기", "B, R, T"]]:
+	for o in [["걷기, 달리기", "WASD, Shift"], ["하기, 말 걸기", "E"], ["앉기, 눕기, 기대기", "X"], ["마음, 몸짓", "F"], ["헤엄치기", "Z"], ["살금살금", "Ctrl"], ["둘러보기", "끌기 (낚시할 땐 오른쪽 단추)"], ["가까이, 멀리", "휠"], ["내 집 꾸미기", "B, R, T"], ["허풍 카드", "1~5, Enter, L, Space, V"]]:
 		for i in 2:
 			var q := _label(Label.new(), 19, INK_ if i == 0 else TEAL, Color(0, 0, 0, 0))
 			q.text = o[i]
@@ -302,19 +302,29 @@ func _tap(k: String) -> void:
 	else:
 		did.emit({deco = "deco", bag = "bag", closet = "wardrobe", mood = "feel"}[k])
 ## Rows with the name on the left and the choices on the right, all starting on the same line. The first screen has them too.
+func prefer(k: String, q) -> void:
+	Prefs.put(k, q, keeps)
+	mark(k, q)
+	if k == "text" and root.is_inside_tree():
+		root.get_window().content_scale_factor = q
+var keeps := false # tests and photographs leave no trace
 func fill_settings(v: VBoxContainer, all: bool) -> void:
 	var rows: Array = [["그래픽", [[0, "높음"], [1, "보통"], [2, "낮음"]], func(q): quality_picked.emit(q), "quality"], ["화면", [[false, "창"], [true, "전체 화면"]], func(q): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if q else DisplayServer.WINDOW_MODE_WINDOWED); mark("full", q), "full"]]
+	for r in Prefs.ROWS:
+		rows.append([r[0], r[2], func(q): prefer(r[1], q), r[1]])
 	if all:
 		rows += [["시간", [["day", "낮"], ["dusk", "노을"], ["night", "밤"]], func(q): time_picked.emit(q), "time"], ["날씨", [["clear", "맑음"], ["rain", "비"], ["snow", "눈"]], func(q): weather_picked.emit(q), "weather"]]
 	for o in rows:
 		var h := HBoxContainer.new()
 		var l := _label(Label.new(), 21, INK_, Color(0, 0, 0, 0))
 		l.text = o[0]
-		l.custom_minimum_size = Vector2(110, 44)
+		l.custom_minimum_size = Vector2(176, 40)
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		h.add_child(l)
 		h.add_child(_seg(o[1], o[2], o[3]))
 		v.add_child(h)
+	for r in Prefs.ROWS:
+		mark(r[1], Prefs.now[r[1]])
 	mark("full", DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN if DisplayServer.get_name() != "headless" else false)
 	if all:
 		_label(fps, 18, Color("#7d7164"), Color(0, 0, 0, 0))

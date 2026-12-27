@@ -10,7 +10,7 @@ uniform float dyed = 0.; uniform vec3 dye = vec3(.5); uniform vec3 tip = vec3(.5
 uniform sampler2D hang : filter_nearest, repeat_disable; uniform float hangs = 0.; instance uniform vec3 swing = vec3(0.);
 // Eyes that close and mouths that open, laid over the painted face: the drawing under them never changes.
 // Every face is painted straight from the front, so a place on the picture is a place on the face, in metres.
-uniform float face = 0.; instance uniform vec4 lids = vec4(0.); instance uniform vec4 lips = vec4(0.);
+uniform float soot = 0.; uniform float face = 0.; instance uniform vec4 lids = vec4(0.); instance uniform vec4 lips = vec4(0.);
 varying vec3 wn; varying vec3 wp;
 vec3 near_skin(vec2 at) { return textureLod(tex, vec2((at.x + .36) / .72, (1.54 - at.y) / .72), 4.).rgb; }
 // lids: left shut, right shut, how the shut line bends (1 a smile, -1 asleep), blush. lips: half width, corners up, how far open, how far up.
@@ -55,6 +55,7 @@ void fragment() {
 		c = mix(pow(min(h, vec3(1.)), vec3(2.2)), c, skin);
 	}
 	if (face > .5) { c = feel(c, vec2(UV.x * .72 - .36, 1.54 - UV.y * .72), vec3(.035, .012, .01)); }
+	if (soot > .01 && face > .5) { vec2 q_ = vec2(UV.x * .72 - .36, 1.54 - UV.y * .72); float b_ = vn(vec3(q_ * 13., 2.)) * .65 + vn(vec3(q_ * 34., 5.)) * .35; float s_ = smoothstep(.34, .6, b_ + .3 * (1. - smoothstep(.1, .3, length(q_ - vec2(0., .97))))) * step(.8, q_.y) * soot; c = mix(c, vec3(.05, .042, .04), s_ * .82); }
 	c *= tint; c *= 1. - g_wet * .14;
 	float s = .55 * smoothstep(.55, .95, wn.y + (vn(wp * 14.) - .5) * .5) * smoothstep(.4, 1., g_snow);
 	ALBEDO = mix(c, vec3(.88, .92, .96), s * .5); ROUGHNESS = mix(rough, .3, g_wet * .5); SPECULAR = .35; SSS_STRENGTH = soft;

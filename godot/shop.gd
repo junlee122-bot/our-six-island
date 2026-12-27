@@ -16,7 +16,7 @@ const ROOMS := {
 	antique = {door = "antique", name = "밤 골동품", mat = [0., 1.75], folk = {muzan = [2.6, -2.05, -.3]}, touch = [
 		["clocks", -1.9, -2.35, 1.0, "멈춘 시계 들여다보기"], ["globe", -4.3, .75, .9, "지구본 돌려 보기"], ["horn", 4.1, -.1, .9, "축음기 들여다보기"]]},
 	tavern = {door = "tavern", name = "허풍 주점", mat = [.4, 2.95], folk = {shanks = [-3.2, -2.45, .55]}, touch = [
-		["soup", -1.7, -1.35, 1.0, "국물 한 그릇 먹기"], ["stage", 2.0, -1.45, 1.0, "무대에서 연주하기"], ["wheel", 0., -3.75, 1.0, "배 키 돌려 보기"]]},
+		["soup", -1.7, -1.35, 1.0, "국물 한 그릇 먹기"], ["stage", 2.0, -1.45, 1.0, "무대에서 연주하기"], ["wheel", 0., -3.75, 1.0, "배 키 돌려 보기"], ["cards", .7, 2.1, .75, "허풍 카드 앉기"]]},
 	harbor = {door = "harbor", name = "낚시 기록소", mat = [.0, 2.95], folk = {lux = [2.95, -2.95, -.3]}, touch = [
 		["record", -.3, -3.3, 1.2, "기록판 보기"], ["pool", -.4, .55, 1.5, "유리 바닥 들여다보기"], ["rods", -3.7, .6, .9, "낚싯대 구경하기"]]},
 	seed = {door = "seed", name = "씨앗 가게", mat = [0., 2.95], folk = {nasera = [4.35, -1.35, -.75]}, touch = [
@@ -27,9 +27,21 @@ const ROOMS := {
 		["pour", 0., .35, 1.0, "차 한 잔 따르기"], ["leaves", -3.55, -.75, .9, "찻잎 향기 맡기"]]},
 	museum = {door = "museum", name = "모시 박물관", mat = [0., 2.95], folk = {beatrice = [0., -2.3, 0.]}, touch = [["donate", 0., -.95, .8, ""]]},
 	realty = {door = "realty", name = "집 안내소", mat = [-.6, 2.95], folk = {hyungman = [-3.7, -2.15, .16], bongmison = [3.85, -2.35, -.16]}, touch = [
-		["model", 2.35, 2.2, 1.0, "섬 모형 들여다보기"], ["doll", 0., -2.85, 1.0, "인형 집 들여다보기"]]}}
+		["model", 2.35, 2.2, 1.0, "섬 모형 들여다보기"], ["doll", 0., -2.85, 1.0, "인형 집 들여다보기"]]},
+	light = {door = "lighthouse", name = "소라 등대", mat = [.6, 2.75], folk = {}, touch = [
+		["climb", 1.25, -1.1, .85, "꼭대기로 올라가기"], ["log", 2.75, -.95, .9, "등대 일지 읽기"], ["stove", -1.15, -2.5, .9, "국 냄새 맡으며 손 녹이기"], ["chart", .95, -3.1, .8, "바다 지도 보기"], ["lanterns", -2.05, -2.55, .8, "등불 구경하기"]]},
+	lens = {door = "", name = "등대 꼭대기", mat = [1.55, 2.75], folk = {}, touch = [
+		["scope", -1.95, -1.0, .9, "망원경 들여다보기"], ["signal", 1.55, -1.05, .85, "세 번 깜빡이기"], ["shine", 2.45, .9, .75, "유리 닦기"], ["bulb", 0., .75, .8, "큰 등 올려다보기"]]}}
+const LENS := Vector3(60.6, 9.95, 90.) # where the glass room stands on the island, over the foot of the tower
 ## Things that have something to tell: what it is called, the movement, when the words come, where to look, and the lines. They come in turn, another first one every day.
 const TELL := {
+	log = ["등대 일지", "read", .7, [3.6, -1.3], ["'맑음. 배 네 척. 전부 무사하다!' 글씨가 종이를 뚫을 것 같아요.", "'안개. 등을 두 배로 밝혔다. 두 배는 안 되는 등이었다. 그래도 밝혔다!'", "'럭스가 도시락을 남겼다. 콩만 남겼다. 콩을 더 넣겠다!'", "'오늘은 아무 일도 없었다. 등대지기에게 가장 좋은 날이다!'", "'계단을 다시 세었다. 백서른두 칸이다. 줄지 않았다!'"]],
+	stove = ["난로", "warm", 1.6, [-1.35, -3.35], ["감자와 조개 냄새예요. 큰 국자가 하나 더 걸려 있어요. 손님 것이래요.", "솥뚜껑이 달그락. 다 끓었다는 뜻이래요.", "난로 옆에 장갑이 두 켤레 말라 가요. 하나는 아주 작아요."]],
+	chart = ["바다 지도", "drawer", .95, [1.6, -4.1], ["우리 섬이 초승달처럼 누워 있어요. 빨간 핀은 여기, 등대예요.", "물이 깊은 곳마다 '조심!' 하고 적혀 있어요. 느낌표가 세 개씩이에요.", "섬 바깥쪽은 빈 종이예요. '언젠가!'라고 적혀 있어요."]],
+	lanterns = ["등불", "drawer", .95, [-2.5, -3.6], ["셋 가운데 하나만 켜져 있어요. '밤에 오는 이를 위해'라고 적혀 있어요.", "유리가 티 하나 없어요. 매일 닦나 봐요.", "손잡이에 이름이 새겨져 있어요. 럭스, 가붕, 그리고 빈칸 하나."]],
+	scope = ["망원경", "peep", .6, [-2.9, -2.4], ["광장 분수가 반짝여요. 누가 손을 흔드는 것도 같아요.", "꽃 언덕의 의자가 비어 있어요. 노을이 지기 전에 가면 앉을 수 있겠어요.", "먼 바다에 돛이 하나. 천천히 지나가요.", "우리 집 지붕이 보여요. 여기서도 한눈에 알겠어요.", "하늘과 바다 사이에 줄이 하나 있어요. 손으로 그은 것처럼 곧아요."]],
+	shine = ["유리", "drawer", .95, [3.4, .6], ["뽀득뽀득. 바다가 한 겹 더 파래졌어요.", "손자국이 하나 있었어요. 가붕 것이래요. 매일 같은 자리예요.", "입김을 호 불고 별을 하나 그렸다가 닦았어요."]],
+	bulb = ["큰 등", "peep", .6, [0., -.55], ["유리가 꽃봉오리처럼 겹겹이에요. 가운데 작은 불이 섬 끝까지 가요.", "가까이서 보니 불은 주먹만 해요. 나머지는 모두 유리가 하는 일이에요.", "렌즈 속에 내가 거꾸로 서 있어요. 아홉 명쯤 돼요."]],
 	drawer = ["서랍", "drawer", .95, [0., -3.9], ["단추 하나. 쪽지에 '꼭 찾으러 올게요'라고 적혀 있어요.", "짝이 없는 장갑이에요. 손끝에 별이 수놓여 있어요.", "멈춘 회중시계예요. 바늘은 해 질 무렵을 가리켜요.", "말린 네잎클로버가 세 장. 한 장은 살짝 접혀 있어요.",
 	"섬 지도인데, 없는 길이 하나 그려져 있어요.", "빈 병이에요. 이름표에는 '여름 냄새'라고 적혀 있어요.", "배표 두 장이에요. 한 장만 쓰였어요.", "작은 방울이에요. 흔들어도 소리가 안 나는데, 고양이는 돌아본대요.",
 	"노랫말이 반만 적힌 종이예요. 뒷장은 비어 있어요.", "열쇠예요. 맞는 문은 아직 못 찾았대요.", "조개껍데기로 만든 단추예요. 바다에서 자란 옷에 달려 있었대요.", "편지 봉투예요. 받는 사람 칸에 '나에게'라고 적혀 있어요.",
@@ -73,6 +85,7 @@ var going := {} # {t, to, a, went}
 var lines := {} # how many of a kind have been read
 var in_folk := {} # villager -> room
 var night := 0.
+var wink := 0. # the light says: all is well
 
 static func order_() -> Array:
 	if order.is_empty():
@@ -187,7 +200,7 @@ func offer() -> Array:
 	if best:
 		return best
 	if P.p.distance_to(mats[id]) < 1.05:
-		return ["leave", "밖으로 나가기"]
+		return ["leave", "아래로 내려가기" if id == "lens" else "밖으로 나가기"]
 	return []
 
 func seat_near(p: Vector2, reach := 1.15) -> Dictionary:
@@ -226,8 +239,27 @@ func case_near(p: Vector2) -> String:
 				reach = d
 				o = k
 	return o
+## 가붕 lights the lamps at dusk and keeps the great one through the night; by day he walks the square.
+func watchman(now := false) -> void:
+	var G = main.G
+	var to: String = {dusk = "light", night = "lens"}.get(main.sky.time, "")
+	if G.post == to or main.talking and main.mate.get("who") == "gabung":
+		return
+	var at := Vector2(3.6, 4.6) if to == "" else base(to) + (Vector2(1.0, -1.1) if to == "light" else Vector2(1.45, .2))
+	if now or main.P.p.distance_to(G.p) > 32. and main.P.p.distance_to(at) > 32.:
+		G.post = to
+		G.home = -.25 if to == "light" else -.5
+		G.p = at
+		G.goal = null
+		G.v = 0.
+		G.act = "idle"
+		G.wait = 3.
+		G.a = G.home
+		G.want = G.home
+		G.fig.root.position = Vector3(at.x, Place.walk_y(at.x, at.y), at.y)
 ## In from the evening on, under his awning by day: he minds the light. Never while you are looking.
 func hours(now := false) -> void:
+	watchman(now)
 	for q in main.crowd:
 		if q.who == "muzan":
 			var in_: bool = main.sky.time != "day"
@@ -266,12 +298,17 @@ func doing(k: String) -> bool:
 			if not d.is_empty():
 				through(d.id, true)
 		"leave":
-			if id.begins_with("up"):
+			if id.begins_with("up") or id == "lens":
 				climb(false)
 			else:
 				through(id, false)
 		"climb":
 			climb(true)
+		"signal": # it means: all is well
+			look(Vector2(1.75, -1.7))
+			main.play._work("drawer", func():
+				wink = 3.2
+				say("깜빡, 깜빡, 깜빡", next(k, ["괜찮다는 신호예요. 어디선가 럭스가 손을 흔들 거예요.", "광장에서 누가 올려다봤을지도 몰라요.", "바다가 세 번 밝아졌다가 다시 어두워졌어요."])), .95)
 		"seat":
 			var s := seat_near(P.p, 1.3)
 			if not s.is_empty():
@@ -296,6 +333,8 @@ func doing(k: String) -> bool:
 		"box":
 			look(Vector2(-1.9, -3.))
 			main.play._work("drawer", func(): say("내 편지 칸", "아직 비어 있어요. 편지가 오면 이 칸에 불이 켜져요."), .95)
+		"cards":
+			main.cards.sit()
 		"soup":
 			look(Vector2(-2.3, -2.1))
 			main.play._work("stir", Callable())
@@ -400,6 +439,11 @@ func through(k: String, inward: bool) -> void:
 func climb(up: bool) -> void:
 	if not going.is_empty() or main.haul.busy():
 		return
+	if id in ["light", "lens"]:
+		main.stop()
+		main.P.goal = null
+		going = {t = 0., to = mats.lens if up else base("light") + Vector2(1.1, -.75), a = 2.6 if up else 0., went = false}
+		return
 	var i: int = Homes.owner_of(id)
 	var to := ("up%d" if up else "home%d") % i
 	main.stop()
@@ -433,6 +477,7 @@ func step(dt: float) -> void:
 	var now := inside_at(main.P.p)
 	if now != id:
 		_move(now)
+	wink = maxf(0., wink - dt)
 	if inside():
 		_light(dt)
 		room.watch(main.cam)
@@ -443,7 +488,11 @@ static func inside_at(p: Vector2) -> String:
 		return ""
 	return order_()[clampi(roundi((p.x - FAR) / GAP), 0, order_().size() - 1)]
 
+var beam_off := Vector3.ZERO
+var tower: Node3D
 func _move(to: String) -> void:
+	if tower == null:
+		tower = main.isle.root.find_child("lighthouse", true, false)
 	if room:
 		room.sleep(true)
 	if is_home(id): # a home is put away when you leave; the shops, a megabyte or two each, stay as they are
@@ -453,8 +502,13 @@ func _move(to: String) -> void:
 	id = to
 	room = null
 	var out := id == ""
-	main.isle.root.visible = out
-	main.sky.visible = out
+	var high := id == "lens" # the glass room: the island itself is moved to lie beneath it
+	main.isle.root.position = Vector3(base(id).x, 0., base(id).y) - LENS - Vector3(0, tower.position.y, 0) if high else Vector3.ZERO
+	main.sky.beam.position += main.isle.root.position - beam_off
+	beam_off = main.isle.root.position
+	tower.visible = not high
+	main.isle.root.visible = out or high
+	main.sky.visible = out or high
 	if out:
 		if garden:
 			garden.visible = false
@@ -477,12 +531,13 @@ func _move(to: String) -> void:
 	if garden == null:
 		garden = Garden.new(main.isle)
 		add_child(garden)
-	garden.visible = true
+	garden.visible = not high
 	garden.position = Vector3(base(id).x, -2.6 if id.begins_with("up") else 0., base(id).y) # upstairs you look down on it
 	room.sleep(false)
 	room.fine(main.sky.quality)
-	main.cam.environment = room.env
-	main.cam.attributes = null
+	room.sun.visible = not high
+	main.cam.environment = null if high else room.env
+	main.cam.attributes = main.sky.cam_attr if high else null
 	room.fill(main.purse.museum)
 	night = main.sky.glow
 
@@ -490,6 +545,11 @@ func _move(to: String) -> void:
 func _light(dt: float) -> void:
 	night = lerpf(night, main.sky.glow, 1. - exp(-dt * 2.))
 	room.hour(night, main.sky.rain)
+	if id in ["light", "lens"] and wink > 0.:
+		for l in room.lamps:
+			l[0].light_energy *= .25 + 2. * float(fmod(wink, 1.) > .45)
+	if id == "lens":
+		return # out there it rains and snows as it does
 	garden.hour(night, main.sky.rain)
 	for k in {g_snow = 0., g_wet = 0., g_rain = 0.}:
 		RenderingServer.global_shader_parameter_set(k, 0.)

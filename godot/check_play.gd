@@ -56,7 +56,7 @@ func _go() -> void:
 				for s in ["L", "R"]:
 					var q: Vector3 = h * (f.sk.get_bone_global_pose(f.bone["hand" + s]) * Vector3(0, -.05, .02)) + Vector3(0, .84, -.01)
 					hid = hid or absf(absf(q.x) - .154) < .09 and q.y > .985 and q.y < 1.12 and q.z > .1
-				over = over + .05 if hid else 0.
+				over = over + .05 if hid and k != "rub" else 0. # to rub them is the point
 				longest = maxf(longest, over)
 			ok("%s stays whole" % k, whole(f))
 			if Figure.clips()[k].loop:

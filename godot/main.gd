@@ -20,6 +20,8 @@ class Body:
 	var near := .12
 	var then := ""
 	var gt := 0.
+	var post := "" # the room they keep, or nothing
+	var home := 0. # which way they stand there
 const LAPS := [Vector2(5.2, 4.4), Vector2(6.6, -4), Vector2(1, -7.6), Vector2(-6, -5), Vector2(-6.6, 3), Vector2(-1, 7.4), Vector2(15, 0.5), Vector2(24, -0.8)]
 var P := Body.new()
 var G := Body.new()
@@ -88,6 +90,12 @@ func _ready() -> void:
 	hud.title_called.connect(func(): nap.night(func(): title.open()))
 	hud.quit_called.connect(func(): nap.night(func(): get_tree().quit()))
 	get_tree().auto_accept_quit = not kept()
+	hud.keeps = kept()
+	if kept():
+		Prefs.open()
+		get_window().content_scale_factor = Prefs.now.text
+	for r in Prefs.ROWS:
+		hud.mark(r[1], Prefs.now[r[1]])
 	hud.quality_picked.connect(func(q): auto = false; quality(q))
 	hud.talk_tapped.connect(func(): if not hud.picks.visible: next_line())
 	hud.picked.connect(pick)
@@ -316,6 +324,7 @@ var dawn := 0.
 var shop := Shop.new()
 var homes := Homes.new()
 var nap := Nap.new()
+var cards := CardTable.new()
 var title := Title.new()
 func _extras() -> void:
 	shop.setup(self) # the rooms first: some live in them
@@ -327,6 +336,8 @@ func _extras() -> void:
 	hud.root.add_child(book)
 	haul.setup(self)
 	homes.setup(self)
+	add_child(cards)
+	cards.setup(self)
 	add_child(nap)
 	nap.setup(self)
 	add_child(homes)
@@ -719,7 +730,7 @@ func doing(k: String) -> void:
 		if bed:
 			homes.lie_down(bed)
 		return
-	if shop.inside() and not homes.here and (k in ["sell", "clothes", "today", "warm", "bread", "seat", "box", "soup", "stage", "record", "pour", "craft", "donate", "case"] or Shop.TELL.has(k) or k.begins_with("seed_")) or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
+	if shop.inside() and not homes.here and (k in ["sell", "clothes", "today", "warm", "bread", "seat", "box", "soup", "stage", "record", "pour", "craft", "donate", "case", "signal", "cards"] or Shop.TELL.has(k) or k.begins_with("seed_")) or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
 		if play.job.is_empty() and not haul.busy():
 			play.empty()
 			stop()
@@ -972,6 +983,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if title.visible:
 		title.input(e)
 		return
+	if cards.on:
+		cards.input(e)
+		return
 	if hud.menu.visible:
 		if e is InputEventKey and e.pressed and e.physical_keycode == KEY_ESCAPE:
 			hud.menu.visible = false
@@ -1086,7 +1100,7 @@ func move_player(dt: float) -> void:
 	if hopping(P, dt):
 		return
 	var d := Vector2.ZERO
-	if not talking and hud.root.is_inside_tree() and not book.mirror() and not title.visible and not hud.menu.visible:
+	if not talking and hud.root.is_inside_tree() and not book.mirror() and not title.visible and not hud.menu.visible and not cards.on:
 		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
 			d.x -= 1.
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
@@ -1189,6 +1203,11 @@ func move_gab(dt: float) -> void:
 		G.wait = 1.
 		G.goal = null
 		face(G, P.p)
+	elif G.post:
+		if d < 3.2:
+			face(G, P.p)
+		else:
+			G.want = G.home
 	elif G.wait <= 0.:
 		if sky.weather == "rain" and G.act != "spin" and randf() < .4:
 			G.act = "spin"
@@ -1244,8 +1263,9 @@ func footstep(o: Body, s: float) -> void:
 # ---- camera
 ## All the way round, from straight above to the sky overhead, standing, sitting or lying.
 func look_about(by: Vector2) -> void:
+	by *= Prefs.now.look
 	c.yaw = wrapf(c.yaw - by.x * .005, -PI, PI)
-	c.pitch = clampf(c.pitch + by.y * .0032, -1.25, 1.45)
+	c.pitch = clampf(c.pitch + by.y * .0032 * (-1. if Prefs.now.flip else 1.), -1.25, 1.45)
 
 func move_cam(dt: float, now: bool) -> void:
 	var k := func(s: float) -> float: return 1. if now else 1. - exp(-dt * s)
@@ -1342,6 +1362,8 @@ func move_cam(dt: float, now: bool) -> void:
 		title.look(cam, dt)
 		return
 	cam.look_at(at if not eye else at - out)
+	if cards.near > .002:
+		cards.look(cam, dt)
 	if eye:
 		cam.rotation.x = -c.pitch
 	elif sky_ > .001 and c.sky < .5:
@@ -1366,7 +1388,7 @@ func labels() -> void:
 	for o in [P, G]:
 		var l: Label = hud.tags[i]
 		var at: Vector3 = o.fig.root.position + Vector3(0, [2.2, 2.2][i] if o == P and P.fig.parts.umbrella.visible else [1.82, 2.05][i], 0)
-		l.visible = vis and not cam.is_position_behind(at) and not (o == P and nap.step != "")
+		l.visible = vis and not cam.is_position_behind(at) and not (o == P and nap.step != "") and not cards.on
 		l.position = cam.unproject_position(at) - l.size * Vector2(.5, 1.)
 		i += 1
 	var laid: Array[Rect2] = []
@@ -1393,7 +1415,7 @@ func labels() -> void:
 	hud.icons.deco.button_pressed = homes.deco
 	hud.icons.map.visible = not shop.inside()
 	hud.tell(sky.time, sky.weather, purse.mine().beom)
-	var n := nearest() if started and not title.visible and not nap.after.is_valid() and not talking and not c.wide and not book.visible else []
+	var n := nearest() if started and not title.visible and not nap.after.is_valid() and not cards.on and not talking and not c.wide and not book.visible else []
 	hud.act.visible = not n.is_empty() and not hud.moods.visible and c.get("sky", 0.) < .5
 	if n:
 		hud.act.text = "E   " + n[1]
@@ -1470,6 +1492,7 @@ func tick(dt: float, now := false) -> void:
 	haul.step(dt)
 	homes.step(dt)
 	nap.run(dt)
+	cards.run(dt)
 	play.step(dt)
 	if tea == 0 and P.fig.cup and P.fig.clip != "sip": # the last of it
 		P.fig.hold_cup(false)
