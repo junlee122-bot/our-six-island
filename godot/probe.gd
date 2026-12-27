@@ -52,8 +52,33 @@ func _ready() -> void:
 			m.sea.start(m.P.p, m.P.want)
 			m.sea.skip(j.cast.phase, j.cast.get("kind", ""), j.cast)
 		for q in j.get("wore", []):
-			m.wear(q[0], int(q[1]))
-		m.hud.shelf.visible = j.has("shelf")
+			if q[0] == "who": # q[1] steps along the friends
+				m.become(m.FRIENDS[posmod(m.FRIENDS.find(m.me.who) + int(q[1]), m.FRIENDS.size())])
+			else:
+				m.me[q[0]] = q[1]
+				m.put_on(m.me)
+		if j.has("bag"): # {beom, fish: [[kind, cm] ...], own: ["top:t_rib" ...]}
+			m.purse.all.erase(m.me.who)
+			m.purse.mine().beom = int(j.bag.get("beom", Purse.START))
+			for q in j.bag.get("fish", []):
+				m.purse.add(q[0], q[1])
+			m.purse.mine().own = j.bag.get("own", [])
+		if j.has("book"): # {mode, slot, rail, try: [[slot, id] ...], sel}
+			m.started = true
+			if m.book.visible:
+				m.book.close()
+			if j.book.has("who"):
+				m.end_talk()
+				m.talk()
+				m.open_book(j.book.mode)
+			else:
+				m.open_book(j.book.mode)
+			for q in ["slot", "rail", "sel"]:
+				if j.book.has(q):
+					m.book.set(q, j.book[q])
+			for q in j.book.get("try", []):
+				m.book._try(q[0], q[1])
+			m.book.draw_all()
 		var crew: Array = [m.P.fig]
 		for q in m.crowd:
 			crew.append(q.fig)

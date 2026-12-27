@@ -1,0 +1,118 @@
+extends SceneTree
+## The round of a day without anybody at the keys: a bag filled, sold, taken back, clothes tried on, bought, kept.
+##   godot --headless --path godot --script check_shop.gd
+var bad := 0
+func ok(what: String, yes: bool) -> void:
+	if not yes:
+		bad += 1
+	print("  ok   " if yes else "PROBLEM ", what)
+func _init() -> void:
+	var m: Node3D = load("res://main.tscn").instantiate()
+	root.add_child(m)
+	await process_frame
+	m.begin()
+	var p: Purse = m.purse
+	print("counting")
+	ok("everybody starts alike", p.mine().beom == Purse.START and p.mine().bag.is_empty())
+	for i in 25:
+		p.add("crucian", 10. + i)
+	ok("25 of one kind fill two pockets, 20 and 5", p.mine().bag.map(func(q): return q.n) == [20, 5] and p.mine().best.crucian == 34.)
+	ok("cannot sell what is not there", p.sell(1, 6) == -1 and p.sell(7, 1) == -1 and p.sell(0, 0) == -1 and p.mine().beom == Purse.START)
+	ok("selling pays the price on the list", p.sell(1, 5) == 750 and p.mine().beom == Purse.START + 750 and p.mine().bag.size() == 1)
+	ok("and can be taken back once", p.undo() and p.mine().beom == Purse.START and p.mine().bag.size() == 2 and not p.undo())
+	ok("your own first clothes are yours", p.has("top", "seungjun") and not p.has("top", "dowon") and p.cost({top = "seungjun"}) == 0)
+	ok("not enough, nothing happens", p.buy({top = "t_jacket", shoes = "s_loafer"}) == -1 and p.mine().own.is_empty() and p.mine().beom == Purse.START)
+	p.mine().beom = 5000
+	ok("enough: both at once", p.buy({top = "t_jacket", shoes = "s_loafer", bottom = "seungjun"}) == 4400 and p.mine().beom == 600 and p.has("top", "t_jacket"))
+	ok("never pays twice", p.buy({top = "t_jacket"}) == 0 and p.mine().own.size() == 2)
+	var d := Purse.day()
+	var four := Purse.today(d)
+	ok("four things a day, all different, the same when asked again", four.size() == 4 and four == Purse.today(d) and four.all(func(k): return four.count(k) == 1 and Figure.rail().has(k)))
+	var kept_one := 0
+	for i in 40:
+		if Purse.today(d + i + 1).any(func(k): return k in Purse.today(d + i)):
+			kept_one += 1
+	ok("something from yesterday stays, 40 days of 40: %d" % kept_one, kept_one == 40)
+	print("keeping")
+	p.who = "minseo"
+	p.add("carp", 50.)
+	p.save("user://test_island.json")
+	var q := Purse.new()
+	q.open("user://test_island.json")
+	q.who = "seungjun"
+	ok("the same after closing the game", q.mine().beom == 600 and q.has("shoes", "s_loafer") and q.mine().bag.size() == 2 and q.mine().bag[0].n == 20)
+	q.who = "minseo"
+	ok("each friend has their own", q.mine().beom == Purse.START and q.mine().own.is_empty() and q.mine().bag[0].k == "carp")
+	FileAccess.open("user://test_island.json", FileAccess.WRITE).store_string("{\"all\": {\"seungjun\": {\"beom\": -9, \"bag\": [{\"k\": \"whale\", \"n\": 3}, 4], \"own\": [\"top:gone\", 7]}}}")
+	q = Purse.new()
+	q.open("user://test_island.json")
+	ok("a spoilt file does no harm", q.mine().beom == 0 and q.mine().bag.is_empty() and q.mine().own.is_empty())
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_island.json"))
+	p.who = "seungjun"
+	print("in the shops")
+	var go := func(s: float) -> void:
+		var t := 0.
+		while t < s:
+			m.tick(.033)
+			t += .033
+	for w in [["thresh", 2], ["gwen", 1]]:
+		for n in m.crowd:
+			if n.who == w[0]:
+				m.P.p = n.p + Vector2(sin(n.home), cos(n.home)) * 1.6
+		go.call(.2)
+		m.doing("act")
+		ok("%s talks" % w[0], m.talking and m.mate.who == w[0])
+		m.next_line(); m.next_line(); m.next_line()
+		ok("offers %d pages, then the talk" % w[1], m.hud.picks.visible and Talk.asks(w[0]).size() == 4 + w[1] and (m.hud.picks.get_child(0) as Button).text == Talk.asks(w[0])[0][0])
+		var wide: float = m.hud.picks.get_combined_minimum_size().x
+		ok("the choices fit in the box: %d of 904" % int(wide), wide > 300. and wide <= 904.)
+		var had: int = p.mine().beom
+		m.pick(0)
+		ok("the page opens", m.book.visible and not m.hud.box.visible)
+		if w[0] == "thresh":
+			m.book._sell(1)
+			ok("one sold", p.mine().beom == had + 150)
+			m.book._sell_all()
+			ok("all sold", p.mine().bag.is_empty() and p.mine().beom == had + 150 * 25)
+		else:
+			ok("something on every rack", ["top", "bottom", "shoes"].all(func(s): m.book.slot = s; return m.book.rack().size() > 5))
+			var was: Dictionary = m.me.duplicate()
+			m.book._try("top", "t_marine"); m.book._try("bottom", "b_satin")
+			go.call(1.)
+			ok("worn, not paid", m.P.fig.wears.top == "t_marine" and p.mine().beom == had and m.me == was)
+			m.book.close()
+			ok("back in what you came in", m.P.fig.wears.top == was.top and m.P.fig.wears.bottom == was.bottom)
+			m.next_line(); m.next_line()
+			m.pick(0)
+			m.book._try("top", "t_marine"); m.book._try("shoes", "dowon")
+			m.book._pay()
+			go.call(1.)
+			ok("bought what was tried on", p.mine().beom == had - 1700 - 1200 and m.me.top == "t_marine" and m.P.fig.wears.shoes == "dowon")
+		m.book.close()
+		m.next_line(); m.next_line()
+		ok("and back to the talk", m.talking and m.hud.picks.visible)
+		m.end_talk()
+	print("the wardrobe and the bag")
+	m.doing("wardrobe")
+	m.book.slot = "top"
+	ok("only your own hangs here", m.book.rack().map(func(r): return r[1]) == ["seungjun", "t_jacket", "t_marine"])
+	m.book._try("top", "t_jacket")
+	go.call(1.)
+	m.book.close()
+	ok("changed", m.me.top == "t_jacket" and m.P.fig.wears.top == "t_jacket" and not m.talking)
+	p.add("carp", 61.)
+	m.doing("bag")
+	ok("the bag opens", m.book.visible and m.book.mode == "bag")
+	m.hold_up("carp", 61.)
+	go.call(1.2)
+	ok("held up", m.sea.phase == "show" and m.nearest() == ["hook", "가방에 넣기"])
+	m.doing("act")
+	go.call(1.2)
+	ok("put away, still one", m.P.act == "idle" and not m.sea.on and p.mine().bag.size() == 1 and p.mine().bag[0].n == 1)
+	while p.room():
+		p.mine().bag.append({k = "minnow", n = 20, cm = 9.})
+	m.P.p = Vector2(60, -27)
+	m.doing("fish")
+	ok("a full bag: no fishing, nothing lost", m.P.act == "idle" and not m.sea.on)
+	print("problems ", bad)
+	quit(bad)

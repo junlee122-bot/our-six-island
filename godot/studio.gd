@@ -1,0 +1,78 @@
+class_name Studio extends SubViewport
+## Takes a small picture of a real model for the notebook and the shops. One at a time; each is kept.
+var kept := {}
+var queue: Array[String] = []
+var busy := false
+var stage := Node3D.new()
+var eye := Camera3D.new()
+
+func _init() -> void:
+	size = Vector2i(288, 288)
+	own_world_3d = true
+	transparent_bg = true
+	msaa_3d = Viewport.MSAA_4X
+	render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(stage)
+	eye.projection = Camera3D.PROJECTION_ORTHOGONAL
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#fff3e0")
+	env.ambient_light_energy = .5
+	eye.environment = env
+	add_child(eye)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-.75, .5, 0)
+	sun.light_energy = .72
+	add_child(sun)
+
+## "fish:carp" or "top:t_rib".
+func icon(key: String) -> ImageTexture:
+	if not kept.has(key):
+		kept[key] = ImageTexture.create_from_image(Image.create(288, 288, false, Image.FORMAT_RGBA8))
+		if DisplayServer.get_name() != "headless":
+			queue.append(key)
+			_next()
+	return kept[key]
+
+func _next() -> void:
+	if busy or queue.is_empty() or not is_inside_tree():
+		return
+	busy = true
+	while queue:
+		var key: String = queue.pop_front()
+		var p := key.split(":")
+		var box: AABB
+		if p[0] == "fish":
+			var f := Fish.make(p[1])
+			f.scale = Vector3.ONE
+			f.rotation = Vector3(0, -PI * .5 + .25, 0)
+			stage.add_child(f)
+			box = AABB(Vector3(-.52, -.36, -.4), Vector3(1.24, .72, .8))
+		else:
+			var from: String = Figure.kit.stand.get(p[1], p[1])
+			var m := MeshInstance3D.new()
+			m.mesh = load("res://people/%s-%s.res" % [from, p[0]])
+			var tex: Array = m.mesh.get_meta("tex")
+			for i in tex.size():
+				var mt := ShaderMaterial.new()
+				mt.shader = preload("res://shaders/doll.gdshader")
+				mt.set_shader_parameter("tex", tex[i])
+				mt.set_shader_parameter("lift", .1)
+				m.set_surface_override_material(i, mt)
+			m.rotation.y = .3
+			stage.add_child(m)
+			box = m.transform * m.mesh.get_aabb()
+		var c := box.get_center()
+		eye.size = maxf(box.size.x, box.size.y) * 1.08
+		eye.position = c + Vector3(0, .35, 3.)
+		eye.look_at(c)
+		render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		var im := get_texture().get_image()
+		if im and not im.is_empty():
+			(kept[key] as ImageTexture).set_image(im)
+		for q in stage.get_children():
+			stage.remove_child(q)
+			q.queue_free()
+	busy = false

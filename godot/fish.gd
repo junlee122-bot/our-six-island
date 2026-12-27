@@ -2,19 +2,19 @@ class_name Fish extends Node3D
 ## Fish built from a profile: nose at +z, one unit long, then scaled. Every kind has its own outline, fins and markings.
 ## profile rows: [along 0 (nose) to 1 (tail), half height, half width, middle's height]
 const KINDS := {
-	minnow = {name = "피라미", sea = false, w = 70, cm = [6, 15], bite = 1.2, ways = "dart", hard = 12, size = .36, say = "여울에서 반짝 튀어 올랐어요.",
+	minnow = {name = "피라미", sell = 90, sea = false, w = 70, cm = [6, 15], bite = 1.2, ways = "dart", hard = 12, size = .36, say = "여울에서 반짝 튀어 올랐어요.",
 		rows = [[0., .012, .01, 0.], [.06, .062, .045, 0.], [.2, .115, .068, 0.], [.42, .135, .07, -.005], [.66, .095, .05, 0.], [.86, .045, .024, .004], [1., .034, .012, .004]],
 		top = "#5f8f96", side = "#dfe9ea", low = "#fbfaf5", mark = "#e8957c", fin = "#e9b38f", tail = [.17, .13, .55], back = [.42, .6, .1], under = [.6, .78, .085]},
-	crucian = {name = "붕어", sea = false, w = 60, cm = [10, 30], bite = 1.1, ways = "calm", hard = 15, size = .5, say = "느긋하게 올라와서 눈을 끔벅해요.",
+	crucian = {name = "붕어", sell = 150, sea = false, w = 60, cm = [10, 30], bite = 1.1, ways = "calm", hard = 15, size = .5, say = "느긋하게 올라와서 눈을 끔벅해요.",
 		rows = [[0., .02, .02, -.01], [.05, .085, .062, 0.], [.16, .165, .098, .012], [.36, .225, .115, .02], [.6, .19, .088, .012], [.82, .085, .04, 0.], [1., .066, .016, 0.]],
 		top = "#6d6a35", side = "#c3a24f", low = "#f0dca0", mark = "#7d6a30", fin = "#a98444", tail = [.2, .17, .28], back = [.3, .74, .12], under = [.64, .78, .1]},
-	carp = {name = "잉어", sea = false, w = 24, cm = [30, 70], bite = .95, ways = "calm", hard = 30, size = .86, say = "묵직해요! 수염이 두 쌍이에요.",
+	carp = {name = "잉어", sell = 450, sea = false, w = 24, cm = [30, 70], bite = .95, ways = "calm", hard = 30, size = .86, say = "묵직해요! 수염이 두 쌍이에요.",
 		rows = [[0., .024, .026, -.025], [.05, .07, .06, -.015], [.15, .125, .092, 0.], [.36, .168, .108, .012], [.62, .135, .082, .006], [.84, .066, .038, 0.], [1., .054, .014, 0.]],
 		top = "#5d4a2a", side = "#c98a3c", low = "#f3dba6", mark = "#6f4b20", fin = "#c4662f", tail = [.2, .16, .42], back = [.34, .76, .1], under = [.7, .82, .09], beard = true},
-	mackerel = {name = "고등어", sea = true, w = 60, cm = [25, 45], bite = 1., ways = "dart", hard = 35, size = .66, say = "등에 파도 무늬가 새겨져 있어요.",
+	mackerel = {name = "고등어", sell = 220, sea = true, w = 60, cm = [25, 45], bite = 1., ways = "dart", hard = 35, size = .66, say = "등에 파도 무늬가 새겨져 있어요.",
 		rows = [[0., .008, .008, 0.], [.07, .056, .044, 0.], [.22, .102, .076, 0.], [.44, .118, .084, 0.], [.68, .078, .054, 0.], [.88, .026, .018, 0.], [1., .02, .01, 0.]],
 		top = "#1f6b78", side = "#cfe0e4", low = "#fbfbf7", mark = "#123f52", fin = "#5e8790", tail = [.17, .17, .82], back = [.3, .44, .085], under = [.62, .74, .05], waves = true, finlets = true},
-	seabream = {name = "참돔", sea = true, w = 9, cm = [30, 90], bite = .75, ways = "mixed", hard = 55, size = .84, say = "파란 별이 박힌 붉은 몸이에요!",
+	seabream = {name = "참돔", sell = 2300, sea = true, w = 9, cm = [30, 90], bite = .75, ways = "mixed", hard = 55, size = .84, say = "파란 별이 박힌 붉은 몸이에요!",
 		rows = [[0., .03, .024, -.05], [.05, .1, .062, -.03], [.15, .19, .1, .01], [.34, .235, .112, .02], [.6, .175, .08, .01], [.84, .068, .034, 0.], [1., .05, .014, 0.]],
 		top = "#c23f3d", side = "#ee8d78", low = "#fde7da", mark = "#4fb0e0", fin = "#e0604f", tail = [.2, .2, .62], back = [.24, .8, .13], under = [.62, .8, .09], stars = true}}
 var kind := ""

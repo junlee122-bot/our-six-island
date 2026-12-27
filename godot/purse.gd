@@ -1,0 +1,161 @@
+class_name Purse extends RefCounted
+## What each friend has: 범, a bag of 24 pockets, clothes of their own, the biggest of every fish. Only counting happens here,
+## nothing is drawn; when the island has a server, the server keeps the same book.
+const POCKETS := 24
+const PILE := 20
+const START := 1000
+const FIRST := {top = 1800, bottom = 1600, shoes = 1200} # a friend's own first clothes, bought by another
+var who := "seungjun"
+var all := {}
+var last := [] # the last thing sold, until you leave the shop: [pocket, 범]
+
+static func fresh() -> Dictionary:
+	return {beom = START, bag = [], own = [], best = {}, known = []}
+func mine() -> Dictionary:
+	if not all.has(who):
+		all[who] = fresh()
+	return all[who]
+
+# ---- bag. A pocket is {k, n, cm}: what, how many, the longest of them.
+func room() -> bool:
+	return mine().bag.size() < POCKETS
+func add(k: String, cm: float) -> bool: # true when it is the biggest yet
+	var m := mine()
+	var more: bool = cm > float(m.best.get(k, 0.))
+	m.best[k] = maxf(cm, m.best.get(k, 0.))
+	for q in m.bag:
+		if q.k == k and q.n < PILE:
+			q.n += 1
+			q.cm = maxf(q.cm, cm)
+			return more
+	m.bag.append({k = k, n = 1, cm = cm})
+	return more
+static func worth(k: String) -> int:
+	return int(Fish.KINDS[k].sell)
+
+## Sells from one pocket; -1 when it is not there.
+func sell(i: int, n: int) -> int:
+	var m := mine()
+	if i < 0 or i >= m.bag.size() or n < 1 or m.bag[i].n < n:
+		return -1
+	var q: Dictionary = m.bag[i]
+	var got := worth(q.k) * n
+	last = [{k = q.k, n = n, cm = q.cm}, got]
+	q.n -= n
+	if q.n == 0:
+		m.bag.remove_at(i)
+	m.beom += got
+	if not q.k in m.known:
+		m.known.append(q.k)
+	return got
+func undo() -> bool:
+	var m := mine()
+	if last.is_empty() or m.beom < last[1]:
+		return false
+	var q: Dictionary = last[0]
+	for p in m.bag:
+		if p.k == q.k and p.n + q.n <= PILE:
+			p.n += q.n
+			p.cm = maxf(p.cm, q.cm)
+			m.beom -= last[1]
+			last = []
+			return true
+	if not room():
+		return false
+	m.bag.append(q)
+	m.beom -= last[1]
+	last = []
+	return true
+
+# ---- clothes. "slot:id"; your own first clothes need no line.
+func has(slot: String, id: String) -> bool:
+	return id == who or (slot + ":" + id) in mine().own
+static func price(slot: String, id: String) -> int:
+	return int(Figure.rail()[id].price) if Figure.rail().has(id) else FIRST[slot]
+## Pays for everything in {slot: id} that is not yours yet, all or nothing. The 범 it cost, or -1.
+func buy(l: Dictionary) -> int:
+	var m := mine()
+	var sum := cost(l)
+	if sum > m.beom:
+		return -1
+	for s in l:
+		if not has(s, l[s]):
+			m.own.append(s + ":" + l[s])
+	m.beom -= sum
+	return sum
+func cost(l: Dictionary) -> int:
+	var sum := 0
+	for s in l:
+		if not has(s, l[s]):
+			sum += price(s, l[s])
+	return sum
+
+## The island's day turns at five in the morning.
+static func day() -> int:
+	return int((Time.get_unix_time_from_datetime_dict(Time.get_datetime_dict_from_system()) - 5 * 3600) / 86400.)
+static func season(month := 0) -> String:
+	var m: int = month if month else Time.get_datetime_dict_from_system().month
+	return "winter" if m in [11, 12, 1, 2, 3] else "summer" if m in [5, 6, 7, 8, 9] else "always"
+## Four things a day at the lantern shop, the same for everybody. One of yesterday's stays.
+static func today(d: int) -> Array:
+	var l := _four(d)
+	for k in _four(d - 1):
+		if not k in l:
+			l[3] = k
+			break
+	return l
+static func _four(d: int) -> Array:
+	var ids := Figure.rail().keys()
+	ids.sort()
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("lantern %d" % d)
+	var l := []
+	while l.size() < mini(4, ids.size()):
+		var k: String = ids[r.randi() % ids.size()]
+		if not k in l:
+			l.append(k)
+	return l
+
+# ---- keeping
+func save(path: String) -> void:
+	var f := FileAccess.open(path + ".new", FileAccess.WRITE)
+	if not f:
+		return
+	f.store_string(JSON.stringify({v = 1, all = all}))
+	f.close()
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".new"), ProjectSettings.globalize_path(path)) # whole or not at all
+func open(path: String) -> void:
+	if not FileAccess.file_exists(path):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not d is Dictionary or not d.get("all") is Dictionary:
+		return
+	for w in d.all:
+		if not d.all[w] is Dictionary:
+			continue
+		var m := fresh()
+		var o: Dictionary = d.all[w]
+		m.beom = maxi(0, int(o.get("beom", START)))
+		for q in o.get("bag", []):
+			if q is Dictionary and Fish.KINDS.has(q.get("k")) and m.bag.size() < POCKETS and int(q.get("n", 0)) > 0:
+				m.bag.append({k = q.k, n = clampi(int(q.n), 1, PILE), cm = float(q.get("cm", 0.))})
+		for k in o.get("own", []): # clothes that were renamed since then are left out
+			var p := str(k).split(":")
+			if p.size() == 2 and FIRST.has(p[0]) and (Figure.rail().has(p[1]) or p[1] in ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan"]):
+				m.own.append(k)
+		for k in o.get("best", {}):
+			if Fish.KINDS.has(k):
+				m.best[k] = float(o.best[k])
+		for k in o.get("known", []):
+			if Fish.KINDS.has(k):
+				m.known.append(k)
+		all[w] = m
+
+## 12,300
+static func num(n: int) -> String:
+	var s := str(absi(n))
+	var o := ""
+	while s.length() > 3:
+		o = "," + s.right(3) + o
+		s = s.left(-3)
+	return ("-" if n < 0 else "") + s + o

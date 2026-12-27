@@ -31,7 +31,7 @@ func _init() -> void:
 					out[k] = out.get(k, 0) + 1
 			if m.sea.phase == "show" and m.sea.t > 1.5:
 				var b: Array = m.nearest()
-				if b != ["hook", "다시 던지기"]:
+				if b != ["hook", "가방에 넣기"]:
 					print("PROBLEM button ", b)
 				m.doing("act")
 			if m.P.act == "idle":
@@ -49,4 +49,5 @@ func _init() -> void:
 		w += .033
 	print("let go: ", "back on your feet" if m.P.act == "idle" and not m.sea.on else "PROBLEM still fishing", " after ", int(w), "s")
 	print(out)
+	print("in the bag: ", m.purse.mine().bag)
 	quit()

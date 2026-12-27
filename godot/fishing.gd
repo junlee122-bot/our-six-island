@@ -16,6 +16,7 @@ const STANCE := {
 	lift = {aL = Vector3(.32, 0, .5), aR = Vector3(-1.98, 0, -.3), fL = -1.5, fR = -.55, lean = -.05, tw = -.1, hx = -.06, hy = 0., hz = -.12, bz = .05, L = Vector2(.05, -.1), K = Vector2(.02, .16), el = 1.45},
 	offer = {aL = Vector3(-.98, 0, .04), aR = Vector3(-.98, 0, -.04), fL = -.62, fR = -.62, lean = -.07, tw = 0., hx = -.03, hy = 0., hz = .07, bz = 0., L = Vector2(.06, -.06), K = Vector2(.05, .05), el = 1.45},
 	hug = {aL = Vector3(-.82, 0, .1), aR = Vector3(-.82, 0, -.1), fL = -.85, fR = -.85, lean = -.26, tw = 0., hx = .06, hy = -.05, hz = .1, bz = 0., L = Vector2(-.3, -.22), K = Vector2(.5, .46), el = 1.45},
+	stow = {aL = Vector3(-.5, 0, .1), aR = Vector3(.55, 0, -.32), fL = -.9, fR = -.95, lean = .1, tw = -.34, hx = .16, hy = -.02, hz = -.1, bz = .03, L = Vector2(.06, -.06), K = Vector2(.1, .12), el = 1.45},
 	reel_back = {aL = Vector3(-2., 0, .5), aR = Vector3(-1.9, 0, -.5), fL = -.3, fR = -.3, lean = -.5, tw = .2, hx = .2, hy = 0., hz = .1, bz = .1, L = Vector2(-.95, .2), K = Vector2(.1, .5), el = 1.9},
 	sat = {aL = Vector3(.5, 0, .5), aR = Vector3(.45, 0, -.5), fL = -.25, fR = -.25, lean = -.16, tw = 0., hx = .2, hy = -.27, hz = -.12, bz = 0., L = Vector2(-1.5, -1.3), K = Vector2(.15, .35), el = 1.2}}
 var main: Node3D
@@ -37,7 +38,7 @@ var bite_at := 3.
 var dip := 0.
 var step_t := 0.
 var bot := false
-var best := {}
+var off := false # holding up something from the bag
 var told := false # how the net works, said once
 var pull := 0.
 var bend := Vector3.ZERO
@@ -176,6 +177,9 @@ func _clear() -> void:
 	reel.visible = false
 
 func stop() -> void:
+	if on and phase == "show" and not off:
+		main.hud.gain("%s 한 마리 · 가방에" % Fish.KINDS[kind].name)
+	off = false
 	on = false
 	phase = ""
 	_clear()
@@ -222,9 +226,11 @@ func _go(p: String) -> void:
 			spark.global_position = _palm()
 			spark.restart()
 			var q: Dictionary = Fish.KINDS[kind]
-			var more: bool = cm > float(best.get(kind, 0.))
-			best[kind] = maxf(cm, best.get(kind, 0.))
-			main.hud.catch_card(q.name, cm, q.say, more)
+			if off: # from the bag: nothing new comes in
+				main.hud.catch_card(q.name, cm, q.say, false, false)
+			else:
+				main.hud.catch_card(q.name, cm, q.say, main.purse.add(kind, cm)) # yours from this moment, whatever you do next
+				main.keep()
 		"miss":
 			reel.visible = false
 			_splash(hook, .8)
@@ -233,14 +239,14 @@ func _go(p: String) -> void:
 ## What the button says now.
 func button() -> Array:
 	match phase:
-		"cast", "strike", "land", "miss":
+		"cast", "strike", "land", "miss", "stow":
 			return []
 		"bite":
 			return ["hook", "당기기!"]
 		"fight":
 			return []
 		"show":
-			return ["hook", "다시 던지기"] if t > .9 else []
+			return ["hook", "가방에 넣기"] if t > .9 else []
 	return ["stop", "낚시 그만"]
 
 func press() -> void:
@@ -250,10 +256,10 @@ func press() -> void:
 		"show":
 			if t > .9:
 				main.hud.card.visible = false
-				_again()
+				_go("stow")
 
 func busy() -> bool: # what must not be broken off by a stray tap
-	return on and phase in ["bite", "strike", "fight", "land"] or on and phase == "show" and t < .9
+	return on and phase in ["bite", "strike", "fight", "land", "stow"] or on and phase == "show" and t < .9
 
 func _held() -> bool:
 	return bot and fight.bot() or not bot and (Input.is_physical_key_pressed(KEY_E) or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
@@ -307,6 +313,12 @@ func step(dt: float) -> void:
 		"land":
 			if t > 1.05:
 				_go("show")
+		"stow":
+			if t > .7:
+				if not off:
+					main.hud.gain("%s 한 마리 · 가방에" % Fish.KINDS[kind].name)
+				main.stop()
+				return
 		"miss":
 			if t > 2.1:
 				main.stop()
@@ -376,6 +388,9 @@ func _pose(dt: float) -> void:
 			q.hz += .1 * flap
 			q.lean -= .05 * flap
 			q.tw += .06 * sin(clock * 2.1)
+		"stow": # the bag hangs at the back of the right hip
+			q = _mix(_held_pose(), S.stow, ease(t / .32, -1.6))
+			q.hx += .1 * sin(minf(t / .6, 1.) * PI)
 		"miss":
 			q = _mix(S.fight, S.reel_back, ease(t / .16, .5))
 			q.aL.x += .35 * sin(clock * 17.) * smoothstep(.6, .1, t)
@@ -409,8 +424,8 @@ func _palm() -> Vector3:
 ## After the angler has moved: rod, line, float and fish follow the hands.
 func draw(dt: float) -> void:
 	var bob: Node3D = main.bob
-	rod_i.visible = on
-	line_i.visible = on and not phase in ["show", "miss"] and not (phase == "cast" and t < .5)
+	rod_i.visible = on and not off
+	line_i.visible = on and not phase in ["show", "miss", "stow"] and not (phase == "cast" and t < .5)
 	if not on:
 		return
 	var b: Basis = Basis(Vector3.UP, main.P.fig.root.rotation.y)
@@ -428,7 +443,7 @@ func draw(dt: float) -> void:
 		hook = hook.lerp(Vector3(to.x, water, to.z), 1. - exp(-dt * 6.))
 	# --- rod
 	var hand := _bone("handR")
-	var standing := phase in ["show"] or phase == "land" and t > .5
+	var standing := phase in ["show", "stow"] or phase == "land" and t > .5
 	if standing:
 		if stake == Transform3D() or phase == "land" and t < .56:
 			var g2 := main.P.fig.root.position as Vector3
@@ -498,7 +513,7 @@ func draw(dt: float) -> void:
 	# --- the fish out of the water
 	if not fish:
 		return
-	fish.visible = phase in ["land", "show"]
+	fish.visible = phase in ["land", "show", "stow"]
 	if phase == "land":
 		var k := smoothstep(.12, .98, t)
 		var c0 := hook + Vector3(0, -.15, 0)
@@ -512,6 +527,12 @@ func draw(dt: float) -> void:
 			spray.global_position = p
 			if not spray.emitting:
 				spray.restart()
+	elif phase == "stow":
+		var k := smoothstep(.12, .52, t)
+		var hip: Vector3 = _bone("hips") + side * .2 - fwd * .16 + Vector3(0, .1, 0)
+		fish.global_position = fish.global_position.lerp(hip, 1. - exp(-dt * lerpf(4., 22., k)))
+		fish.scale = Vector3.ONE * Fish.KINDS[kind].size * maxf(.02, 1. - k)
+		fish.swim(dt, .12, 2.)
 	elif phase == "show":
 		var turn: float = main.P.fig.root.rotation.y
 		var sz: float = Fish.KINDS[kind].size
@@ -577,6 +598,21 @@ func _splash(at: Vector3, s: float) -> void:
 	spray.global_position = at + Vector3(0, .03, 0)
 	spray.initial_velocity_max = 2.2 + 1.3 * s
 	spray.restart()
+
+## Holds up something you caught before.
+func show_off(k: String, size_: float) -> void:
+	on = true
+	off = true
+	kind = k
+	_clear()
+	cm = size_
+	fish = Fish.make(k)
+	add_child(fish)
+	way = Vector2(sin(main.P.a), cos(main.P.a))
+	hook = main.P.fig.root.position
+	out_ = hook
+	main.P.fig.smile = 4.
+	_go("show")
 
 ## For photographs: begin somewhere in the middle.
 func skip(p: String, k := "", q := {}) -> void:

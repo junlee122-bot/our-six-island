@@ -25,7 +25,7 @@ var hud := Hud.new()
 var cam := Camera3D.new()
 var isle: Island
 var area := ""
-var c := {yaw = 0., tyaw = 0., pitch = .36, dist = 13.5, zoom = 13.5, x = 0., y = 1., z = 0., over = 1., talk = 0., fish = 0., show = 0., lift = 0., wide = false, d = 60., o = 1.}
+var c := {yaw = 0., tyaw = 0., pitch = .36, dist = 13.5, zoom = 13.5, x = 0., y = 1., z = 0., over = 1., talk = 0., fish = 0., show = 0., mirror = 0., lift = 0., wide = false, d = 60., o = 1.}
 var started := false
 var talking := false
 var hint_t := 0.
@@ -141,68 +141,99 @@ func become(who: String) -> void:
 			p.tag.text = NAMES[p.who]
 			p.fig.dress(own(p.who))
 	me = {who = who, top = who, bottom = who, shoes = who}
+	purse.who = who
 	P.fig.dress(own(who))
-	remember()
+	keep()
 
-## The rails of the wardrobe. A new season in clothes.json only needs its line here.
-const RAILS := {all = "전부", summer = "여름옷", winter = "겨울옷", always = "사계절 옷", friends = "친구 옷"}
-var on_rail := "all"
+var purse := Purse.new()
+var book := Book.new()
+const SAVE := "user://island.json"
 
-## What hangs on one rail for a slot; "all" is friends' own clothes, then the shop's.
-func shelf_of(slot: String, rail := "all") -> Array:
-	var goods := Figure.rail()
-	var cut := goods.keys().filter(func(k): return goods[k].slot == slot and (rail == "all" or goods[k].season == rail))
-	return FRIENDS + cut if rail == "all" else FRIENDS if rail == "friends" else cut
+func put_on(what: Dictionary) -> void:
+	var o := {}
+	for k in ["top", "bottom", "shoes"]:
+		if what.has(k):
+			o[k] = what[k]
+	P.fig.dress(o)
 
-func names() -> Dictionary:
-	var o := NAMES.duplicate()
-	for k in Figure.rail():
-		o[k] = Figure.rail()[k].name
-	return o
-
-func wear(slot: String, step: int) -> void:
-	if slot == "who":
-		become(FRIENDS[posmod(FRIENDS.find(me.who) + step, FRIENDS.size())])
+## A turn before the mirror; the clothes change while your back is to it.
+var spin := 0.
+var change := Callable()
+func twirl(then: Callable) -> void:
+	if change.is_valid():
+		change.call()
+	change = then
+	spin = 1.
+func _spin(dt: float) -> void:
+	if spin <= 0.:
 		return
-	if slot == "rail":
-		on_rail = RAILS.keys()[posmod(RAILS.keys().find(on_rail) + step, RAILS.size())]
-		hud.closet(me, names(), RAILS[on_rail])
-		return
-	if slot == "own":
-		P.fig.dress(own(me.who))
-		for k in ["top", "bottom", "shoes"]:
-			me[k] = me.who
-	else:
-		var l := shelf_of(slot, on_rail)
-		if l.is_empty():
-			return
-		me[slot] = l[posmod(l.find(me[slot]) + step, l.size())]
-		P.fig.dress({slot: me[slot]})
-	remember()
+	spin = maxf(0., spin - dt / .5)
+	if spin < .5 and change.is_valid():
+		change.call()
+		change = Callable()
 
-func remember() -> void:
-	hud.closet(me, names(), RAILS[on_rail])
-	if not has_node("Probe"):
-		var f := FileAccess.open("user://me.json", FileAccess.WRITE)
-		if f:
-			f.store_string(JSON.stringify(me))
+func kept() -> bool: # photographs and tests leave no trace
+	return OS.get_cmdline_user_args().is_empty() and DisplayServer.get_name() != "headless"
+func keep() -> void:
+	hud.tags[0].text = NAMES[me.who]
+	if not kept():
+		return
+	purse.save(SAVE)
+	var f := FileAccess.open("user://me.json", FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(me))
 
 func recall() -> void:
-	hud.closet(me, names(), RAILS[on_rail])
-	if OS.get_cmdline_user_args().size() or not FileAccess.file_exists("user://me.json"):
+	if kept():
+		purse.open(SAVE)
+		var d = JSON.parse_string(FileAccess.get_file_as_string("user://me.json")) if FileAccess.file_exists("user://me.json") else null
+		if d is Dictionary and d.get("who") in FRIENDS:
+			become(d.who)
+			for k in ["top", "bottom", "shoes"]:
+				if d.get(k) is String and purse.has(k, d[k]):
+					me[k] = d[k]
+			put_on(me)
+	keep()
+
+## Takes the notebook out, or stands you before the mirror.
+func open_book(mode: String) -> void:
+	if sea.busy() or talking and not mode in ["sell", "clothes", "goods"]:
 		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string("user://me.json"))
-	if d is Dictionary and d.get("who") in FRIENDS:
-		become(d.who)
-		for k in ["top", "bottom", "shoes"]:
-			if d.get(k) in shelf_of(k):
-				me[k] = d[k]
-				P.fig.dress({k: d[k]})
-		hud.closet(me, names(), RAILS[on_rail])
+	begin()
+	if book.visible:
+		book.close()
+		return
+	if P.act != "idle":
+		stop()
+	P.goal = null
+	hud.box.visible = false
+	for b in hud.bars:
+		b.visible = false
+	hud.title.visible = false
+	if talking and mode != "sell": # the shopkeeper looks on from beside you
+		c.yaw = wrapf(atan2(mate.p.x - P.p.x, mate.p.y - P.p.y) + PI + .55, -PI, PI)
+	book.open(mode)
+func book_closed(mode: String, did: bool) -> void:
+	hud.title.visible = true
+	change = Callable()
+	if talking:
+		var l: Array = Book.SAID.sold if mode == "sell" and did else [] if mode == "sell" else Book.SAID["bought" if did else "left"][mate.who]
+		hud.box.visible = true
+		show_lines([l.pick_random()] if l else ["천천히 고르세요. 물건이 먼저 손님을 고르기도 하거든요."], choices)
+		return
+	for b in hud.bars:
+		b.visible = true
+
+## Something from the bag, held up for whoever is near.
+func hold_up(k: String, cm: float) -> void:
+	book.close()
+	P.act = "fish"
+	sea.show_off(k, cm)
 
 func _extras() -> void:
 	gather()
-	hud.wore.connect(wear)
+	book.main = self
+	hud.root.add_child(book)
 	recall()
 
 	# A stick float: a slim painted body, a thin tip with rings of colour that stands out of the water.
@@ -367,8 +398,13 @@ func doing(k: String) -> void:
 			var side := Vector2(fwd.y, -fwd.x)
 			var o := Vector2(bench[0], bench[2])
 			P.p = o + side * clampf((P.p - o).dot(side), -.5, .5) + fwd * .06
+		"bag", "wardrobe":
+			open_book(k)
 		"fish":
 			stop()
+			if not purse.room():
+				toast("가방이 꽉 찼어요. 등불 잡화점에서 비우고 오세요")
+				return
 			P.want = float(Place.shore(P.p, P.a))
 			P.act = "fish"
 			sea.start(P.p, P.want)
@@ -401,8 +437,12 @@ func choices() -> void:
 	hud.more.visible = false
 	hud.picks.visible = true
 func pick(i: int) -> void:
-	var ask: Array = Talk.WORDS[mate.who].asks[i]
-	var then: Callable = end_talk if i == 3 else choices
+	var asks := Talk.asks(mate.who)
+	var ask: Array = asks[i]
+	if ask[1] is String: # the counter
+		open_book(ask[1])
+		return
+	var then: Callable = end_talk if i == asks.size() - 1 else choices
 	if ask.size() > 2: # they do it with you
 		then = func(): end_talk(); doing(ask[2]); G.act = ask[2]; G.wait = 9.
 	show_lines(Talk.by(ask[1], sky), then)
@@ -418,7 +458,7 @@ func talk() -> void:
 	if mate.who == "gabung":
 		G.goal = null
 		face(G, P.p)
-	hud.speaker(mate.who, mate.name, Talk.WORDS[mate.who].asks)
+	hud.speaker(mate.who, mate.name, Talk.asks(mate.who))
 	hud.box.visible = true
 	for b in hud.bars:
 		b.visible = false
@@ -447,6 +487,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_E, KEY_SPACE, KEY_ENTER:
+				if book.visible:
+					return
 				if talking:
 					if not hud.picks.visible:
 						next_line()
@@ -457,10 +499,13 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_R:
 				doing("wave")
 			KEY_C:
-				hud.shelf.visible = not hud.shelf.visible
+				open_book("wardrobe")
+			KEY_TAB:
+				open_book("bag")
 			KEY_ESCAPE:
-				hud.shelf.visible = false
-				if talking:
+				if book.visible:
+					book.close()
+				elif talking:
 					end_talk()
 			KEY_F11:
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -475,7 +520,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				drag = 0.
 				begin()
 			else:
-				if held and drag < 9. and not talking and not c.wide:
+				if held and drag < 9. and not talking and not c.wide and not book.visible:
 					var hit = ground_at(e.position)
 					if hit != null:
 						if sea.busy():
@@ -503,7 +548,7 @@ func _unhandled_input(e: InputEvent) -> void:
 # ---- people
 func move_player(dt: float) -> void:
 	var d := Vector2.ZERO
-	if not talking and hud.root.is_inside_tree():
+	if not talking and hud.root.is_inside_tree() and not book.mirror():
 		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
 			d.x -= 1.
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
@@ -515,6 +560,8 @@ func move_player(dt: float) -> void:
 	var run := Input.is_physical_key_pressed(KEY_SHIFT)
 	if d != Vector2.ZERO:
 		begin()
+		if book.visible: # walking off folds it
+			book.close()
 		P.goal = null
 		d = d.normalized()
 		var cs := cos(c.yaw)
@@ -631,7 +678,9 @@ func move_cam(dt: float, now: bool) -> void:
 	c.dist = lerpf(c.dist, c.zoom, k.call(7.))
 	c.fish = lerpf(c.fish, 1. if P.act == "fish" else 0., k.call(3.))
 	c.show = lerpf(c.show, 1. if sea.phase == "show" or sea.phase == "land" and sea.t > .7 else 0., k.call(4.2))
-	var q: float = c.talk
+	c.mirror = lerpf(c.mirror, 1. if book.mirror() else 0., k.call(4.2))
+	c.show = maxf(c.show, c.mirror)
+	var q: float = c.talk * (1. - c.mirror)
 	var o := smoothstep(0., 1., c.over)
 	var s := get_viewport().get_visible_rect().size
 	var asp := s.x / s.y
@@ -645,7 +694,7 @@ func move_cam(dt: float, now: bool) -> void:
 	c.tyaw = lerp_angle(c.tyaw, ty if talking else c.yaw, k.call(3.))
 	var at := Vector3(lerpf(c.x + sin(P.want) * 1.3 * c.fish, 6., o), lerpf(c.y, -4., o), lerpf(c.z + cos(P.want) * 1.3 * c.fish, -14., o))
 	var yaw := lerp_angle(lerp_angle(c.yaw, c.tyaw, q), sin(sky.clock * .12) * .12, o)
-	at = at.lerp(P.fig.root.position + Vector3(0, .98, 0), c.show)
+	at = at.lerp(P.fig.root.position + Vector3(0, .98 - .1 * c.mirror, 0), c.show)
 	var pit := lerpf(maxf(lerpf(c.pitch, .24, q), minf(c.lift, lerpf(1.28, .42, q))), .82, o)
 	var d := lerpf(lerpf(lerpf(c.dist, 8.2, q), 5.2, c.show), 345. * clampf(1.62 / asp, 1., 2.6), o)
 	# Rise over whatever roof or hill stands behind you.
@@ -654,6 +703,7 @@ func move_cam(dt: float, now: bool) -> void:
 		var f := at + Vector3(sin(yaw), 0, cos(yaw)) * i * .5
 		need = maxf(need, atan2(Place.top(f.x, f.z) + .1 - (at.y - 1.05), i * .5))
 	c.lift = lerpf(c.lift, clampf(need, 0., 1.28), k.call(2.2))
+	at -= Vector3(cos(yaw), 0, -sin(yaw)) * .78 * c.mirror # you to the right, the page to the left
 	at += Vector3(cos(yaw), 0, -sin(yaw)) * -.95 * q * clampf(asp - .9, 0., 1.)
 	pit = lerpf(pit, maxf(.1, minf(c.lift, .8)), c.show * (1. - o))
 	cam.position = at + Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit)) * d
@@ -671,7 +721,7 @@ func move_cam(dt: float, now: bool) -> void:
 	sky.sun.directional_shadow_max_distance = d + 34. + 60. * o
 
 func labels() -> void:
-	var vis: bool = c.o < .25 and not talking
+	var vis: bool = c.o < .25 and not talking and not book.visible
 	var i := 0
 	for o in [P, G]:
 		var l: Label = hud.tags[i]
@@ -698,7 +748,7 @@ func labels() -> void:
 		var at: Vector3 = p.fig.root.position + Vector3(0, 1.82, 0)
 		p.tag.visible = vis and not cam.is_position_behind(at) and at.distance_to(P.fig.root.position) < 16.
 		p.tag.position = cam.unproject_position(at) - p.tag.size * Vector2(.5, 1.)
-	var n := nearest() if started and not talking and not c.wide else []
+	var n := nearest() if started and not talking and not c.wide and not book.visible else []
 	hud.act.visible = not n.is_empty()
 	if n:
 		hud.act.text = "E   " + n[1]
@@ -713,13 +763,16 @@ func tick(dt: float, now := false) -> void:
 	pt.umbrella.visible = sky.rain > .3 and not P.act in ["fish", "eat", "dance", "sit"]
 	pt.rod.visible = false
 	sea.step(dt)
+	_spin(dt)
+	if book.mirror():
+		P.want = c.yaw
 	P.fig.cast = sea.pose
 	pt.bun.visible = P.act == "eat"
 	for o in [P, G]:
 		var y := Place.walk_y(o.p.x, o.p.y)
 		var r: Node3D = o.fig.root
 		r.position = Vector3(o.p.x, y if now else lerpf(r.position.y, y, 1. - exp(-dt * 16.)), o.p.y)
-		r.rotation.y = o.a
+		r.rotation.y = o.a + (TAU * smoothstep(0., 1., spin) if o == P else 0.)
 	var near := P.p.distance_to(G.p) < 3.4
 	var look := func(o: Body, q: Body) -> float: return angle_difference(o.a, atan2(q.p.x - o.p.x, q.p.y - o.p.y)) if near and o.act == "idle" else 0.
 	var a := P.fig.update(dt, P.v, P.act, 1. if pt.umbrella.visible else 0., look.call(P, G), sky.glow)
@@ -758,7 +811,7 @@ func tick(dt: float, now := false) -> void:
 		if started and not c.wide:
 			hud.enter(area)
 	hud.where_t = maxf(0., hud.where_t - dt)
-	hud.where.modulate.a = clampf(minf(hud.where_t, 3.2 - hud.where_t) * 2.5, 0., 1.) if not talking else 0.
+	hud.where.modulate.a = clampf(minf(hud.where_t, 3.2 - hud.where_t) * 2.5, 0., 1.) if not talking and not book.visible else 0.
 	RenderingServer.global_shader_parameter_set("g_player", P.fig.root.position + Vector3(0, .8, 0))
 	RenderingServer.global_shader_parameter_set("g_cut", 1. if c.o < .15 else 0.)
 	if toast_t > 0.:

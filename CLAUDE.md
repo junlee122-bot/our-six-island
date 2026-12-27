@@ -55,6 +55,7 @@ node godot-forge/moshi/forge.mjs <크로미움> godot/raw   # 섬 모양 만들�
 godot --headless --path godot --script bake.gd     # 장면 굽기
 godot --headless --path godot --script check.gd    # 모든 길 걸어 보기
 godot --headless --path godot --script check_fish.gd  # 저절로 스물네 번 낚아 보기
+godot --headless --path godot --script check_shop.gd  # 가방, 팔기, 옷 사기, 저장 시험
 godot --path godot                                 # 실행
 npm run check                                      # 웹 게임 검사 (예전 게임을 고쳤을 때)
 ```
@@ -63,7 +64,7 @@ npm run check                                      # 웹 게임 검사 (예전 �
 
 ## 지금 어디까지
 
-- 끝남: 설계 22장, 대사 1,281줄, 주민 이야기 145장, 편지 169통, 화면 시안, **새 마을 3D**, 새 모습의 친구 일곱 명(유찬은 코드로 지은 임시 모습), **주민 열여덟 명**(첫날에 만나는 여덟 명, 가게 주인 다섯 명, 그리고 미쿠, 예림이, 봉미선, 볼리바스, 힘멜. 모두 말을 걸 수 있다), 옷집 옷 35벌(여름 13, 겨울 14, 사계절 8), **낚시**(예전 손맛 미니게임 그대로, 새 동작, 물고기 다섯 가지. 가방과 도감은 아직).
+- 끝남: 설계 22장, 대사 1,281줄, 주민 이야기 145장, 편지 169통, 화면 시안, **새 마을 3D**, 새 모습의 친구 일곱 명(유찬은 코드로 지은 임시 모습), **주민 열여덟 명**(첫날에 만나는 여덟 명, 가게 주인 다섯 명, 그리고 미쿠, 예림이, 봉미선, 볼리바스, 힘멜. 모두 말을 걸 수 있다), 옷집 옷 35벌(여름 13, 겨울 14, 사계절 8), **낚시**(예전 손맛 미니게임 그대로, 새 동작, 물고기 다섯 가지), **가방과 두 가게**(쓰레쉬에게 팔고, 그웬에게서 입어 보고 산다. 저장은 내 컴퓨터에만).
 - 다음: 미쿠의 큰 원화(`godot-forge/people/miku-portrait.prompt.txt`), 유찬의 원화와 모델, 낮과 밤 음악 두 곡(일레븐랩스, `21-music.md`)은 하루 한도가 풀리면.
 - 그다음: `handover/design/island-3d/6-build.md`의 1단계 "같이 걷기". 정하지 않은 게임 고민거리는 `22-open-questions.md`.
 

@@ -79,6 +79,10 @@ const WORDS := {
 		rain = ["비 맞는 용사도 멋있지. 그런데 빵이 젖으니까 우산 쓰자."], snow = ["눈사람한테 앞머리 만들어 줬어. 나 닮아서 잘생겼어."],
 		dusk = ["동상 자리, 여기 어때? 노을이 왼쪽 뺨에 딱 닿는데."], night = ["밤하늘 봐. 저 별 옆에 조그만 자리 하나 비었지? 내 거야."], any = ["기념으로 사진 한 장 어때? 왼쪽이 내 멋진 얼굴이야. 오른쪽도 그렇지만."]},
 	asks = [["지금 뭐 해?", {night = ["동상 자리를 보고 있어. 달빛 각도도 중요하거든."], any = ["배달 가는 길이야. 용사의 빵이야. 이름만 용사고 맛은 단팥."]}], ["프리렌은 어디 있어?", ["사장님이 또 상자에 들어갔어. 오늘은 다리만 보이더라. 꺼내 주고 왔어."]], ["낚시 좋아해?", ["물고기 잡은 사람은 다 용사야. 놓친 사람도 용사고. 기다렸잖아."]], ["또 봐", ["잘 가. 뒷모습도 찍어 줄까? 내일 보여 줄게."]]]}}
+## What a shopkeeper offers before the talk: [what you say, which page of the notebook opens].
+const COUNTER := {thresh = [["물건 팔기", "sell"], ["구경하기", "goods"]], gwen = [["옷 입어 보기", "clothes"]]}
+static func asks(who: String) -> Array:
+	return COUNTER.get(who, []) + WORDS[who].asks
 static func by(d, sky: Atmosphere) -> Array:
 	return d if d is Array else d.get(sky.weather, d.get(sky.time, d.any))
 ## The first words. Some know a face the first time they see it.
