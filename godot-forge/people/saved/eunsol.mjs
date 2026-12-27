@@ -1,4 +1,4 @@
-// 은솔 (draft, the name may change): keeps the tea house. Chestnut hair half drawn up into one round knot with a twig of tea through it, a
+// 은솔 (moves in later; the name may change): keeps the tea house. Chestnut hair half drawn up into one round knot with a twig of tea through it, a
 // sage wrap top, a long oat skirt, a brick-red sash. A small round pot comes up when she greets somebody. Drawn for this island.
 import * as T from 'three'; import { armour } from '../armour.mjs'; import { hairdo } from '../hair.mjs'; import { smirk, clear, forehead } from '../paint.mjs'; import { FIT } from '../../looks.mjs'; import { intoSkirt } from '../../clothes/workshop.mjs';
 export const name = '은솔';

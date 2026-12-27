@@ -1,4 +1,4 @@
-// 바우 (draft, the name may change): works the forge. Short ash-grey hair pushed up by an indigo headband, a cream shirt open at the neck with
+// 바우 (moves in later; the name may change): works the forge. Short ash-grey hair pushed up by an indigo headband, a cream shirt open at the neck with
 // the sleeves turned up, a sailcloth apron with a leather hem, dark trousers, heavy boots. A horseshoe still glowing in the tongs says hello.
 import * as T from 'three'; import { armour } from '../armour.mjs'; import { hairdo } from '../hair.mjs'; import { smirk } from '../paint.mjs'; import { FIT } from '../../looks.mjs';
 export const name = '바우';

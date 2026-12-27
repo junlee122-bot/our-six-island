@@ -1,4 +1,4 @@
-// 보리 (draft, the name may change): looks after the pasture. Wheat-coloured waves cut at the shoulder under a wide straw hat with a sage
+// 보리 (moves in later; the name may change): looks after the pasture. Wheat-coloured waves cut at the shoulder under a wide straw hat with a sage
 // ribbon and a sprig of clover, a cream shirt, olive dungarees, short tan boots. A milk churn comes up in greeting.
 import * as T from 'three'; import { armour } from '../armour.mjs'; import { hairdo } from '../hair.mjs'; import { laugh, clear, forehead } from '../paint.mjs'; import { FIT } from '../../looks.mjs';
 export const name = '보리';
