@@ -1,7 +1,7 @@
 // Trees and small things that only 모시모시 섬 has. Spring colours.
 import * as T from 'three';
 import { box, cyl, ball, blob, sweep, rr } from '../kit.js';
-import { crown, B } from '../props.js';
+import { crown, puff, B } from '../props.js';
 const WHITE = '#fff8ea', WOOD = '#9a6a3f';
 const TR = [[0, -0.3, 0], [0.1, 0.9, 0], [-0.05, 1.9, 0], [0.05, 2.9, 0]];
 const tulip = (cols) => B((b) => { [[0, 0, 0.4], [0.17, 0.1, 0.34], [-0.15, 0.12, 0.37], [0.04, -0.17, 0.31], [-0.14, -0.12, 0.28]].forEach(([x, z, h], i) => { b.add(cyl(0.011, 0.013, h, 5), '#6f9a4c', { p: [x, h / 2, z] }, 'tuft'); b.add(new T.SphereGeometry(0.075, 8, 6), cols[i % cols.length], { p: [x, h + 0.05, z], s: [0.9, 1.25, 0.9] }, 'tuft'); for (const s of [-1, 1]) b.add(new T.SphereGeometry(0.06, 6, 4), '#7fae5a', { p: [x + s * 0.045, h * 0.42, z], s: [0.32, 2.1, 0.7], r: [0, i, -s * 0.35] }, 'tuft'); }); });
@@ -10,6 +10,16 @@ export const MORE = {
   cherry: crown(['#e79ab0', '#f6bccb', '#fbd3dc', '#f3a9bd', '#fde3e8'], [[0, 2.7, 0, 1.15], [-1.0, 2.35, 0.2, 0.85], [1.0, 2.4, -0.1, 0.88], [0.1, 2.2, 0.95, 0.8], [0, 3.45, -0.1, 0.85], [-0.55, 3.0, 0.6, 0.62]], TR, '#7a5548', 0.95, 0.86),
   fresh: crown(['#7fae4c', '#9cc65a', '#b4d66c', '#8dbb52', '#c6dd7c'], [[0, 2.5, 0, 1.3], [-0.9, 2.15, 0.25, 0.85], [0.95, 2.2, -0.1, 0.9], [0.1, 1.95, 0.9, 0.8], [0, 3.45, 0, 0.95]], TR, '#8a6248'),
   birch: crown(['#9fbf52', '#c3d766', '#d8e07c', '#aecb58'], [[0, 3.2, 0, 0.95], [-0.5, 2.6, 0.2, 0.7], [0.55, 2.7, 0, 0.72], [0, 4.1, 0, 0.7]], [[0, -0.3, 0], [0.05, 1.4, 0], [-0.04, 2.8, 0], [0, 4, 0]], '#efe8dc', 1, 1, 0.9),
+  lilac: crown(['#bba6d6', '#cbb8e2', '#dccfec', '#c4b0dd', '#e8dff2', '#b9c98f'], [[0, 2.5, 0, 1.0], [-0.8, 2.15, 0.2, 0.72], [0.85, 2.2, -0.1, 0.75], [0.1, 2.0, 0.8, 0.7], [0, 3.2, 0, 0.78]], TR, '#7a5f52', 1, 0.95, 0.85),
+  magnolia: crown(['#f6ebd9', '#fffaf0', '#f8efe6', '#efe2d8', '#ffffff'], [[0, 3.0, 0, 0.95], [-0.95, 2.5, 0.25, 0.72], [0.95, 2.6, -0.15, 0.76], [0.1, 2.35, 0.9, 0.68], [0, 3.9, 0, 0.72]], TR, '#6f5a4e', 0.75, 0.9, 1.25),
+  willow: B((b) => {
+    const C = ['#8fb35c', '#a5c76c', '#bcd884', '#cbe096', '#98bd62'], bark = '#7d6a55'; b.add(sweep([[0, -0.3, 0], [0.22, 1.0, 0], [-0.04, 2.2, 0.05], [0.08, 3.3, 0]], (t) => 0.26 - 0.13 * t, { n: 8 }), bark, {}, 'tree');
+    for (const a of [0.4, 1.9, 3.3, 4.8]) b.add(sweep([[0, 2.2, 0], [Math.cos(a) * 0.55, 3.1, Math.sin(a) * 0.55], [Math.cos(a) * 1.15, 3.5, Math.sin(a) * 1.15]], 0.07, { n: 5 }), bark, {}, 'tree');
+    for (const [x, y, z, r] of [[0, 4.0, 0, 1.15], [-0.95, 3.7, 0.25, 0.82], [0.95, 3.75, -0.2, 0.86], [0.1, 3.65, 0.95, 0.8], [-0.1, 3.65, -0.95, 0.8]]) puff(b, x, y, z, r, C, Math.round(120 * r * r), 0.68, 0.95);
+    // long shoots that lean out and then hang, a leaf every hand's width
+    for (let i = 0; i < 54; i++) { const a = i * 2.39996 + rr(-0.1, 0.1), r0 = rr(0.75, 1.5), out = rr(0.35, 0.62), len = rr(1.5, 2.75) * (r0 > 1.1 ? 1 : 0.82), y0 = 3.95 - r0 * 0.28, at = (t) => { const r = r0 + out * Math.sin(Math.min(1, t * 1.7) * 1.57); return [Math.cos(a) * r, y0 + 0.16 * Math.sin(t * 3.14) - len * t ** 1.35, Math.sin(a) * r]; };
+      b.add(sweep([at(0), at(0.3), at(0.65), at(1)], 0.014, { n: 3 }), C[0], {}, 'tree'); const n = Math.round(len / 0.13); for (let k = 1; k <= n; k++) { const t = k / n, p = at(t), w = 0.052 * (1.15 - 0.45 * t), h = rr(0.15, 0.21), s = k % 2 ? 1 : -1, g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, w, -h * 0.5, 0.015, 0, -h, 0, 0, 0, 0, 0, -h, 0, -w, -h * 0.5, 0.015], 3)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 0.35, 0.94, 0.3, 0.35, 0.89, 0, 0.35, 0.94, 0, 0.35, 0.94, 0, 0.35, 0.94, -0.3, 0.35, 0.89], 3)); g.rotateZ(s * rr(0.25, 0.6)); g.rotateY(1.5708 - a + s * rr(0.1, 0.9)); b.add(g, C[1 + ((i + k) % 4)], { p }, 'tree', 0.04); } }
+  }),
   giant: crown(['#6f9a45', '#8db552', '#a7cb62', '#7fa94b', '#bcd673'], [[0, 7.2, 0, 2.6], [-2.5, 6.1, 0.4, 1.9], [2.5, 6.3, -0.2, 2.0], [0.3, 5.7, 2.3, 1.8], [-0.4, 6.1, -2.2, 1.8], [0, 9.2, 0, 2.0], [-1.7, 8.2, 1.0, 1.5], [1.8, 8.3, 0.8, 1.5]], [[0, -0.6, 0], [0.3, 1.8, 0.1], [-0.2, 4.0, 0], [0, 6.6, 0]], '#7d5a45', 0.62, 0.86, 1.5),
   tulipA: tulip(['#ee6f63', '#f28b6c']), tulipB: tulip(['#f7c948', '#fbe08a']), tulipC: tulip(['#f4a6b5', '#fff3f0', '#c58fc9']),
   daisy: B((b) => { for (const [x, z, h] of [[0, 0, 0.3], [0.15, 0.1, 0.24], [-0.14, 0.1, 0.27], [0.03, -0.16, 0.22]]) { b.add(cyl(0.008, 0.01, h, 4), '#7fae5a', { p: [x, h / 2, z] }, 'tuft'); for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283; b.add(ball(0.045, 5, 3), '#fffaf0', { p: [x + Math.cos(a) * 0.055, h, z + Math.sin(a) * 0.055], s: [1, 0.25, 0.6], r: [0, -a, 0] }, 'tuft'); } b.add(ball(0.032, 6, 4), '#f6c440', { p: [x, h + 0.015, z] }, 'tuft'); } }),
@@ -23,5 +33,5 @@ export const MORE = {
   log: B((b) => { b.add(cyl(0.24, 0.26, 1.7, 14), WOOD, { p: [0, 0.25, 0], r: [0, 0, Math.PI / 2] }); for (const s of [-1, 1]) b.add(cyl(0.2, 0.2, 0.03, 14), '#e2c08d', { p: [s * 0.86, 0.25, 0], r: [0, 0, Math.PI / 2] }); }),
   sail: sail('#4f8fb0', '#f4a6b5'), sailB: sail('#e2796a', '#8fd0c4'),
 };
-export const MORE_SOLID = { cherry: 0.3, fresh: 0.32, birch: 0.24, giant: 0.9, picket: [1.0, 0.08], bollard: 0.18, cairn: 0.6, log: [0.9, 0.26] };
+export const MORE_SOLID = { cherry: 0.3, fresh: 0.32, lilac: 0.28, magnolia: 0.3, willow: 0.34, birch: 0.24, giant: 0.9, picket: [1.0, 0.08], bollard: 0.18, cairn: 0.6, log: [0.9, 0.26] };
 void rr;

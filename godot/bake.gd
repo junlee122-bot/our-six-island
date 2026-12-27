@@ -61,6 +61,10 @@ func _init() -> void:
 		quit()
 		return
 	DirAccess.make_dir_recursive_absolute("res://baked")
+	if "rooms" in OS.get_cmdline_user_args(): # only the insides of the shops: `-- rooms`
+		rooms()
+		quit()
+		return
 	load_raw("island")
 	var root := Node3D.new()
 	root.name = "Island"
@@ -208,3 +212,29 @@ func packed(f: String) -> PortableCompressedTexture2D:
 	t.keep_compressed_buffer = true
 	t.create_from_image(im, PortableCompressedTexture2D.COMPRESSION_MODE_LOSSY, false, .9)
 	return t
+
+## The insides of the shops, one scene each, with a list of lights and places.
+func rooms() -> void:
+	load_raw("rooms")
+	var o := {}
+	for id in j.rooms:
+		var q: Dictionary = j.rooms[id]
+		var root := Node3D.new()
+		root.name = id
+		for c in q.c:
+			root.add_child(inst(c.k, int(c.m)))
+		for s in q.s:
+			var quad := QuadMesh.new()
+			quad.size = Vector2(s.w, s.h)
+			var n := MeshInstance3D.new()
+			n.mesh = quad
+			n.position = Vector3(s.p[0], s.p[1], s.p[2])
+			n.rotation = Vector3(s.r[0], s.r[1], s.r[2])
+			n.set_meta("k", "sign")
+			n.set_meta("t", texture("r%d.png" % int(s.t)))
+			root.add_child(n)
+		save(root, "res://baked/room-%s.scn" % id)
+		o[id] = {glows = q.glows, places = q.places, rails = q.rails, forms = q.forms, fire = q.fire, mirrors = q.mirrors, seats = q.seats}
+	var t := FileAccess.open("res://baked/rooms.json", FileAccess.WRITE)
+	t.store_string(JSON.stringify(o))
+	t.close()

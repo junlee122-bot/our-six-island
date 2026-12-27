@@ -2,6 +2,7 @@ extends Node3D
 ## 범타듀밸리2: one island, no loading doors.
 class Body:
 	var p := Vector2.ZERO
+	var slip := Vector2.ZERO # where the body still is, seen from p
 	var a := 0.
 	var want := 0.
 	var v := 0.
@@ -355,9 +356,19 @@ func nearest() -> Array:
 		return ["fish", "낚시하기"]
 	return []
 
+## Moves you somewhere at once and lets the body glide after.
+func glide(to: Vector2) -> void:
+	P.slip += P.p - to
+	P.p = to
+
 func stop() -> void:
-	if P.act == "sit":
-		P.p += Vector2(sin(P.a), cos(P.a)) * .62
+	if P.act == "sit" and P.fig.pose == "chair":
+		var fwd := Vector2(sin(P.want), cos(P.want))
+		for o in [0., .45, -.45, .9, -.9, 1.4, -1.4]: # a lamp may stand right in front
+			var q: Vector2 = P.p + fwd * .66 + Vector2(fwd.y, -fwd.x) * o
+			if Place.bare(q, .34) or o == -1.4:
+				glide(q)
+				break
 	P.act = "idle"
 	P.lock = 0.
 	sea.stop()
@@ -396,12 +407,31 @@ func doing(k: String) -> void:
 		"sit":
 			stop()
 			P.act = "sit"
-			P.a = bench[3]
-			P.want = P.a
-			var fwd := Vector2(sin(P.a), cos(P.a))
+			P.fig.pose = "chair"
+			P.fig.seat = .48
+			P.want = bench[3]
+			P.goal = null
+			var fwd := Vector2(sin(P.want), cos(P.want))
 			var side := Vector2(fwd.y, -fwd.x)
 			var o := Vector2(bench[0], bench[2])
-			P.p = o + side * clampf((P.p - o).dot(side), -.5, .5) + fwd * .06
+			glide(o + side * clampf((P.p - o).dot(side), -.5, .5) + fwd * .06)
+		"rest": # on the ground wherever you are; again for another way to sit
+			var ways := ["cross", "hug", "out"]
+			if P.act == "sit" and P.fig.pose != "chair":
+				P.fig.pose = ways[(ways.find(P.fig.pose) + 1) % 3]
+				P.fig.sit_u = .76
+				return
+			if P.act == "sit":
+				stop()
+				return
+			bench = near_bench()
+			if bench:
+				doing("sit")
+				return
+			stop()
+			P.goal = null
+			P.act = "sit"
+			P.fig.pose = Figure.FLOOR.get(me.who, "cross")
 		"bag", "wardrobe":
 			open_book(k)
 		"fish":
@@ -502,6 +532,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				doing("dance")
 			KEY_R:
 				doing("wave")
+			KEY_X:
+				doing("rest")
 			KEY_C:
 				open_book("wardrobe")
 			KEY_TAB:
@@ -776,7 +808,8 @@ func tick(dt: float, now := false) -> void:
 	for o in [P, G]:
 		var y := Place.walk_y(o.p.x, o.p.y)
 		var r: Node3D = o.fig.root
-		r.position = Vector3(o.p.x, y if now else lerpf(r.position.y, y, 1. - exp(-dt * 16.)), o.p.y)
+		o.slip = Vector2.ZERO if now else o.slip * exp(-dt * 7.)
+		r.position = Vector3(o.p.x + o.slip.x, y if now else lerpf(r.position.y, y, 1. - exp(-dt * 16.)), o.p.y + o.slip.y)
 		r.rotation.y = o.a + (TAU * smoothstep(0., 1., spin) if o == P else 0.)
 	var near := P.p.distance_to(G.p) < 3.4
 	var look := func(o: Body, q: Body) -> float: return angle_difference(o.a, atan2(q.p.x - o.p.x, q.p.y - o.p.y)) if near and o.act == "idle" else 0.

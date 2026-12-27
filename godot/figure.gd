@@ -89,7 +89,7 @@ static func friend(who: String, props: Node3D) -> Figure:
 		for q in kit.people:
 			if kit.legs == "" and "legs" in kit.people[q].slots:
 				kit.legs = q
-	var f := Figure.new(null, who, {leg = kit.joints.hips[1], seat = .5, size = 1.05, right = false, pose = Vector3(-.9, 0, -.42), fore = -1.35})
+	var f := Figure.new(null, who, {leg = kit.joints.hips[1], seat = .48, size = 1.05, right = false, pose = Vector3(-.9, 0, -.42), fore = -1.35})
 	f.root = Node3D.new()
 	f.sk = Skeleton3D.new()
 	f.root.add_child(f.sk)
@@ -315,6 +315,30 @@ func _upright(n: Node3D, h: Vector3) -> void:
 	n.quaternion = q
 	n.position = q * h
 
+## Ways to sit. Heights are the hips above the ground; `out` opens the knees, `roll` lays the shins flat.
+const SITS := {
+	chair = {h = 0., leg = -1.5, knee = 1.42, out = .06, roll = 0., aL = Vector3(-.55, 0, .12), f = -.5, lean = 0., nod = 0.},
+	cross = {h = .13, leg = -1.42, knee = 2.05, out = .86, roll = 1.25, aL = Vector3(-.5, 0, .2), f = -.35, lean = .04, nod = 0.},
+	hug = {h = .12, leg = -2.3, knee = 2.36, out = .03, roll = 0., aL = Vector3(-1.05, 0, -.12), f = -.55, lean = .2, nod = -.12},
+	out = {h = .12, leg = -1.5, knee = .08, out = .2, roll = 0., aL = Vector3(.62, 0, .16), f = -.05, lean = -.2, nod = .12},
+}
+## How each friend likes to sit on the ground.
+const FLOOR := {seungjun = "hug", dowon = "out", gangjae = "out", minseo = "hug", minjae = "cross", jaemin = "out", hohyeon = "cross", yuchan = "cross"}
+const FIDGET: Array[float] = [2.6, 2.2, 3.2, 2.4]
+var pose := "chair"
+var sit_u := 0.
+var p := {} # the way of sitting they are in, or on the way to
+var was_a := 0.
+var was_v := 0.
+var bank := 0.
+var tip := 0.
+var tip_v := 0.
+var idle := 0.
+var wait := randf_range(4., 12.)
+var fid := 0
+var fid_t := 9.
+var turn_head := 0.
+
 ## Returns the count of footfalls so far.
 func update(dt: float, speed: float, act: String, hold: float, look_y: float, glow: float) -> int:
 	dusk = glow
@@ -323,8 +347,11 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	var f := 1. - exp(-dt * 10.)
 	v = lerpf(v, speed, 1. - exp(-dt * 12.))
 	phase += v * dt * 3.35 / size
-	for k in ["sit", "dance", "fish", "wave", "eat"]:
+	for k in ["dance", "fish", "wave", "eat"]:
 		w[k] = lerpf(w[k], 1. if act == k else 0., f)
+	var going := sit_u < 1. and act == "sit"
+	sit_u = move_toward(sit_u, 1. if act == "sit" else 0., dt / (.85 if act == "sit" else .22 if v > .6 else .6)) # walking off cuts it short
+	w.sit = smoothstep(.14, .74, sit_u)
 	w.hold = lerpf(w.hold, hold, f)
 	var run := clampf((v - 3.) / 2., 0., 1.)
 	var s := sin(phase)
@@ -345,6 +372,63 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	var hx := 0.
 	var hz := 0.
 	var bz := 0.
+	# Weight: you lean into a start, tip back past a stop, and into a bend.
+	var now_a: float = root.rotation.y if root.is_inside_tree() else 0.
+	var turning: float = angle_difference(was_a, now_a) / maxf(dt, .001)
+	was_a = now_a
+	bank = lerpf(bank, clampf(-turning * v * .012, -.2, .2), 1. - exp(-dt * 9.))
+	var pull := clampf((v - was_v) / maxf(dt, .001) * .012, -.3, .22)
+	was_v = v
+	for i in 2:
+		tip_v += ((pull - tip) * 190. - tip_v * 15.) * dt * .5
+		tip = clampf(tip + tip_v * dt * .5, -.3, .3)
+	lean += tip * (1. - w.sit)
+	bz += bank + s * .035 * W
+	hz += -s * .05 * W
+	# Left alone, they find something to do.
+	if act == "idle" and v < .1 and absf(look_y) < .01 and w.hold < .05 and w.sit < .01:
+		idle += dt
+		if idle > wait:
+			idle = 0.
+			wait = randf_range(7., 14.)
+			fid = randi() % 4
+			fid_t = 0.
+	else:
+		idle = 0.
+		fid_t = 9.
+	if fid_t < FIDGET[fid]:
+		fid_t += dt
+		var u: float = fid_t / FIDGET[fid]
+		var q := smoothstep(0., .14, u) * (1. - smoothstep(.86, 1., u))
+		match fid:
+			0: # looks about: eyes and head first, the body after, then the other way
+				var to := sin(u * TAU) * q
+				hx -= .04 * q
+				tw += .22 * sin(maxf(0., u - .07) * TAU) * q
+				turn_head = to * .75
+			1: # stretches up on tiptoe, then lets everything drop
+				var up := smoothstep(.05, .4, u) * (1. - smoothstep(.62, .7, u))
+				aL = aL.lerp(Vector3(-2.2, 0, .1), up)
+				aR = aR.lerp(Vector3(-2.2, 0, -.1), up)
+				fL = lerpf(fL, -.1, up)
+				fR = lerpf(fR, -.1, up)
+				hy += .035 * up - .03 * sin(clampf((u - .68) / .2, 0., 1.) * PI)
+				lean -= .13 * up - .1 * sin(clampf((u - .68) / .25, 0., 1.) * PI)
+				hx -= .22 * up
+			2: # shifts from one foot to the other
+				var side := sin(u * TAU) * q
+				bz += .07 * side
+				hz -= .1 * side
+				K += Vector2(maxf(0., side), maxf(0., -side)) * .35
+				L -= Vector2(maxf(0., side), maxf(0., -side)) * .17
+			3: # draws on the ground with a toe, watching it
+				L.y -= (.2 + .16 * sin(u * TAU * 2.)) * q
+				K.y += (.1 + .1 * cos(u * TAU * 2.)) * q
+				hx += .24 * q
+				aL = aL.lerp(Vector3(.45, 0, -.05), q)
+				aR = aR.lerp(Vector3(.45, 0, .05), q)
+	else:
+		turn_head = 0.
 	if w.dance > .01:
 		var q: float = w.dance
 		var u := sin(t * 7.4)
@@ -367,15 +451,43 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		aL = Vector3(maxf(aL.x, -2.2), aL.y, minf(aL.z, .1))
 		var out: float = .42 * w.wave if GREET.has(wears.head) else 0. # what they hold, clear of the face
 		aR = Vector3(maxf(aR.x, -2.2) + out, aR.y, maxf(aR.z, -.1) - out * 1.5)
-	if w.sit > .01:
-		L = L.lerp(Vector2(-1.5, -1.5), w.sit)
-		K = K.lerp(Vector2(1.42 + br * .06, 1.42 - br * .06), w.sit)
-		hy = lerpf(hy, seat - leg, w.sit)
-		aL = aL.lerp(Vector3(-.55, 0, .12), w.sit)
-		aR = aR.lerp(Vector3(-.55, 0, -.12), w.sit)
-		fL = lerpf(fL, -.5, w.sit)
-		fR = lerpf(fR, -.5, w.sit)
-		lean *= 1. - w.sit
+	var fold: Array = [] # legs on the ground turn in ways a step never does
+	if act != "sit" and w.sit < .001:
+		p = {}
+	if w.sit > .001 or act == "sit":
+		var q: float = w.sit
+		if act == "sit":
+			for k in SITS[pose]:
+				p[k] = SITS[pose][k] if sit_u < .1 or p.is_empty() else lerp(p[k], SITS[pose][k], 1. - exp(-dt * 7.))
+		var mid := sin(sit_u * PI) # half way, bent over, hands to the knees
+		var hop := sin(clampf((sit_u - .74) / .26, 0., 1.) * PI) if going else 0.
+		var h: float = seat + .02 if pose == "chair" else p.h
+		var th: float = p.leg
+		var kn2 := Vector2(p.knee, p.knee)
+		if pose == "chair":
+			var drop := seat - .03
+			var hang := smoothstep(.27, .36, drop)
+			kn2 = Vector2.ONE * (th * -1. - acos(clampf(drop / .25, .2, 1.)))
+			var sw := sin(t * 3.1) * .3 * hang * smoothstep(.1, .7, sin(t * .43)) # feet that do not reach swing now and then
+			kn2 += Vector2(sw, -sw) * smoothstep(.95, 1., sit_u)
+		elif pose == "out":
+			hz += sin(t * .9) * .05 * q
+		elif pose == "hug":
+			lean += .02 * br * q
+		hy = lerpf(hy, h - leg, q) - .022 * hop
+		aL = aL.lerp(p.aL, q).lerp(Vector3(-.95, 0, -.02), mid * .75)
+		aR = aR.lerp(p.aL * Vector3(1, -1, -1), q).lerp(Vector3(-.95, 0, .02), mid * .75)
+		fL = lerpf(lerpf(fL, p.f, q), -.25, mid * .75)
+		fR = lerpf(lerpf(fR, p.f, q), -.25, mid * .75)
+		lean = lerpf(lean, p.lean, q) + .42 * mid
+		hx += -.25 * mid + p.nod * q + .05 * hop
+		tw *= 1. - q
+		if going: # one look behind before the seat takes them
+			turn_head = -.7 * sin(clampf(sit_u / .42, 0., 1.) * PI)
+		for i in 2:
+			var o := 1. if i == 0 else -1.
+			var thigh := Basis(Vector3.UP, p.out * o) * Basis(Vector3.RIGHT, th) * Basis(Vector3.UP, p.roll * o)
+			fold.append([thigh.get_rotation_quaternion(), Quaternion(Vector3.RIGHT, kn2[i])])
 	if w.fish > .01:
 		var q: Dictionary = cast if cast else Fishing.STANCE.hold
 		var jg := sin(t * 1.3) * .03
@@ -409,6 +521,16 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	_rot("legR", L.y)
 	_rot("shinL", K.x)
 	_rot("shinR", K.y)
+	if fold and sk:
+		for i in 2:
+			for k in 2:
+				var n: int = bone[[["legL", "shinL"], ["legR", "shinR"]][i][k]]
+				sk.set_bone_pose_rotation(n, sk.get_bone_pose_rotation(n).slerp(fold[i][k], w.sit))
+	elif fold:
+		_rot("legL", lerpf(L.x, -1.5, w.sit))
+		_rot("legR", lerpf(L.y, -1.5, w.sit))
+		_rot("shinL", lerpf(K.x, 1.42, w.sit))
+		_rot("shinR", lerpf(K.y, 1.42, w.sit))
 	_rot("armL", aL.x, aL.y, aL.z)
 	_rot("armR", aR.x, aR.y, aR.z)
 	_rot("foreL", fL)
@@ -420,7 +542,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	_rot("hips", 0, tw * .5, bz)
 	_rot("chest", lean + br * .008, -tw)
 	look = lerpf(look, clampf(look_y, -1., 1.), 1. - exp(-dt * 6.))
-	_rot("head", hx - lean * .7 + br * .012, look + tw * .4, hz + sin(t * .7) * .02)
+	_rot("head", hx - lean * .7 + br * .012, look + tw * .4 + turn_head, hz + sin(t * .7) * .02)
 	blink -= dt
 	if blink < -.12:
 		blink = randf_range(1.8, 4.8)

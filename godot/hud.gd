@@ -144,7 +144,7 @@ func _init() -> void:
 		var b := _btn(Button.new(), o[1], TEAL, Color.WHITE)
 		b.pressed.connect(func(): did.emit(o[0]))
 		br.add_child(b)
-	for o in [["wave", "인사"], ["dance", "춤"]]:
+	for o in [["wave", "인사"], ["dance", "춤"], ["rest", "앉기 X"]]:
 		var b := _btn(Button.new(), o[1])
 		b.pressed.connect(func(): did.emit(o[0]))
 		br.add_child(b)
@@ -153,7 +153,7 @@ func _init() -> void:
 	act.pressed.connect(func(): did.emit("act"))
 	_center(act, -92)
 	_center(_label(hint, 18), -160)
-	hint.text = "WASD 걷기 · Shift 달리기 · 누른 곳으로 걸어가요 · 끌면 둘러봐요"
+	hint.text = "WASD 걷기 · Shift 달리기 · 누른 곳으로 걸어가요 · X 앉기 · 끌면 둘러봐요"
 	_label(toast, 20, Color.WHITE, INK)
 	toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
