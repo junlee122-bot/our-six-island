@@ -110,12 +110,47 @@ static func _at(g: PackedFloat32Array, x: float, z: float) -> float:
 	var q := k * nx + i
 	return lerpf(lerpf(g[q], g[q + 1], a), lerpf(g[q + nx], g[q + nx + 1], a), v - k)
 
+# ---- rooms: far beyond the sea, each with its own small map of the floor
+const ROOMS_AT := 600.
+static var rooms: Array = [] # {at, x, z, nx, nz, cell, map, name}
+static func add_room(at: Vector2, f: Dictionary, name: String) -> void:
+	for r in rooms:
+		if r.at == at:
+			return
+	rooms.append({at = at, x = at.x + f.x, z = at.y + f.z, nx = int(f.nx), nz = int(f.nz), cell = float(f.cell), map = Marshalls.base64_to_raw(f.map), name = name})
+## The room around x, and its floor there in centimetres; 255 where nobody can stand.
+static func room_at(x: float) -> Dictionary:
+	for r in rooms:
+		if absf(x - r.at.x) < 20.:
+			return r
+	return {}
+static func _tile(x: float, z: float) -> int:
+	var r := room_at(x)
+	if r.is_empty():
+		return 255
+	var i := floori((x - r.x) / r.cell)
+	var k := floori((z - r.z) / r.cell)
+	return 255 if i < 0 or k < 0 or i >= r.nx or k >= r.nz else r.map[k * r.nx + i]
+static func _floor(x: float, z: float) -> float:
+	var c := _tile(x, z)
+	if c < 255:
+		return c * .01
+	for d in [.1, .2, .3, .45]: # under a table: as high as beside it
+		var best := 255
+		for a in 8:
+			best = mini(best, _tile(x + cos(a * PI / 4.) * d, z + sin(a * PI / 4.) * d))
+		if best < 255:
+			return best * .01
+	return 0.
+
 static func ground(x: float, z: float) -> float:
-	return _at(h, x, z)
+	return _at(h, x, z) if x < ROOMS_AT else _floor(x, z)
 static func water(x: float, z: float) -> float:
-	return _at(w, x, z)
+	return _at(w, x, z) if x < ROOMS_AT else -9.
 
 static func span(x: float, z: float) -> Dictionary:
+	if x > ROOMS_AT:
+		return {}
 	for s in d.spans:
 		var a := Vector2(s.a[0], s.a[1])
 		var v := Vector2(s.b[0], s.b[1]) - a
@@ -129,6 +164,8 @@ static func span(x: float, z: float) -> Dictionary:
 
 ## Height you would stand at.
 static func walk_y(x: float, z: float) -> float:
+	if x > ROOMS_AT:
+		return _floor(x, z)
 	var s := span(x, z)
 	if s:
 		return maxf(s.y, ground(x, z)) if s.arch else s.y
@@ -145,7 +182,13 @@ static func _ok(p: Vector2, q: Vector2, y: float, r: float) -> bool:
 	var ny := walk_y(q.x, q.y)
 	if absf(ny - y) > .55:
 		return false
-	if not s:
+	if q.x > ROOMS_AT: # indoors the map says it all; you squeeze between chairs a little closer than between trees
+		if _tile(q.x, q.y) == 255 or absf(ny - y) > .36:
+			return false
+		for a in 8:
+			if _tile(q.x + cos(a * PI / 4.) * r * .72, q.y + sin(a * PI / 4.) * r * .72) == 255:
+				return false
+	elif not s:
 		if water(q.x, q.y) - ny > .22 or ny < -.25:
 			return false
 		var g := maxf(p.distance_to(q), .02)
@@ -176,7 +219,7 @@ static func slide(p: Vector2, q: Vector2, y: float, r := .3) -> Vector2:
 ## A ledge ahead that can be hopped, up or down: where you land, or null. Never so high that you could not hop back.
 const HOP := 1.05
 static func ledge(p: Vector2, way: Vector2, y: float, r := .3) -> Variant:
-	if span(p.x, p.y):
+	if span(p.x, p.y) or p.x > ROOMS_AT:
 		return null
 	for k in [.7, .9, 1.1, 1.3, 1.5]:
 		var q: Vector2 = p + way * k
@@ -196,12 +239,14 @@ static func ledge(p: Vector2, way: Vector2, y: float, r := .3) -> Variant:
 ## Dry, clear of everything solid, and not on a bridge.
 static func stand(q: Vector2, r := .3) -> bool:
 	var y := walk_y(q.x, q.y)
-	if span(q.x, q.y) or water(q.x, q.y) - y > .02 or y < .2:
+	if q.x < ROOMS_AT and (span(q.x, q.y) or water(q.x, q.y) - y > .02 or y < .2):
 		return false
 	return _ok(q, q, y, r)
 
 ## The top of whatever stands here, for the camera.
 static func top(x: float, z: float) -> float:
+	if x > ROOMS_AT:
+		return 0.
 	for b in d.places:
 		var dx: float = x - b.x
 		var dz: float = z - b.z
@@ -229,6 +274,8 @@ static func shore(p: Vector2, facing: float) -> Variant:
 	return null
 
 static func region(p: Vector2) -> String:
+	if p.x > ROOMS_AT:
+		return room_at(p.x).get("name", "")
 	var x := p.x
 	var z := p.y
 	var up := z + x * x / 560.

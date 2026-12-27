@@ -250,9 +250,48 @@ func rooms() -> void:
 			root.add_child(n)
 		save(root, "res://baked/room-%s.scn" % id)
 		o[id] = {glows = q.glows, places = q.places, rails = q.rails, forms = q.forms, fire = q.fire, mirrors = q.mirrors, seats = q.seats}
+		o[id].floor = floor_of(root, q.rails, q.forms)
 	var t := FileAccess.open("res://baked/rooms.json", FileAccess.WRITE)
 	t.store_string(JSON.stringify(o))
 	t.close()
+
+## A map of the floor seen from above: each square its height in centimetres, 255 where something stands or there is no floor.
+const SQUARE := .08
+func floor_of(root: Node3D, rails: Array, forms: Array) -> Dictionary:
+	var l := []
+	for c in root.get_children():
+		if c is MeshInstance3D and c.mesh is ArrayMesh:
+			l.append([c.transform.affine_inverse(), c.mesh.generate_triangle_mesh(), c.get_meta("k") == "wall"])
+	var nx := ceili(13. / SQUARE)
+	var nz := ceili(12. / SQUARE)
+	var b := PackedByteArray()
+	b.resize(nx * nz)
+	for k in nz:
+		for i in nx:
+			var h := -9.
+			var gap := false
+			for s in [[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]]:
+				var at := Vector3(-6.5 + (i + .5 + s[0]) * SQUARE, 1.6, -6. + (k + .5 + s[1]) * SQUARE)
+				var y := -9.
+				for t in l:
+					if t[2]: # a wall is higher than where the look starts: from above everything
+						var over: Vector3 = t[0] * Vector3(at.x, 9., at.z)
+						var hit: Dictionary = t[1].intersect_ray(over, t[0].basis * Vector3.DOWN)
+						gap = gap or hit and (t[0].affine_inverse() * hit.position).y > .36
+					var r: Dictionary = t[1].intersect_ray(t[0] * at, t[0].basis * Vector3.DOWN)
+					if r:
+						y = maxf(y, 1.6 - (t[0].affine_inverse() * r.position - at).length())
+				h = maxf(h, y)
+				gap = gap or y < -.2
+			var p := Vector2(-6.5 + (i + .5) * SQUARE, -6. + (k + .5) * SQUARE)
+			for q in rails:
+				if absf(p.x - q[0]) < .42 and absf(p.y - q[2]) < .3:
+					gap = true
+			for q in forms:
+				if p.distance_to(Vector2(q[0], q[1])) < .3:
+					gap = true
+			b[k * nx + i] = 255 if gap or h > .36 else clampi(roundi(h * 100.), 0, 254)
+	return {x = -6.5, z = -6., nx = nx, nz = nz, cell = SQUARE, map = Marshalls.raw_to_base64(b)}
 
 ## How freely every point of the hair and the clothes swings, 0 to 1: one picture a surface, one dot a vertex.
 func sway() -> void:

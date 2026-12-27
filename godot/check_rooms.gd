@@ -1,0 +1,163 @@
+extends SceneTree
+## godot --headless --path godot --script check_rooms.gd : in and out of every shop, everyone; every seat, every thing, every corner
+var bad := 0
+func ok(what: String, yes: bool) -> void:
+	if not yes:
+		bad += 1
+		if bad < 30:
+			print("BAD ", what)
+func run(m, s: float) -> void:
+	for i in int(s / .04):
+		m.tick(.04, false)
+
+func _init() -> void:
+	_go.call_deferred()
+
+func _go() -> void:
+	var m = (load("res://main.tscn") as PackedScene).instantiate()
+	root.add_child(m)
+	await process_frame
+	m.begin()
+	var sh: Shop = m.shop
+	ok("three doors", sh.doors.size() == 3)
+	var n := {seats = 0, things = 0, steps = 0, talks = 0, doors = 0}
+	for d in sh.doors:
+		ok(d.id + ": free ground before the door", Place.stand(d.out, .3))
+		# walk to the door, press the button
+		for who in m.FRIENDS:
+			m.become(who)
+			m.go(d.out)
+			run(m, .1)
+			ok("%s %s: offered %s" % [who, d.id, m.nearest()], m.nearest().size() == 2 and m.nearest()[0] == "enter")
+			m.doing("act")
+			run(m, 1.4)
+			ok("%s inside %s, %s" % [who, d.id, sh.id], sh.id == d.id and sh.going.is_empty() and Place.stand(m.P.p, .3))
+			ok("the island is put away", not m.isle.root.visible and not m.sky.visible and m.cam.environment == sh.room.env)
+			ok("the button on the mat says %s" % [m.nearest()], m.nearest() and m.nearest()[0] == "leave")
+			ok("called by its name", m.area == Shop.ROOMS[d.id].name)
+			m.doing("act")
+			run(m, 1.4)
+			ok("%s outside again" % who, sh.id == "" and m.P.p.distance_to(d.out) < .1 and m.isle.root.visible and m.sky.visible and m.cam.environment == null)
+			n.doors += 1
+		# what every spot of the floor allows, going out from the mat
+		var b := Shop.base(d.id)
+		m.go(sh.mats[d.id])
+		run(m, .3)
+		var from: Vector2 = sh.mats[d.id].snapped(Vector2(.2, .2))
+		var seen := {from: Place.walk_y(from.x, from.y)}
+		var todo: Array = [from]
+		while todo:
+			var p: Vector2 = todo.pop_front()
+			for v in [Vector2(.2, 0), Vector2(-.2, 0), Vector2(0, .2), Vector2(0, -.2)]:
+				var q: Vector2 = (p + v).snapped(Vector2(.2, .2))
+				if not seen.has(q) and Place._ok(p, q, seen[p], .3):
+					seen[q] = Place.walk_y(q.x, q.y)
+					todo.append(q)
+					ok("%s: %s is outside the room" % [d.id, q - b], absf(q.x - b.x) < 5.3 and q.y < 3.5 and q.y > -4.7)
+		n.steps += seen.size()
+		print(d.id, " floor you can reach: %.1f m2" % (seen.size() * .04))
+		var reach := func(at: Vector2, r: float) -> Vector2:
+			var best := Vector2.INF
+			for q in seen:
+				if q.distance_to(at) < r and (best == Vector2.INF or q.distance_to(at) < best.distance_to(at)):
+					best = q
+			return best
+		# every seat
+		for i in sh.room.info.seats.size():
+			var s: Array = sh.room.info.seats[i]
+			var at := b + Vector2(s[0], s[1])
+			if sh.taken(at):
+				continue
+			var p: Vector2 = reach.call(at + Vector2(sin(s[2]), cos(s[2])) * .4, .9)
+			ok("%s seat %d can be reached" % [d.id, i], p != Vector2.INF)
+			if p == Vector2.INF:
+				continue
+			m.go(p)
+			run(m, .1)
+			ok("%s seat %d offered, %s" % [d.id, i, m.nearest()], m.nearest() and (m.nearest()[0] in ["seat", "talk"]))
+			m.doing("rest")
+			run(m, 1.3)
+			var up: float = m.P.fig.root.position.y + m.P.fig.seat - s[3] - s[4]
+			ok("%s seat %d sat on: %s %.2f %s" % [d.id, i, m.P.act, up, m.P.p - at], m.P.act == "sit" and m.P.fig.pose == "chair" and m.P.p.distance_to(at) < .05 and absf(up) < .04)
+			m.doing("act")
+			run(m, 1.)
+			ok("%s seat %d left" % [d.id, i], m.P.act == "idle" and Place.stand(m.P.p, .3))
+			var free := 0
+			for a in 8:
+				free += int(Place.slide(m.P.p, m.P.p + Vector2.from_angle(a * PI / 4) * .15, m.P.fig.root.position.y) != m.P.p)
+			ok("%s seat %d: ways out %d" % [d.id, i, free], free > 2)
+			n.seats += 1
+		# everything that can be touched
+		for q in Shop.ROOMS[d.id].touch:
+			var p: Vector2 = reach.call(b + Vector2(q[1], q[2]), q[3] * .8)
+			ok("%s %s can be reached" % [d.id, q[0]], p != Vector2.INF)
+			if p == Vector2.INF:
+				continue
+			m.go(p)
+			run(m, .1)
+			ok("%s offered at %s: %s" % [q[0], p - b, m.nearest()], m.nearest() and m.nearest()[0] == q[0])
+			m.doing(q[0])
+			run(m, 1.)
+			if q[0] in ["sell", "clothes", "wardrobe"]:
+				for i in 3:
+					if m.talking and not m.book.visible:
+						m.next_line()
+				run(m, .3)
+				ok("%s opens the page, %s" % [q[0], m.book.mode], m.book.visible and m.book.mode == q[0])
+				ok("the camera stays in front", m.cam.position.z > 0. and absf(m.cam.position.x - b.x) < 9.)
+				m.book.close()
+				run(m, .3)
+				if m.talking:
+					m.end_talk()
+			else:
+				ok("%s does it, %s" % [q[0], m.P.fig.clip], q[0] == "today" or m.P.act == ("eat" if q[0] == "bread" else "work"))
+				run(m, 9.)
+			ok("%s is over: %s %s" % [q[0], m.P.act, m.P.fig.clip], m.P.act == "idle" and m.P.fig.clip == "" and m.P.fig.tool_k == "" and m.play.job.is_empty())
+			n.things += 1
+		# whoever is there
+		for who in Shop.ROOMS[d.id].folk:
+			var c: Dictionary = m.crowd.filter(func(q): return q.who == who)[0]
+			var p: Vector2 = reach.call(c.p, 2.)
+			ok("%s can be reached" % who, p != Vector2.INF)
+			m.go(p)
+			run(m, .1)
+			ok("%s to talk to: %s" % [who, m.nearest()], m.nearest() and m.nearest()[0] == "talk")
+			ok("%s is seen" % who, c.fig.root.visible)
+			m.doing("talk")
+			run(m, 1.)
+			ok("%s talks" % who, m.talking and m.mate.who == who)
+			m.purse.add("shell", 0.)
+			m.open_book("gift")
+			m.give(m.purse.mine().bag.size() - 1)
+			run(m, 4.)
+			ok("%s took it" % who, m.carry.deals.is_empty())
+			m.end_talk()
+			run(m, .4)
+			n.talks += 1
+		# what does not belong indoors
+		m.doing("swim")
+		run(m, .2)
+		ok("no swimming on the floor", not m.play.wet and m.play.dip.is_empty())
+		for k in Feel.ORDER:
+			m.feel(k)
+			run(m, .3)
+		m.stop()
+		m.choose("night", "rain", true)
+		run(m, 2.)
+		ok("no umbrella under a roof", not m.P.fig.parts.umbrella.visible and not m.P.fig.parts.scarf.visible)
+		m.choose("day", "clear", true)
+		m.go(sh.mats[d.id])
+		run(m, .2)
+		m.doing("leave")
+		run(m, 1.4)
+		ok("out", sh.id == "")
+	# straight from one room to the next, as a friend's visit would
+	for k in Shop.ROOMS:
+		m.go(sh.mats[k])
+		run(m, .2)
+		ok("moved to " + k, sh.id == k and sh.room.visible)
+	m.go(Vector2(1, 5.4))
+	run(m, .2)
+	ok("home", sh.id == "" and sh.made.values().all(func(r): return not r.visible))
+	print("in and out ", n.doors, " floor squares ", n.steps, " seats ", n.seats, " things ", n.things, " talks ", n.talks, " problems ", bad)
+	quit()

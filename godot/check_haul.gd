@@ -175,7 +175,7 @@ func _go() -> void:
 		ok("done", m.P.fig.clip == "")
 	ok("the cup is gone when it is empty", m.tea == 0 and m.P.fig.cup == null)
 	# A resident takes one of their own.
-	var q: Dictionary = m.crowd.filter(func(v): return v.who == "frieren")[0]
+	var q: Dictionary = m.crowd.filter(func(v): return v.who == "beatrice")[0]
 	q.fig.hold_cup(true)
 	q.tea = [3, .2]
 	var sips := 0

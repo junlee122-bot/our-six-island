@@ -314,6 +314,39 @@ func gain(t: String) -> void:
 	w.tween_property(gained, "modulate:a", 0., .4)
 	gained.set_meta("tw", w)
 
+## A small card with a sentence or two on it: what the drawer held, what the page said.
+var card2 := PanelContainer.new()
+func note(what: String, t: String) -> void:
+	if card2.get_child_count() == 0:
+		var b := flat(Color("#fbf4e4"), 10, Vector2(28, 16))
+		b.border_color = Color("#d9a441")
+		b.border_width_left = 5
+		card2.add_theme_stylebox_override("panel", b)
+		card2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 6)
+		card2.add_child(v)
+		v.add_child(_label(Label.new(), 24, TEAL, Color(0, 0, 0, 0), sign_font))
+		v.add_child(_label(Label.new(), 21, Color("#3a322b"), Color(0, 0, 0, 0)))
+		card2.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP) # up here it never covers whoever stands at the front
+		card2.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		card2.offset_top = 88
+		root.add_child(card2)
+	if t == "":
+		note_t = 0.
+		return
+	var v := card2.get_child(0)
+	(v.get_child(0) as Label).text = what
+	(v.get_child(1) as Label).text = t
+	card2.reset_size()
+	note_t = 5.2
+	where_t = 0.
+var note_t := 0.
+func note_step(dt: float, hide_: bool) -> void:
+	note_t = 0. if hide_ else maxf(0., note_t - dt)
+	card2.visible = note_t > 0.
+	card2.modulate.a = clampf(minf(note_t * 2.5, (5.2 - note_t) * 5.), 0., 1.)
+
 func add_tag(name: String) -> Label:
 	var l := _label(Label.new(), 17, Color.WHITE, Color(.08, .13, .14, .74))
 	l.text = name

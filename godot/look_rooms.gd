@@ -44,6 +44,7 @@ func _go(out: String, only: Array) -> void:
 		var c := EYE
 		cam.look_at_from_position(Vector3(c[0], c[1], c[2]), Vector3(c[3], c[4], c[5]))
 		room.watch(cam)
+		room.near(Vector2(0, -2.), true, 9.)
 		for i in 24:
 			for f in figs:
 				f[0].update(.05, 0., f[1], 0., .02, 0.)

@@ -1,7 +1,9 @@
 class_name Room extends Node3D
-## The inside of a shop: the baked shapes, its lights, the clothes that hang there. A draft; the game does not open it yet.
+## The inside of a shop: the baked shapes, its lights, the clothes that hang there.
 var info: Dictionary
 var env := Environment.new()
+var sun := DirectionalLight3D.new()
+var lamps: Array = [] # [light, how strong]
 
 func _init(id: String, isle: Island) -> void:
 	info = JSON.parse_string(FileAccess.get_file_as_string("res://baked/rooms.json"))[id]
@@ -26,7 +28,6 @@ func _init(id: String, isle: Island) -> void:
 	if info.fire:
 		_lamp(Vector3(info.fire[0], info.fire[1], info.fire[2]), 3.2, 2.2, Color("#ff9a4a"))
 	# daylight falls in where the roof and the near wall are cut away
-	var sun := DirectionalLight3D.new()
 	sun.rotation = Vector3(-.98, .42, 0)
 	sun.light_color = Color("#fff0d8")
 	sun.light_energy = .8
@@ -36,6 +37,7 @@ func _init(id: String, isle: Island) -> void:
 	add_child(sun)
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#efe3cf")
+	env.background_energy_multiplier = 1.3
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#ffeedd")
 	env.ambient_light_energy = .8
@@ -73,10 +75,10 @@ func _init(id: String, isle: Island) -> void:
 var eyes: Array = []
 func _mirror(n: MeshInstance3D, m: Array) -> void:
 	var v := SubViewport.new()
-	v.size = Vector2i(1600, 900)
+	v.size = Vector2i(1280, 720)
 	v.msaa_3d = Viewport.MSAA_4X
 	v.use_hdr_2d = true
-	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	v.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var c := Camera3D.new()
 	c.cull_mask = 1 | 2
 	c.environment = env.duplicate()
@@ -90,23 +92,59 @@ func _mirror(n: MeshInstance3D, m: Array) -> void:
 	add_child(v)
 	var mt := ShaderMaterial.new()
 	mt.shader = Shader.new()
-	mt.shader.code = "shader_type spatial; render_mode unshaded; uniform sampler2D seen : filter_linear; void fragment() { ALBEDO = texture(seen, vec2(1. - SCREEN_UV.x, SCREEN_UV.y)).rgb * vec3(1.4, 1.45, 1.43) + vec3(.02); }"
+	mt.shader.code = """shader_type spatial; render_mode unshaded; uniform sampler2D seen : filter_linear; uniform float live = 0.; varying vec3 at;
+void vertex() { at = VERTEX; }
+void fragment() { // from further off only the sheen of glass; close by, you
+	float g = fract((at.x + at.y * .55) * 1.1);
+	vec3 sheen = mix(vec3(.62, .7, .72), vec3(.86, .9, .9), smoothstep(.0, 2., at.y)) + .1 * smoothstep(.3, .34, g) * smoothstep(.52, .48, g) + .07 * smoothstep(.58, .6, g) * smoothstep(.66, .64, g);
+	ALBEDO = mix(sheen, texture(seen, vec2(1. - SCREEN_UV.x, SCREEN_UV.y)).rgb * vec3(1.4, 1.45, 1.43) + vec3(.02), live); }"""
 	mt.set_shader_parameter("seen", v.get_texture())
 	n.material_override = mt
 	n.layers = 4
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	eyes.append([c, Vector3(m[0], m[1], m[2]), Vector3(sin(m[3]), 0, cos(m[3]))])
+	eyes.append([c, Vector3(m[0], m[1], m[2]), Vector3(sin(m[3]), 0, cos(m[3])), v, mt, 0.])
 
 ## Keeps every mirror's eye opposite yours.
 func watch(cam: Camera3D) -> void:
 	for e in eyes:
 		var n: Vector3 = e[2]
-		var t := cam.global_transform
+		var t := global_transform.affine_inverse() * cam.global_transform
 		var at := t.origin - 2. * n * n.dot(t.origin - e[1])
 		var f := -t.basis.z
 		var u := t.basis.y
 		e[0].fov = cam.fov
-		e[0].global_transform = Transform3D(Basis(), at).looking_at(at + f - 2. * n * n.dot(f), u - 2. * n * n.dot(u))
+		e[0].global_transform = global_transform * Transform3D(Basis(), at).looking_at(at + f - 2. * n * n.dot(f), u - 2. * n * n.dot(u))
+
+## A mirror draws the room once more, so it only wakes when you come close to it.
+func near(p: Vector2, close: bool, dt: float) -> void:
+	for e in eyes:
+		var d := p.distance_to(Vector2(e[1].x, e[1].z))
+		e[5] = move_toward(e[5], 1. if d < (4.4 if close else 3.6) else 0., dt * 2.5)
+		e[4].set_shader_parameter("live", e[5])
+		var to := SubViewport.UPDATE_ALWAYS if e[5] > 0. or d < (4.6 if close else 3.8) else SubViewport.UPDATE_DISABLED
+		if e[3].render_target_update_mode != to:
+			e[3].render_target_update_mode = to
+func sleep(yes: bool) -> void:
+	visible = not yes
+	for e in eyes:
+		e[5] = 0.
+		e[3].render_target_update_mode = SubViewport.UPDATE_DISABLED
+func fine(q: int) -> void:
+	env.ssao_enabled = q < 2
+	env.ssil_enabled = q == 0
+	for e in eyes:
+		e[3].size = [Vector2i(1280, 720), Vector2i(960, 540), Vector2i(640, 360)][q]
+	for i in lamps.size():
+		lamps[i][0].shadow_enabled = i < [9, 2, 0][q]
+## Day, dusk and night: daylight sinks away and the lamps take over. Rain only dims it.
+func hour(night: float, rain: float) -> void:
+	sun.light_energy = .8 * (1. - .86 * night) * (1. - .3 * rain)
+	sun.light_color = Color("#fff0d8").lerp(Color("#8fa6e0"), night)
+	env.background_color = Color("#efe3cf").lerp(Color("#c9cfd2"), rain * .6).lerp(Color("#3f4350"), night)
+	env.ambient_light_color = Color("#ffeedd").lerp(Color("#f3cfae"), night)
+	env.ambient_light_energy = lerpf(.8, .5, night)
+	for l in lamps:
+		l[0].light_energy = l[1] * lerpf(1., 1.75, night)
 
 func _lamp(at: Vector3, r: float, e: float, c: Color) -> void:
 	var l := OmniLight3D.new()
@@ -117,6 +155,7 @@ func _lamp(at: Vector3, r: float, e: float, c: Color) -> void:
 	l.light_size = .15
 	l.shadow_enabled = true
 	add_child(l)
+	lamps.append([l, l.light_energy])
 
 static func garment(id: String, slot: String) -> MeshInstance3D:
 	var m := MeshInstance3D.new()

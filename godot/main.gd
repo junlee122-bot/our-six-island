@@ -1,5 +1,5 @@
 extends Node3D
-## 범타듀밸리2: one island, no loading doors.
+## 범타듀밸리2: one island, and the rooms behind its doors.
 class Body:
 	var p := Vector2.ZERO
 	var slip := Vector2.ZERO # where the body still is, seen from p
@@ -113,7 +113,13 @@ func lift(f: Figure) -> void:
 	f.hold_fore = -.75
 
 func gather() -> void:
-	for s in SPOTS + VILLAGERS:
+	for s_ in SPOTS + VILLAGERS:
+		var s: Array = s_.duplicate()
+		var room := Shop.home_of(s[0])
+		if room: # behind their own counter, not on the doorstep
+			s[2] = room[0]
+			s[3] = room[1]
+			s[4] = room[2]
 		var props := (load("res://people/me.scn") as PackedScene).instantiate()
 		isle.dress(props, true)
 		var f := Figure.friend(s[0], props)
@@ -126,7 +132,15 @@ func gather() -> void:
 		for q in f.parts:
 			f.parts[q].visible = false
 		crowd.append({who = s[0], fig = f, act = s[5], tag = hud.add_tag(s[1]), hi = 0., near = false, name = s[1], p = Vector2(s[2], s[3]), home = s[4]})
-		Place.solids_add(s[2], s[3], .3)
+		if room.size() > 3: # on a seat of the room
+			var seat: Array = JSON.parse_string(FileAccess.get_file_as_string("res://baked/rooms.json"))[Shop.inside_at(crowd[-1].p)].seats[room[3]]
+			f.pose = "chair"
+			f.seat = seat[3]
+			f.root.position.y = seat[4]
+			crowd[-1].act = "sit"
+		else:
+			f.root.position.y += Shop.LIFT.get(s[0], 0.)
+			Place.solids_add(s[2], s[3], .3)
 
 ## Who you are and what you wear. Taking a friend's place sends you to stand in for them.
 const FRIENDS := ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan"]
@@ -293,7 +307,10 @@ var play := Play.new()
 var tea := 0 # sips left in your cup
 var how := 1
 var dawn := 0.
+var shop := Shop.new()
 func _extras() -> void:
+	shop.setup(self) # the rooms first: some live in them
+	add_child(shop)
 	gather()
 	carry.setup(self)
 	add_child(carry)
@@ -357,6 +374,7 @@ func choose(t: String, w: String, now := false) -> void:
 	hud.mark("time", sky.time)
 	hud.mark("weather", sky.weather)
 func go(to: Vector2) -> void:
+	c.zoom = 13.5 if (to.x > Place.ROOMS_AT) != (P.p.x > Place.ROOMS_AT) else c.zoom
 	haul.cancel()
 	play.wet = false
 	play.deep = false
@@ -417,6 +435,8 @@ func nearest() -> Array:
 	var o := play.offer()
 	if o or play.wet or not play.job.is_empty() or not play.dip.is_empty():
 		return o
+	if not shop.going.is_empty():
+		return []
 	if haul.carrying():
 		return ["put", "내려놓기   R 돌리기"]
 	if P.act == "push":
@@ -425,12 +445,18 @@ func nearest() -> Array:
 		return ["sip", "한 모금 마시기"] if tea > 0 else ["stop", "일어나기" if P.act == "sit" else "그만 기대기"]
 	if P.act in ["pick", "haul"]:
 		return []
+	if shop.inside():
+		var in_ := shop.offer()
+		return in_ if in_ else ["sip", "한 모금 마시기"] if tea > 0 else []
 	var n := neighbour()
 	var i: int = carry.near(P.p, .8 if n else 1.1)
 	if i >= 0:
 		return ["pick", Goods.about(carry.lying[i].get_meta("k")).name + " 줍기"]
 	if n and not play.at_work():
 		return ["talk", Talk.with(n.name) + " 말하기"]
+	var way_in := shop.door_near(P.p)
+	if way_in:
+		return ["enter", Shop.ROOMS[way_in.id].name + "에 들어가기"]
 	o = play.offer_near()
 	if o and o[0] != "net":
 		return o
@@ -591,7 +617,7 @@ func _catching(dt: float) -> void:
 	alone -= dt
 	if alone <= 0.:
 		alone = randf_range(7., 16.)
-		var l := crowd.filter(func(q): return q.p.distance_to(P.p) < 15. and q.p.distance_to(P.p) > 2.4 and q.act == "idle" and q.fig.feel == "" and not (talking and mate.who == q.who))
+		var l := crowd.filter(func(q): return q.p.distance_to(P.p) < 15. and q.p.distance_to(P.p) > 2.4 and q.act in ["idle", "sit"] and q.fig.feel == "" and not (talking and mate.who == q.who))
 		if l:
 			var q: Dictionary = l.pick_random()
 			var own: Array = Feel.own(q.who)[3]
@@ -599,7 +625,7 @@ func _catching(dt: float) -> void:
 				q.fig.clip = Play.WORK[q.who]
 				q.busy = 7.
 				return
-			if q.who in Feel.DRINK and randf() < .5 and not q.has("tea") and not (Figure.LANTERNS.has(q.who) and sky.glow > .25):
+			if q.who in Feel.DRINK and randf() < .5 and not q.has("tea") and not (Figure.LANTERNS.has(q.who) and sky.glow > .25 and not shop.inside()):
 				q.fig.hold_cup(true)
 				q.tea = [3, 1.4]
 				return
@@ -609,7 +635,7 @@ var alone := 9.
 
 func doing(k: String) -> void:
 	begin()
-	if talking:
+	if talking or not shop.going.is_empty():
 		return
 	if k.begins_with("feel-"):
 		feel(k.substr(5))
@@ -645,6 +671,15 @@ func doing(k: String) -> void:
 		return
 	if k != "act" and k != "sip":
 		P.fig.feel_on = false
+	if k in ["enter", "leave"]:
+		shop.doing(k)
+		return
+	if shop.inside() and k in ["sell", "clothes", "today", "drawer", "read", "warm", "bread", "seat"] or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
+		if play.job.is_empty() and not haul.busy():
+			play.empty()
+			stop()
+			shop.doing(k)
+		return
 	if not haul.busy() and k in ["net", "swing", "sow", "water", "harvest", "dig", "buy_seed", "craft", "cook", "take_tune", "drop_tune", "yut", "snow", "throw"]:
 		if play.job.is_empty():
 			if not k in ["swing", "throw", "drop_tune"]:
@@ -753,7 +788,7 @@ func doing(k: String) -> void:
 					return
 				stop()
 				return
-			if haul.seat(P.p):
+			if haul.seat(P.p) or shop.seat_near(P.p):
 				doing("seat")
 				return
 			bench = near_bench()
@@ -836,8 +871,9 @@ func pick(i: int) -> void:
 	show_lines(Talk.by(ask[1], sky), then)
 func talk() -> void:
 	var n := neighbour(P.p, 3.)
-	if n.is_empty():
-		return
+	if not n.is_empty():
+		talk_to(n)
+func talk_to(n: Dictionary) -> void:
 	if haul.busy():
 		toast("두 손이 차 있어요")
 		return
@@ -949,6 +985,11 @@ func _unhandled_input(e: InputEvent) -> void:
 						P.goal = q
 						P.near = .12
 						P.then = ""
+						var way_in := shop.door_near(q, 1.5) if not shop.inside() else {}
+						if way_in: # up to the door and in
+							P.goal = way_in.out
+							P.near = .5
+							P.then = "enter"
 						var to := neighbour(q, 1.1)
 						if to:
 							P.goal = to.p
@@ -1021,6 +1062,9 @@ func move_player(dt: float) -> void:
 			P.goal = null
 			if P.then == "talk" and e.length() < 2.2:
 				talk()
+			elif P.then == "enter" and e.length() < 1.6:
+				doing("enter")
+			P.then = ""
 		else:
 			d = e.normalized()
 	if play.wet or not play.dip.is_empty():
@@ -1123,7 +1167,7 @@ func move_gab(dt: float) -> void:
 		turn(G, dt, 7.)
 
 func footstep(o: Body, s: float) -> void:
-	if sky.snow < .55:
+	if sky.snow < .55 or shop.inside():
 		return
 	var side := s * .11 * (1. if o.step % 2 else -1.)
 	var q := o.p + Vector2(cos(o.a), -sin(o.a)) * side
@@ -1148,18 +1192,38 @@ func move_cam(dt: float, now: bool) -> void:
 	var asp := s.x / s.y
 	var by: Vector2 = mate.p if mate else P.p
 	var m := P.p.lerp((P.p + by) / 2., q)
-	c.x = lerpf(c.x, m.x, k.call(6.))
-	c.z = lerpf(c.z, m.y, k.call(6.))
+	if not shop.inside():
+		c.x = lerpf(c.x, m.x, k.call(6.))
+		c.z = lerpf(c.z, m.y, k.call(6.))
+	var room := shop.inside()
+	if room: # the room keeps still while you walk about in it, and comes along the closer you look
+		var b := Shop.base(shop.id)
+		var free := maxf(q, clampf((13. - c.dist) / 4., 0., 1.))
+		var mid := b + (m - b) * Vector2(.34, .3) + Vector2(0, -.4)
+		var to := mid.lerp(m, free)
+		to.x = b.x + clampf(to.x - b.x, -2.2 - 1.2 * q, 2.2 + 1.2 * q) # not too much of what lies beyond the walls
+		c.x = lerpf(c.x, to.x, k.call(5.)) if absf(c.x - to.x) < 20. else to.x
+		c.z = lerpf(c.z, to.y, k.call(5.)) if absf(c.x - to.x) < 20. else to.y
 	c.y = lerpf(c.y, (Place.walk_y(P.p.x, P.p.y) if now else P.fig.root.position.y) + 1.55 - 1.05 * q - .9 * c.fish, k.call(6.))
 	var g := by - P.p
 	var ty := clampf(atan2(g.y, -g.x) if g.x < 0. else atan2(-g.y, g.x), -1., 1.)
+	if room and talking:
+		ty = shop.yaw_talk(by)
 	c.tyaw = lerp_angle(c.tyaw, ty if talking else c.yaw, k.call(3.))
 	var at := Vector3(lerpf(c.x + sin(P.want) * 1.3 * c.fish, 6., o), lerpf(c.y, -4., o), lerpf(c.z + cos(P.want) * 1.3 * c.fish, -14., o))
 	var yaw := lerp_angle(lerp_angle(c.yaw, c.tyaw, q), sin(sky.clock * .12) * .12, o)
+	if room:
+		yaw = shop.yaw_in(yaw)
+		if not held:
+			c.yaw = lerp_angle(c.yaw, shop.yaw_in(c.yaw), k.call(4.))
 	c.near = lerpf(c.near, 1. if book.visible and book.mode == "salon" else 0., k.call(4.2))
 	at = at.lerp(P.fig.root.position + Vector3(0, .98 - .1 * c.mirror + .16 * c.near, 0), c.show)
 	var pit := lerpf(maxf(lerpf(c.pitch, .24, q), minf(c.lift, lerpf(1.28, .42, q))), .82, o)
 	var d := lerpf(lerpf(lerpf(c.dist, 8.2, q), 5.2 - 1.1 * c.near, c.show), 345. * clampf(1.62 / asp, 1., 2.6), o)
+	if room:
+		pit = lerpf(c.pitch + .05, .34, q)
+		d = lerpf(lerpf(c.dist, 7.6, q), 4.4 - 1. * c.near, c.show)
+	cam.fov = 34. if room else 27.
 	# Rise over whatever roof or hill stands behind you.
 	var need := 0.
 	for i in range(2, int(c.dist * 2.)):
@@ -1170,7 +1234,7 @@ func move_cam(dt: float, now: bool) -> void:
 	at += Vector3(cos(yaw), 0, -sin(yaw)) * -.95 * q * clampf(asp - .9, 0., 1.)
 	pit = lerpf(pit, maxf(.1, minf(c.lift, .8)), c.show * (1. - o))
 	cam.position = at + Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit)) * d
-	c.sky = lerpf(c.get("sky", 0.), 1. if P.fig.lie_t > 2.5 and not held and not talking and not book.visible and not c.wide else 0., k.call(1.1))
+	c.sky = lerpf(c.get("sky", 0.), 1. if P.fig.lie_t > 2.5 and not room and not held and not talking and not book.visible and not c.wide else 0., k.call(1.1))
 	if c.sky > .002: # from beside the feet, over the face, to the clouds and the stars
 		var u := smoothstep(0., 1., c.sky)
 		var fwd := Vector3(sin(P.a), 0, cos(P.a))
@@ -1180,6 +1244,8 @@ func move_cam(dt: float, now: bool) -> void:
 	cam.look_at(at)
 	c.d = d
 	c.o = o
+	if room:
+		return
 	var a := sky.cam_attr
 	a.dof_blur_amount = lerpf(.07, .045, o)
 	a.dof_blur_far_enabled = sky.quality < 2 and o < .5
@@ -1226,11 +1292,20 @@ func labels() -> void:
 
 func tick(dt: float, now := false) -> void:
 	sky.step(dt, Vector3(c.x, 0, c.z), c.o)
-	move_player(dt)
+	if shop.going.is_empty():
+		move_player(dt)
+	else:
+		P.v = 0.
+		turn(P, dt, 12.)
+	shop.step(dt)
+	var indoors := shop.inside()
+	var glow := 0. if indoors else sky.glow # nobody needs a lantern or a scarf under a roof
+	var cold := sky.snow > .35 and not indoors
+	var pours := sky.rain > .3 and not indoors
 	move_gab(dt)
 	var pt := P.fig.parts
-	pt.scarf.visible = sky.snow > .35
-	pt.umbrella.visible = sky.rain > .3 and not P.act in ["fish", "eat", "dance", "sit", "lean", "push", "haul", "work", "tune", "swim"] and not haul.busy() and tea == 0 and P.fig.tool_k == ""
+	pt.scarf.visible = cold
+	pt.umbrella.visible = pours and not P.act in ["fish", "eat", "dance", "sit", "lean", "push", "haul", "work", "tune", "swim"] and not haul.busy() and tea == 0 and P.fig.tool_k == ""
 	pt.rod.visible = false
 	sea.step(dt)
 	_spin(dt)
@@ -1260,23 +1335,28 @@ func tick(dt: float, now := false) -> void:
 		r.rotation.y = o.a + (TAU * smoothstep(0., 1., spin) if o == P else 0.)
 	var near := P.p.distance_to(G.p) < 3.4
 	var look := func(o: Body, q: Body) -> float: return angle_difference(o.a, atan2(q.p.x - o.p.x, q.p.y - o.p.y)) if near and o.act == "idle" else 0.
-	var a := P.fig.update(dt, P.v, P.act, 1. if pt.umbrella.visible else 0., look.call(P, G), sky.glow)
+	var a := P.fig.update(dt, P.v, P.act, 1. if pt.umbrella.visible else 0., look.call(P, G), glow)
 	var b := G.fig.update(dt, G.v, "dance" if G.act == "spin" else G.act, 0. if G.act in ["dance", "spin"] or sky.glow < .25 else .55 if G.v > .5 else 1., look.call(G, P), sky.glow)
 	for p in crowd:
 		var d := P.p.distance_to(Vector2(p.fig.root.position.x, p.fig.root.position.z))
+		p.fig.root.visible = d < 200.
+		if d > 200.: # in another room, or out on the island
+			p.near = false
+			p.hi = 0.
+			continue
 		var see: float = angle_difference(p.fig.root.rotation.y, atan2(P.p.x - p.fig.root.position.x, P.p.y - p.fig.root.position.z)) if d < 3.6 else 0.
-		p.fig.parts.scarf.visible = sky.snow > .35
-		var lit: bool = Figure.LANTERNS.has(p.who) and sky.glow > .25
-		p.fig.parts.umbrella.visible = sky.rain > .3 and p.act != "dance" and not Figure.LANTERNS.has(p.who)
-		var home: float = atan2(P.p.x - p.p.x, P.p.y - p.p.y) if talking and mate.who == p.who else p.home
-		if care.has(p.who):
+		p.fig.parts.scarf.visible = cold
+		var lit: bool = Figure.LANTERNS.has(p.who) and glow > .25
+		p.fig.parts.umbrella.visible = pours and p.act != "dance" and not Figure.LANTERNS.has(p.who)
+		var home: float = p.home if p.act == "sit" else atan2(P.p.x - p.p.x, P.p.y - p.p.y) if talking and mate.who == p.who else p.home
+		if care.has(p.who) and p.act != "sit":
 			home = atan2(P.p.x - p.p.x, P.p.y - p.p.y)
 		p.fig.root.rotation.y = lerp_angle(p.fig.root.rotation.y, home, 1. - exp(-dt * 6.))
 		p.hi = maxf(0., p.hi - dt)
 		if d < 3.4 and not p.near:
 			p.hi = 1.8
 		p.near = d < (4.4 if p.near else 3.4)
-		p.fig.update(dt, 0., "idle" if p.fig.feel_on else "wave" if p.hi > 0. else "idle" if p.act == "wave" else p.act, 1. if p.fig.parts.umbrella.visible or lit else 0., see, sky.glow)
+		p.fig.update(dt, 0., "sit" if p.act == "sit" else "idle" if p.fig.feel_on else "wave" if p.hi > 0. else "idle" if p.act == "wave" else p.act, 1. if p.fig.parts.umbrella.visible or lit else 0., see, glow)
 	_catching(dt)
 	haul.step(dt)
 	play.step(dt)
@@ -1314,7 +1394,8 @@ func tick(dt: float, now := false) -> void:
 	hud.where_t = maxf(0., hud.where_t - dt)
 	hud.where.modulate.a = clampf(minf(hud.where_t, 3.2 - hud.where_t) * 2.5, 0., 1.) if not talking and not book.visible else 0.
 	RenderingServer.global_shader_parameter_set("g_player", P.fig.root.position + Vector3(0, .8, 0))
-	RenderingServer.global_shader_parameter_set("g_cut", 1. if c.o < .15 else 0.)
+	RenderingServer.global_shader_parameter_set("g_cut", 1. if c.o < .15 and not indoors else 0.)
+	hud.note_step(dt, talking or book.visible)
 	if toast_t > 0.:
 		toast_t -= dt
 		hud.toast.visible = toast_t > 0.

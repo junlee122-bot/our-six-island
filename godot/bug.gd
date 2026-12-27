@@ -54,7 +54,7 @@ func step(dt: float) -> void:
 	var P = main.P
 	if wait <= 0.:
 		wait = 1.2
-		if all.size() < FEW and main.sky.rain < .3 and main.sky.snow < .3:
+		if all.size() < FEW and P.p.x < Place.ROOMS_AT and main.sky.rain < .3 and main.sky.snow < .3:
 			come()
 	for b in all.duplicate():
 		_live(b, dt)
