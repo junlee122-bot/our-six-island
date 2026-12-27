@@ -148,6 +148,8 @@ func become(who: String) -> void:
 	purse.who = who
 	P.fig.dress(own(who))
 	keep()
+	if carry.main:
+		carry.lay()
 
 var purse := Purse.new()
 var book := Book.new()
@@ -203,7 +205,7 @@ func recall() -> void:
 
 ## Takes the notebook out, or stands you before the mirror.
 func open_book(mode: String) -> void:
-	if sea.busy() or talking and not mode in ["sell", "clothes", "goods", "salon"]:
+	if sea.busy() or carry.busy() or talking and not mode in ["gift", "sell", "clothes", "goods", "salon"]:
 		return
 	begin()
 	if book.visible:
@@ -216,13 +218,30 @@ func open_book(mode: String) -> void:
 	for b in hud.bars:
 		b.visible = false
 	hud.title.visible = false
-	if talking and mode != "sell": # the shopkeeper looks on from beside you
+	if talking and not mode in ["sell", "gift"]: # the shopkeeper looks on from beside you
 		c.yaw = wrapf(atan2(mate.p.x - P.p.x, mate.p.y - P.p.y) + PI + .55, -PI, PI)
 	turned = 0
 	book.open(mode)
 func book_closed(mode: String, did: bool) -> void:
 	hud.title.visible = true
 	change = Callable()
+	if carry.busy(): # it is on its way to them
+		return
+	if talking and mode == "gift":
+		hud.box.visible = true
+		choices()
+		return
+	if talking and did and mode != "salon": # what was sold goes over the counter, and what was bought comes back
+		var line: String = (Book.SAID.sold if mode == "sell" else Book.SAID.bought[mate.who]).pick_random()
+		var told := func():
+			hud.box.visible = true
+			show_lines([line], func(): carry.drop(); choices())
+		come_near()
+		if mode == "sell":
+			carry.deal(sold, P.fig, mate.fig, "", func(): carry.deal("pouch", mate.fig, P.fig, "like", told))
+		else:
+			carry.deal("parcel", mate.fig, P.fig, "like", told)
+		return
 	if talking:
 		var l: Array = Book.SAID.sold if mode == "sell" and did else [] if mode == "sell" else Book.SAID["bought" if did else "left"][mate.who]
 		hud.box.visible = true
@@ -231,17 +250,44 @@ func book_closed(mode: String, did: bool) -> void:
 	for b in hud.bars:
 		b.visible = true
 
+## Something from your bag to the one you are talking to, and what they make of it.
+var sold := "" # the last kind of thing that went over the counter
+func give(i: int) -> void:
+	var k: String = purse.take(i)
+	if k == "":
+		return
+	come_near()
+	carry.deal(k, P.fig, mate.fig, Goods.taste(mate.who, k), func():
+		hud.box.visible = true
+		show_lines([Goods.thanks(mate.who, k, NAMES.get(me.who, ""))], func(): carry.drop(); choices()))
+	book.close()
+	hud.box.visible = false
+	keep()
+## Near enough for hands to meet.
+func come_near() -> void:
+	var d: Vector2 = P.p - mate.p
+	var to: Vector2 = mate.p + d.normalized() * .98
+	face(P, mate.p)
+	if d.length() > .3 and Place.stand(to, .2):
+		glide(to)
+
 ## Something from the bag, held up for whoever is near.
 func hold_up(k: String, cm: float) -> void:
 	book.close()
 	P.act = "fish"
 	sea.show_off(k, cm)
 
+var carry := Carry.new()
+var how := 1
+var dawn := 0.
 func _extras() -> void:
 	gather()
+	carry.setup(self)
+	add_child(carry)
 	book.main = self
 	hud.root.add_child(book)
 	recall()
+	carry.lay()
 
 	# A stick float: a slim painted body, a thin tip with rings of colour that stands out of the water.
 	for q in [[.034, .16, 0., "#e9d9b0"], [.0345, .034, .045, "#1f5c57"], [.007, .2, .15, "#fbf6e8"], [.0085, .035, .24, "#d8582c"], [.0085, .03, .175, "#e2b23c"], [.006, .1, -.12, "#4a3a2a"]]:
@@ -346,7 +392,12 @@ func nearest() -> Array:
 		return sea.button()
 	if P.act == "sit":
 		return ["stop", "일어나기"]
+	if P.act == "pick":
+		return []
 	var n := neighbour()
+	var i: int = carry.near(P.p, .8 if n else 1.1)
+	if i >= 0:
+		return ["pick", Goods.about(carry.lying[i].get_meta("k")).name + " 줍기"]
 	if n:
 		return ["talk", Talk.with(n.name) + " 말하기"]
 	if P.p.distance_to(cart) < 1.9:
@@ -364,6 +415,7 @@ func glide(to: Vector2) -> void:
 	P.p = to
 
 func stop() -> void:
+	carry.leave()
 	if P.act == "sit" and P.fig.pose == "chair":
 		var fwd := Vector2(sin(P.want), cos(P.want))
 		for o in [0., .45, -.45, .9, -.9, 1.4, -1.4]: # a lamp may stand right in front
@@ -434,6 +486,12 @@ func doing(k: String) -> void:
 			P.goal = null
 			P.act = "sit"
 			P.fig.pose = Figure.FLOOR.get(me.who, "cross")
+		"pick":
+			var i: int = carry.near(P.p, 1.3)
+			if i >= 0:
+				stop()
+				P.goal = null
+				carry.grab(i)
 		"bag", "wardrobe":
 			open_book(k)
 		"fish":
@@ -456,6 +514,9 @@ func show_lines(l: Array, then: Callable) -> void:
 	typed = 0.
 	next_line()
 func next_line() -> void:
+	if carry.busy():
+		carry.hurry()
+		return
 	if typed < full.length():
 		typed = full.length()
 		hud.line.text = full
@@ -465,6 +526,9 @@ func next_line() -> void:
 		return
 	full = say.pop_front()
 	typed = 0.
+	# how it is told: in a low voice, with both hands, or just so
+	mate.fig.say = 0
+	how = 3 if full.begins_with("쉿") or full.contains("비밀") or full.begins_with("…") else 2 if full.count("!") >= 2 or full.count("!") == 1 and full.length() < 26 else 1
 	hud.line.text = ""
 	hud.picks.visible = false
 	hud.more.visible = true
@@ -501,6 +565,7 @@ func talk() -> void:
 	show_lines(Talk.open(mate.who, me.who, sky), choices)
 func end_talk() -> void:
 	talking = false
+	carry.drop()
 	hud.box.visible = false
 	G.wait = 4.
 	for b in hud.bars:
@@ -836,6 +901,8 @@ func tick(dt: float, now := false) -> void:
 		P.want = c.yaw + [0., 1.25, PI, -1.25][turned]
 	P.fig.cast = sea.pose
 	pt.bun.visible = P.act == "eat"
+	if not mate.is_empty():
+		mate.fig.say = how if talking and hud.box.visible and typed < full.length() and not book.visible else 0
 	for o in [P, G]:
 		var y := Place.walk_y(o.p.x, o.p.y)
 		var r: Node3D = o.fig.root
@@ -869,6 +936,12 @@ func tick(dt: float, now := false) -> void:
 			p.hi = 1.8
 		p.near = d < (4.4 if p.near else 3.4)
 		p.fig.update(dt, 0., "wave" if p.hi > 0. else "idle" if p.act == "wave" else p.act, 1. if p.fig.parts.umbrella.visible or lit else 0., see, sky.glow)
+	carry.step(dt)
+	dawn += dt
+	if dawn > 20.: # a new day puts out new things
+		dawn = 0.
+		if carry.pick.is_empty():
+			carry.lay()
 	if a != P.step:
 		P.step = a
 		if P.v > 1.:
@@ -900,7 +973,13 @@ func tick(dt: float, now := false) -> void:
 		hint_t -= dt
 		hud.hint.visible = hint_t > 0. and not talking
 	if talking and typed < full.length():
+		var from := int(typed)
 		typed = minf(full.length(), typed + dt * 34.)
+		for i in range(from, int(typed)):
+			if full[i] == "?":
+				P.fig.tilt = 1.
+			elif full[i] in ".!" and P.fig.nod < .2:
+				P.fig.nod = 1.
 		hud.line.text = full.substr(0, int(typed))
 	move_cam(dt, now)
 	labels()

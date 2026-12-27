@@ -62,6 +62,10 @@ func _init() -> void:
 		quit()
 		return
 	DirAccess.make_dir_recursive_absolute("res://baked")
+	if "goods" in OS.get_cmdline_user_args(): # only what can be picked up: `-- goods`
+		goods()
+		quit()
+		return
 	if "sway" in OS.get_cmdline_user_args(): # only how freely hair and hems swing: `-- sway`
 		sway()
 		quit()
@@ -279,3 +283,14 @@ func sway() -> void:
 	var r := Resource.new()
 	r.set_meta("of", of)
 	print("sway ", of.size(), " ", ResourceSaver.save(r, "res://people/sway.res", ResourceSaver.FLAG_COMPRESS))
+
+## Things to pick up and to carry, one small scene each; and what everyone says to a present.
+func goods() -> void:
+	load_raw("goods")
+	DirAccess.make_dir_recursive_absolute("res://goods")
+	for id in j.goods:
+		var r := Node3D.new()
+		r.name = id
+		for c in j.goods[id]:
+			r.add_child(inst(c.k, int(c.m)))
+		save(r, "res://goods/%s.scn" % id)

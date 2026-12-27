@@ -348,6 +348,30 @@ var fid := 0
 var fid_t := 9.
 var turn_head := 0.
 
+var clip := "": # a thing done once from beginning to end: pick, give, take
+	set(v):
+		clip = v
+		clip_t = 0.
+var clip_t := 0.
+var mood := "" # how a present is received: love, like, hate
+var spin := 0.
+var say := 0 # 1 plainly, 2 excitedly, 3 as a secret
+var say_t := 0.
+var says := [0., 0., 0.]
+var nod := 0.
+var tilt := 0.
+## Up between a and b, down between c and d.
+static func _in(x: float, a: float, b: float, c: float, d: float) -> float:
+	return smoothstep(a, b, x) * (1. - smoothstep(c, d, x))
+func sk_turn() -> void:
+	if sk:
+		sk.rotation.y = spin
+## Where a hand is, or the middle between the two.
+func palm(side := "") -> Vector3:
+	if side:
+		return sk.global_transform * (sk.get_bone_global_pose(bone["hand" + side]) * Vector3(0, -.05, .02))
+	return (palm("L") + palm("R")) * .5 + root.global_basis.z.normalized() * .05
+
 var aim := 0. # how far you still have to turn
 var seek := 0.
 var climb := 0. # 1 straight up a flight of steps, -1 straight down
@@ -596,6 +620,99 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 			var o := 1. if i == 0 else -1.
 			var thigh := Basis(Vector3.UP, p.out * o) * Basis(Vector3.RIGHT, th) * Basis(Vector3.UP, p.roll * o)
 			fold.append([thigh.get_rotation_quaternion(), Quaternion(Vector3.RIGHT, kn2[i])])
+	clip_t += dt
+	match clip:
+		"pick": # down on the haunches, one hand to it, a look at it, then across to the satchel
+			var d := _in(clip_t, 0., .28, .42, .66)
+			var e := _in(clip_t, .5, .66, .86, .98)
+			var st := _in(clip_t, .86, 1., 1.2, 1.38)
+			L = L.lerp(Vector2(-1.38, -1.2), d)
+			K = K.lerp(Vector2(2.22, 2.28), d)
+			hy = lerpf(hy, -.245, d)
+			lean += .5 * d + .05 * st
+			hx += .2 * d + .15 * e + .16 * st
+			aR = aR.lerp(Vector3(-.85, 0, .04), d).lerp(Vector3(-1.45, 0, .06), e).lerp(Vector3(-.7, 0, .42), st)
+			fR = lerpf(lerpf(lerpf(fR, -.1, d), -.95, e), -1.0, st)
+			aL = aL.lerp(Vector3(-.55, 0, .16), d).lerp(Vector3(-.28, 0, .3), st)
+			fL = lerpf(lerpf(fL, -.5, d), -.75, st)
+			tw += .2 * st
+			turn_head += .42 * st - .12 * e
+			bz += .06 * sin(clampf((clip_t - 1.2) / .16, 0., 1.) * PI) # a bump of the hip shuts it
+		"give": # a look down at it, then both hands out and there they stay until it is taken
+			var a := smoothstep(0., .2, clip_t)
+			var o := smoothstep(.3, .58, clip_t)
+			aL = aL.lerp(Vector3(lerpf(-.95, -1.42, o), 0, lerpf(-.16, -.08, o)), a)
+			aR = aR.lerp(Vector3(lerpf(-.95, -1.42, o), 0, lerpf(.16, .08, o)), a)
+			fL = lerpf(fL, lerpf(-1.05, -.12, o), a)
+			fR = fL
+			hx += .2 * a * (1. - o)
+			hz += .13 * smoothstep(.6, .9, clip_t)
+			lean += .13 * o
+		"take": # palms up; it is heavier than it looked; and then close to the chest
+			var a := smoothstep(0., .22, clip_t)
+			var dip := sin(clampf((clip_t - .26) / .3, 0., 1.) * PI)
+			var hug := smoothstep(.55, .85, clip_t)
+			var re := clip_t - .95
+			if mood == "hate": # held well away
+				hug = 0.
+				lean -= .13 * smoothstep(0., .2, re)
+				turn_head += .72 * smoothstep(.05, .3, re) * (1. - smoothstep(1.3, 1.6, re))
+				hx -= .06 * smoothstep(0., .2, re)
+			aL = aL.lerp(Vector3(lerpf(-1.3, -.92, hug) + .22 * dip, 0, lerpf(-.08, -.16, hug)), a)
+			aR = aR.lerp(Vector3(lerpf(-1.3, -.92, hug) + .22 * dip, 0, lerpf(.08, .16, hug)), a)
+			fL = lerpf(fL, lerpf(-.2, -1.15, hug), a)
+			fR = fL
+			lean += .1 * a * (1. - hug) + .09 * dip
+			hx += .16 * dip + .12 * hug * (1. - smoothstep(0., .25, re))
+			hy -= .02 * dip
+			if mood == "love": # once round on the toes
+				var u := clampf((re - .1) / .75, 0., 1.)
+				spin = TAU * smoothstep(0., 1., u)
+				hy += .035 * sin(u * PI)
+				hz += .14 * smoothstep(.8, 1., u)
+			elif mood == "like":
+				lean += .16 * _in(re, 0., .18, .3, .5)
+	if clip != "take":
+		spin = 0.
+	sk_turn()
+	# Talking hands: open palms now and then; both of them when it is exciting; one beside the mouth for a secret.
+	for i in 3:
+		says[i] = lerpf(says[i], 1. if say == i + 1 and clip == "" else 0., 1. - exp(-dt * 9.))
+	if says[0] > .01:
+		var g: float = pow(maxf(0., sin(t * 2.7)), .7) * says[0]
+		var left := fmod(t * 2.7, TAU * 2.) > TAU
+		if left:
+			aL = aL.lerp(Vector3(-.72, 0, .2), g)
+			fL = lerpf(fL, -1.15, g)
+		else:
+			aR = aR.lerp(Vector3(-.72, 0, -.2), g)
+			fR = lerpf(fR, -1.15, g)
+		hx += (.05 * sin(t * 5.4) + .02) * says[0]
+		tw += (.08 if left else -.08) * g
+	if says[1] > .01:
+		var g: float = says[1]
+		var u := sin(t * 9.4)
+		hy += absf(u) * .03 * g
+		aL = aL.lerp(Vector3(-1.05 + .3 * u, 0, .14), g)
+		aR = aR.lerp(Vector3(-1.05 - .3 * u, 0, -.14), g)
+		fL = lerpf(fL, -1. - .3 * u, g)
+		fR = lerpf(fR, -1. + .3 * u, g)
+		hz += .05 * sin(t * 4.7) * g
+		K += Vector2(maxf(0., -absf(u) + .4), maxf(0., -absf(u) + .4)) * .3 * g
+	if says[2] > .01:
+		var g: float = says[2]
+		lean += .17 * g
+		aR = aR.lerp(Vector3(-1.78, 0, .16), g)
+		fR = lerpf(fR, -1.05, g)
+		hz += .1 * g
+		hx += .02 * sin(t * 6.) * g
+		turn_head += .4 * sin(clampf(say_t / .9, 0., 1.) * TAU) * g # is anybody listening
+	say_t = say_t + dt if say == 3 else 0.
+	# Listening: a nod where a sentence ends, a tilt where it asks.
+	nod = maxf(0., nod - dt / .42)
+	tilt = maxf(0., tilt - dt / 1.3)
+	hx += .2 * sin(nod * PI)
+	hz += .2 * sin(sqrt(tilt) * PI)
 	if w.fish > .01:
 		var q: Dictionary = cast if cast else Fishing.STANCE.hold
 		var jg := sin(t * 1.3) * .03

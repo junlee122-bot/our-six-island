@@ -49,6 +49,11 @@ func _next() -> void:
 			f.rotation = Vector3(0, -PI * .5 + .25, 0)
 			stage.add_child(f)
 			box = AABB(Vector3(-.52, -.36, -.4), Vector3(1.24, .72, .8))
+		elif p[0] == "good":
+			var g := Goods.make(p[1])
+			g.rotation = Vector3(.5, .5, 0)
+			stage.add_child(g)
+			box = AABB(Vector3(-.15, -.05, -.15), Vector3(.3, .3, .3))
 		elif p[0] == "cut": # your own face under that hair
 			var own := p[1] == p[2]
 			var l := [[p[2] if own else "bare-" + p[2], "head"], [p[1], "hair"]] + ([] if own else [["bare-" + p[2], "brow"]]) + ([[p[1], "tie"]] if "tie" in Figure.kit.people[p[1]].slots else [])

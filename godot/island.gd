@@ -7,6 +7,7 @@ const SPEC := {
 	step = {k_puff = .03, k_ground = 1., k_grain = 1.2, rough = .8, k_thin = 1.}, # steps are ground: never seen through
 	paper = {k_glow = 1.35, k_snow = .3}, lamp = {k_glow = 4., k_snow = .4}, sign = {k_snow = .15, k_wet = .2, k_grain = .3, rough = .7},
 	tree = {two = 1, k_sway = .012, rough = .75, leaf = .3}, tuft = {two = 1, k_sway = .3, k_bury = .6, leaf = .3, k_thin = 1.},
+	gem = {rough = .1, k_grain = .3}, c_gloss = {rough = .3, k_grain = .3, k_thin = 1.}, c_gem = {rough = .08, k_grain = .2, sss = .5, k_thin = 1.}, # c_: what people wear and carry
 	c_clay = {rough = .55, k_snow = .12, k_wet = .35, k_grain = .3, sss = .18, k_thin = 1.}, c_metal = {rough = .26, metal = .7, k_snow = .1, k_wet = .2, k_grain = .2, k_thin = 1.},
 }
 var info: Dictionary

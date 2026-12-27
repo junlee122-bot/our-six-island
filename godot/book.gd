@@ -15,7 +15,7 @@ const SAID := {
 	bought = {gwen = ["싹둑이도 기뻐해요! 정말, 정말 잘 어울려요!", "거울 보셨어요? 거울이 먼저 웃었어요!"], makima = ["잘 골랐어요. 오래 입어 주는 거예요. 이건 약속이에요.", "네, 그 옷이요. 처음부터 그걸 고를 줄 알았어요."], thresh = ["잘 고르셨어요. 물건도 손님을 고른 것 같네요, 후후."]},
 	left = {gwen = ["머리는 또 자라요. 마음도 천천히 정해요!"], makima = ["안 사도 괜찮아요. 대신 또 와서 입어 봐요. 약속."], thresh = ["구경만 하셔도 좋아요. 얼굴은 외워 두었으니까요, 후후."]}}
 var main: Node3D
-var mode := "" # bag, sell, clothes, goods, wardrobe, salon
+var mode := "" # bag, sell, gift, clothes, goods, wardrobe, salon
 var studio := Studio.new()
 var stage := Control.new() # laid out for 1600 × 900, then scaled
 var sel := 0
@@ -155,7 +155,7 @@ func draw_all() -> void:
 	for q in stage.get_children():
 		stage.remove_child(q)
 		q.queue_free()
-	if mode in ["bag", "sell"]:
+	if mode in ["bag", "sell", "gift"]:
 		_bag()
 	elif mode == "salon":
 		_salon()
@@ -171,7 +171,7 @@ func _bag() -> void:
 	fold.size = Vector2(4, 760)
 	fold.mouse_filter = MOUSE_FILTER_IGNORE
 	p.add_child(fold)
-	_words(p, "가방" if mode == "bag" else "등불 잡화점", Rect2(48, 34, 380, 60), 46, INK, false, true)
+	_words(p, "가방" if mode == "bag" else "%s에게 건네기" % main.mate.name if mode == "gift" else "등불 잡화점", Rect2(48, 34, 380, 60), 46, INK, false, true)
 	_money(p, Rect2(380, 52, 244, 40))
 	sel = clampi(sel, 0, maxi(0, m.bag.size() - 1))
 	for i in Purse.POCKETS:
@@ -179,7 +179,7 @@ func _bag() -> void:
 		if i < m.bag.size():
 			var q: Dictionary = m.bag[i]
 			var b := _cell(p, r, i == sel, func(): sel = i; draw_all())
-			_pic(b, "fish:" + q.k, Rect2(5, 5, 76, 72))
+			_pic(b, ("fish:" if Goods.is_fish(q.k) else "good:") + q.k, Rect2(5, 5, 76, 72))
 			if q.n > 1:
 				var n := _words(b, str(q.n), Rect2(0, 56, 80, 28), 21)
 				n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -188,7 +188,7 @@ func _bag() -> void:
 		else:
 			_cell(p, r, false)
 	_words(p, "%d칸 가운데 %d칸" % [Purse.POCKETS, m.bag.size()], Rect2(48, 540, 400, 32), 22, SOFT)
-	if mode == "bag":
+	if mode != "sell":
 		_words(p, "Tab을 누르면 접어요", Rect2(48, 690, 400, 32), 19, SOFT)
 	else:
 		var fish := 0
@@ -196,35 +196,43 @@ func _bag() -> void:
 		for q in m.bag:
 			fish += q.n
 			sum += Purse.worth(q.k) * q.n
-		_press(p, "모두 팔기 · %d마리 %s범" % [fish, Purse.num(sum)], Rect2(48, 600, 400, 54), _sell_all, false, fish > 0)
+		_press(p, "모두 팔기 · %d개 %s범" % [fish, Purse.num(sum)], Rect2(48, 600, 400, 54), _sell_all, false, fish > 0)
 		_press(p, "방금 판 것 돌려받기", Rect2(48, 668, 300, 54), _undo, false, not main.purse.last.is_empty())
 	if m.bag.is_empty():
 		_words(p, "아직 비어 있어요" if not done else "다 팔았어요", Rect2(700, 300, 610, 60), 38, INK, true, true)
-		_words(p, "물가에서 낚시를 하면 여기에 담겨요." if not done else "빈 가방은 발걸음이 가벼워요.", Rect2(700, 366, 610, 40), 23, SOFT, true)
+		_words(p, "물가에서 낚시하거나 길가에 떨어진 것을 주우면 여기에 담겨요." if not done else "빈 가방은 발걸음이 가벼워요.", Rect2(700, 366, 610, 40), 23, SOFT, true)
 	else:
 		var q: Dictionary = m.bag[sel]
-		var k: Dictionary = Fish.KINDS[q.k]
+		var k: Dictionary = Goods.about(q.k)
 		var disc := Panel.new()
 		disc.add_theme_stylebox_override("panel", _style(CELL, 150))
 		disc.position = Vector2(855, 56)
 		disc.size = Vector2(300, 300)
 		p.add_child(disc)
-		_pic(p, "fish:" + q.k, Rect2(860, 61, 290, 290))
+		_pic(p, ("fish:" if Goods.is_fish(q.k) else "good:") + q.k, Rect2(860, 61, 290, 290))
 		_words(p, k.name, Rect2(700, 372, 610, 62), 48, INK, true, true)
 		_words(p, k.say, Rect2(720, 444, 570, 36), 23, INK, true)
 		var knows: bool = q.k in m.known or mode == "sell"
-		_words(p, "가장 큰 것 %.1f cm%s" % [q.cm, " · 잡화점에 팔면 %s범" % Purse.num(k.sell) if knows else ""], Rect2(700, 488, 610, 34), 21, SOFT, true)
-		if mode == "bag":
-			_press(p, "꺼내 들기", Rect2(905, 560, 200, 60), func(): main.hold_up(q.k, q.cm), true)
+		_words(p, ("가장 큰 것 %.1f cm" % q.cm if Goods.is_fish(q.k) else "%d개 있어요" % q.n) + (" · 잡화점에 팔면 %s범" % Purse.num(k.sell) if knows else ""), Rect2(700, 488, 610, 34), 21, SOFT, true)
+		if mode == "gift":
+			_press(p, "건네기", Rect2(905, 560, 200, 60), func(): main.give(sel), true)
+		elif mode == "bag":
+			if Goods.is_fish(q.k):
+				_press(p, "꺼내 들기", Rect2(905, 560, 200, 60), func(): main.hold_up(q.k, q.cm), true)
+			else:
+				_words(p, "반길 만한 사람에게 건네 보세요", Rect2(700, 570, 610, 34), 21, BLUE, true)
 		else:
 			if q.n > 1:
 				_press(p, "하나 팔기", Rect2(795, 560, 190, 60), func(): _sell(1), true)
-				_press(p, "%d마리 다 팔기" % q.n, Rect2(1000, 560, 220, 60), func(): _sell(q.n))
+				_press(p, "%d개 다 팔기" % q.n, Rect2(1000, 560, 220, 60), func(): _sell(q.n))
 			else:
 				_press(p, "팔기", Rect2(905, 560, 200, 60), func(): _sell(1), true)
 	_press(p, "×", Rect2(1262, 24, 52, 52), close)
 
 func _sell(n: int) -> void:
+	var b: Array = main.purse.mine().bag
+	if sel < b.size():
+		main.sold = b[sel].k
 	var got: int = main.purse.sell(sel, n)
 	if got > 0:
 		done = true
@@ -233,6 +241,8 @@ func _sell(n: int) -> void:
 	draw_all()
 func _sell_all() -> void:
 	var sum := 0
+	if main.purse.mine().bag:
+		main.sold = main.purse.mine().bag[0].k
 	while main.purse.mine().bag:
 		sum += main.purse.sell(0, main.purse.mine().bag[0].n)
 	if sum:

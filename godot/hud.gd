@@ -218,7 +218,16 @@ func speaker(who: String, name: String, asks: Array) -> void:
 		b.visible = i < asks.size()
 		if b.visible:
 			b.text = asks[i][0]
+	# a shopkeeper has more to offer: a little smaller, so it all stays on the paper
+	var px := 20
+	picks.add_theme_constant_override("separation", 10 if asks.size() < 7 else 7)
+	while px >= 15:
+		for b in picks.get_children():
+			b.add_theme_font_size_override("font_size", px)
 			b.reset_size()
+		if picks.get_combined_minimum_size().x <= 900.:
+			break
+		px -= 1
 	picks.reset_size()
 
 ## A word at the lower left for two breaths: what came in, what went out.

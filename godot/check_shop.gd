@@ -63,7 +63,7 @@ func _init() -> void:
 		m.doing("act")
 		ok("%s talks" % w[0], m.talking and m.mate.who == w[0])
 		m.next_line(); m.next_line(); m.next_line()
-		ok("offers %d pages, then the talk" % w[1], m.hud.picks.visible and Talk.asks(w[0]).size() == 4 + w[1] and (m.hud.picks.get_child(0) as Button).text == Talk.asks(w[0])[0][0])
+		ok("offers %d pages, then the talk" % w[1], m.hud.picks.visible and Talk.asks(w[0]).size() == 5 + w[1] and (m.hud.picks.get_child(0) as Button).text == Talk.asks(w[0])[0][0])
 		var wide: float = m.hud.picks.get_combined_minimum_size().x
 		ok("the choices fit in the box: %d of 904" % int(wide), wide > 300. and wide <= 904.)
 		var had: int = p.mine().beom
@@ -89,6 +89,8 @@ func _init() -> void:
 			go.call(1.)
 			ok("bought what was tried on", p.mine().beom == had - 1700 - 1200 and m.me.top == "t_marine" and m.P.fig.wears.shoes == "dowon")
 		m.book.close()
+		ok("over the counter it goes", m.carry.busy())
+		go.call(4.6)
 		m.next_line(); m.next_line()
 		ok("and back to the talk", m.talking and m.hud.picks.visible)
 		m.end_talk()

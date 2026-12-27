@@ -10,7 +10,7 @@ var all := {}
 var last := [] # the last thing sold, until you leave the shop: [pocket, 범]
 
 static func fresh() -> Dictionary:
-	return {beom = START, bag = [], own = [], best = {}, known = []}
+	return {beom = START, bag = [], own = [], best = {}, known = [], found = [0, []]}
 func mine() -> Dictionary:
 	if not all.has(who):
 		all[who] = fresh()
@@ -22,7 +22,8 @@ func room() -> bool:
 func add(k: String, cm: float) -> bool: # true when it is the biggest yet
 	var m := mine()
 	var more: bool = cm > float(m.best.get(k, 0.))
-	m.best[k] = maxf(cm, m.best.get(k, 0.))
+	if cm > 0.:
+		m.best[k] = maxf(cm, m.best.get(k, 0.))
 	for q in m.bag:
 		if q.k == k and q.n < PILE:
 			q.n += 1
@@ -31,7 +32,26 @@ func add(k: String, cm: float) -> bool: # true when it is the biggest yet
 	m.bag.append({k = k, n = 1, cm = cm})
 	return more
 static func worth(k: String) -> int:
-	return int(Fish.KINDS[k].sell)
+	return int(Goods.about(k).sell)
+
+## Room for one more of these, on a pile or in a pocket of its own.
+func fits(k: String) -> bool:
+	return room() or mine().bag.any(func(q): return q.k == k and q.n < PILE)
+func take(i: int) -> String: # one out of a pocket, to give away
+	var m := mine()
+	if i < 0 or i >= m.bag.size():
+		return ""
+	var k: String = m.bag[i].k
+	m.bag[i].n -= 1
+	if m.bag[i].n <= 0:
+		m.bag.remove_at(i)
+	return k
+## Which of today's things you have already picked up.
+func found(d := day()) -> Array:
+	var m := mine()
+	if int(m.found[0]) != d:
+		m.found = [d, []]
+	return m.found[1]
 
 ## Sells from one pocket; -1 when it is not there.
 func sell(i: int, n: int) -> int:
@@ -137,7 +157,7 @@ func open(path: String) -> void:
 		var o: Dictionary = d.all[w]
 		m.beom = maxi(0, int(o.get("beom", START)))
 		for q in o.get("bag", []):
-			if q is Dictionary and Fish.KINDS.has(q.get("k")) and m.bag.size() < POCKETS and int(q.get("n", 0)) > 0:
+			if q is Dictionary and not Goods.about(str(q.get("k"))).is_empty() and m.bag.size() < POCKETS and int(q.get("n", 0)) > 0:
 				m.bag.append({k = q.k, n = clampi(int(q.n), 1, PILE), cm = float(q.get("cm", 0.))})
 		for k in o.get("own", []): # clothes that were renamed since then are left out
 			var p := str(k).split(":")
@@ -149,8 +169,11 @@ func open(path: String) -> void:
 			if Fish.KINDS.has(k):
 				m.best[k] = float(o.best[k])
 		for k in o.get("known", []):
-			if Fish.KINDS.has(k):
+			if not Goods.about(str(k)).is_empty():
 				m.known.append(k)
+		var f = o.get("found")
+		if f is Array and f.size() == 2 and f[1] is Array:
+			m.found = [int(f[0]), f[1].map(func(v): return int(v))]
 		all[w] = m
 
 ## 12,300

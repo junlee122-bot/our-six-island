@@ -33,7 +33,7 @@ func _ready() -> void:
 			m.hud.visible = false
 		m.hud.visible = not j.has("bare")
 		m.c.wide = j.has("wide")
-		if m.talking:
+		if m.talking and not j.has("still"):
 			m.end_talk()
 		if j.has("do"):
 			m.doing(j.do)
@@ -79,6 +79,9 @@ func _ready() -> void:
 			for q in j.book.get("try", []):
 				m.book._try(q[0], q[1])
 			m.book.draw_all()
+		if j.has("give"): # hands over what is in that pocket to whoever you are talking to
+			m.open_book("gift")
+			m.give(int(j.give))
 		var crew: Array = [m.P.fig]
 		for q in m.crowd:
 			crew.append(q.fig)

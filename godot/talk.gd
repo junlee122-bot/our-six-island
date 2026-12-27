@@ -86,7 +86,8 @@ const WORDS := {
 ## What a shopkeeper offers before the talk: [what you say, which page of the notebook opens].
 const COUNTER := {thresh = [["물건 팔기", "sell"], ["구경하기", "goods"]], makima = [["옷 입어 보기", "clothes"]], gwen = [["머리 하기", "salon"]]}
 static func asks(who: String) -> Array:
-	return COUNTER.get(who, []) + WORDS[who].asks
+	var l: Array = WORDS[who].asks
+	return COUNTER.get(who, []) + l.slice(0, -1) + [["선물하기", "gift"]] + l.slice(-1)
 static func by(d, sky: Atmosphere) -> Array:
 	return d if d is Array else d.get(sky.weather, d.get(sky.time, d.any))
 ## The first words. Some know a face the first time they see it.
