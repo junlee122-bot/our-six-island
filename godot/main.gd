@@ -52,7 +52,14 @@ func _ready() -> void:
 	var props := (load("res://people/me.scn") as PackedScene).instantiate()
 	isle.dress(props, true)
 	P.fig = Figure.friend("seungjun", props)
-	G.fig = Figure.new(isle, "gab", {leg = .45, seat = .4, size = 1.12, right = true, pose = Vector3(-1.75, 0, -.62), fore = -.62})
+	var his := (load("res://people/me.scn") as PackedScene).instantiate()
+	isle.dress(his, true)
+	G.fig = Figure.friend("gabung", his)
+	G.fig.hold_right = true # the lantern goes up in his right hand after dark
+	G.fig.hold_pose = Vector3(-1.15, 0, -.3)
+	G.fig.hold_fore = -.75
+	for q in G.fig.parts:
+		G.fig.parts[q].visible = false
 	add_child(P.fig.root)
 	add_child(G.fig.root)
 	P.p = Vector2(1.0, 5.4)
@@ -715,7 +722,7 @@ func tick(dt: float, now := false) -> void:
 	var near := P.p.distance_to(G.p) < 3.4
 	var look := func(o: Body, q: Body) -> float: return angle_difference(o.a, atan2(q.p.x - o.p.x, q.p.y - o.p.y)) if near and o.act == "idle" else 0.
 	var a := P.fig.update(dt, P.v, P.act, 1. if pt.umbrella.visible else 0., look.call(P, G), sky.glow)
-	var b := G.fig.update(dt, G.v, "dance" if G.act == "spin" else G.act, 0. if G.act in ["dance", "spin"] else .45 if G.v > .5 else 1., look.call(G, P), sky.glow)
+	var b := G.fig.update(dt, G.v, "dance" if G.act == "spin" else G.act, 0. if G.act in ["dance", "spin"] or sky.glow < .25 else .55 if G.v > .5 else 1., look.call(G, P), sky.glow)
 	for p in crowd:
 		var d := P.p.distance_to(Vector2(p.fig.root.position.x, p.fig.root.position.z))
 		var see: float = angle_difference(p.fig.root.rotation.y, atan2(P.p.x - p.fig.root.position.x, P.p.y - p.fig.root.position.z)) if d < 3.6 else 0.

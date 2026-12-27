@@ -190,16 +190,22 @@ static func rail() -> Dictionary:
 var held: MeshInstance3D
 var plumb: BoneAttachment3D
 var weighing := false # the hanging thing comes out only for work, such as weighing seed
+const LANTERNS := ["gabung"] # theirs is a light: it comes out with the dark
+var dusk := 0.
 const RING := Vector3(-.405, .505, .09) # where the hanging thing is held, in its own drawing
 func _carry(act: String) -> void:
 	if held:
 		held.visible = not act in ["dance", "wave", "fish", "eat"]
 	if plumb:
-		plumb.visible = weighing and act == "idle"
+		var light := plumb.get_node_or_null("Light") as OmniLight3D
+		plumb.visible = (dusk > .25 if light else weighing) and act in ["idle", "sit"]
 		var q := plumb.global_basis.get_rotation_quaternion().inverse() * root.global_basis.get_rotation_quaternion()
 		var m := plumb.get_child(0) as Node3D
 		m.quaternion = q
 		m.position = Vector3(0, -.05, 0) - q * RING
+		if light:
+			light.light_energy = 1.25 * dusk * (1. + .05 * sin(t * 11.) * sin(t * 6.1))
+			light.position = m.position + q * (RING + Vector3(0, -.14, .02))
 
 ## Puts on clothes: slot -> whose. Arms come with the top, legs with the bottom.
 func dress(what: Dictionary) -> void:
@@ -248,6 +254,28 @@ func dress(what: Dictionary) -> void:
 			sk.add_child(at)
 			at.bone_name = "handR"
 			at.add_child(m)
+			if from in LANTERNS:
+				var l := OmniLight3D.new()
+				l.name = "Light"
+				l.light_color = Color("#ffc46a")
+				l.omni_range = 6.5
+				l.shadow_enabled = false
+				at.add_child(l)
+				var glow := MeshInstance3D.new()
+				var c := CylinderMesh.new()
+				c.top_radius = .043
+				c.bottom_radius = .043
+				c.height = .09
+				c.radial_segments = 20
+				glow.mesh = c
+				glow.position = RING + Vector3(0, -.14, 0)
+				var g := StandardMaterial3D.new()
+				g.albedo_color = Color("#ffdf9a")
+				g.emission_enabled = true
+				g.emission = Color("#ffb347")
+				g.emission_energy_multiplier = 2.4
+				glow.material_override = g
+				m.add_child(glow)
 			plumb = at
 			continue
 		if part[0] == "held":
@@ -270,6 +298,7 @@ func _upright(n: Node3D, h: Vector3) -> void:
 
 ## Returns the count of footfalls so far.
 func update(dt: float, speed: float, act: String, hold: float, look_y: float, glow: float) -> int:
+	dusk = glow
 	_carry.call_deferred(act)
 	t += dt
 	var f := 1. - exp(-dt * 10.)

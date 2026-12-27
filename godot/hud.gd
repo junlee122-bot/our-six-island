@@ -159,7 +159,7 @@ func _init() -> void:
 	toast.visible = false
 	root.add_child(toast)
 	bars = [top, bl, br]
-	# Talk: the drawn portrait beside a paper box.
+	# Talk: the original drawing of whoever speaks, standing behind a paper box.
 	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	box.offset_left = -480
 	box.offset_right = 480
@@ -171,8 +171,8 @@ func _init() -> void:
 	pic.texture = load("res://people/portrait.webp")
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	pic.position = Vector2(6, -352)
-	pic.size = Vector2(420, 380)
+	pic.position = Vector2(-14, -412)
+	pic.size = Vector2(544, 440)
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(pic)
 	var paper := Button.new()
