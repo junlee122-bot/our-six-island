@@ -12,8 +12,8 @@ const SLOTS := {top = "윗옷", bottom = "아래옷", shoes = "신발"}
 const RAILS := {all = "전부", winter = "겨울옷", summer = "여름옷", always = "사계절", friends = "친구 옷"}
 const SAID := {
 	sold = ["어머, 물이 좋네요. 값은 여기요. 손은 차지 않으세요?", "고맙습니다. 손님이 주신 건 허투루 두지 않아요. 절대로요, 후후.", "이 아이는 오늘 저녁 등불 아래 둘게요."],
-	bought = {gwen = ["됐어요! 이 옷, 오늘부터 이름이 생겼어요. 손님 거요!", "세상에, 거울이 부러워하고 있어요!"], thresh = ["잘 고르셨어요. 물건도 손님을 고른 것 같네요, 후후."]},
-	left = {gwen = ["입어 본 것만으로도 옷이 기뻐했어요. 또 와요!"], thresh = ["구경만 하셔도 좋아요. 얼굴은 외워 두었으니까요, 후후."]}}
+	bought = {makima = ["잘 골랐어요. 오래 입어 주는 거예요. 이건 약속이에요.", "네, 그 옷이요. 처음부터 그걸 고를 줄 알았어요."], thresh = ["잘 고르셨어요. 물건도 손님을 고른 것 같네요, 후후."]},
+	left = {makima = ["안 사도 괜찮아요. 대신 또 와서 입어 봐요. 약속."], thresh = ["구경만 하셔도 좋아요. 얼굴은 외워 두었으니까요, 후후."]}}
 var main: Node3D
 var mode := "" # bag, sell, clothes, goods, wardrobe
 var studio := Studio.new()
