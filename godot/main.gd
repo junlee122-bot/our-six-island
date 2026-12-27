@@ -1,5 +1,5 @@
 extends Node3D
-## 범타듀 밸리: one island, no loading doors.
+## 범타듀밸리2: one island, no loading doors.
 class Body:
 	var p := Vector2.ZERO
 	var a := 0.
@@ -98,7 +98,7 @@ func _ready() -> void:
 var crowd: Array = []
 const SPOTS := [["dowon", "도원", 3.2, 6.8, -2.6, "idle"], ["gangjae", "강재", -3.4, 6.2, 2.5, "dance"], ["minseo", "민서", -5.2, 2.2, 1.6, "idle"], ["minjae", "민재", 5.6, -1.6, -1.9, "idle"], ["jaemin", "재민", -4.4, 7.2, 2.2, "wave"], ["hohyeon", "호현", 2.0, 8.0, 3.0, "idle"], ["yuchan", "유찬", 6.4, 2.6, -1.4, "idle"]]
 ## Villagers, each in front of their own door.
-const VILLAGERS := [["nasera", "나세라", -36.2, -8.2, .2, "idle"]]
+const VILLAGERS := [["nasera", "나세라", -36.2, -8.2, .2, "idle"], ["lux", "럭스", 29.1, 12.9, -.45, "idle"]]
 
 func gather() -> void:
 	for s in SPOTS + VILLAGERS:
@@ -111,7 +111,7 @@ func gather() -> void:
 		f.t = randf() * 9.
 		for q in f.parts:
 			f.parts[q].visible = false
-		crowd.append({who = s[0], fig = f, act = s[5], tag = hud.add_tag(s[1]), hi = 0., near = false})
+		crowd.append({who = s[0], fig = f, act = s[5], tag = hud.add_tag(s[1]), hi = 0., near = false, name = s[1], p = Vector2(s[2], s[3]), home = s[4]})
 		Place.solids_add(s[2], s[3], .3)
 
 ## Who you are and what you wear. Taking a friend's place sends you to stand in for them.
@@ -281,13 +281,24 @@ func near_bench() -> Array:
 			return b
 	return []
 
+## Whoever stands close enough to talk to, 가붕 on his rounds or a villager at their door.
+func neighbour(at := P.p, reach := 2.1) -> Dictionary:
+	var o := {}
+	for q in [{who = "gabung", name = "가붕", p = G.p, fig = G.fig}] + crowd:
+		var d: float = at.distance_to(q.p)
+		if Talk.WORDS.has(q.who) and d < reach:
+			reach = d
+			o = q
+	return o
+
 func nearest() -> Array:
 	if P.act == "fish":
 		return ["hook", "당기기!"] if fishing.bite > 0. else ["stop", "낚시 그만"]
 	if P.act == "sit":
 		return ["stop", "일어나기"]
-	if P.p.distance_to(G.p) < 2.1:
-		return ["talk", "가붕과 말하기"]
+	var n := neighbour()
+	if n:
+		return ["talk", Talk.with(n.name) + " 말하기"]
 	if P.p.distance_to(cart) < 1.9:
 		return ["eat", "붕어빵 먹기"]
 	bench = near_bench()
@@ -359,6 +370,7 @@ func doing(k: String) -> void:
 			fishing.next = randf_range(3., 6.)
 
 # ---- talk
+var mate := {} # who you are talking to
 func show_lines(l: Array, then: Callable) -> void:
 	say = l.duplicate()
 	after = then
@@ -378,31 +390,33 @@ func next_line() -> void:
 	hud.line.text = ""
 	hud.picks.visible = false
 	hud.more.visible = true
-	G.fig.smile = .6
+	mate.fig.smile = .6
 func choices() -> void:
 	hud.more.visible = false
 	hud.picks.visible = true
 func pick(i: int) -> void:
-	match i:
-		0:
-			show_lines(Talk.by(Talk.NOW, sky), choices)
-		1:
-			show_lines(Talk.LUX, choices)
-		2:
-			show_lines(Talk.DANCE, func(): end_talk(); doing("dance"); G.act = "dance"; G.wait = 9.)
-		3:
-			show_lines(Talk.BYE, end_talk)
+	var ask: Array = Talk.WORDS[mate.who].asks[i]
+	var then: Callable = end_talk if i == 3 else choices
+	if ask.size() > 2: # they do it with you
+		then = func(): end_talk(); doing(ask[2]); G.act = ask[2]; G.wait = 9.
+	show_lines(Talk.by(ask[1], sky), then)
 func talk() -> void:
+	var n := neighbour(P.p, 3.)
+	if n.is_empty():
+		return
+	mate = n
 	talking = true
 	stop()
 	P.goal = null
-	G.goal = null
-	face(P, G.p)
-	face(G, P.p)
+	face(P, mate.p)
+	if mate.who == "gabung":
+		G.goal = null
+		face(G, P.p)
+	hud.speaker(mate.who, mate.name, Talk.WORDS[mate.who].asks)
 	hud.box.visible = true
 	for b in hud.bars:
 		b.visible = false
-	show_lines(Talk.by(Talk.OPEN, sky), choices)
+	show_lines(Talk.open(mate.who, me.who, sky), choices)
 func end_talk() -> void:
 	talking = false
 	hud.box.visible = false
@@ -465,8 +479,9 @@ func _unhandled_input(e: InputEvent) -> void:
 						P.goal = q
 						P.near = .12
 						P.then = ""
-						if q.distance_to(G.p) < 1.1:
-							P.goal = G.p
+						var to := neighbour(q, 1.1)
+						if to:
+							P.goal = to.p
 							P.near = 1.5
 							P.then = "talk"
 				held = false
@@ -531,7 +546,7 @@ func move_gab(dt: float) -> void:
 	G.wait -= dt
 	var d := P.p.distance_to(G.p)
 	var sp := 0.
-	if talking:
+	if talking and mate.who == "gabung":
 		face(G, P.p)
 	elif G.reply > 0.:
 		G.reply -= dt
@@ -555,7 +570,7 @@ func move_gab(dt: float) -> void:
 			G.i = (G.i + 1) % LAPS.size()
 			G.goal = LAPS[G.i]
 			G.stuck = 0.
-	if G.goal != null and not talking:
+	if G.goal != null and not (talking and mate.who == "gabung"):
 		var e: Vector2 = G.goal - G.p
 		if e.length() < .25 or G.stuck > 1.2 or d < 1.6:
 			G.goal = null
@@ -639,16 +654,17 @@ func move_cam(dt: float, now: bool) -> void:
 	var o := smoothstep(0., 1., c.over)
 	var s := get_viewport().get_visible_rect().size
 	var asp := s.x / s.y
-	var m := P.p.lerp((P.p + G.p) / 2., q)
+	var by: Vector2 = mate.p if mate else P.p
+	var m := P.p.lerp((P.p + by) / 2., q)
 	c.x = lerpf(c.x, m.x, k.call(6.))
 	c.z = lerpf(c.z, m.y, k.call(6.))
 	c.y = lerpf(c.y, (Place.walk_y(P.p.x, P.p.y) if now else P.fig.root.position.y) + 1.55 - 1.05 * q - .9 * c.fish, k.call(6.))
-	var g := G.p - P.p
+	var g := by - P.p
 	var ty := clampf(atan2(g.y, -g.x) if g.x < 0. else atan2(-g.y, g.x), -1., 1.)
 	c.tyaw = lerp_angle(c.tyaw, ty if talking else c.yaw, k.call(3.))
 	var at := Vector3(lerpf(c.x + sin(P.want) * 1.3 * c.fish, 6., o), lerpf(c.y, -4., o), lerpf(c.z + cos(P.want) * 1.3 * c.fish, -14., o))
 	var yaw := lerp_angle(lerp_angle(c.yaw, c.tyaw, q), sin(sky.clock * .12) * .12, o)
-	var pit := lerpf(maxf(lerpf(c.pitch, .24, q), c.lift), .82, o)
+	var pit := lerpf(maxf(lerpf(c.pitch, .24, q), minf(c.lift, lerpf(1.28, .42, q))), .82, o)
 	var d := lerpf(lerpf(c.dist, 8.2, q), 345. * clampf(1.62 / asp, 1., 2.6), o)
 	# Rise over whatever roof or hill stands behind you.
 	var need := 0.
@@ -728,6 +744,8 @@ func tick(dt: float, now := false) -> void:
 		var see: float = angle_difference(p.fig.root.rotation.y, atan2(P.p.x - p.fig.root.position.x, P.p.y - p.fig.root.position.z)) if d < 3.6 else 0.
 		p.fig.parts.scarf.visible = sky.snow > .35
 		p.fig.parts.umbrella.visible = sky.rain > .3 and p.act != "dance"
+		var home: float = atan2(P.p.x - p.p.x, P.p.y - p.p.y) if talking and mate.who == p.who else p.home
+		p.fig.root.rotation.y = lerp_angle(p.fig.root.rotation.y, home, 1. - exp(-dt * 6.))
 		p.hi = maxf(0., p.hi - dt)
 		if d < 3.4 and not p.near:
 			p.hi = 1.8
@@ -753,7 +771,7 @@ func tick(dt: float, now := false) -> void:
 	hud.where_t = maxf(0., hud.where_t - dt)
 	hud.where.modulate.a = clampf(minf(hud.where_t, 3.2 - hud.where_t) * 2.5, 0., 1.) if not talking else 0.
 	RenderingServer.global_shader_parameter_set("g_player", P.fig.root.position + Vector3(0, .8, 0))
-	RenderingServer.global_shader_parameter_set("g_cut", 1. if c.o < .15 and not talking else 0.)
+	RenderingServer.global_shader_parameter_set("g_cut", 1. if c.o < .15 else 0.)
 	if toast_t > 0.:
 		toast_t -= dt
 		hud.toast.visible = toast_t > 0.

@@ -191,6 +191,8 @@ var held: MeshInstance3D
 var plumb: BoneAttachment3D
 var weighing := false # the hanging thing comes out only for work, such as weighing seed
 const LANTERNS := ["gabung"] # theirs is a light: it comes out with the dark
+const BELLS := ["lux"] # theirs is a bell: it rings when they greet somebody
+const FAIR := ["lux"] # light hair keeps its own colour
 var dusk := 0.
 const RING := Vector3(-.405, .505, .09) # where the hanging thing is held, in its own drawing
 func _carry(act: String) -> void:
@@ -198,8 +200,11 @@ func _carry(act: String) -> void:
 		held.visible = not act in ["dance", "wave", "fish", "eat"]
 	if plumb:
 		var light := plumb.get_node_or_null("Light") as OmniLight3D
-		plumb.visible = (dusk > .25 if light else weighing) and act in ["idle", "sit"]
+		var bell: bool = wears.head in BELLS
+		plumb.visible = w.wave > .35 if bell else (dusk > .25 if light else weighing) and act in ["idle", "sit"]
 		var q := plumb.global_basis.get_rotation_quaternion().inverse() * root.global_basis.get_rotation_quaternion()
+		if bell:
+			q *= Quaternion(Vector3(0, 0, 1), .45 + .4 * sin(t * 22.))
 		var m := plumb.get_child(0) as Node3D
 		m.quaternion = q
 		m.position = Vector3(0, -.05, 0) - q * RING
@@ -241,7 +246,7 @@ func dress(what: Dictionary) -> void:
 			mt.shader = preload("res://shaders/doll.gdshader")
 			mt.set_shader_parameter("tex", tex[i])
 			mt.set_shader_parameter("tint", tint)
-			if part[0] == "hair": # the evening sun is warm: keep black hair black, not brown
+			if part[0] == "hair" and not from in FAIR: # the evening sun is warm: keep black hair black, not brown
 				mt.set_shader_parameter("tint", Vector3(.84, .93, 1.16))
 			mt.set_shader_parameter("rough", .5 if part[0] in ["hair", "glasses"] else .66)
 			mt.set_shader_parameter("soft", .0 if part[0] in ["hair", "glasses", "hat", "held", "hang", "top", "bottom", "shoes"] else .16)
@@ -346,7 +351,8 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		hz -= .08 * w.wave
 	if sk: # sleeves are one with the shirt, so arms go up in front, close in and not all the way
 		aL = Vector3(maxf(aL.x, -2.2), aL.y, minf(aL.z, .1))
-		aR = Vector3(maxf(aR.x, -2.2), aR.y, maxf(aR.z, -.1))
+		var out: float = .42 * w.wave if wears.head in BELLS else 0. # the bell clear of her face
+		aR = Vector3(maxf(aR.x, -2.2) + out, aR.y, maxf(aR.z, -.1) - out * 1.5)
 	if w.sit > .01:
 		L = L.lerp(Vector2(-1.5, -1.5), w.sit)
 		K = K.lerp(Vector2(1.42 + br * .06, 1.42 - br * .06), w.sit)

@@ -33,6 +33,8 @@ func _ready() -> void:
 			m.hud.visible = false
 		m.hud.visible = not j.has("bare")
 		m.c.wide = j.has("wide")
+		if m.talking:
+			m.end_talk()
 		if j.has("do"):
 			m.doing(j.do)
 		if j.has("snap"):

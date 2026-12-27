@@ -25,6 +25,8 @@ var box := Control.new()
 var line := Label.new()
 var more := Label.new()
 var picks := HBoxContainer.new()
+var pic := TextureRect.new()
+var nm := Label.new()
 var segs := {}
 var wide := Button.new()
 var where := Label.new()
@@ -95,7 +97,7 @@ func _init() -> void:
 		root.add_child(l)
 		tags.append(l)
 	var title := _label(Label.new(), 32, Color.WHITE, TEAL, sign_font)
-	title.text = "범타듀 밸리"
+	title.text = "범타듀밸리2"
 	title.position = Vector2(22, 18)
 	var ts := flat(TEAL, 4, Vector2(18, 9))
 	ts.border_color = RED
@@ -167,8 +169,6 @@ func _init() -> void:
 	box.offset_bottom = -22
 	box.visible = false
 	root.add_child(box)
-	var pic := TextureRect.new()
-	pic.texture = load("res://people/portrait.webp")
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	pic.position = Vector2(-14, -412)
@@ -185,8 +185,7 @@ func _init() -> void:
 		paper.add_theme_stylebox_override(k, ps)
 	paper.pressed.connect(func(): talk_tapped.emit())
 	box.add_child(paper)
-	var nm := _label(Label.new(), 28, Color.WHITE, RED, sign_font)
-	nm.text = "가붕"
+	_label(nm, 28, Color.WHITE, RED, sign_font)
 	nm.position = Vector2(24, -26)
 	box.add_child(nm)
 	_label(line, 23, INK, Color(0, 0, 0, 0))
@@ -199,18 +198,24 @@ func _init() -> void:
 	picks.add_theme_constant_override("separation", 10)
 	picks.position = Vector2(28, 108)
 	box.add_child(picks)
-	var i := 0
-	for q in ["지금 뭐 해?", "럭스는 잘 지내?", "같이 춤출래?", "또 봐"]:
-		var b := _btn(Button.new(), q, PAPER, TEAL)
+	for i in 4:
+		var b := _btn(Button.new(), "", PAPER, TEAL)
 		for k in ["normal", "hover"]:
 			var s: StyleBoxFlat = flat(PAPER if k == "normal" else Color("#dcebe6"))
 			s.border_color = TEAL
 			s.set_border_width_all(2)
 			b.add_theme_stylebox_override(k, s)
-		var n := i
-		b.pressed.connect(func(): picked.emit(n))
+		b.pressed.connect(func(): picked.emit(i))
 		picks.add_child(b)
-		i += 1
+
+## Who is speaking: the original drawing, the name, and what you may ask.
+func speaker(who: String, name: String, asks: Array) -> void:
+	pic.texture = load("res://people/portrait-%s.webp" % who)
+	nm.text = name
+	nm.reset_size()
+	for i in 4:
+		(picks.get_child(i) as Button).text = asks[i][0]
+		(picks.get_child(i) as Button).reset_size()
 
 ## The wardrobe: who you are, and whose clothes you have on.
 func _closet() -> void:
