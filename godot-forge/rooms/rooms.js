@@ -3,11 +3,11 @@ import * as T from 'three';
 import { box, cyl, ball, cap, lathe, blob, sweep, place, rr, rnd } from '../kit.js';
 import { Work } from '../build.js';
 const PI = Math.PI, OAK = '#b98a5c', WALNUT = '#7a5238', DARK = '#4d3527', CREAM = '#fbf1de', BRASS = '#d9a441', LEAFS = ['#6f9a4c', '#8bb35c', '#5f8a48'];
-const pick = (l, i) => l[((i % l.length) + l.length) % l.length];
+export const pick = (l, i) => l[((i % l.length) + l.length) % l.length];
 /** A corner of the room with its own forward: everything added to it is turned and moved along. */
-const spot = (b, x, z, r = 0, y = 0) => ({ add(g, c, t = {}, bk, j) { b.add(place(g, t), c, { p: [x, y, z], r: [0, r, 0] }, bk, j); return this; } });
+export const spot = (b, x, z, r = 0, y = 0) => ({ add(g, c, t = {}, bk, j) { b.add(place(g, t), c, { p: [x, y, z], r: [0, r, 0] }, bk, j); return this; } });
 /** A wall from a to b as seen from inside, left to right. Boards below, plaster above. */
-function wall(b, a, c, { h = 3.1, col, low, lowH = 1.0, trim = CREAM, hole } = {}) {
+export function wall(b, a, c, { h = 3.1, col, low, lowH = 1.0, trim = CREAM, hole } = {}) {
   const L = Math.hypot(c[0] - a[0], c[1] - a[1]), k = spot(b, (a[0] + c[0]) / 2, (a[1] + c[1]) / 2, -Math.atan2(c[1] - a[1], c[0] - a[0]));
   if (hole) { const [x, y, w, H] = hole, l = x - w / 2 + L / 2, r = L / 2 - x - w / 2; k.add(box(l, h, 0.2, 0.02), col, { p: [-L / 2 + l / 2, h / 2, -0.1] }).add(box(r, h, 0.2, 0.02), col, { p: [L / 2 - r / 2, h / 2, -0.1] }).add(box(w, y - H / 2, 0.2, 0.02), col, { p: [x, (y - H / 2) / 2, -0.1] }).add(box(w, h - y - H / 2, 0.2, 0.02), col, { p: [x, (h + y + H / 2) / 2, -0.1] }); }
   else k.add(box(L + 0.12, h, 0.2, 0.02), col, { p: [0, h / 2, -0.1] }, 'wall');
@@ -15,37 +15,38 @@ function wall(b, a, c, { h = 3.1, col, low, lowH = 1.0, trim = CREAM, hole } = {
   k.add(box(L, 0.16, 0.1, 0.03, 2), trim, { p: [0, 0.08, 0.06] }, 'wall').add(box(L + 0.1, 0.15, 0.3, 0.05, 2), trim, { p: [0, h + 0.05, -0.08] }, 'wall'); return k;
 }
 /** An arched or round window with daylight behind it. */
-function pane(k, x, y, w, h, frame, round = false) {
+export function pane(k, x, y, w, h, frame, round = false) {
   if (round) { const r = w / 2; k.add(new T.CylinderGeometry(r, r, 0.05, 40).rotateX(PI / 2), '#eef6f2', { p: [x, y, 0.02] }, 'paper').add(new T.TorusGeometry(r, 0.08, 10, 44), frame, { p: [x, y, 0.06] }).add(box(0.055, w, 0.07, 0.02), frame, { p: [x, y, 0.05] }).add(box(w, 0.055, 0.07, 0.02), frame, { p: [x, y, 0.05] }); return; }
   const S = new T.Shape(), r = w / 2; S.moveTo(-r, -h / 2); S.lineTo(-r, h / 2 - r); S.absarc(0, h / 2 - r, r, PI, 0, true); S.lineTo(r, -h / 2); k.add(new T.ExtrudeGeometry(S, { depth: 0.04, bevelEnabled: false, curveSegments: 20 }), '#eef6f2', { p: [x, y, 0] }, 'paper');
   k.add(sweep([[-r, -h / 2, 0], [-r, h / 2 - r, 0], ...Array.from({ length: 15 }, (_, i) => { const a = PI - ((i + 1) / 16) * PI; return [Math.cos(a) * r, h / 2 - r + Math.sin(a) * r, 0]; }), [r, h / 2 - r, 0], [r, -h / 2, 0]], 0.075, { n: 8 }), frame, { p: [x, y, 0.06] }).add(box(w + 0.3, 0.1, 0.28, 0.04, 2), frame, { p: [x, y - h / 2, 0.12] }).add(box(0.05, h, 0.06, 0.02), frame, { p: [x, y, 0.05] }); for (const q of [-0.18, 0.2]) k.add(box(w, 0.05, 0.06, 0.02), frame, { p: [x, y + q * h, 0.05] });
 }
-const inside = (poly, x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [a, d] = poly[i], [e, f] = poly[j]; if (d > z !== f > z && x < ((e - a) * (z - d)) / (f - d) + a) c = !c; } return c; };
-const slabShape = (poly, h) => { const S = new T.Shape(); poly.forEach(([x, z], i) => (i ? S.lineTo(x, -z) : S.moveTo(x, -z))); return new T.ExtrudeGeometry(S, { depth: h, bevelEnabled: false }).rotateX(-PI / 2); };
+export const inside = (poly, x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [a, d] = poly[i], [e, f] = poly[j]; if (d > z !== f > z && x < ((e - a) * (z - d)) / (f - d) + a) c = !c; } return c; };
+export const slabShape = (poly, h) => { const S = new T.Shape(); poly.forEach(([x, z], i) => (i ? S.lineTo(x, -z) : S.moveTo(x, -z))); return new T.ExtrudeGeometry(S, { depth: h, bevelEnabled: false }).rotateX(-PI / 2); };
 /** Boards, clipped to the room by cutting each run where it leaves the outline. */
-function boards(b, poly, cols, w = 0.42, y = 0) {
-  b.add(slabShape(poly, 0.3), cols[0], { p: [0, y - 0.32, 0] }); const zs = poly.map((p) => p[1]), z0 = Math.min(...zs), z1 = Math.max(...zs); let row = 0;
-  for (let z = z0 + w / 2; z < z1; z += w, row++) { let l = null, r = null; for (let x = -9; x < 9; x += 0.02) if (inside(poly, x, z - w * 0.42) && inside(poly, x, z + w * 0.42)) { l ??= x; r = x; } if (l === null) continue; let x = l; while (x < r - 0.05) { const n = Math.min(r - x, x === l ? 0.8 + ((row * 0.77) % 1.3) : rr(1.7, 2.3)); b.add(box(n - 0.012, 0.06, w - 0.014, 0.012), pick(cols, Math.floor(rnd() * 9)), { p: [x + n / 2, y - 0.03, z] }, 'clay', 0.02); x += n; } }
+export function boards(b, poly, cols, w = 0.42, y = 0, skip = null) {
+  if (!skip) b.add(slabShape(poly, 0.3), cols[0], { p: [0, y - 0.32, 0] }); const zs = poly.map((p) => p[1]), z0 = Math.min(...zs), z1 = Math.max(...zs); let row = 0;
+  for (let z = z0 + w / 2; z < z1; z += w, row++) { const runs = []; let on = null; for (let x = -9; x < 9; x += 0.02) { const q = inside(poly, x, z - w * 0.42) && inside(poly, x, z + w * 0.42) && !(skip && (skip(x, z - w * 0.42) || skip(x, z + w * 0.42))); if (q) { if (!on) runs.push((on = [x, x])); on[1] = x; } else on = null; }
+    for (const [l, r] of runs) { let x = l; while (x < r - 0.05) { const n = Math.min(r - x, x === l ? 0.8 + ((row * 0.77) % 1.3) : rr(1.7, 2.3)); b.add(box(n - 0.012, 0.06, w - 0.014, 0.012), pick(cols, Math.floor(rnd() * 9)), { p: [x + n / 2, y - 0.03, z] }, 'clay', 0.02); x += n; } } }
 }
-function tiles(b, poly, a, c, s = 0.5, y = 0) { b.add(slabShape(poly, 0.3), DARK, { p: [0, y - 0.34, 0] }); for (let i = -14; i < 14; i++) for (let j = -14; j < 14; j++) { const x = (i + 0.5) * s, z = (j + 0.5) * s; if (inside(poly, x, z)) b.add(box(s - 0.02, 0.06, s - 0.02, 0.018, 2), (i + j) & 1 ? a : c, { p: [x, y - 0.03, z] }, 'gloss', 0.018); } }
-const rug = (b, x, z, rx, rz, cols) => cols.forEach((c, i) => { const q = 1 - i * 0.17; b.add(cyl(1, 1, 0.03, 48), c, { p: [x, 0.012 + i * 0.008, z], s: [rx * q, 1, rz * q] }); });
-const legs = (k, w, d, h, r = 0.045, col = WALNUT, y = 0) => { for (const s of [-1, 1]) for (const q of [-1, 1]) k.add(cyl(r, r * 0.75, h, 10), col, { p: [s * w, y + h / 2, q * d] }); };
-const tableR = (b, x, z, r, h, col) => { b.add(cyl(r, r - 0.03, 0.08, 36), col, { p: [x, h, z] }); b.add(lathe([[0.05, 0], [0.05, h - 0.2], [0.16, h - 0.03], [0, h - 0.03]], 16), DARK, { p: [x, 0, z] }); b.add(lathe([[0, 0], [r * 0.55, 0], [r * 0.5, 0.05], [0.06, 0.12], [0, 0.12]], 24), DARK, { p: [x, 0, z] }); };
-const stool = (b, x, z, h, col, r = 0.24) => { const k = spot(b, x, z); legs(k, r * 0.55, r * 0.55, h - 0.08, 0.035); k.add(lathe([[0, h - 0.1], [r, h - 0.1], [r + 0.03, h - 0.03], [r - 0.03, h + 0.04], [0, h + 0.06]], 28), col); };
-const plant = (b, x, y, z, s = 1, tall = false, pot = '#c97a54') => { b.add(lathe([[0, 0], [0.15, 0], [0.21, 0.26], [0.23, 0.29], [0.18, 0.29], [0, 0.26]], 20), pot, { p: [x, y, z], s }); const n = tall ? 15 : 11; for (let i = 0; i < n; i++) { const a = i * 2.4, u = tall ? 0.45 + i * 0.075 : 0.42 + (i % 3) * 0.07, r = tall ? 0.2 : 0.17; b.add(ball(0.14, 10, 7), pick(LEAFS, i), { p: [x + Math.cos(a) * r * s, y + u * s, z + Math.sin(a) * r * s], s: [s * 0.95, s * 0.24, s * 0.5], r: [Math.sin(a) * 0.5, -a, 0.5] }, 'clay', 0.03); } if (tall) b.add(cyl(0.025, 0.035, 1.1, 8), WALNUT, { p: [x, y + 0.75 * s, z], s }); };
-const books = (k, x, y, z, w, cols, d = 0.24) => { for (let q = x; q < x + w; ) { const t = rr(0.045, 0.085), h = rr(0.24, 0.34); k.add(box(t - 0.006, h, d, 0.012, 2), pick(cols, Math.floor(rnd() * 20)), { p: [q + t / 2, y + h / 2, z], r: [0, 0, rnd() < 0.12 ? -0.13 : 0] }, 'clay', 0.03); q += t; } };
-const bottle = (k, x, y, z, col, s = 1) => { k.add(lathe([[0, 0], [0.075, 0], [0.085, 0.03], [0.085, 0.16], [0.03, 0.24], [0.03, 0.31], [0, 0.31]], 16), col, { p: [x, y, z], s }, 'gloss').add(cyl(0.034, 0.034, 0.05, 10), '#c9a46c', { p: [x, y + 0.32 * s, z], s }); };
-const tin = (k, x, y, z, col, s = 1) => { k.add(cyl(0.085, 0.085, 0.19, 18), col, { p: [x, y + 0.095 * s, z], s }, 'gloss').add(cyl(0.09, 0.09, 0.05, 18), CREAM, { p: [x, y + 0.2 * s, z], s }).add(box(0.1, 0.08, 0.02, 0.01), CREAM, { p: [x, y + 0.09 * s, z + 0.08 * s], s }); };
-const basket = (k, x, y, z, w, d, h = 0.16) => { k.add(box(w, 0.05, d, 0.02), '#b07f48', { p: [x, y + 0.03, z] }); for (let i = 0; i < 4; i++) { const u = y + 0.04 + (i * h) / 4, q = 1 + i * 0.03; k.add(sweep([[-w / 2, 0, -d / 2], [w / 2, 0, -d / 2], [w / 2, 0, d / 2], [-w / 2, 0, d / 2], [-w / 2, 0, -d / 2]].map(([a, , c]) => [a * q, 0, c * q]), 0.03, { n: 6 }), i & 1 ? '#c99a5c' : '#b98748', { p: [x, u, z] }); } };
+export function tiles(b, poly, a, c, s = 0.5, y = 0) { b.add(slabShape(poly, 0.3), DARK, { p: [0, y - 0.34, 0] }); for (let i = -14; i < 14; i++) for (let j = -14; j < 14; j++) { const x = (i + 0.5) * s, z = (j + 0.5) * s; if (inside(poly, x, z)) b.add(box(s - 0.02, 0.06, s - 0.02, 0.018, 2), (i + j) & 1 ? a : c, { p: [x, y - 0.03, z] }, 'gloss', 0.018); } }
+export const rug = (b, x, z, rx, rz, cols) => cols.forEach((c, i) => { const q = 1 - i * 0.17; b.add(cyl(1, 1, 0.03, 48), c, { p: [x, 0.012 + i * 0.008, z], s: [rx * q, 1, rz * q] }); });
+export const legs = (k, w, d, h, r = 0.045, col = WALNUT, y = 0) => { for (const s of [-1, 1]) for (const q of [-1, 1]) k.add(cyl(r, r * 0.75, h, 10), col, { p: [s * w, y + h / 2, q * d] }); };
+export const tableR = (b, x, z, r, h, col) => { b.add(cyl(r, r - 0.03, 0.08, 36), col, { p: [x, h, z] }); b.add(lathe([[0.05, 0], [0.05, h - 0.2], [0.16, h - 0.03], [0, h - 0.03]], 16), DARK, { p: [x, 0, z] }); b.add(lathe([[0, 0], [r * 0.55, 0], [r * 0.5, 0.05], [0.06, 0.12], [0, 0.12]], 24), DARK, { p: [x, 0, z] }); };
+export const stool = (b, x, z, h, col, r = 0.24) => { const k = spot(b, x, z); legs(k, r * 0.55, r * 0.55, h - 0.08, 0.035); k.add(lathe([[0, h - 0.1], [r, h - 0.1], [r + 0.03, h - 0.03], [r - 0.03, h + 0.04], [0, h + 0.06]], 28), col); };
+export const plant = (b, x, y, z, s = 1, tall = false, pot = '#c97a54') => { b.add(lathe([[0, 0], [0.15, 0], [0.21, 0.26], [0.23, 0.29], [0.18, 0.29], [0, 0.26]], 20), pot, { p: [x, y, z], s }); const n = tall ? 15 : 11; for (let i = 0; i < n; i++) { const a = i * 2.4, u = tall ? 0.45 + i * 0.075 : 0.42 + (i % 3) * 0.07, r = tall ? 0.2 : 0.17; b.add(ball(0.14, 10, 7), pick(LEAFS, i), { p: [x + Math.cos(a) * r * s, y + u * s, z + Math.sin(a) * r * s], s: [s * 0.95, s * 0.24, s * 0.5], r: [Math.sin(a) * 0.5, -a, 0.5] }, 'clay', 0.03); } if (tall) b.add(cyl(0.025, 0.035, 1.1, 8), WALNUT, { p: [x, y + 0.75 * s, z], s }); };
+export const books = (k, x, y, z, w, cols, d = 0.24) => { for (let q = x; q < x + w; ) { const t = rr(0.045, 0.085), h = rr(0.24, 0.34); k.add(box(t - 0.006, h, d, 0.012, 2), pick(cols, Math.floor(rnd() * 20)), { p: [q + t / 2, y + h / 2, z], r: [0, 0, rnd() < 0.12 ? -0.13 : 0] }, 'clay', 0.03); q += t; } };
+export const bottle = (k, x, y, z, col, s = 1) => { k.add(lathe([[0, 0], [0.075, 0], [0.085, 0.03], [0.085, 0.16], [0.03, 0.24], [0.03, 0.31], [0, 0.31]], 16), col, { p: [x, y, z], s }, 'gloss').add(cyl(0.034, 0.034, 0.05, 10), '#c9a46c', { p: [x, y + 0.32 * s, z], s }); };
+export const tin = (k, x, y, z, col, s = 1) => { k.add(cyl(0.085, 0.085, 0.19, 18), col, { p: [x, y + 0.095 * s, z], s }, 'gloss').add(cyl(0.09, 0.09, 0.05, 18), CREAM, { p: [x, y + 0.2 * s, z], s }).add(box(0.1, 0.08, 0.02, 0.01), CREAM, { p: [x, y + 0.09 * s, z + 0.08 * s], s }); };
+export const basket = (k, x, y, z, w, d, h = 0.16) => { k.add(box(w, 0.05, d, 0.02), '#b07f48', { p: [x, y + 0.03, z] }); for (let i = 0; i < 4; i++) { const u = y + 0.04 + (i * h) / 4, q = 1 + i * 0.03; k.add(sweep([[-w / 2, 0, -d / 2], [w / 2, 0, -d / 2], [w / 2, 0, d / 2], [-w / 2, 0, d / 2], [-w / 2, 0, -d / 2]].map(([a, , c]) => [a * q, 0, c * q]), 0.03, { n: 6 }), i & 1 ? '#c99a5c' : '#b98748', { p: [x, u, z] }); } };
 /** Lights that hang: a cord, a cap, a glass belly that glows, and light for the room. */
-function lantern(w, x, y, z, s, col, top, kind = 0) {
+export function lantern(w, x, y, z, s, col, top, kind = 0) {
   const b = w.b; top = 7; b.add(cyl(0.011, 0.011, top - y - 0.2 * s, 5), DARK, { p: [x, (top + y + 0.2 * s) / 2, z] });
   const P = [[[0, -0.24], [0.13, -0.22], [0.21, -0.08], [0.21, 0.07], [0.12, 0.2], [0, 0.21]], [[0, -0.3], [0.09, -0.27], [0.135, -0.05], [0.125, 0.18], [0, 0.21]], [[0, -0.17], [0.17, -0.15], [0.26, 0], [0.17, 0.15], [0, 0.17]]][kind];
   b.add(lathe(P, 24), col, { p: [x, y, z], s }, 'lamp'); b.add(lathe([[0, 0.26], [0.05, 0.25], [0.15, 0.17], [0.14, 0.14], [0, 0.15]], 20), DARK, { p: [x, y, z], s }); b.add(cyl(0.07, 0.05, 0.06, 14), DARK, { p: [x, y - (kind === 1 ? 0.3 : kind ? 0.18 : 0.25) * s, z], s });
   if (kind !== 2) for (let i = 0; i < 6; i++) { const a = (i / 6) * 2 * PI; b.add(sweep(P.slice(1, 5).map(([r, v]) => [Math.cos(a) * (r + 0.008), v, Math.sin(a) * (r + 0.008)]), 0.009, { n: 4 }), DARK, { p: [x, y, z], s }); }
 }
-const beam = (b, a, c, y, t = 0.16, col = WALNUT) => { const L = Math.hypot(c[0] - a[0], c[1] - a[1]); b.add(box(L, t, t, 0.03, 2), col, { p: [(a[0] + c[0]) / 2, y, (a[1] + c[1]) / 2], r: [0, -Math.atan2(c[1] - a[1], c[0] - a[0]), 0] }); };
-const tag = (k, x, y, z) => { k.add(box(0.17, 0.11, 0.015, 0.008), CREAM, { p: [x, y, z], r: [-0.25, 0, 0] }).add(box(0.1, 0.014, 0.012, 0.004), '#8a6a4a', { p: [x, y, z + 0.009], r: [-0.25, 0, 0] }); };
+export const beam = (b, a, c, y, t = 0.16, col = WALNUT) => { const L = Math.hypot(c[0] - a[0], c[1] - a[1]); b.add(box(L, t, t, 0.03, 2), col, { p: [(a[0] + c[0]) / 2, y, (a[1] + c[1]) / 2], r: [0, -Math.atan2(c[1] - a[1], c[0] - a[0]), 0] }); };
+export const tag = (k, x, y, z) => { k.add(box(0.17, 0.11, 0.015, 0.008), CREAM, { p: [x, y, z], r: [-0.25, 0, 0] }).add(box(0.1, 0.014, 0.012, 0.004), '#8a6a4a', { p: [x, y, z + 0.009], r: [-0.25, 0, 0] }); };
 
 /** 등불 잡화점: eight-sided, teal, a wall of little drawers, lanterns at every height, today's furniture on a round stage. */
 function lamps() {
@@ -76,7 +77,7 @@ function lamps() {
   // the lights
   const C = ['#ffd58a', '#ffbf6a', '#ffe7b0', '#8ff0c4']; [[-4.1, 3.0, -1.7, 1.25, 0, 0], [-3.0, 3.4, -2.6, 0.95, 1, 1], [-2.0, 3.15, -3.0, 0.9, 3, 1], [2.35, 3.4, -3.1, 0.95, 2, 2], [3.3, 3.05, -2.5, 1.1, 0, 0], [4.2, 3.35, -1.6, 0.95, 1, 1], [-4.5, 3.35, 0.4, 0.9, 2, 2], [4.6, 3.1, 0.5, 1.0, 0, 0]].forEach(([x, y, z, s, c, k]) => lantern(w, x, y, z, s, C[c], 3.34, k));
   for (const [x, y, z, e] of [[-3.4, 2.5, -1.6, 1.3], [0.6, 2.7, -1.6, 1.3], [3.5, 2.2, 0.2, 1.3], [-3.0, 2.6, 1.4, 1.0]]) w.glow(x, y, z, 4.8, e);
-  b.add(box(0.95, 0.03, 0.55, 0.01), '#c9a46c', { p: [-2.6, 0.02, 3.0] }); w.seats = [[2.4, 0.45, 0.5, 0.52, 0.18]]; w.places = { keeper: [-1.9, -2.35, 0.15, 0.16], one: [0.7, 1.1, 0.9], two: [-3.3, 1.35, -1.9] }; return w;
+  b.add(box(0.95, 0.03, 0.55, 0.01), '#c9a46c', { p: [-2.6, 0.02, 3.0] }); w.seats = [[2.4, 0.45, 0.5, 0.52, 0.18]]; w.places = { keeper: [-1.9, -2.35, 0.15, 0.16], one: [0.7, 1.1, 0.9], two: [-3.3, 1.35, -1.9] }; w.out = P; return w;
 }
 
 /** 보송 옷집: a round alcove with three mirrors, thread as tall as a person, the season's rail, and Gwen's chair by the window. */
@@ -108,7 +109,7 @@ function clothes() {
   { const k = spot(b, -5.3, 1.3, PI / 2); k.add(box(1.5, 0.08, 0.42, 0.03, 2), OAK, { p: [0, 0.8, 0.1] }).add(cyl(0.62, 0.62, 0.05, 44).rotateX(PI / 2), GOLD, { p: [0, 1.75, 0] }, 'wall').add(cyl(0.55, 0.55, 0.05, 44).rotateX(PI / 2), '#dcecec', { p: [0, 1.75, 0.012] }, 'mirror4'); w.mirrors.push([-5.18, 1.75, 1.3, PI / 2]); for (let i = 0; i < 3; i++) bottle(k, -0.55 + i * 0.19, 0.84, 0.1, pick(['#d98f8a', '#e8c07a', '#86a5bd'], i), 0.9); k.add(cyl(0.07, 0.06, 0.16, 14), TR, { p: [0.45, 0.92, 0.1] }); for (let i = 0; i < 3; i++) k.add(cyl(0.012, 0.012, 0.24, 6), pick([OAK, '#c4705e', '#6f8a72'], i), { p: [0.42 + i * 0.03, 1.05, 0.1], r: [0, 0, (i - 1) * -0.2] }); }
   for (const [x, y, z, s] of [[-3.9, 3.05, -1.6, 1.4], [3.9, 3.05, -1.6, 1.4]]) lantern(w, x, y, z, s, '#fff0d2', 3.2, 2);
   plant(b, 5.0, 0, 2.6, 1.15, true, '#fff6ea'); plant(b, -2.35, 0, -3.15, 0.95, true, '#d98f8a'); for (const [x, y, z, e] of [[-3.4, 2.5, -0.9, 0.7], [3.4, 2.5, -0.6, 0.7], [0.1, 2.9, -2.6, 0.6]]) w.glow(x, y, z, 5, e);
-  w.seats = [[-1.75, -0.25, 0.35, 0.57, 0], [2.0, -0.45, -0.35, 0.57, 0], [-4.3, 1.3, 1.1, 0.56, 0]]; w.places = { keeper: [2.6, 0.95, -0.9], gwen: [-3.15, 1.55, -0.7], one: [0.1, -3.3, 0.45] }; return w;
+  w.seats = [[-1.75, -0.25, 0.35, 0.57, 0], [2.0, -0.45, -0.35, 0.57, 0], [-4.3, 1.3, 1.1, 0.56, 0]]; w.places = { keeper: [2.6, 0.95, -0.9], gwen: [-3.15, 1.55, -0.7], one: [0.1, -3.3, 0.45] }; w.out = P; return w;
 }
 
 const loaf = (k, x, y, z, L, r, c = '#d3924e', rot = 0, n = 3) => { k.add(cap(r, L, 14).rotateZ(PI / 2), c, { p: [x, y + r * 0.75, z], r: [0, rot, 0], s: [1, 0.8, 1] }, 'clay', 0.03); for (let i = 0; i < n; i++) { const u = ((i + 0.5) / n - 0.5) * (L + r * 0.6); k.add(cap(r * 0.16, r * 0.95, 6).rotateX(PI / 2), '#f3d9a4', { p: [x + Math.cos(rot) * u, y + r * 1.5, z - Math.sin(rot) * u], r: [0, rot + 0.6, 0], s: [1, 0.6, 1] }); } };
@@ -143,6 +144,6 @@ function bakery() {
   for (const [x, y, z, s] of [[-2.3, 3.1, -1.2, 1.35], [-0.95, 3.1, -1.2, 1.35], [3.65, 3.25, -2.1, 1.6]]) { b.add(cyl(0.011, 0.011, 7 - y, 5), DARK, { p: [x, (7 + y) / 2 + 0.1, z] }); b.add(lathe([[0.04, 0.17], [0.09, 0.15], [0.26, -0.06], [0.25, -0.07], [0.06, 0.12]], 26), '#5f8a80', { p: [x, y, z], s }, 'gloss'); b.add(ball(0.085, 14, 10), '#ffe2a8', { p: [x, y - 0.06 * s, z], s }, 'lamp'); }
   rug(b, -2.9, 1.7, 1.35, 0.85, ['#7fa6a0', '#f3e2c0', '#8fb3ac']); plant(b, 5.05, 0, 0.75, 1.1, true); plant(b, 5.1, 0.3, -0.25, 0.8);
   for (const [x, y, z, e] of [[-0.8, 2.6, -0.4, 1.0], [3.6, 2.7, -1.9, 1.1], [-3.0, 2.5, 1.2, 0.8], [3.4, 2.3, 1.8, 0.7]]) w.glow(x, y, z, 5, e);
-  w.seats = [[2.9, 2.15, 1.2, 0.51, 0], [4.6, 1.95, -1.3, 0.51, 0], [4.45, -1.85, -1.35, 0.49, 0.3], [3.35, -4.0, 0.1, 0.55, 0.3], [4.1, -4.0, -0.1, 0.55, 0.3]]; w.places = { keeper: [2.75, -2.75, 0.35, 0.3], himmel: [-0.2, -2.15, 0.05, 0.12], one: [0.35, 0.55, -2.7], two: [-2.7, 1.5, 0.5] }; return w;
+  w.seats = [[2.9, 2.15, 1.2, 0.51, 0], [4.6, 1.95, -1.3, 0.51, 0], [4.45, -1.85, -1.35, 0.49, 0.3], [3.35, -4.0, 0.1, 0.55, 0.3], [4.1, -4.0, -0.1, 0.55, 0.3]]; w.places = { keeper: [2.75, -2.75, 0.35, 0.3], himmel: [-0.2, -2.15, 0.05, 0.12], one: [0.35, 0.55, -2.7], two: [-2.7, 1.5, 0.5] }; w.out = P; return w;
 }
-export const ROOMS = { lamps, clothes, bakery };
+export const FIRST = { lamps, clothes, bakery };

@@ -116,5 +116,12 @@ func _init() -> void:
 	m.P.p = Vector2(60, -27)
 	m.doing("fish")
 	ok("a full bag: no fishing, nothing lost", m.P.act == "idle" and not m.sea.on)
+	var g := Purse.new() # what the museum was given is kept, and nonsense is not
+	g.museum = {carp = "hohyeon", nothing_like_it = "minjae"}
+	g.save("user://check-museum.json")
+	var h := Purse.new()
+	h.open("user://check-museum.json")
+	ok("the museum is kept: %s" % [h.museum], h.museum == {"carp": "hohyeon"})
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://check-museum.json"))
 	print("problems ", bad)
 	quit(bad)

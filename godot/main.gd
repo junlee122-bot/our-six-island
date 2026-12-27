@@ -139,8 +139,9 @@ func gather() -> void:
 			f.root.position.y = seat[4]
 			crowd[-1].act = "sit"
 		else:
-			f.root.position.y += Shop.LIFT.get(s[0], 0.)
-			Place.solids_add(s[2], s[3], .3)
+			if room:
+				f.root.position.y += Shop.RUNG.get(s[0], 0.)
+			Place.put_solid(s[0], [s[2], s[3], .3, 0., 0.])
 
 ## Who you are and what you wear. Taking a friend's place sends you to stand in for them.
 const FRIENDS := ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan"]
@@ -449,14 +450,16 @@ func nearest() -> Array:
 		var in_ := shop.offer()
 		return in_ if in_ else ["sip", "한 모금 마시기"] if tea > 0 else []
 	var n := neighbour()
+	var way_in := shop.door_near(P.p)
+	if way_in and n and way_in.p.distance_to(P.p) < n.p.distance_to(P.p): # right at the door, whoever stands beside it
+		n = {}
 	var i: int = carry.near(P.p, .8 if n else 1.1)
 	if i >= 0:
 		return ["pick", Goods.about(carry.lying[i].get_meta("k")).name + " 줍기"]
 	if n and not play.at_work():
 		return ["talk", Talk.with(n.name) + " 말하기"]
-	var way_in := shop.door_near(P.p)
 	if way_in:
-		return ["enter", Shop.ROOMS[way_in.id].name + "에 들어가기"]
+		return ["enter", Shop.ROOMS[way_in.id].name + ("에 들어가기" if shop.open_now(way_in.id) else "은 해가 지면 열려요")]
 	o = play.offer_near()
 	if o and o[0] != "net":
 		return o
@@ -674,7 +677,7 @@ func doing(k: String) -> void:
 	if k in ["enter", "leave"]:
 		shop.doing(k)
 		return
-	if shop.inside() and k in ["sell", "clothes", "today", "drawer", "read", "warm", "bread", "seat"] or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
+	if shop.inside() and (k in ["sell", "clothes", "today", "warm", "bread", "seat", "box", "soup", "stage", "record", "pour", "craft", "donate", "case"] or Shop.TELL.has(k) or k.begins_with("seed_")) or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
 		if play.job.is_empty() and not haul.busy():
 			play.empty()
 			stop()
@@ -1339,8 +1342,8 @@ func tick(dt: float, now := false) -> void:
 	var b := G.fig.update(dt, G.v, "dance" if G.act == "spin" else G.act, 0. if G.act in ["dance", "spin"] or sky.glow < .25 else .55 if G.v > .5 else 1., look.call(G, P), sky.glow)
 	for p in crowd:
 		var d := P.p.distance_to(Vector2(p.fig.root.position.x, p.fig.root.position.z))
-		p.fig.root.visible = d < 200.
-		if d > 200.: # in another room, or out on the island
+		p.fig.root.visible = d <= (30. if indoors else 200.)
+		if d > (30. if indoors else 200.): # in another room, or out on the island
 			p.near = false
 			p.hi = 0.
 			continue

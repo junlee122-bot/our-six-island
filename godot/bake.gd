@@ -249,15 +249,15 @@ func rooms() -> void:
 			n.set_meta("t", texture("r%d.png" % int(s.t)))
 			root.add_child(n)
 		save(root, "res://baked/room-%s.scn" % id)
-		o[id] = {glows = q.glows, places = q.places, rails = q.rails, forms = q.forms, fire = q.fire, mirrors = q.mirrors, seats = q.seats}
-		o[id].floor = floor_of(root, q.rails, q.forms)
+		o[id] = {glows = q.glows, places = q.places, rails = q.rails, forms = q.forms, fire = q.fire, mirrors = q.mirrors, seats = q.seats, more = q.more, out = q.out}
+		o[id].floor = floor_of(root, q.rails, q.forms, q.more.get("pool", []))
 	var t := FileAccess.open("res://baked/rooms.json", FileAccess.WRITE)
 	t.store_string(JSON.stringify(o))
 	t.close()
 
 ## A map of the floor seen from above: each square its height in centimetres, 255 where something stands or there is no floor.
 const SQUARE := .08
-func floor_of(root: Node3D, rails: Array, forms: Array) -> Dictionary:
+func floor_of(root: Node3D, rails: Array, forms: Array, pool: Array) -> Dictionary:
 	var l := []
 	for c in root.get_children():
 		if c is MeshInstance3D and c.mesh is ArrayMesh:
@@ -281,6 +281,8 @@ func floor_of(root: Node3D, rails: Array, forms: Array) -> Dictionary:
 					var r: Dictionary = t[1].intersect_ray(t[0] * at, t[0].basis * Vector3.DOWN)
 					if r:
 						y = maxf(y, 1.6 - (t[0].affine_inverse() * r.position - at).length())
+				if pool and Vector2(at.x - pool[0], at.z - pool[1]).length() < pool[2] + .1: # glass is as good as a floor
+					y = maxf(y, 0.)
 				h = maxf(h, y)
 				gap = gap or y < -.2
 			var p := Vector2(-6.5 + (i + .5) * SQUARE, -6. + (k + .5) * SQUARE)

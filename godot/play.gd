@@ -135,6 +135,9 @@ func _recipe(of: Dictionary, verb: String) -> String:
 	return "%s %s · %s   R 다른 것" % [Goods.about(k).name, verb, ", ".join(l)]
 ## R turns to the next of whatever is offered.
 func other() -> bool:
+	if main.shop.inside() and main.nearest() and main.nearest()[0] == "craft":
+		pick_n += 1
+		return true
 	var o := offer_near()
 	if o and o[0] in ["buy_seed", "craft", "cook", "take_tune"] or o and o[0] == "sow" and seeds().size() > 1:
 		pick_n += 1
@@ -434,6 +437,12 @@ func dig() -> void:
 		show_(k, 1.1)
 
 # ---- the bench and the pot
+## The same work at another bench: the one inside the workshop.
+func craft_at(p: Vector2, a: float) -> void:
+	bench = [p, a]
+	make_(CRAFT, "workbench", ["hammer", "hammer"])
+	bench = []
+var bench: Array = []
 func make_(of: Dictionary, where: String, clips_: Array) -> void:
 	var P = main.P
 	var k: String = of.keys()[pick_n % of.size()]
@@ -446,8 +455,8 @@ func make_(of: Dictionary, where: String, clips_: Array) -> void:
 		return
 	var s: Dictionary = spots[where]
 	var at := func(x: float) -> Vector2: return s.p + Vector2(x, .86 if where == "workbench" else .84).rotated(-s.a)
-	main.glide(at.call(-.36 if where == "kitchen" else 0.))
-	P.want = s.a + PI
+	main.glide(bench[0] if bench else at.call(-.36 if where == "kitchen" else 0.))
+	P.want = bench[1] if bench else s.a + PI
 	_work(clips_[0], Callable())
 	job.after = func():
 		if where == "kitchen": # from the board to the pot

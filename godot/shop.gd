@@ -10,16 +10,48 @@ const ROOMS := {
 	clothes = {door = "tailor", name = "보송 옷집", mat = [.1, 2.95], folk = {makima = [2.9, .95, -.75], gwen = [-3.15, 1.75, .75]}, touch = [
 		["clothes", 4.35, -.15, 1.3, "걸린 옷 입어 보기"], ["wardrobe", .1, -3.3, 1.15, "거울 앞에서 갈아입기"]]},
 	bakery = {door = "bakery", name = "느긋한 빵집", mat = [-.4, 2.95], folk = {himmel = [-.2, -2.15, .05], frieren = [3.35, -4., .1, 3]}, touch = [
-		["bread", -1.3, -.5, 1.25, "갓 구운 빵 하나 집기"], ["warm", -3.6, -.95, 1.0, "화덕 앞에서 손 녹이기"], ["read", 4.75, -3.15, 1.0, "쌓인 책 펼쳐 보기"]]}}
-## What somebody left in the drawers. One a day tells itself first; the rest come in turn.
-const DRAWERS := ["단추 하나. 쪽지에 '꼭 찾으러 올게요'라고 적혀 있어요.", "짝이 없는 장갑이에요. 손끝에 별이 수놓여 있어요.", "멈춘 회중시계예요. 바늘은 해 질 무렵을 가리켜요.", "말린 네잎클로버가 세 장. 한 장은 살짝 접혀 있어요.",
+		["bread", -1.3, -.5, 1.25, "갓 구운 빵 하나 집기"], ["warm", -3.6, -.95, 1.0, "화덕 앞에서 손 녹이기"], ["read", 4.75, -3.15, 1.0, "쌓인 책 펼쳐 보기"]]},
+	post = {door = "post", name = "우체국", mat = [-.9, 2.95], folk = {jjajang = [3.7, -1.95, 0.]}, touch = [
+		["box", -1.9, -2.05, 1.1, "내 편지 칸 보기"], ["stamps", 2.95, -.35, 1.0, "우표 구경하기"], ["rug", -.9, 1., .8, "깔개 우표 들여다보기"]]},
+	antique = {door = "antique", name = "밤 골동품", mat = [0., 1.75], folk = {muzan = [2.6, -2.05, -.3]}, touch = [
+		["clocks", -1.9, -2.35, 1.0, "멈춘 시계 들여다보기"], ["globe", -4.3, .75, .9, "지구본 돌려 보기"], ["horn", 4.1, -.1, .9, "축음기 들여다보기"]]},
+	tavern = {door = "tavern", name = "허풍 주점", mat = [.4, 2.95], folk = {shanks = [-3.2, -2.45, .55]}, touch = [
+		["soup", -1.7, -1.35, 1.0, "국물 한 그릇 먹기"], ["stage", 2.0, -1.45, 1.0, "무대에서 연주하기"], ["wheel", 0., -3.75, 1.0, "배 키 돌려 보기"]]},
+	harbor = {door = "harbor", name = "낚시 기록소", mat = [.0, 2.95], folk = {lux = [2.95, -2.95, -.3]}, touch = [
+		["record", -.3, -3.3, 1.2, "기록판 보기"], ["pool", -.4, .55, 1.5, "유리 바닥 들여다보기"], ["rods", -3.7, .6, .9, "낚싯대 구경하기"]]},
+	seed = {door = "seed", name = "씨앗 가게", mat = [0., 2.95], folk = {nasera = [4.35, -1.35, -.75]}, touch = [
+		["seed_strawberry", -1.74, -2.15, .7, ""], ["seed_carrot", -.58, -2.15, .7, ""], ["seed_radish", .58, -2.15, .7, ""], ["seed_pumpkin", 1.74, -2.15, .7, ""], ["lemon", -3.4, -.85, .9, "레몬나무 향기 맡기"]]},
+	wood = {door = "wood", name = "목공방", mat = [.2, 2.95], folk = {valkyrie = [-3.0, -3.0, .05]}, touch = [
+		["craft", -2.6, -1.35, 1.0, ""], ["bigchair", -4.7, -1.45, .8, "커다란 의자 올려다보기"], ["colors", 3.5, -1.0, 1.0, "색 견본 보기"]]},
+	tea = {door = "tea", name = "날개 찻집", mat = [0., 2.95], folk = {}, touch = [
+		["pour", 0., .35, 1.0, "차 한 잔 따르기"], ["leaves", -3.55, -.75, .9, "찻잎 향기 맡기"]]},
+	museum = {door = "museum", name = "모시 박물관", mat = [0., 2.95], folk = {beatrice = [0., -2.3, 0.]}, touch = [["donate", 0., -.95, .8, ""]]},
+	realty = {door = "realty", name = "집 안내소", mat = [-.6, 2.95], folk = {hyungman = [-3.7, -2.15, .16], bongmison = [3.85, -2.35, -.16]}, touch = [
+		["model", 2.35, 2.2, 1.0, "섬 모형 들여다보기"], ["doll", 0., -2.85, 1.0, "인형 집 들여다보기"]]}}
+## Things that have something to tell: what it is called, the movement, when the words come, where to look, and the lines. They come in turn, another first one every day.
+const TELL := {
+	drawer = ["서랍", "drawer", .95, [0., -3.9], ["단추 하나. 쪽지에 '꼭 찾으러 올게요'라고 적혀 있어요.", "짝이 없는 장갑이에요. 손끝에 별이 수놓여 있어요.", "멈춘 회중시계예요. 바늘은 해 질 무렵을 가리켜요.", "말린 네잎클로버가 세 장. 한 장은 살짝 접혀 있어요.",
 	"섬 지도인데, 없는 길이 하나 그려져 있어요.", "빈 병이에요. 이름표에는 '여름 냄새'라고 적혀 있어요.", "배표 두 장이에요. 한 장만 쓰였어요.", "작은 방울이에요. 흔들어도 소리가 안 나는데, 고양이는 돌아본대요.",
 	"노랫말이 반만 적힌 종이예요. 뒷장은 비어 있어요.", "열쇠예요. 맞는 문은 아직 못 찾았대요.", "조개껍데기로 만든 단추예요. 바다에서 자란 옷에 달려 있었대요.", "편지 봉투예요. 받는 사람 칸에 '나에게'라고 적혀 있어요.",
-	"몽당연필이 여섯 자루. 키 순서대로 누워 있어요.", "아무것도 없어요. 그런데 방금 닫힌 것처럼 따뜻해요.", "은색 낚싯바늘이에요. 끝이 둥글게 갈려 있어요. 아무도 안 다치게요.", "누군가의 안경이에요. 써 보면 세상이 조금 노을빛이에요."]
-const BOOKS := ["'빵이 부푸는 동안 할 수 있는 일 백 가지'. 첫 번째는 낮잠이에요.", "'구름 이름 짓기'. 빈칸이 더 많은 책이에요.", "'아주 느린 여행'. 사십 쪽째인데 아직 대문 앞이에요.", "'꽃을 피우는 마법'. 가장 많이 펼친 자국이 있어요.",
-	"'단팥과 용기'. 책갈피 자리에 빵 부스러기가 있어요.", "'잠든 화덕을 깨우는 법'. 살살 부르면 된대요.", "'오래된 상자 여는 순서'. 마지막 장이 접혀 있어요."]
+	"몽당연필이 여섯 자루. 키 순서대로 누워 있어요.", "아무것도 없어요. 그런데 방금 닫힌 것처럼 따뜻해요.", "은색 낚싯바늘이에요. 끝이 둥글게 갈려 있어요. 아무도 안 다치게요.", "누군가의 안경이에요. 써 보면 세상이 조금 노을빛이에요."]],
+	read = ["책", "read", .7, [5.1, -3.2], ["'빵이 부푸는 동안 할 수 있는 일 백 가지'. 첫 번째는 낮잠이에요.", "'구름 이름 짓기'. 빈칸이 더 많은 책이에요.", "'아주 느린 여행'. 사십 쪽째인데 아직 대문 앞이에요.", "'꽃을 피우는 마법'. 가장 많이 펼친 자국이 있어요.",
+	"'단팥과 용기'. 책갈피 자리에 빵 부스러기가 있어요.", "'잠든 화덕을 깨우는 법'. 살살 부르면 된대요.", "'오래된 상자 여는 순서'. 마지막 장이 접혀 있어요."]],
+	stamps = ["우표", "drawer", .95, [3.0, -1.1], ["등대 우표예요. 불빛 자리에 금가루가 조금 남아 있어요.", "파도 우표예요. 네 장을 이으면 파도가 하나로 이어져요.", "붕어빵 우표예요. 혀를 대면 팥 맛이 난대요. 신짜장은 권하지 않아요.", "아주 오래된 우표예요. 그림이 바래서 구름인지 양인지 몰라요.", "빈 우표예요. 보내는 사람이 직접 그려도 된대요."]],
+	rug = ["깔개", "drawer", .95, [-.9, .2], ["우표 모양이에요. 여기에 서면 어디로든 부쳐질 것 같아요.", "등대 창문이 하나 비어 있어요. 누가 자꾸 거기만 밟았나 봐요."]],
+	clocks = ["멈춘 시계", "drawer", .95, [-2.6, -3.6], ["네 시 십 분에 멈췄어요. 이름표에는 '낮잠'이라고 적혀 있어요.", "바늘이 거꾸로 달려 있어요. 어제로 가는 시계래요.", "이 시계만 가고 있어요. 그런데 숫자가 하나도 없어요.", "뒤판에 작은 글씨가 있어요. '맞추지 마시오.'", "추가 셋이에요. 하나는 솔방울이고요.", "열두 시 정각이에요. 하루에 두 번은 맞아요."]],
+	globe = ["지구본", "drawer", .95, [-4.95, .75], ["빙글. 손가락이 멈춘 곳은 바다예요. 또 바다예요.", "섬이 하나 덧그려져 있어요. 초승달 모양이에요.", "아무 이름도 적혀 있지 않아요. 부르는 사람 마음이래요."]],
+	horn = ["축음기", "drawer", .95, [4.75, -.35], ["판이 올려져 있는데 바늘이 없어요. 대신 귀를 대면 조금 들린대요.", "나팔 안에 단추가 하나 들어 있어요. 누가 소리 대신 넣었나 봐요.", "무잔 씨가 밤에만 튼대요. 무슨 노래인지는 안 가르쳐 줘요."]],
+	wheel = ["배 키", "hammer", 1.1, [0., -4.6], ["왼쪽으로 돌렸더니 샹크스가 말해요. \"섬이 방금 조금 돌았다!\"", "손잡이 하나가 유난히 반들반들해요. 다들 여기를 잡나 봐요.", "끼익. 어디선가 갈매기가 대답했어요."]],
+	pool = ["유리 바닥", "drawer", .95, [-.4, .55], ["잉어가 올려다봐요. 눈이 마주쳤어요.", "참돔이 천천히 한 바퀴 돌아요. 비늘이 분홍으로 반짝여요.", "피라미 셋이 줄을 맞춰 가요. 맨 뒤가 자꾸 딴 데를 봐요.", "고등어가 휙 지나갔어요. 물풀이 뒤늦게 흔들려요."]],
+	rods = ["낚싯대", "drawer", .95, [-4.4, .75], ["손잡이에 이빨 자국이 있어요. 물고기 것인지 사람 것인지는 몰라요.", "제일 긴 낚싯대예요. 가게 밖에서 써야 해요.", "하나는 자리가 비어 있어요. '빌려 감. 이름 없음.'이라고 적혀 있어요."]],
+	lemon = ["레몬나무", "peep", .6, [-3.5, .55], ["새콤한 냄새가 나요. 침이 고여요.", "잎을 비비면 냄새가 더 진해요. 나세라가 보고 있으니 한 장만요.", "꽃 하나가 아직 피어 있어요. 벌 대신 내가 다녀갔어요."]],
+	bigchair = ["커다란 의자", "peep", .6, [-4.4, -3.2], ["누가 앉을지는 정하지 않았대요. 앉을 사람이 클 때까지 만든대요.", "다리 하나가 아직 짧아요. 발키리는 바닥이 틀렸대요.", "앉는 자리 밑에 이름을 적는 칸이 있어요. 비어 있어요."]],
+	colors = ["색 견본", "drawer", .95, [3.55, -1.8], ["살구색, 볕색, 풀빛, 물빛. 다섯째 칸은 '아직 못 만든 색'이에요.", "나무에 한 번 바르면 소리도 조금 달라진대요.", "의자 색을 바꾸는 일은 곧 시작한대요."]],
+	leaves = ["찻잎", "peep", .6, [-4.4, -1.4], ["장미 향이에요. 뚜껑을 닫아도 손에 남아요.", "국화예요. 햇볕 냄새가 나요.", "말린 귤껍질이에요. 겨울 저녁 냄새가 나요."]],
+	model = ["섬 모형", "drawer", .95, [2.35, 1.], ["작은 깃발이 셋 꽂혀 있어요. 새 이웃을 기다리는 빈터래요.", "우리 집 지붕도 있어요. 손톱만 해요.", "등대에 불이 들어와요. 콩알만큼요.", "광장 한가운데에 점이 하나 있어요. 자세히 보니 가붕이에요."]],
+	doll = ["인형 집", "drawer", .95, [0., -3.8], ["이층 침대에 이불이 개어져 있어요. 누가 매일 개나 봐요.", "부엌 식탁에 쌀알만 한 빵이 놓여 있어요.", "책장에 책이 열두 권이에요. 정말로 글씨가 적혀 있어요.", "봉미선이 말해요. \"거기 소파, 저 주세요. 크게요.\""]]}
+const RUNG := {jjajang = .22, shanks = .24, lux = .2, beatrice = .24, muzan = .1, hyungman = .12, bongmison = .12, nasera = .3, thresh = .26, himmel = .2} # a board behind the counter, so that they can look over it
 const LOAVES := ["단팥빵", "크루아상", "딸기 크림빵", "소금빵", "밤식빵"]
-const LIFT := {thresh = .26, himmel = .2} # a board behind the counter, so that they can look over it
 static var CREAM := Color("#f6ecd9")
 var main: Node3D
 var id := "" # the room you stand in, or nothing
@@ -87,6 +119,18 @@ func offer() -> Array:
 		if d < 1. and d < least:
 			least = d
 			best = [q[0], q[4]]
+	if best and Play.CROPS.has(best[0].trim_prefix("seed_")):
+		var c: String = best[0].trim_prefix("seed_")
+		best[1] = "%s 씨앗 사기 · %d범" % [Goods.about(c).name, Play.CROPS[c].price]
+	elif best and best[0] == "craft":
+		best[1] = main.play._recipe(Play.CRAFT, "만들기")
+	elif best and best[0] == "donate":
+		var l := fresh_ones()
+		best[1] = "%s%s 기증하기" % [Goods.about(l[0]).name, " 말고도 %d가지" % (l.size() - 1) if l.size() > 1 else ""] if l else "기증한 것 세어 보기"
+	var near_case := case_near(P.p)
+	if near_case and (best.is_empty() or best[0] != "donate"):
+		best = ["case", Goods.about(near_case).name + " 보기" if main.purse.museum.has(near_case) else "빈 받침 보기"]
+		least = .5
 	var s := seat_near(P.p)
 	if not s.is_empty() and s.d < least * 1.2:
 		best = ["seat", "앉기"]
@@ -113,13 +157,63 @@ func seat_near(p: Vector2, reach := 1.15) -> Dictionary:
 		var d := p.distance_to(front)
 		if d < reach:
 			reach = d
-			o = {i = i, p = at, a = s[2], h = s[3] + s[4] - Place.walk_y(at.x, at.y), y = s[4], d = d}
+			o = {i = i, p = at, a = s[2], h = s[3] + s[4] - Place.walk_y(at.x, at.y), y = s[4], d = d, how = s[5] if s.size() > 5 else "chair"}
 	return o
 func taken(at: Vector2) -> bool:
 	return main.crowd.any(func(q): return q.p.distance_to(at) < .35)
 
+## The museum: what is in the bag and not yet on a stand, and the stand beside you.
+func fresh_ones() -> Array:
+	var l := []
+	for q in main.purse.mine().bag:
+		if room and room.cases.has(q.k) and not main.purse.museum.has(q.k) and not q.k in l:
+			l.append(q.k)
+	return l
+func case_near(p: Vector2) -> String:
+	var o := ""
+	var reach := .8
+	if room:
+		for k in room.cases:
+			var at: Vector3 = room.cases[k][0]
+			var d := (p - base(id)).distance_to(Vector2(at.x, at.z))
+			if d < reach:
+				reach = d
+				o = k
+	return o
+## In from the evening on, under his awning by day: he minds the light. Never while you are looking.
+func hours(now := false) -> void:
+	for q in main.crowd:
+		if q.who == "muzan":
+			var in_: bool = main.sky.time != "day"
+			var to := base("antique") + Vector2(ROOMS.antique.folk.muzan[0], ROOMS.antique.folk.muzan[1]) if in_ else Vector2(61.95, 2.2)
+			if q.p.distance_to(to) > 1. and (now or main.P.p.distance_to(q.p) > 40. and main.P.p.distance_to(to) > 40.):
+				q.p = to
+				q.home = ROOMS.antique.folk.muzan[2] if in_ else -.42
+				q.fig.root.position = Vector3(to.x, Place.walk_y(to.x, to.y) + (RUNG.muzan if in_ else 0.), to.y)
+				q.fig.root.rotation.y = q.home
+				Place.put_solid("muzan", [to.x, to.y, .3, 0., 0.])
+func open_now(k: String) -> bool:
+	return k != "antique" or main.sky.time != "day"
+
 func doing(k: String) -> bool:
 	var P = main.P
+	if TELL.has(k):
+		var o: Array = TELL[k]
+		look(Vector2(P.p.x - base(id).x if k in ["drawer", "stamps"] else o[3][0], o[3][1]))
+		main.play._work(o[1], func(): say(o[0], next(k, o[4])), o[2])
+		return true
+	if k.begins_with("seed_"):
+		var c := k.trim_prefix("seed_")
+		if main.purse.mine().beom < Play.CROPS[c].price:
+			main.toast("범이 모자라요")
+		elif not main.purse.fits(k):
+			main.toast("가방이 꽉 찼어요")
+		else:
+			look(Vector2(P.p.x - base(id).x, -2.95))
+			main.play._work("drawer", func():
+				main.purse.mine().beom -= Play.CROPS[c].price
+				main.play.gain(k), .95)
+		return true
 	match k:
 		"enter":
 			var d := door_near(P.p, 2.2)
@@ -133,8 +227,9 @@ func doing(k: String) -> bool:
 				main.stop()
 				P.goal = null
 				P.act = "sit"
-				P.fig.pose = "chair"
+				P.fig.pose = {chair = "chair", floor = "cross", lie = "lie"}[s.how]
 				P.fig.seat = s.h
+				P.fig.bed = 0. if s.how == "chair" else s.h
 				P.want = s.a
 				main.glide(s.p)
 		"sell", "clothes", "wardrobe":
@@ -147,15 +242,57 @@ func doing(k: String) -> bool:
 		"today":
 			look(Vector2(1.8, .7))
 			main.toast("오늘의 가구예요. 가구 가게가 열리면 살 수 있어요")
-		"drawer":
-			look(Vector2(P.p.x - base(id).x, -3.9))
-			main.play._work("drawer", func(): say("서랍", next("drawer", DRAWERS)), .95)
-		"read":
-			look(Vector2(5.1, -3.2))
-			main.play._work("read", func(): say("책", next("read", BOOKS)), .7)
-			P.fig.take("book")
-			P.fig.tool_at = "B"
-			main.play.job.after = func(): P.fig.take("")
+		"box":
+			look(Vector2(-1.9, -3.))
+			main.play._work("drawer", func(): say("내 편지 칸", "아직 비어 있어요. 편지가 오면 이 칸에 불이 켜져요."), .95)
+		"soup":
+			look(Vector2(-2.3, -2.1))
+			main.play._work("stir", Callable())
+			main.play.job.after = func():
+				P.act = "eat"
+				P.want = main.c.yaw + .5
+				P.lock = 4.
+				P.fig.smile = 3.
+				main.toast("뜨끈한 감자 국물이에요. 샹크스가 \"고래도 반한 맛\"이래요")
+		"stage":
+			main.glide(base(id) + Vector2(2.3, -1.75))
+			main.play.pick_n = 0
+			main.play.doing("take_tune")
+		"record":
+			look(Vector2(0., -4.3))
+			var best: Dictionary = main.purse.mine().best
+			var l := []
+			for f in Fish.KINDS:
+				if best.has(f):
+					l.append("%s %.1fcm" % [Goods.about(f).name, best[f]])
+			main.play._work("peep", func(): say(main.NAMES[main.me.who] + "의 가장 큰 물고기", "   ".join(l) if l else "아직 아무 줄도 없어요. 첫 줄은 언제 채워도 좋아요."), .6)
+		"pour":
+			look(Vector2(0., -.75))
+			main.play._work("drawer", func():
+				P.fig.hold_cup(true)
+				main.tea = 4
+				main.toast("박하차예요. 방석에 앉아서 마셔도 돼요"), .9)
+		"craft":
+			main.play.craft_at(base(id) + Vector2(-2.7, -1.35), PI)
+		"donate":
+			var l := fresh_ones()
+			look(Vector2(0., -2.2))
+			if l.is_empty():
+				main.play._work("peep", func(): say("모시 박물관", "%d가지 가운데 %d가지가 모였어요." % [room.cases.size(), main.purse.museum.size()]), .6)
+				return true
+			main.play._work("drawer", func():
+				for f in l:
+					if main.purse.use(f, 1):
+						main.purse.museum[f] = main.me.who
+				room.fill(main.purse.museum)
+				main.keep()
+				say("고마운 거야", "%s. 받침에 이름도 적어 두는 거야." % ", ".join(l.map(func(f): return Goods.about(f).name))), .95)
+		"case":
+			var f := case_near(P.p)
+			if f:
+				look(Vector2(room.cases[f][0].x, room.cases[f][0].z))
+				var who = main.purse.museum.get(f, "")
+				say(Goods.about(f).name if who else "빈 받침", "%s 처음 가져온 이웃, %s." % [Goods.about(f).say, main.NAMES.get(who, "")] if who else "무엇이 올까요? 새로운 것을 찾으면 베아트리스에게 맡겨 보세요.")
 		"warm":
 			look(Vector2(-3.7, -1.9))
 			main.play._work("warm", func(): P.fig.smile = 3., 1.6)
@@ -189,6 +326,9 @@ func through(k: String, inward: bool) -> void:
 	if main.haul.busy():
 		main.toast("두 손이 차 있어요")
 		return
+	if inward and not open_now(k):
+		main.toast("해가 지면 문을 여는 가게예요")
+		return
 	var P = main.P
 	main.play.empty()
 	main.stop()
@@ -214,6 +354,7 @@ func step(dt: float) -> void:
 			P.fig.clip = ""
 			P.act = "idle"
 			P.slip = Vector2.ZERO
+			hours(true)
 			main.go(going.to)
 			P.a = going.a
 			P.want = going.a
@@ -223,12 +364,14 @@ func step(dt: float) -> void:
 	else:
 		shut = 0.
 	veil.color.a = smoothstep(0., 1., shut)
+	hours()
 	var now := inside_at(main.P.p)
 	if now != id:
 		_move(now)
 	if inside():
 		_light(dt)
 		room.watch(main.cam)
+		room.stir(dt)
 		room.near(main.P.p - base(id), main.book.visible and main.book.mirror(), dt)
 static func inside_at(p: Vector2) -> String:
 	if p.x < FAR - GAP * .5:
@@ -253,13 +396,14 @@ func _move(to: String) -> void:
 		made[id].position = Vector3(base(id).x, 0., base(id).y)
 		add_child(made[id])
 		var rug := Goods.make("doormat")
-		rug.position = Vector3(ROOMS[id].mat[0], .012, ROOMS[id].mat[1])
+		rug.position = Vector3(ROOMS[id].mat[0], .014, ROOMS[id].mat[1])
 		made[id].add_child(rug)
 	room = made[id]
 	room.sleep(false)
 	room.fine(main.sky.quality)
 	main.cam.environment = room.env
 	main.cam.attributes = null
+	room.fill(main.purse.museum)
 	night = main.sky.glow
 
 ## The hour comes in where the roof is cut away; rain and snow stay outside.
@@ -274,10 +418,38 @@ func _light(dt: float) -> void:
 ## Over your shoulder at whoever you talk to: their face, not their back.
 func yaw_talk(by: Vector2) -> float:
 	var a := atan2(main.P.p.x - by.x, main.P.p.y - by.y)
-	var l := [yaw_in(a + .6), yaw_in(a - .6)]
-	return l[0] if absf(l[0]) < absf(l[1]) else l[1]
-## How far round you may look before a side wall stands between.
+	var best := 0.
+	var least := 9.
+	for o in [.6, -.6]:
+		var y := yaw_in(a + o)
+		var d := absf(angle_difference(a + o, y)) + absf(y) * .1
+		if d < least:
+			least = d
+			best = y
+	return best
+## How far round you may look before a wall stands between: as near to what is asked as the shape of the room allows.
 func yaw_in(yaw: float) -> float:
+	var want := clampf(wrapf(yaw, -PI, PI), -.62, .62)
+	for i in 25:
+		var y := want - signf(want if want else 1.) * i * .05
+		if absf(y) <= .63 and sees(y):
+			return y
+	return 0.
+## Whether the way from you to the eye is free. Further than seven steps off it passes over the walls.
+func sees(y: float) -> bool:
 	var p: Vector2 = main.P.p - base(id)
-	var z := maxf(1.2, 3.7 - p.y)
-	return clampf(wrapf(yaw, -PI, PI), -minf(.62, atan((p.x + 5.4) / z)), minf(.62, atan((5.4 - p.x) / z)))
+	var way := Vector2(sin(y), cos(y))
+	var side := Vector2(way.y, -way.x)
+	var l: Array = room.info.out
+	for o in [0., -.45, .45]:
+		var from: Vector2 = p + side * o
+		if o and Geometry2D.is_point_in_polygon(from, outline()) == false:
+			continue
+		for i in l.size() - 1:
+			if Geometry2D.segment_intersects_segment(from, from + way * 7., Vector2(l[i][0], l[i][1]), Vector2(l[i + 1][0], l[i + 1][1])) != null:
+				return false
+	return true
+func outline() -> PackedVector2Array:
+	if not room.has_meta("out"):
+		room.set_meta("out", PackedVector2Array(room.info.out.map(func(q): return Vector2(q[0], q[1]))))
+	return room.get_meta("out")

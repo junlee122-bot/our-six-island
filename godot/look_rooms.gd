@@ -5,6 +5,15 @@ const SHOTS := { # who stands where; who sits on which seat
 	lamps = {who = {keeper = "thresh", two = "minseo"}, sit = [["seungjun", 0]]},
 	clothes = {who = {keeper = "makima", gwen = "gwen", one = "dowon"}, sit = [["minseo", 0]]},
 	bakery = {who = {himmel = "himmel", one = "minjae"}, sit = [["hohyeon", 0], ["seungjun", 1], ["frieren", 3]], floor = [["gangjae", -2.9, 1.7, .5, "out"]]},
+	post = {who = {keeper = "jjajang"}, sit = [["dowon", 0]]},
+	antique = {who = {keeper = "muzan"}, sit = [["minseo", 0]]},
+	tavern = {who = {keeper = "shanks"}, sit = [["seungjun", 0], ["gangjae", 1]]},
+	harbor = {who = {keeper = "lux"}, sit = [["hohyeon", 0]]},
+	seed = {who = {keeper = "nasera"}, sit = [["hohyeon", 0]]},
+	wood = {who = {keeper = "valkyrie"}, sit = []},
+	tea = {who = {}, sit = [["minseo", 0], ["jaemin", 1]]},
+	museum = {who = {keeper = "beatrice"}, sit = []},
+	realty = {who = {keeper = "hyungman", second = "bongmison"}, sit = [["jaemin", 0]]},
 }
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -14,6 +23,7 @@ func _go(out: String, only: Array) -> void:
 	var isle := Island.new()
 	for k in {g_snow = 0., g_wet = 0., g_rain = 0., g_glow = .25, g_lit = 1., g_cut = 0.}:
 		RenderingServer.global_shader_parameter_set(k, {g_snow = 0., g_wet = 0., g_rain = 0., g_glow = .25, g_lit = 1., g_cut = 0.}[k])
+	Goods.isle = isle
 	var cam := Camera3D.new()
 	cam.fov = 34.
 	root.add_child(cam)
@@ -46,9 +56,11 @@ func _go(out: String, only: Array) -> void:
 		room.watch(cam)
 		room.near(Vector2(0, -2.), true, 9.)
 		for i in 24:
+			room.stir(.05)
 			for f in figs:
 				f[0].update(.05, 0., f[1], 0., .02, 0.)
-			await process_frame
+			if i > 20: # time passes, only the last few are drawn
+				await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_viewport().get_texture().get_image().save_png("%s/room-%s.png" % [out, id])
 		print("room ", id, " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))

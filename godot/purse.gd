@@ -7,6 +7,7 @@ const START := 1000
 const FIRST := {top = 1800, bottom = 1600, shoes = 1200} # a friend's own first clothes, bought by another
 var who := "seungjun"
 var all := {}
+var museum := {} # what stands in the museum: kind -> who brought the first
 var last := [] # the last thing sold, until you leave the shop: [pocket, 범]
 
 static func fresh() -> Dictionary:
@@ -160,7 +161,7 @@ func save(path: String) -> void:
 	var f := FileAccess.open(path + ".new", FileAccess.WRITE)
 	if not f:
 		return
-	f.store_string(JSON.stringify({v = 1, all = all}))
+	f.store_string(JSON.stringify({v = 1, all = all, museum = museum}))
 	f.close()
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".new"), ProjectSettings.globalize_path(path)) # whole or not at all
 func open(path: String) -> void:
@@ -169,6 +170,10 @@ func open(path: String) -> void:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not d is Dictionary or not d.get("all") is Dictionary:
 		return
+	if d.get("museum") is Dictionary:
+		for k in d.museum:
+			if not Goods.about(str(k)).is_empty() and d.museum[k] is String:
+				museum[k] = d.museum[k]
 	for w in d.all:
 		if not d.all[w] is Dictionary:
 			continue

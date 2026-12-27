@@ -55,6 +55,7 @@ func _init(id: String, isle: Island) -> void:
 	env.ssil_enabled = true
 	env.ssil_radius = 2.5
 	env.ssil_intensity = .7
+	_live()
 	var shop := ["t_marine", "t_burgundy", "t_linen", "t_vest", "t_cable", "t_barn"]
 	for i in info.rails.size(): # what the shop really sells, on the rail
 		var q: Array = info.rails[i]
@@ -71,6 +72,86 @@ func _init(id: String, isle: Island) -> void:
 				m.position = Vector3(q[0], .42, q[1])
 				add_child(m)
 
+## What moves in the room or can change: fish under the floor, steam, things in pots and in glass cases.
+var swims: Array = []
+var puffs: Array = []
+var cases := {} # kind -> [the stand's place, what stands there now]
+func _live() -> void:
+	var more: Dictionary = info.get("more", {})
+	for q in more.get("fish", []): # x, y, z, how wide a round, kind, how long, where it starts
+		var f := Fish.make(q[4])
+		f.scale = Vector3.ONE * q[5]
+		add_child(f)
+		swims.append([f, Vector3(q[0], q[1], q[2]), q[3], float(q[6])])
+	if more.has("pool"): # a round pane to stand on, with water under it
+		var n := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = more.pool[2]
+		c.bottom_radius = more.pool[2]
+		c.height = .01
+		c.radial_segments = 64
+		n.mesh = c
+		n.position = Vector3(more.pool[0], -.005, more.pool[1])
+		var mt := StandardMaterial3D.new()
+		mt.albedo_color = Color(.72, .92, .95, .13)
+		mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mt.roughness = .08
+		n.material_override = mt
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
+	for q in more.get("steam", []):
+		for i in 5:
+			var b := Feel.ball(.05, "#fffffe", true)
+			(b.material_override as StandardMaterial3D).albedo_color.a = .2
+			add_child(b)
+			puffs.append([b, Vector3(q[0], q[1], q[2]), i / 5., q[3] if q.size() > 3 else 1.])
+	for q in more.get("goods", []): # kind, x, y, z, size
+		var n := Goods.make(q[0])
+		n.position = Vector3(q[1], q[2], q[3])
+		n.scale = Vector3.ONE * q[4]
+		add_child(n)
+	for q in more.get("cases", []): # x, y, z, which way, kind
+		cases[q[4]] = [Vector3(q[0], q[1], q[2]), float(q[3]), null]
+var clock := 0.
+func stir(dt: float) -> void:
+	clock += dt
+	for q in swims:
+		var a: float = clock * .32 / q[2] * (1. if q[0].kind != "crucian" else -1.) + q[3]
+		var way := 1. if q[0].kind != "crucian" else -1.
+		q[0].position = q[1] + Vector3(cos(a) * q[2], .05 * sin(clock * .8 + q[3]), sin(a) * q[2])
+		q[0].rotation.y = atan2(-sin(a) * way, cos(a) * way)
+		q[0].swim(dt, .5, .55)
+	for q in puffs:
+		var o := fposmod(clock * .28 + q[2], 1.)
+		q[0].position = q[1] + Vector3(sin(clock * 1.1 + q[2] * 9.) * .05 * (1. + o * 2.), o * .8 * q[3], cos(clock * .9 + q[2] * 7.) * .03)
+		q[0].scale = Vector3.ONE * maxf(.01, sin(o * PI) * (.7 + o)) * q[3]
+## Puts what was given to the museum on its stand.
+func fill(given: Dictionary) -> void:
+	for k in cases:
+		if given.has(k) and cases[k][2] == null:
+			var n := Goods.make(k)
+			var hold := Node3D.new() # as large as the glass allows, its foot on the stand
+			hold.add_child(n)
+			var b := _size(n)
+			var fit := minf(3.2, minf(.36 / maxf(b.size.x, b.size.z), .32 / maxf(b.size.y, .01)))
+			n.position = Vector3(-b.get_center().x, -b.position.y, -b.get_center().z)
+			hold.scale = Vector3.ONE * fit
+			hold.position = cases[k][0] + Vector3(0, -.05, 0)
+			hold.rotation.y = cases[k][1]
+			add_child(hold)
+			cases[k][2] = n
+
+static func _size(n: Node3D, t := Transform3D.IDENTITY) -> AABB:
+	var o := AABB()
+	for c in n.get_children():
+		if c is Node3D:
+			var u: Transform3D = t * c.transform
+			var b := _size(c, u)
+			if c is MeshInstance3D and c.mesh:
+				b = b.merge(u * c.mesh.get_aabb()) if b.has_volume() else u * c.mesh.get_aabb()
+			if b.size != Vector3.ZERO:
+				o = o.merge(b) if o.size != Vector3.ZERO else b
+	return o
 ## A real mirror: a second eye on the other side of the glass, drawn flipped.
 var eyes: Array = []
 func _mirror(n: MeshInstance3D, m: Array) -> void:
