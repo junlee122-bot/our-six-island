@@ -126,38 +126,61 @@ func become(who: String) -> void:
 	P.fig.dress(own(who))
 	remember()
 
+## The rails of the wardrobe. A new season in clothes.json only needs its line here.
+const RAILS := {all = "전부", summer = "여름옷", winter = "겨울옷", always = "사계절 옷", friends = "친구 옷"}
+var on_rail := "all"
+
+## What hangs on one rail for a slot; "all" is friends' own clothes, then the shop's.
+func shelf_of(slot: String, rail := "all") -> Array:
+	var goods := Figure.rail()
+	var cut := goods.keys().filter(func(k): return goods[k].slot == slot and (rail == "all" or goods[k].season == rail))
+	return FRIENDS + cut if rail == "all" else FRIENDS if rail == "friends" else cut
+
+func names() -> Dictionary:
+	var o := NAMES.duplicate()
+	for k in Figure.rail():
+		o[k] = Figure.rail()[k].name
+	return o
+
 func wear(slot: String, step: int) -> void:
 	if slot == "who":
 		become(FRIENDS[posmod(FRIENDS.find(me.who) + step, FRIENDS.size())])
+		return
+	if slot == "rail":
+		on_rail = RAILS.keys()[posmod(RAILS.keys().find(on_rail) + step, RAILS.size())]
+		hud.closet(me, names(), RAILS[on_rail])
 		return
 	if slot == "own":
 		P.fig.dress(own(me.who))
 		for k in ["top", "bottom", "shoes"]:
 			me[k] = me.who
 	else:
-		me[slot] = FRIENDS[posmod(FRIENDS.find(me[slot]) + step, FRIENDS.size())]
+		var l := shelf_of(slot, on_rail)
+		if l.is_empty():
+			return
+		me[slot] = l[posmod(l.find(me[slot]) + step, l.size())]
 		P.fig.dress({slot: me[slot]})
 	remember()
 
 func remember() -> void:
-	hud.closet(me, NAMES)
+	hud.closet(me, names(), RAILS[on_rail])
 	if not has_node("Probe"):
 		var f := FileAccess.open("user://me.json", FileAccess.WRITE)
 		if f:
 			f.store_string(JSON.stringify(me))
 
 func recall() -> void:
-	hud.closet(me, NAMES)
+	hud.closet(me, names(), RAILS[on_rail])
 	if OS.get_cmdline_user_args().size() or not FileAccess.file_exists("user://me.json"):
 		return
 	var d = JSON.parse_string(FileAccess.get_file_as_string("user://me.json"))
 	if d is Dictionary and d.get("who") in FRIENDS:
 		become(d.who)
 		for k in ["top", "bottom", "shoes"]:
-			if d.get(k) in FRIENDS:
+			if d.get(k) in shelf_of(k):
 				me[k] = d[k]
 				P.fig.dress({k: d[k]})
-		hud.closet(me, NAMES)
+		hud.closet(me, names(), RAILS[on_rail])
 
 func _extras() -> void:
 	gather()

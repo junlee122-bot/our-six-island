@@ -85,9 +85,9 @@ static func friend(who: String, props: Node3D) -> Figure:
 				kit.stand[q] = real[kit.stand.size() % real.size()]
 				kit.people[q] = kit.people[kit.stand[q]]
 	if not kit.has("legs"): # one pair of legs serves everyone, tinted to the wearer
-		kit.legs = ""
+		kit.legs = "body" if kit.people.has("body") else ""
 		for q in kit.people:
-			if "legs" in kit.people[q].slots:
+			if kit.legs == "" and "legs" in kit.people[q].slots:
 				kit.legs = q
 	var f := Figure.new(null, who, {leg = kit.joints.hips[1], seat = .5, size = 1.05, right = false, pose = Vector3(-.9, 0, -.42), fore = -1.35})
 	f.root = Node3D.new()
@@ -159,6 +159,33 @@ static func tucked(who: String, m: ArrayMesh) -> ArrayMesh:
 	ins[who] = o
 	return o
 
+## A top worn into a skirt: its hem drawn in and up out of the way. Long coats hang over instead.
+static func into_skirt(who: String, m: ArrayMesh) -> ArrayMesh:
+	if ins.has(who):
+		return ins[who]
+	var o := ArrayMesh.new()
+	var low := m.get_aabb().position.y
+	for i in m.get_surface_count():
+		var a := m.surface_get_arrays(i)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		for k in v.size():
+			var p := v[k]
+			var t := (1. - smoothstep(.5, .58, p.y)) * (1. - smoothstep(.22, .26, absf(p.x)))
+			if low >= .42 and t > 0.:
+				p.y = lerpf(p.y, .58 - (.58 - p.y) * minf(1., .09 / (.58 - low)), t)
+				v[k] = Vector3(p.x * (1. - .14 * t), p.y, p.z * (1. - .14 * t))
+		a[Mesh.ARRAY_VERTEX] = v
+		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	ins[who] = o
+	return o
+
+## What hangs in the shop: id -> slot, name, price, a line about it.
+static var goods := {}
+static func rail() -> Dictionary:
+	if goods.is_empty() and FileAccess.file_exists("res://people/clothes.json"):
+		goods = JSON.parse_string(FileAccess.get_file_as_string("res://people/clothes.json"))
+	return goods
+
 ## Puts on clothes: slot -> whose. Arms come with the top, legs with the bottom.
 func dress(what: Dictionary) -> void:
 	for slot in what:
@@ -180,8 +207,10 @@ func dress(what: Dictionary) -> void:
 			var t: Array = kit.people[from].tones.get(part[0], mine)
 			tint = Vector3(pow(mine[0] / t[0], 2.2), pow(mine[1] / t[1], 2.2), pow(mine[2] / t[2], 2.2))
 		var tex: Array = m.mesh.get_meta("tex")
-		if part[0] == "bottom" and wears.bottom != wears.top:
+		if part[0] == "bottom" and wears.bottom != wears.top and not rail().get(from, {}).has("skirt"):
 			m.mesh = tucked(from, m.mesh)
+		if part[0] == "top" and rail().get(wears.get("bottom", ""), {}).has("skirt"):
+			m.mesh = into_skirt(from + ":in", m.mesh)
 		for i in tex.size():
 			var mt := ShaderMaterial.new()
 			mt.shader = preload("res://shaders/doll.gdshader")

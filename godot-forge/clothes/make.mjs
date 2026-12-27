@@ -1,0 +1,20 @@
+// Cuts the clothes on every rail and hangs them in the game.
+//   node godot-forge/clothes/make.mjs godot/raw/friends            all rails
+//   node godot-forge/clothes/make.mjs godot/raw/friends summer     one rail; the others stay as they hang
+//   LOOK=1 … make.mjs godot/raw/friends summer look.png 0.6        only a picture, turned by 0.6
+import sharp from 'sharp'; import { readFile, writeFile, readdir, rm } from 'node:fs/promises'; import { workshop, intoSkirt, save, shot } from './workshop.mjs';
+const [, , dir, which = 'all', pic, turn = '0.6'] = process.argv, t0 = Date.now(), here = new URL('./rails/', import.meta.url), all = (await readdir(here)).filter((f) => f.endsWith('.mjs') && !f.startsWith('_')).map((f) => f.slice(0, -4)).sort();
+const rails = which === 'all' ? all : which.split(','); for (const r of rails) if (!all.includes(r)) throw new Error(`no rail called ${r}; there are ${all.join(', ')}`);
+const K = await workshop(dir), looks = [], need = new Set(rails); // looks may borrow from other rails, so a picture cuts those too
+const mods = {}; for (const r of all) mods[r] = await import(new URL(`${r}.mjs`, here)); if (pic) for (const r of all) need.add(r);
+for (const r of all) { if (!need.has(r)) continue; K.rail = r; K.season = mods[r].season; const had = new Set(Object.keys(K.cat)); await mods[r].default(K); for (const id of Object.keys(K.cat)) if (!had.has(id)) { const c = K.cat[id]; if (!/^[tbs]_[a-z0-9]+$/.test(id) || !c.name || !(c.price >= 600 && c.price <= 3000)) throw new Error(`${r}/${id}: needs an id like t_name, a name, and a price from 600 to 3000`); } if (rails.includes(r)) looks.push(...mods[r].looks); }
+console.log(rails.join(', '), Object.values(K.cat).filter((c) => rails.includes(c.rail)).length, 'pieces', Date.now() - t0, 'ms');
+if (pic) { const n = Math.min(6, looks.length), W = 340, H = 720, comp = []; looks.forEach(([who, t, b, s], i) => { const { cat, out, B } = K; for (const id of [t, b, s]) if (!cat[id]) throw new Error(`look ${i}: nothing called ${id}`);
+  const waist = cat[b].skirt ? out[b] : out[b].map((p) => { if (p.kind !== 'bottom') return p; const q = { ...p, pos: p.pos.slice() }; let hi = 0; for (let k = 1; k < q.pos.length; k += 3) hi = Math.max(hi, q.pos[k]); for (let k = 0; k < q.pos.length; k += 3) { const y = q.pos[k + 1], u = Math.min(1, Math.max(0, (y - 0.38) / 0.07)), f = 1 - 0.12 * u * u * (3 - 2 * u); q.pos[k] *= f; q.pos[k + 2] *= f; if (y > 0.42) q.pos[k + 1] = 0.42 + (y - 0.42) * Math.max(1, 0.14 / (hi - 0.42)); } return q; });
+  const v = shot([...B.people[who].filter((p) => ['hair', 'head', 'face', 'glasses'].includes(p.kind)), ...(cat[b].skirt ? intoSkirt(out[t]) : out[t]), ...waist, ...out[s]], { W, H, turn: +turn }); comp.push({ input: v.o, raw: { width: W, height: H, channels: 3 }, left: (i % n) * W, top: Math.floor(i / n) * H }); }); await sharp({ create: { width: W * n, height: H * Math.ceil(looks.length / n), channels: 3, background: '#eee9e0' } }).composite(comp).png().toFile(pic); }
+if (!process.env.LOOK) {
+  const list = new URL('../../godot/people/clothes.json', import.meta.url), was = JSON.parse(await readFile(list, 'utf8').catch(() => '{}')), j = JSON.parse(await readFile(`${dir}/friends.json`, 'utf8'));
+  for (const [id, c] of Object.entries(was)) if ((rails.includes(c.rail) && K.cat[id]?.rail !== c.rail) || !all.includes(c.rail)) { for (const p of j.people[id] ?? []) for (const e of ['bin', 'png']) await rm(`${dir}/${p.file}.${e}`, { force: true }); for (const f of (await readdir(new URL('.', list))).filter((f) => f.startsWith(`${id}-`))) await rm(new URL(f, list)); delete j.people[id]; delete was[id]; console.log('taken down', id); }
+  for (const [id, ps] of Object.entries(K.out)) if (id === 'body' || rails.includes(K.cat[id].rail)) { j.people[id] = await save(dir, id, ps); if (id !== 'body') was[id] = K.cat[id]; }
+  await writeFile(`${dir}/friends.json`, JSON.stringify(j)); await writeFile(list, JSON.stringify(Object.fromEntries(Object.entries(was).sort((a, b) => all.indexOf(a[1].rail) - all.indexOf(b[1].rail))), null, 1)); console.log('hung', Object.keys(was).length, 'in all', Date.now() - t0, 'ms');
+}

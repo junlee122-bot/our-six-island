@@ -63,7 +63,7 @@ func _ready() -> void:
 				r.position = Vector3(q.at[0], Place.walk_y(q.at[0], q.at[1]) + float(q.get("up", 0.)), q.at[1])
 				r.rotation.y = q.at[2]
 				if q.has("speed"):
-					crew[q.i].update(float(j.get("dt", .033)), q.speed, "idle", 0., 0., 0.)
+					crew[q.i].update(float(j.get("dt", .033)), q.speed, q.get("pose", "idle"), 0., 0., 0.)
 			if j.has("cam"):
 				var gy := Place.walk_y(j.cam[3], j.cam[5])
 				m.cam.attributes = null

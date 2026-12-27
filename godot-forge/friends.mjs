@@ -2,6 +2,7 @@
 //   node friends.mjs <folder with <id>-seg.glb> <out folder> [id…]
 // Every friend is cut into hair, head, arms, legs, top, bottom, shoes. Pieces
 // share one size and one skeleton, so any top fits any friend.
+import { ironFace, paintFace, pictureEyes } from './face.mjs';
 import { createRequire } from 'node:module'; import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 const req = createRequire(process.env.MESHTOOLS ?? import.meta.url), load = (n) => import(req.resolve(n));
 const { NodeIO } = await load('@gltf-transform/core'), { ALL_EXTENSIONS } = await load('@gltf-transform/extensions'), { MeshoptDecoder, MeshoptSimplifier } = await load('meshoptimizer'), sharp = createRequire(import.meta.url)('sharp');
@@ -24,7 +25,7 @@ async function read(file) {
   } }
   return out;
 }
-function stats(p) {
+export function stats(p) {
   const lo = [9, 9, 9], hi = [-9, -9, -9], c = [0, 0, 0], col = [0, 0, 0], n = p.pos.length / 3; let sk = 0;
   for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { const v = p.pos[i * 3 + k]; lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); c[k] += v / n; } const q = (clamp(Math.floor(p.uv[i * 2 + 1] * p.h), 0, p.h - 1) * p.w + clamp(Math.floor(p.uv[i * 2] * p.w), 0, p.w - 1)) * 3, r = p.tex[q], g = p.tex[q + 1], b = p.tex[q + 2]; col[0] += r / n; col[1] += g / n; col[2] += b / n; if (r > 130 && r - b > 45 && r > g && g > b * 0.95) sk++; }
   return { lo, hi, c, col: col.map(Math.round), skin: sk / n, n };
@@ -45,7 +46,7 @@ function cutBy(p, test, rounds = 4) {
   const yes = [], no = []; for (let i = 0; i < p.idx.length; i += 3) { const t = [p.idx[i], p.idx[i + 1], p.idx[i + 2]], q = t.reduce((a, v) => a + f[id[0][v]], 0) / 3; (q > 0.5 ? yes : no).push(...t); }
   return [yes, no].map((x) => sub(p, x));
 }
-function sub(p, list) { const map = new Map(), idx = Uint32Array.from(list.map((v) => { if (!map.has(v)) map.set(v, map.size); return map.get(v); })), cut = (a, k) => { const o = new Float32Array(map.size * k); for (const [from, to] of map) for (let q = 0; q < k; q++) o[to * k + q] = a[from * k + q]; return o; }; const o = { ...p, pos: cut(p.pos, 3), nor: cut(p.nor, 3), uv: cut(p.uv, 2), idx, tex: Buffer.from(p.tex) }; if (map.size) o.s = stats(o); return o; }
+export function sub(p, list) { const map = new Map(), idx = Uint32Array.from(list.map((v) => { if (!map.has(v)) map.set(v, map.size); return map.get(v); })), cut = (a, k) => { const o = new Float32Array(map.size * k); for (const [from, to] of map) for (let q = 0; q < k; q++) o[to * k + q] = a[from * k + q]; return o; }; const o = { ...p, pos: cut(p.pos, 3), nor: cut(p.nor, 3), uv: cut(p.uv, 2), idx, tex: Buffer.from(p.tex) }; if (map.size) o.s = stats(o); return o; }
 /** The largest connected lump of a piece, and the rest. */
 function lump(p) { const { id, nb, n } = weld([p]), g = new Int32Array(n).fill(-1), size = []; for (let v = 0; v < n; v++) { if (g[v] >= 0) continue; const st = [v]; g[v] = size.length; let c = 0; while (st.length) { const u = st.pop(); c++; for (const w of nb[u]) if (g[w] < 0) { g[w] = size.length; st.push(w); } } size.push(c); } const big = size.indexOf(Math.max(...size)), a = [], b = []; for (let i = 0; i < p.idx.length; i += 3) (g[id[0][p.idx[i]]] === big ? a : b).push(p.idx[i], p.idx[i + 1], p.idx[i + 2]); return [sub(p, a), sub(p, b)]; }
 const isSkin = ([r, g, b]) => r > 130 && r - b > 45 && r > g, isDark = (c) => Math.max(...c) < 92;
@@ -64,7 +65,7 @@ function sweep(p, log) {
   const [big, crumbs] = lump(hair); log(`  흰 조각 ${pale.idx.length / 3}면, 부스러기 ${crumbs.idx.length / 3}면 버림`); return { ...(crumbs.idx.length < 3000 && p.kind === 'hair' ? big : hair), kind: p.kind };
 }
 /** Neighbours over welded positions, so cuts between pieces do not count as edges. */
-function weld(ps) { const key = new Map(), id = ps.map((p) => { const a = new Uint32Array(p.pos.length / 3); for (let i = 0; i < a.length; i++) { const k = `${Math.round(p.pos[i * 3] * 4e4)},${Math.round(p.pos[i * 3 + 1] * 4e4)},${Math.round(p.pos[i * 3 + 2] * 4e4)}`; let v = key.get(k); if (v === undefined) key.set(k, (v = key.size)); a[i] = v; } return a; }), nb = Array.from({ length: key.size }, () => new Set()); ps.forEach((p, q) => { const I = p.idx, a = id[q]; for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) { const u = a[I[i + k]], v = a[I[i + ((k + 1) % 3)]]; if (u !== v) { nb[u].add(v); nb[v].add(u); } } }); return { id, nb: nb.map((s) => Uint32Array.from(s)), n: key.size }; }
+export function weld(ps) { const key = new Map(), id = ps.map((p) => { const a = new Uint32Array(p.pos.length / 3); for (let i = 0; i < a.length; i++) { const k = `${Math.round(p.pos[i * 3] * 4e4)},${Math.round(p.pos[i * 3 + 1] * 4e4)},${Math.round(p.pos[i * 3 + 2] * 4e4)}`; let v = key.get(k); if (v === undefined) key.set(k, (v = key.size)); a[i] = v; } return a; }), nb = Array.from({ length: key.size }, () => new Set()); ps.forEach((p, q) => { const I = p.idx, a = id[q]; for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) { const u = a[I[i + k]], v = a[I[i + ((k + 1) % 3)]]; if (u !== v) { nb[u].add(v); nb[v].add(u); } } }); return { id, nb: nb.map((s) => Uint32Array.from(s)), n: key.size }; }
 /** How much a spot of the face may be ironed out: cheeks and jaw yes; eyes, nose, mouth, ears no. */
 function ironing(x, y, z, f) {
   const u = Math.abs(x) / f.half, v = (y - f.chin) / f.tall; // 0 chin … 1 brow
@@ -82,7 +83,7 @@ function smoothFace(p, f, log) {
   const bl = blur(blur(t, 1, 0), 0, 1); for (let q = 0; q < W * H; q++) if (mask[q] > 0) for (let k = 0; k < 3; k++) p.tex[q * 3 + k] = t[q * 3 + k] + (bl[q * 3 + k] - t[q * 3 + k]) * mask[q];
 }
 function raster(p, fn) { const W = p.w, H = p.h; for (let i = 0; i < p.idx.length; i += 3) { const [a, b, c] = [p.idx[i], p.idx[i + 1], p.idx[i + 2]], ax = p.uv[a * 2] * W, ay = p.uv[a * 2 + 1] * H, bx = p.uv[b * 2] * W, by = p.uv[b * 2 + 1] * H, cx = p.uv[c * 2] * W, cy = p.uv[c * 2 + 1] * H, D = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(D) < 1e-9) continue; for (let y = Math.max(0, Math.floor(Math.min(ay, by, cy) - 1)); y <= Math.min(H - 1, Math.max(ay, by, cy) + 1); y++) for (let x = Math.max(0, Math.floor(Math.min(ax, bx, cx) - 1)); x <= Math.min(W - 1, Math.max(ax, bx, cx) + 1); x++) { const px = x + 0.5, py = y + 0.5, v = ((px - ax) * (cy - ay) - (cx - ax) * (py - ay)) / D, w = ((bx - ax) * (py - ay) - (px - ax) * (by - ay)) / D, u = 1 - v - w, e = -0.6; if (u < e || v < e || w < e) continue; const s = clamp(u) + clamp(v) + clamp(w); fn(y * W + x, clamp(u) / s, clamp(v) / s, clamp(w) / s, a, b, c); } } }
-function normals(ps) { const { id, n } = weld(ps), N = new Float32Array(n * 3); ps.forEach((p, q) => { for (let i = 0; i < p.idx.length; i += 3) { const t = [0, 1, 2].map((k) => p.idx[i + k]), [a, b, c] = t.map((v) => [p.pos[v * 3], p.pos[v * 3 + 1], p.pos[v * 3 + 2]]), u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]), x = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; for (const v of t) for (let k = 0; k < 3; k++) N[id[q][v] * 3 + k] += x[k]; } }); ps.forEach((p, q) => id[q].forEach((v, i) => { const l = Math.hypot(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]) || 1; for (let k = 0; k < 3; k++) p.nor[i * 3 + k] = N[v * 3 + k] / l; })); }
+export function normals(ps) { const { id, n } = weld(ps), N = new Float32Array(n * 3); ps.forEach((p, q) => { for (let i = 0; i < p.idx.length; i += 3) { const t = [0, 1, 2].map((k) => p.idx[i + k]), [a, b, c] = t.map((v) => [p.pos[v * 3], p.pos[v * 3 + 1], p.pos[v * 3 + 2]]), u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]), x = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; for (const v of t) for (let k = 0; k < 3; k++) N[id[q][v] * 3 + k] += x[k]; } }); ps.forEach((p, q) => id[q].forEach((v, i) => { const l = Math.hypot(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]) || 1; for (let k = 0; k < 3; k++) p.nor[i * 3 + k] = N[v * 3 + k] / l; })); }
 /** First guess of which bone holds a point, by piece; then the seams are melted together. */
 function bone(kind, x, y) {
   const w = new Float32Array(BONES.length), a = Math.abs(x), s = x > 0 ? 'L' : 'R', mix = (p, q, t) => { w[B[p]] += 1 - t; w[B[q]] += t; };
@@ -112,7 +113,7 @@ function fit(keep, look, log) {
     p.s = stats(p);
   }
   // Colour: one skin for every face, arm and leg; blacks that keep their folds.
-  for (const p of keep) { let g = null; if (['head', 'arms', 'legs', 'face'].includes(p.kind)) { const t = tone(p.kind === 'face' ? big : p); if (t) g = FIT.skin.map((v, k) => clamp(v / t[k], 0.85, 1.2)); } const dye = p.kind === 'hair' ? look?.hair : null;
+  for (const p of keep) { let g = null; if (['head', 'arms', 'legs', 'face'].includes(p.kind)) { const t = tone(p.kind === 'face' ? big : p); if (t) g = FIT.skin.map((v, k) => clamp(v / t[k], 0.85, 1.35)); } const dye = p.kind === 'hair' ? look?.hair : null;
     for (let q = 0; q < p.tex.length; q += 3) { if (dye) { const l = (p.tex[q] * 0.5 + p.tex[q + 1] * 0.3 + p.tex[q + 2] * 0.2) / dye.of; for (let k = 0; k < 3; k++) p.tex[q + k] = clamp(dye.to[k] * Math.pow(l, dye.pow ?? 0.8), 0, 255); } else for (let k = 0; k < 3; k++) { let v = p.tex[q + k]; if (g) v *= 1 + (g[k] - 1) * ss(60, 150, p.tex[q]); else v += [15, 14, 17][k] * (1 - v / 255) ** 4; p.tex[q + k] = clamp(v, 0, 255); } } }
   log(`  맞춤: 머리 ×${H.toFixed(3)} 몸 ×${K.toFixed(3)} 손 ${(-drop * 1000).toFixed(0)}mm 턱 ${chin.toFixed(3)}→${FIT.chin}`);
 }
@@ -123,7 +124,7 @@ function slimBrow(heads, { lo, hi, half, dark = 118 }, log) {
   const mid = new Float32Array(N); for (let i = 0; i < N; i++) { let a = 0, n = 0; for (let k = -14; k <= 14; k++) { a += sum[i + k] || 0; n += cnt[i + k] || 0; } mid[i] = n > 20 ? a / n : 0; }
   const ref = [[], [], []]; each((p, q, x, y, l) => { if (y > hi && l > 150 && Math.abs(x) < 0.2) for (let k = 0; k < 3; k++) ref[k].push(p.tex[q * 3 + k]); }); const skin = ref.map((l, k) => (l.length ? Float32Array.from(l).sort()[l.length >> 1] : FIT.skin[k]));
   let edge = [0, 0].map((_, s) => { let a = N, b = 0; for (let i = s ? 351 : 0; i < (s ? N : 350); i++) if (cnt[i] > 4) { a = Math.min(a, i); b = Math.max(b, i); } return [a, b]; }), n = 0;
-  each((p, q, x, y, l) => { const i = Math.round((x + 0.35) * 1000), c = mid[i]; if (!c || Math.abs(y - c) > 0.052) return; const [a, b] = edge[x > 0 ? 1 : 0], u = clamp((i - a) / (b - a)), taper = Math.sqrt(clamp(Math.min(u, 1 - u) * 5)), d = Math.abs(y - c) - half * (0.35 + 0.65 * taper), t = ss(0, 0.003, d); if (t <= 0) return; const f = t * ss(lo, lo + 0.006, y); for (let k = 0; k < 3; k++) p.tex[q * 3 + k] += (skin[k] - p.tex[q * 3 + k]) * f; n++; });
+  each((p, q, x, y, l) => { const i = Math.round((x + 0.35) * 1000), c = mid[i]; if (!c || Math.abs(y - c) > 0.052) return; const [a, b] = edge[x > 0 ? 1 : 0], u = clamp((i - a) / (b - a)), taper = Math.sqrt(clamp(Math.min(u, 1 - u) * 5)), d = Math.abs(y - c) - half * (0.35 + 0.65 * taper), t = ss(-0.0015, 0.0035, d); if (t <= 0) return; const f = t * ss(lo, lo + 0.006, y); for (let k = 0; k < 3; k++) p.tex[q * 3 + k] += (skin[k] - p.tex[q * 3 + k]) * f; n++; });
   log(`  눈썹 다듬기: ${n}점`);
 }
 const TRIS = { hair: 15000, head: 6500, face: 900, glasses: 6000, arms: 1500, legs: 1500, top: 5200, sleeve: 1300, bottom: 5000, shoes: 1700 };
@@ -132,9 +133,11 @@ export async function friend(id, dir, out, fix = {}, log = console.log) {
   const keep = separate(ps.filter((p) => p.kind !== 'drop'), log).map((p) => sweep(p, log)), top = keep.filter((p) => p.kind === 'top'), foot = Math.min(...keep.map((p) => p.s.lo[1])), collar = fix.collar ?? Math.max(...top.map((p) => p.s.hi[1])), K = COLLAR / (collar - foot); let cx = 0, cz = 0, cn = 0; for (const p of top) for (let i = 0; i < p.pos.length; i += 3) { cx += p.pos[i]; cz += p.pos[i + 2]; cn++; } cx /= cn; cz /= cn;
   for (const p of keep) { for (let i = 0; i < p.pos.length; i += 3) { p.pos[i] = (p.pos[i] - cx) * K; p.pos[i + 1] = (p.pos[i + 1] - foot) * K; p.pos[i + 2] = (p.pos[i + 2] - cz) * K; } p.s = stats(p); }
   keep.forEach((p, i) => log(`  ${i} ${p.kind.padEnd(7)} n${p.s.n} y ${p.s.lo[1].toFixed(2)}–${p.s.hi[1].toFixed(2)} x ${p.s.lo[0].toFixed(2)}–${p.s.hi[0].toFixed(2)} skin ${p.s.skin.toFixed(2)} rgb ${p.s.col}`)); log(`  키 ${Math.max(...keep.map((p) => p.s.hi[1])).toFixed(2)}m 배율 ${K.toFixed(3)}`);
-  fit(keep, LOOKS[id], log); if (LOOKS[id]?.brow) slimBrow(keep.filter((p) => ['head', 'face'].includes(p.kind)), LOOKS[id].brow, log);
+  fit(keep, LOOKS[id], log); if (LOOKS[id]?.brow && !process.env.RAW) slimBrow(keep.filter((p) => ['head', 'face'].includes(p.kind)), LOOKS[id].brow, log);
   const head = keep.filter((p) => p.kind === 'head').sort((a, b) => b.s.n - a.s.n)[0]; { let chin = 9; for (let i = 0; i < head.pos.length; i += 3) if (head.pos[i + 2] > head.s.hi[2] - 0.12 && Math.abs(head.pos[i]) < 0.05) chin = Math.min(chin, head.pos[i + 1]); const f = { chin, half: Math.max(-head.s.lo[0], head.s.hi[0]), tall: fix.tall ?? 0.36 }; log(`  턱 ${chin.toFixed(3)} 반폭 ${f.half.toFixed(3)}`); if (LOOKS[id]?.iron) smoothFace(head, f, log); }
+  const isFace = (p) => ['head', 'face'].includes(p.kind), faces = keep.filter(isFace); if (!process.env.RAW) ironFace(faces, log);
   const wear = LOOKS[id]?.glasses; if (wear) { const g = glasses(head, wear); g.s = stats(g); keep.push(g); }
+  if (!process.env.RAW) { const done = paintFace(faces, { brow: LOOKS[id]?.brow?.lo, art: await pictureEyes(`${dir}/${id}.jpg`) }, log); for (let i = keep.length - 1; i >= 0; i--) if (isFace(keep[i])) keep.splice(i, 1); keep.push(...done); }
   for (const p of keep) { const goal = TRIS[p.kind] * 3; if (p.idx.length > goal) { const [ix] = MeshoptSimplifier.simplifyWithAttributes(p.idx, p.pos, 3, p.uv, 2, [0.6, 0.6], null, goal, 0.02, ['LockBorder']); p.idx = ix; } const [map, n] = MeshoptSimplifier.compactMesh(p.idx); const cut = (a, k) => { const o = new Float32Array(n * k); map.forEach((v, i) => { if (v !== 0xffffffff) for (let q = 0; q < k; q++) o[v * k + q] = a[i * k + q]; }); return o; }; p.pos = cut(p.pos, 3); p.nor = cut(p.nor, 3); p.uv = cut(p.uv, 2); }
   // Weights, melted across seams so sleeves and shoulders bend together.
   const { id: wid, nb, n } = weld(keep), nB = BONES.length; let W = new Float32Array(n * nB), cnt = new Float32Array(n), soft = new Float32Array(n); keep.forEach((p, q) => wid[q].forEach((v, i) => { const y = p.pos[i * 3 + 1], w = bone(p.kind, p.pos[i * 3], y); for (let b = 0; b < nB; b++) W[v * nB + b] += w[b]; cnt[v]++; if (!['hair', 'face', 'glasses', 'shoes'].includes(p.kind) && y < 0.84) soft[v] = 1; })); for (let v = 0; v < n; v++) for (let b = 0; b < nB; b++) W[v * nB + b] /= cnt[v] || 1;

@@ -1,0 +1,288 @@
+{
+ "t_marine": {
+  "slot": "top",
+  "season": "always",
+  "rail": "always",
+  "name": "가는 줄무늬 니트",
+  "price": 1700,
+  "note": "에크루 바탕에 남색 실선"
+ },
+ "b_satin": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "always",
+  "name": "새틴 롱스커트",
+  "price": 2200,
+  "note": "샴페인색, 발목까지 흐르는 선",
+  "skirt": true
+ },
+ "b_denim": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "always",
+  "name": "생지 데님 치마",
+  "price": 1700,
+  "note": "짙은 남색, 무릎 아래 길이",
+  "skirt": true
+ },
+ "b_wide": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "always",
+  "name": "연청 와이드",
+  "price": 1800,
+  "note": "물 빠진 데님, 넉넉한 통"
+ },
+ "b_slacks": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "always",
+  "name": "크림 슬랙스",
+  "price": 1700,
+  "note": "앞주름 한 줄"
+ },
+ "s_jane": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "always",
+  "name": "검정 메리제인",
+  "price": 1300,
+  "note": "둥근 앞코에 가는 끈, 흰 양말"
+ },
+ "s_loafer": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "always",
+  "name": "버건디 로퍼",
+  "price": 1400,
+  "note": "광을 낮춘 가죽"
+ },
+ "s_sneaker": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "always",
+  "name": "아이보리 운동화",
+  "price": 1200,
+  "note": "뒤꿈치만 회색"
+ },
+ "t_blouse": {
+  "slot": "top",
+  "season": "summer",
+  "rail": "summer",
+  "name": "큰깃 블라우스",
+  "price": 1800,
+  "note": "빳빳한 흰 깃에 가는 검정 끈"
+ },
+ "t_rib": {
+  "slot": "top",
+  "season": "summer",
+  "rail": "summer",
+  "name": "골지 민소매",
+  "price": 1100,
+  "note": "도톰한 골지, 군더더기 없는 어깨"
+ },
+ "t_linen": {
+  "slot": "top",
+  "season": "summer",
+  "rail": "summer",
+  "name": "린넨 셔츠",
+  "price": 1900,
+  "note": "걷어 올린 소매, 옅은 하늘색"
+ },
+ "t_polo": {
+  "slot": "top",
+  "season": "summer",
+  "rail": "summer",
+  "name": "반팔 니트 카라",
+  "price": 1700,
+  "note": "오트밀 니트, 작은 깃과 단추 둘"
+ },
+ "t_pin": {
+  "slot": "top",
+  "season": "summer",
+  "rail": "summer",
+  "name": "실줄무늬 반팔",
+  "price": 1200,
+  "note": "흰 바탕에 먹색 실선"
+ },
+ "t_pocket": {
+  "slot": "top",
+  "season": "summer",
+  "rail": "summer",
+  "name": "주머니 반팔",
+  "price": 1200,
+  "note": "빛바랜 회베이지, 가슴 주머니 하나"
+ },
+ "b_linen": {
+  "slot": "bottom",
+  "season": "summer",
+  "rail": "summer",
+  "name": "린넨 와이드 팬츠",
+  "price": 1700,
+  "note": "바람이 통하는 오트밀 린넨"
+ },
+ "b_short": {
+  "slot": "bottom",
+  "season": "summer",
+  "rail": "summer",
+  "name": "린넨 반바지",
+  "price": 1300,
+  "note": "무릎 위 길이, 크림색"
+ },
+ "b_jorts": {
+  "slot": "bottom",
+  "season": "summer",
+  "rail": "summer",
+  "name": "연청 반바지",
+  "price": 1300,
+  "note": "물 빠진 데님, 한 번 접은 단"
+ },
+ "b_wrap": {
+  "slot": "bottom",
+  "season": "summer",
+  "rail": "summer",
+  "name": "랩 스커트",
+  "price": 1500,
+  "note": "한쪽으로 여민 린넨",
+  "skirt": true
+ },
+ "b_cotton": {
+  "slot": "bottom",
+  "season": "summer",
+  "rail": "summer",
+  "name": "하얀 면 롱스커트",
+  "price": 1800,
+  "note": "두 단으로 잔주름, 무늬 없이",
+  "skirt": true
+ },
+ "s_espa": {
+  "slot": "shoes",
+  "season": "summer",
+  "rail": "summer",
+  "name": "에스파드류",
+  "price": 1200,
+  "note": "에크루 캔버스에 짚 밑창"
+ },
+ "s_slip": {
+  "slot": "shoes",
+  "season": "summer",
+  "rail": "summer",
+  "name": "검정 캔버스화",
+  "price": 1100,
+  "note": "맨발에 신는 납작한 신"
+ },
+ "t_ribbon": {
+  "slot": "top",
+  "season": "winter",
+  "rail": "winter",
+  "name": "리본 카디건",
+  "price": 2400,
+  "note": "에크루 케이블 니트, 가슴 밑을 지나는 가는 검정 리본"
+ },
+ "t_cable": {
+  "slot": "top",
+  "season": "winter",
+  "rail": "winter",
+  "name": "회색 케이블 가디건",
+  "price": 2200,
+  "note": "회색 멜란지, 뿔단추"
+ },
+ "t_boucle": {
+  "slot": "top",
+  "season": "winter",
+  "rail": "winter",
+  "name": "오트밀 뽀글이 집업",
+  "price": 2300,
+  "note": "안감까지 한 색으로 맞춘 짧은 플리스"
+ },
+ "t_jacket": {
+  "slot": "top",
+  "season": "winter",
+  "rail": "winter",
+  "name": "검정 부클레 재킷",
+  "price": 3000,
+  "note": "깃 없는 짧은 재킷, 크림 테두리와 작은 금단추"
+ },
+ "t_vest": {
+  "slot": "top",
+  "season": "winter",
+  "rail": "winter",
+  "name": "남색 조끼와 셔츠",
+  "price": 2300,
+  "note": "흰 셔츠 위에 겹쳐 입은 브이넥 조끼"
+ },
+ "t_burgundy": {
+  "slot": "top",
+  "season": "winter",
+  "rail": "winter",
+  "name": "버건디 니트",
+  "price": 1700,
+  "note": "무늬 없는 도톰한 골지"
+ },
+ "t_hood": {
+  "slot": "top",
+  "season": "winter",
+  "rail": "winter",
+  "name": "회색 후드",
+  "price": 1600,
+  "note": "두꺼운 기모, 끈도 같은 색"
+ },
+ "t_halfcoat": {
+  "slot": "top",
+  "season": "winter",
+  "rail": "winter",
+  "name": "오트밀 하프 코트",
+  "price": 3000,
+  "note": "무릎 위 길이의 울, 뿔단추 넷"
+ },
+ "t_barn": {
+  "slot": "top",
+  "season": "winter",
+  "rail": "winter",
+  "name": "남색 워크 재킷",
+  "price": 2700,
+  "note": "도톰한 면, 같은 색 코듀로이 깃"
+ },
+ "b_pleats": {
+  "slot": "bottom",
+  "season": "winter",
+  "rail": "winter",
+  "name": "먹색 플리츠 롱스커트",
+  "price": 1900,
+  "note": "무늬 없이 주름만, 종아리 길이",
+  "skirt": true
+ },
+ "b_aline": {
+  "slot": "bottom",
+  "season": "winter",
+  "rail": "winter",
+  "name": "모카 A라인 치마",
+  "price": 1400,
+  "note": "장식 없는 울 미니",
+  "skirt": true
+ },
+ "b_grey": {
+  "slot": "bottom",
+  "season": "winter",
+  "rail": "winter",
+  "name": "먹색 와이드 슬랙스",
+  "price": 1900,
+  "note": "울 섞인 두꺼운 천"
+ },
+ "b_warmer": {
+  "slot": "bottom",
+  "season": "winter",
+  "rail": "winter",
+  "name": "검정 반바지와 워머",
+  "price": 1800,
+  "note": "오트밀 골지 워머를 종아리까지"
+ },
+ "s_clog": {
+  "slot": "shoes",
+  "season": "winter",
+  "rail": "winter",
+  "name": "타우프 클로그",
+  "price": 1500,
+  "note": "부드러운 스웨이드, 도톰한 밑창"
+ }
+}

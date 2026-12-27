@@ -35,3 +35,13 @@
 | 재민 | 짧은 검은 머리 | short black textured hair with a light fringe; black tee; dark olive cargo shorts; white socks, black sneakers |
 | 호현 | 옆으로 넘긴 머리, 파란 재킷 | black side-swept hair showing the forehead; deep blue bomber jacket over a white tee; charcoal trousers; white sneakers |
 | 유찬 | 흰 운동복과 빨간 깃 | dark brown short soft hair; white track jacket, red collar, two navy sleeve stripes; dark brown trousers; white sneakers |
+
+## 얼굴 맑게
+
+원화는 깨끗해도 3D로 바꾸면 앞머리와 눈썹 그림자가 이마에 줄처럼 번지고, 얼굴 그림이 잘게 쪼개져 눈가가 톱니처럼 뜯겨요. `godot-forge/face.mjs`가 세 가지를 해요.
+
+1. 얼굴 앞면의 잔주름을 펴요. 귀, 코, 입 모양은 그대로예요.
+2. 앞면 전체를 **이음매 없는 그림 한 장**으로 바꾸고, 피부를 고른 색으로 다시 칠해요. 볼의 홍조는 남겨요.
+3. **눈은 원화에서 떼어** 크기와 자리를 맞춰 다시 입혀요. 두 눈을 못 찾거나 크기가 어긋나면 멈추고 알려요.
+
+피부색은 `looks.mjs`의 `FIT.skin` 하나로 얼굴, 팔, 다리가 함께 바뀌어요. 고치기 전 모습은 `RAW=1`로 볼 수 있어요.

@@ -227,18 +227,18 @@ func _closet() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	shelf.add_child(v)
-	for o in [["who", "친구"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]]:
+	for o in [["who", "친구"], ["rail", "옷걸이"], ["top", "상의"], ["bottom", "하의"], ["shoes", "신발"]]:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 8)
 		v.add_child(h)
 		var t := _label(Label.new(), 19, INK, Color(0, 0, 0, 0))
 		t.text = o[1]
-		t.custom_minimum_size.x = 52
+		t.custom_minimum_size.x = 62
 		h.add_child(t)
 		for step in [-1, 0, 1]:
 			if step == 0:
 				var n := _label(Label.new(), 19, TEAL, Color(0, 0, 0, 0))
-				n.custom_minimum_size.x = 104
+				n.custom_minimum_size.x = 176
 				n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				h.add_child(n)
 				names[o[0]] = n
@@ -251,10 +251,12 @@ func _closet() -> void:
 	back.pressed.connect(func(): wore.emit("own", 0))
 	v.add_child(back)
 
-func closet(me: Dictionary, called: Dictionary) -> void:
+func closet(me: Dictionary, called: Dictionary, rail: String) -> void:
 	tags[0].text = called[me.who]
-	for k in names:
-		names[k].text = called[me[k]] if k == "who" else called[me[k]] + " 옷" if k != "shoes" else called[me[k]] + " 신발"
+	names.rail.text = rail
+	for k in ["who", "top", "bottom", "shoes"]:
+		var own: bool = k != "who" and not me[k].contains("_")
+		names[k].text = called[me[k]] + ((" 신발" if k == "shoes" else " 옷") if own else "")
 
 func add_tag(name: String) -> Label:
 	var l := _label(Label.new(), 17, Color.WHITE, Color(.08, .13, .14, .74))

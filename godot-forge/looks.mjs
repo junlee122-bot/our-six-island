@@ -1,7 +1,7 @@
 // What each friend is made to measure with, beyond the modelled pieces.
 // Glasses: eye centre (x, y), half width and height of a lens, box 2 = round … 4 = square.
 /** The mannequin everyone is brought to, taken from 승준 and 민재: face width with ears, fingertip from the middle, fingertip and chin height, skin. */
-export const FIT = { face: 0.73, reach: 0.43, hand: 0.5, chin: 0.848, skin: [245, 187, 163] };
+export const FIT = { face: 0.73, reach: 0.43, hand: 0.5, chin: 0.848, skin: [250, 206, 185] };
 export const LOOKS = {
   // cherry, as drawn: softer and rosier than the model gave
   dowon: { hair: { of: 118, to: [206, 62, 72], pow: 0.9 } },
