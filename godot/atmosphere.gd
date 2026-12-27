@@ -4,7 +4,7 @@ class_name Atmosphere extends Node3D
 const TIMES := {
 	day = {dir = Vector3(-.62, .86, .5), sun = "#ffeccb", si = 2.1, amb = "#cfe2ee", ak = .95, top = "#a5cfe0", bot = "#eeeadb", glow = 0., lit = 1., fog = .0, ex = 1.},
 	dusk = {dir = Vector3(-.93, .4, .42), sun = "#ffa564", si = 3.1, amb = "#93a4dc", ak = .62, top = "#7e7fa8", bot = "#f0ae82", glow = .55, lit = .72, fog = .003, ex = 1.05},
-	night = {dir = Vector3(.5, .88, .32), sun = "#8fb0ff", si = .6, amb = "#4668b4", ak = .24, top = "#0c1428", bot = "#22385a", glow = 1., lit = .2, fog = .006, ex = .84},
+	night = {dir = Vector3(.5, .88, .32), sun = "#8fb0ff", si = .6, amb = "#4668b4", ak = .24, top = "#1a2a54", bot = "#22385a", glow = 1., lit = .2, fog = .006, ex = .84},
 }
 var time := "day"
 var weather := "clear"

@@ -193,7 +193,7 @@ func _init() -> void:
 		var b := _btn(Button.new(), o[1], TEAL, Color.WHITE)
 		b.pressed.connect(func(): did.emit(o[0]))
 		br.add_child(b)
-	for o in [["wave", "인사"], ["dance", "춤"], ["rest", "앉기 X"], ["feel", "마음 F"]]:
+	for o in [["wave", "인사"], ["dance", "춤"], ["rest", "쉬기 X"], ["feel", "마음 F"]]:
 		var b := _btn(Button.new(), o[1])
 		b.pressed.connect(func(): did.emit(o[0]))
 		br.add_child(b)
@@ -202,7 +202,7 @@ func _init() -> void:
 	act.pressed.connect(func(): did.emit("act"))
 	_center(act, -92)
 	_center(_label(hint, 18), -160)
-	hint.text = "WASD 걷기 · Shift 달리기 · 누른 곳으로 걸어가요 · X 앉기 · F 마음 · 끌면 둘러봐요"
+	hint.text = "WASD 걷기 · Shift 달리기 · 누른 곳으로 걸어가요 · X 앉기, 눕기, 기대기 · F 마음 · 끌면 둘러봐요"
 	# Ten small faces in a row: a key each, or a press.
 	moods.add_theme_constant_override("separation", 6)
 	moods.visible = false
@@ -327,7 +327,7 @@ func signposts(places: Array) -> void:
 	where.add_theme_constant_override("outline_size", 12)
 	where.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	where.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	where.offset_top = 96
+	where.offset_top = 142
 	where.modulate.a = 0.
 	root.add_child(where)
 	for p in places:

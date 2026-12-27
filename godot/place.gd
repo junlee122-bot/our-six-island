@@ -48,6 +48,58 @@ static func solids_add(x: float, z: float, r: float) -> void:
 				hash[c] = []
 			hash[c].append([x, z, r, 0., 0.])
 
+## Things that can be moved keep their own entry, so it can be taken out again.
+static var moving := {}
+static func put_solid(id, s: Array) -> void:
+	drop_solid(id)
+	moving[id] = s
+	var r := Vector2(s[2], s[3]).length() + .5
+	for i in range(floori((s[0] - r) / 4.), floori((s[0] + r) / 4.) + 1):
+		for k in range(floori((s[1] - r) / 4.), floori((s[1] + r) / 4.) + 1):
+			var q := Vector2i(i, k)
+			if not hash.has(q):
+				hash[q] = []
+			hash[q].append(s)
+static func drop_solid(id) -> void:
+	if not moving.has(id):
+		return
+	var s: Array = moving[id]
+	moving.erase(id)
+	var r := Vector2(s[2], s[3]).length() + .5
+	for i in range(floori((s[0] - r) / 4.), floori((s[0] + r) / 4.) + 1):
+		for k in range(floori((s[1] - r) / 4.), floori((s[1] + r) / 4.) + 1):
+			hash[Vector2i(i, k)].erase(s)
+
+## A wall or a trunk to rest your back on: [where you stand, which way you look], or nothing.
+static var leans := {}
+static func lean_at(p: Vector2, reach := .8) -> Array:
+	if leans.is_empty():
+		leans = {all = {}}
+		var o: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://baked/leans.json"))
+		for k in ["walls", "trunks"]:
+			for s in o[k]:
+				var q := Vector2i(floori(s[0] / 4.), floori(s[1] / 4.))
+				if not leans.all.has(q):
+					leans.all[q] = []
+				leans.all[q].append([k == "walls", Vector2(s[0], s[1]), s[2]])
+	var best := []
+	var c := Vector2i(floori(p.x / 4.), floori(p.y / 4.))
+	for i in range(-1, 2):
+		for k in range(-1, 2):
+			for s in leans.all.get(c + Vector2i(i, k), []):
+				var at: Vector2 = s[1]
+				var a: float = s[2]
+				if not s[0]: # any side of a trunk
+					if p.distance_to(at) > s[2] + reach + .35:
+						continue
+					var way := (p - at).normalized() if p != at else Vector2(0, 1)
+					a = atan2(way.x, way.y)
+					at += way * (s[2] + .33)
+				if p.distance_to(at) < reach and stand(at + Vector2(sin(a), cos(a)) * .45, .25):
+					reach = p.distance_to(at)
+					best = [at, a]
+	return best
+
 static func _at(g: PackedFloat32Array, x: float, z: float) -> float:
 	var nx := int(d.nx)
 	var u := clampf((x + d.hx) / d.cell, 0., nx - 1.001)

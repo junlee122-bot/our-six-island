@@ -21,6 +21,7 @@ const HAND := {
 	clasp = Vector4(-1.46, -.84, -.59, -.38), belly = Vector4(-.74, -.64, -.42, -.49), heart = Vector4(-1.06, -.79, -.41, -.94), cheek = Vector4(-1.71, -.02, -.25, -.30),
 	over = Vector4(-1.24, -.52, -.9, -.47), under = Vector4(-1.17, -.18, -.9, -.05), wipe = Vector4(-1.94, -.27, -.42, -.05), chin = Vector4(-1.84, -.74, -.58, -.24),
 	elbow = Vector4(-1.11, -.23, -.9, -.12), shut = Vector4(-1.68, -.62, -.73, -.05), open = Vector4(-1.1, -.06, -.26, -.68),
+	hold = Vector4(-.42, -.02, -.04, -.77), cup = Vector4(-1.05, -.61, -.39, -.65), sip = Vector4(-1.99, -.52, -.59, -.05), push = Vector4(-1.39, -.01, -.12, -.05), low = Vector4(-.98, -.03, -.09, -.05),
 	fling = Vector4(-.95, 0., .62, -.35), limp = Vector4(-.16, 0., -.04, -.12), up = Vector4(-2.2, 0., .1, -.08), point = Vector4(-2.15, 0., .02, -.45)}
 
 ## Everybody feels in their own way: how large, how quick, what they show in place of what, and what comes over them on its own.
@@ -33,6 +34,8 @@ const TEMPER := {
 	hyungman = [1.15, 1., {joy = "laugh"}, ["laugh", "sleepy"]], bongmison = [1.15, 1.12, {joy = "laugh"}, ["laugh", "angry"]], jjajang = [.7, .92, {joy = "clap", laugh = "clap"}, ["think", "angry"]],
 	jeong = [.8, .92, {laugh = "joy", hooray = "clap"}, ["joy", "think"]], valkyrie = [1.35, 1.1, {shy = "laugh"}, ["hooray", "laugh"]],
 	volibas = [.85, .88, {hooray = "clap"}, ["think", "laugh"]], himmel = [1., 1., {angry = "think"}, ["joy", "clap"]]}
+## Who has a cup of tea now and then where they stand.
+const DRINK := ["shanks", "frieren", "beatrice", "jeong", "thresh", "makima", "himmel", "volibas", "muzan", "nasera", "fortune", "hyungman", "dowon", "hohyeon", "minseo"]
 static func own(who: String) -> Array:
 	return TEMPER.get(who, [1., 1., {}, ["laugh", "think", "joy", "sleepy"]])
 static func as_they(who: String, k: String) -> String:

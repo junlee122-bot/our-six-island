@@ -1,0 +1,385 @@
+class_name Haul extends Node3D
+## What stands about a yard: light things are carried, heavy ones pushed, and all of it stays where you leave it.
+## Half sizes, height; `seat` is how high you sit on it.
+const KINDS := {
+	crate = {name = "사과 상자", of = "사과 상자", w = .25, d = .2, h = .34, heavy = false},
+	stool = {name = "걸상", of = "걸상", w = .2, d = .2, h = .38, heavy = false, seat = .36},
+	planter = {name = "화분", of = "화분", w = .28, d = .15, h = .28, heavy = false},
+	deck = {name = "평상", of = "평상", w = .94, d = .58, h = .4, heavy = true, seat = .385, lie = true},
+	drawers = {name = "서랍장", of = "서랍장", w = .52, d = .27, h = .86, heavy = true},
+	table = {name = "둥근 탁자", of = "둥근 탁자", w = .53, d = .53, h = .59, heavy = true}}
+## Where they first stand, seen from the house: across, toward the road.
+const FIRST := [["deck", -2.5, 5.9], ["table", 3.1, 6.4], ["drawers", 4.0, 1.4], ["stool", 1.9, 6.9], ["crate", -.9, 4.4], ["planter", 1.6, 3.4]]
+const REACH := 10.5 # a yard ends here
+const STANDS := [[-8.6, 3.4, 1.35], [26.6, -40.2, -.3]] # where tea is poured: x, z, which way it faces
+const GRAB := .4
+const DOWN := .62
+var main: Node3D
+var all: Array = [] # {k, who, p, a, n}
+var hold := {} # what is in your arms: {it, t, down, to, a, from}
+var shove := {} # what you push: {it, dir, side, t, v}
+var ghost := MeshInstance3D.new()
+var stands: Array[Vector2] = []
+
+func setup(m: Node3D) -> void:
+	main = m
+	Goods.isle = m.isle
+	var q := PlaneMesh.new()
+	q.size = Vector2.ONE
+	ghost.mesh = q
+	var t := StandardMaterial3D.new()
+	t.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	t.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ghost.material_override = t
+	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ghost.visible = false
+	add_child(ghost)
+	for s in STANDS:
+		var at := Vector2(s[0], s[1])
+		var n := Goods.make("teastand")
+		n.position = Vector3(at.x, Place.walk_y(at.x, at.y), at.y)
+		n.rotation.y = s[2]
+		add_child(n)
+		Place.put_solid(n, [at.x, at.y, .6, .32, s[2]])
+		stands.append(at)
+
+func home(who: String) -> Dictionary:
+	return Place.d.places.filter(func(p): return p.id == "home%d" % main.FRIENDS.find(who))[0]
+
+## Puts everybody's things out: where they were left, or where they first stood.
+func lay() -> void:
+	cancel()
+	for it in all:
+		Place.drop_solid(it.n)
+		it.n.queue_free()
+	all = []
+	for who in main.FRIENDS:
+		var h := home(who)
+		var kept: Array = main.purse.all.get(who, {}).get("yard", [])
+		for f in FIRST:
+			var was: Array = kept.filter(func(v): return v[0] == f[0])
+			var it := {k = f[0], who = who, p = Vector2.ZERO, a = float(h.r), n = Goods.make(f[0])}
+			add_child(it.n)
+			all.append(it)
+			if was and fits(it, Vector2(was[0][1], was[0][2]), was[0][3], .02):
+				_at(it, Vector2(was[0][1], was[0][2]), was[0][3])
+				continue
+			var c := cos(h.r)
+			var s := sin(h.r)
+			for i in 260: # the first free place, looking outward in a spiral
+				var r := .22 * sqrt(float(i) * 2.)
+				var u: float = f[1] + cos(i * 2.4) * r
+				var v: float = f[2] + sin(i * 2.4) * r
+				var q := Vector2(h.x + u * c + v * s, h.z - u * s + v * c)
+				if fits(it, q, h.r):
+					_at(it, q, h.r)
+					break
+func _at(it: Dictionary, p: Vector2, a: float) -> void:
+	it.p = p
+	it.a = a
+	it.n.position = Vector3(p.x, Place.walk_y(p.x, p.y), p.y)
+	it.n.rotation = Vector3(0, a, 0)
+	var k: Dictionary = KINDS[it.k]
+	Place.put_solid(it.n, [p.x, p.y, k.w, k.d, a])
+func note() -> void:
+	main.purse.mine().yard = all.filter(func(it): return it.who == main.me.who).map(func(it): return [it.k, snappedf(it.p.x, .001), snappedf(it.p.y, .001), snappedf(it.a, .001)])
+	main.keep()
+
+## In your own yard, on level dry ground, clear of doors, roads and everything else.
+func fits(it: Dictionary, p: Vector2, a: float, ease_ := 0.) -> bool: # ease_: a hair of grace for what was already standing there
+	var h := home(it.who)
+	if p.distance_to(Vector2(h.x, h.z)) > REACH + ease_:
+		return false
+	for who in main.FRIENDS:
+		var o := home(who)
+		if p.distance_to(Vector2(o.x, o.z)) < p.distance_to(Vector2(h.x, h.z)) - .01 - ease_:
+			return false
+	for b in Place.d.places:
+		if b.has("door") and p.distance_to(Vector2(b.door[0], b.door[1])) < 1.3 - ease_:
+			return false
+	var k: Dictionary = KINDS[it.k]
+	for r in Place.d.roads:
+		for i in r.c.size() - 1:
+			var u := Vector2(r.c[i][0], r.c[i][1])
+			if absf(u.x - p.x) < 14. and absf(u.y - p.y) < 14. and Geometry2D.get_closest_point_to_segment(p, u, Vector2(r.c[i + 1][0], r.c[i + 1][1])).distance_to(p) < r.w + k.d - ease_:
+				return false
+	var held: Array = Place.moving.get(it.n, [])
+	Place.drop_solid(it.n)
+	var yes := not clash(p, k.w - ease_, k.d - ease_, a)
+	var lo := 99.
+	var hi := -99.
+	var c := cos(a)
+	var s := sin(a)
+	var nx := maxi(2, ceili(k.w * 2. / .3))
+	var nz := maxi(2, ceili(k.d * 2. / .3))
+	for i in nx + 1:
+		for j in nz + 1:
+			var u: float = lerpf(-k.w, k.w, float(i) / nx)
+			var v: float = lerpf(-k.d, k.d, float(j) / nz)
+			var q := p + Vector2(u * c + v * s, -u * s + v * c)
+			var y := Place.walk_y(q.x, q.y)
+			lo = minf(lo, y)
+			hi = maxf(hi, y)
+			if not Place.stand(q, .03 - ease_) or Place.stair(q.x, q.y):
+				yes = false
+				break
+		if not yes:
+			break
+	if held:
+		Place.put_solid(it.n, held)
+	return yes and hi - lo < .2 + ease_
+
+## Whether a rectangle on the ground touches anything solid: posts and people are rounds, walls, fences and furniture rectangles.
+static func clash(p: Vector2, w: float, d: float, a: float) -> bool:
+	var seen := {}
+	var far := Vector2(w, d).length()
+	for i in range(floori((p.x - far) / 4.), floori((p.x + far) / 4.) + 1):
+		for j in range(floori((p.y - far) / 4.), floori((p.y + far) / 4.) + 1):
+			for s in Place.hash.get(Vector2i(i, j), []):
+				if seen.has(s):
+					continue
+				seen[s] = true
+				var o := Vector2(s[0], s[1])
+				if s[3] == 0.:
+					var q := (o - p).rotated(a)
+					if Vector2(maxf(0., absf(q.x) - w), maxf(0., absf(q.y) - d)).length() < s[2] + .02:
+						return true
+					continue
+				var apart := false # one straight line between them is enough
+				for t in [a, a + PI * .5, s[4], s[4] + PI * .5]:
+					var n := Vector2.RIGHT.rotated(-t)
+					var mine: float = absf(n.dot(Vector2.RIGHT.rotated(-a))) * w + absf(n.dot(Vector2.DOWN.rotated(-a))) * d
+					var its: float = absf(n.dot(Vector2.RIGHT.rotated(-s[4]))) * s[2] + absf(n.dot(Vector2.DOWN.rotated(-s[4]))) * s[3]
+					if absf(n.dot(o - p)) > mine + its + .01:
+						apart = true
+						break
+				if not apart:
+					return true
+	return false
+
+## How far a point is from the side of a thing.
+static func gap(it: Dictionary, p: Vector2) -> float:
+	var k: Dictionary = KINDS[it.k]
+	var q := (p - it.p as Vector2).rotated(it.a)
+	return Vector2(maxf(0., absf(q.x) - k.w), maxf(0., absf(q.y) - k.d)).length()
+func near(p: Vector2, a: float, reach := .95) -> Dictionary:
+	var o := {}
+	for it in all:
+		if it.p.distance_to(p) > 2.4 or it.who != main.me.who:
+			continue
+		var g := gap(it, p)
+		var ahead := Vector2(sin(a), cos(a)).dot((it.p - p as Vector2).normalized())
+		if g < reach and (ahead > .1 or g < .4):
+			reach = g
+			o = it
+	return o
+func busy() -> bool:
+	return not hold.is_empty() or not shove.is_empty()
+func carrying() -> bool:
+	return not hold.is_empty() and not hold.down
+
+## A seat near you: where to sit, which way to look, how high, and what it is.
+func seat(p: Vector2, reach := .9) -> Array:
+	var best := []
+	for it in all:
+		if it.p.distance_to(p) > 2.4 or not KINDS[it.k].has("seat") or hold.get("it") == it or gap(it, p) > reach:
+			continue
+		reach = gap(it, p)
+		var k: Dictionary = KINDS[it.k]
+		var q := (p - it.p as Vector2).rotated(it.a)
+		if it.k == "stool":
+			best = [it.p, atan2(p.x - it.p.x, p.y - it.p.y) if q.length() > .05 else it.a, k.seat, it]
+			continue
+		var out := Vector2(0, 1 if q.y >= 0. else -1) # along the long sides
+		var at := Vector2(clampf(q.x, -k.w + .3, k.w - .3), out.y * (k.d - .16))
+		best = [it.p + at.rotated(-it.a), it.a + (0. if out.y > 0. else PI), k.seat, it]
+	return best
+
+# ---- light things
+func lift(it: Dictionary) -> void:
+	var P = main.P
+	main.face(P, it.p)
+	var k: Dictionary = KINDS[it.k]
+	var way: Vector2 = (it.p - P.p).normalized() if P.p.distance_to(it.p) > .05 else Vector2(sin(P.a), cos(P.a))
+	var to: Vector2 = it.p - way * (maxf(k.d, .2) + .3)
+	if Place.stand(to, .12):
+		main.glide(to)
+	hold = {it = it, t = 0., down = false, from = it.n.global_transform, a = 0., back = [it.p, it.a]}
+	P.act = "haul"
+	P.fig.clip = "lift"
+func put() -> bool:
+	var P = main.P
+	if hold.is_empty() or hold.t < 1.:
+		return false
+	var at := _place()
+	if not fits(hold.it, at[0], at[1]):
+		main.toast("내 마당의 평평하고 빈 자리에만 놓을 수 있어요")
+		return false
+	hold.down = true
+	hold.t = 0.
+	hold.to = at
+	P.goal = null
+	P.act = "haul"
+	P.fig.clip = "set"
+	return true
+## Where it would come to stand.
+func _place() -> Array:
+	var P = main.P
+	var k: Dictionary = KINDS[hold.it.k]
+	return [P.p + Vector2(sin(P.a), cos(P.a)) * (.42 + maxf(k.d, .2 if fposmod(hold.a, PI) < .1 else k.w * .8)), P.a + hold.a]
+func turn() -> void:
+	if carrying():
+		hold.a = fposmod(hold.a + PI / 4., TAU)
+	elif not shove.is_empty():
+		var it: Dictionary = shove.it
+		if fits(it, it.p, it.a + PI / 4.):
+			_at(it, it.p, fposmod(it.a + PI / 4., TAU))
+			_grip(it)
+			note()
+		else:
+			main.toast("좁아서 돌릴 수 없어요")
+
+# ---- heavy things
+func push(it: Dictionary) -> void:
+	main.P.goal = null
+	_grip(it)
+	main.P.act = "push"
+## Hands to the middle of the nearest side.
+func _grip(it: Dictionary) -> void:
+	var P = main.P
+	var k: Dictionary = KINDS[it.k]
+	var q := (P.p - it.p as Vector2).rotated(it.a)
+	var n := Vector2(signf(q.x), 0) if absf(q.x) / k.w > absf(q.y) / k.d else Vector2(0, signf(q.y))
+	if n == Vector2.ZERO:
+		n = Vector2(0, 1)
+	var side := clampf(q.y, -k.d * .5, k.d * .5) if n.x else clampf(q.x, -k.w * .6, k.w * .6)
+	var far: float = (k.w if n.x else k.d) + (.5 if k.h < .5 else .43)
+	shove = {it = it, dir = (-n).rotated(-it.a), off = (n * far + Vector2(n.y, n.x).abs() * side).rotated(-it.a), t = 0., v = 0., sour = 0.}
+	P.fig.low = k.h < .5
+	P.want = atan2(shove.dir.x, shove.dir.y)
+	main.glide(it.p + shove.off)
+## You push with the way you want to walk. False when you have let go.
+func shoving(d: Vector2, dt: float) -> bool:
+	var P = main.P
+	if shove.is_empty():
+		return false
+	var q := shove
+	var with := d.dot(q.dir)
+	P.fig.stuck = false
+	if d == Vector2.ZERO:
+		q.t = 0.
+		q.v = 0.
+	elif with < .5:
+		q.sour += dt
+		if q.sour > .1:
+			let_go()
+			return false
+	else:
+		q.sour = 0.
+		q.t += dt
+		if q.t < .4: # the feet slip before it gives
+			P.fig.stuck = true
+		else:
+			q.v = lerpf(q.v, 1.05, 1. - exp(-dt * 9.))
+			var to: Vector2 = q.it.p + q.dir * q.v * dt
+			if fits(q.it, to + q.dir * .02, q.it.a):
+				_at(q.it, to, q.it.a)
+				P.p = to + q.off
+				q.told = false
+			else:
+				q.v = 0.
+				P.fig.stuck = true
+				if q.t > .9 and not q.get("told", false):
+					q.told = true
+					main.toast("더는 안 밀려요")
+	P.v = q.v
+	return true
+func let_go() -> void:
+	if shove.is_empty():
+		return
+	shove = {}
+	main.P.fig.stuck = false
+	main.P.fig.tip_v += 2.6 # a step too many before the balance is back
+	if main.P.act == "push":
+		main.P.act = "idle"
+	note()
+
+## Broken off by walking away: before it leaves the ground it stays, after that it is yours to carry.
+func leave() -> void:
+	let_go()
+	if hold.is_empty():
+		return
+	var f: Figure = main.P.fig
+	if hold.down:
+		_landed()
+		f.clip = ""
+	elif hold.t < GRAB:
+		cancel()
+	else:
+		hold.t = maxf(hold.t, 1.)
+		f.load_on = true
+		if f.clip == "lift":
+			f.clip = ""
+## Put back where it was: you are somewhere else now.
+func cancel() -> void:
+	let_go()
+	ghost.visible = false
+	if hold.is_empty():
+		return
+	var it: Dictionary = hold.it
+	var to: Array = hold.back
+	hold = {}
+	main.P.fig.load_on = false
+	main.P.fig.clip = ""
+	if main.P.act == "haul":
+		main.P.act = "idle"
+	_at(it, to[0], to[1])
+func _landed() -> void:
+	var it: Dictionary = hold.it
+	var to: Array = hold.to
+	hold = {}
+	ghost.visible = false
+	main.P.fig.load_on = false
+	if main.P.act == "haul":
+		main.P.act = "idle"
+	_at(it, to[0], fposmod(to[1], TAU))
+	note()
+
+static func in_arms(f: Figure, k: Dictionary, a: float) -> Transform3D:
+	var chest: Transform3D = f.sk.global_transform * f.sk.get_bone_global_pose(f.bone.chest)
+	return Transform3D(Basis(chest.basis.orthonormalized()) * Basis(Vector3.UP, a), chest * Vector3(0, -.11 if k.h < .36 else -.14, .17 + maxf(k.d, .2 if fposmod(a, PI) < .1 else k.w * .8)))
+func step(dt: float) -> void:
+	ghost.visible = false
+	if hold.is_empty():
+		return
+	var P = main.P
+	var f: Figure = P.fig
+	hold.t += dt
+	var it: Dictionary = hold.it
+	var k: Dictionary = KINDS[it.k]
+	var arms := in_arms(f, k, hold.a)
+	if not hold.down:
+		if hold.t < GRAB:
+			return
+		Place.drop_solid(it.n)
+		f.load_on = true
+		var u := smoothstep(GRAB, .86, hold.t)
+		it.n.global_transform = (hold.from as Transform3D).interpolate_with(arms, u)
+		if hold.t >= 1. and P.act == "haul":
+			P.act = "idle"
+			f.clip = ""
+		if hold.t >= 1.:
+			var at := _place()
+			var good := fits(it, at[0], at[1])
+			ghost.visible = true
+			ghost.position = Vector3(at[0].x, Place.walk_y(at[0].x, at[0].y) + .075, at[0].y)
+			ghost.rotation.y = at[1]
+			ghost.scale = Vector3(k.w * 2.1, 1, k.d * 2.1)
+			(ghost.material_override as StandardMaterial3D).albedo_color = Color(.2, .55, .5, .5) if good else Color(.85, .35, .25, .5)
+	else:
+		var to: Array = hold.to
+		var end := Transform3D(Basis(Vector3.UP, to[1]), Vector3(to[0].x, Place.walk_y(to[0].x, to[0].y), to[0].y))
+		var u := smoothstep(.2, .5, hold.t) * .93 + .07 * smoothstep(.5, DOWN, hold.t) # slow for the last of it
+		it.n.global_transform = arms.interpolate_with(end, u)
+		if hold.t >= DOWN:
+			_landed()

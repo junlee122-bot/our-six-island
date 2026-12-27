@@ -10,7 +10,7 @@ var all := {}
 var last := [] # the last thing sold, until you leave the shop: [pocket, 범]
 
 static func fresh() -> Dictionary:
-	return {beom = START, bag = [], own = [], best = {}, known = [], found = [0, []]}
+	return {beom = START, bag = [], own = [], best = {}, known = [], found = [0, []], yard = []}
 func mine() -> Dictionary:
 	if not all.has(who):
 		all[who] = fresh()
@@ -174,6 +174,9 @@ func open(path: String) -> void:
 		var f = o.get("found")
 		if f is Array and f.size() == 2 and f[1] is Array:
 			m.found = [int(f[0]), f[1].map(func(v): return int(v))]
+		for q in o.get("yard", []): # where their things were left
+			if q is Array and q.size() == 4 and Haul.KINDS.has(str(q[0])) and (q[1] is float or q[1] is int) and (q[2] is float or q[2] is int) and (q[3] is float or q[3] is int):
+				m.yard.append([str(q[0]), float(q[1]), float(q[2]), float(q[3])])
 		all[w] = m
 
 ## 12,300

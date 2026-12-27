@@ -37,13 +37,13 @@ func _go() -> void:
 		m.become(who)
 		m.doing("rest")
 		ok(who + " sits their own way", m.P.fig.pose == Figure.FLOOR[who])
-		for w in 3: # and the other two ways
+		for w in 4: # and the other three ways
 			for i in 45:
 				m.tick(.05, false)
 			var f: Figure = m.P.fig
 			for l in ["shinL", "shinR"]: # the sole hangs a shin's length under the knee
 				var foot: Vector3 = f.sk.get_bone_global_pose(f.bone[l]) * Vector3(0, -.2, 0)
-				ok("%s %s foot %.2f" % [who, f.pose, foot.y], foot.y > -.03 and foot.y < .3)
+				ok("%s %s %s foot %.2f %s" % [who, f.pose, l, foot.y, f.p], foot.y > -.03 and foot.y < .3)
 			var hips: float = f.sk.get_bone_global_pose(f.bone.hips).origin.y
 			ok("%s %s hips %.2f" % [who, f.pose, hips], hips > .08 and hips < .2)
 			tried += 1

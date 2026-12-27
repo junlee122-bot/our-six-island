@@ -145,6 +145,156 @@ func _go(a: PackedStringArray) -> void:
 				root.get_viewport().get_texture().get_image().save_png("%s/faces-%03d.png" % [a[0], n])
 				n += 1
 			f.root.visible = false
+	elif a[1] == "yard": # everything that stands about a yard, and the tea
+		var i := 0
+		for k in ["crate", "stool", "planter", "table", "drawers", "deck", "teastand"]:
+			var g := Goods.make(k)
+			g.position = [Vector3(-1.9, 0, 1.2), Vector3(-1.1, 0, 1.3), Vector3(-.2, 0, 1.3), Vector3(1.1, 0, 1.0), Vector3(-1.9, 0, -.4), Vector3(.1, 0, -.4), Vector3(2.2, 0, -.7)][i]
+			g.rotation.y = .3
+			root.add_child(g)
+			i += 1
+		var u := Goods.make("cup")
+		u.position = Vector3(1.1, .64, 1.0)
+		root.add_child(u)
+		cam.look_at_from_position(Vector3(.3, 2.7, 6.6), Vector3(.1, .55, 0))
+		for q in 4:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_viewport().get_texture().get_image().save_png(a[0] + "/yard.png")
+	elif a[1] == "fourth": # carries a crate, pushes a chest, lies on the platform, leans and drinks
+		var f := person(a[2] if a.size() > 2 else "minjae", -4., 0., PI / 2)
+		var K := Haul.KINDS
+		var crate := Goods.make("crate")
+		crate.position = Vector3(-3.5, 0, 0)
+		var chest := Goods.make("drawers")
+		chest.position = Vector3(1.75, 0, .1)
+		var deck := Goods.make("deck")
+		deck.position = Vector3(6.4, 0, -.3)
+		for g in [crate, chest, deck]:
+			root.add_child(g)
+		slab(Vector3(10., 1.1, -.75), Vector3(2.4, 2.2, .3), Color("#efe6d6"))
+		var from := crate.global_transform
+		var x := -4.
+		var z := 0.
+		var n := 0
+		var gone := 0.
+		var look := x
+		# what, seconds
+		for beat in [["lift", 1.1], ["walk", 2.6], ["set", 1.7], ["go", .8], ["slip", .4], ["push", 1.6], ["free", .5], ["sit", 1.4], ["lie", 2.8], ["lean", 1.2], ["sip", 2.7]]:
+			var t := 0.
+			match beat[0]:
+				"lift": f.clip = "lift"
+				"set": f.clip = "set"
+				"slip": z = .1
+				"sit":
+					x = 6.2
+					z = .12
+					f.pose = "chair"
+					f.seat = K.deck.seat
+				"lie":
+					f.pose = "lie"
+					f.bed = K.deck.seat
+					f.sit_u = .76
+				"lean":
+					f.bed = 0.
+					f.hold_cup(true)
+					x = 10.
+					for i in 30:
+						f.update(.05, 0., "idle", 0., 0., 0.)
+					z = -.19
+				"sip": f.clip = "sip"
+			while t < beat[1]:
+				t += .05
+				var v := 0.
+				var act := "idle"
+				var turn := PI / 2
+				match beat[0]:
+					"lift":
+						f.load_on = t > Haul.GRAB
+					"walk": v = 1.5
+					"set":
+						f.load_on = t < Haul.DOWN
+					"go": v = 1.6
+					"slip":
+						act = "push"
+						f.stuck = true
+						x = chest.position.x - K.drawers.d - .43
+					"push":
+						act = "push"
+						f.stuck = false
+						v = 1.05
+						chest.position.x += v * .05
+					"sit":
+						act = "sit"
+						turn = 0.
+					"lie":
+						act = "sit"
+						z = lerpf(z, -.3, .2)
+						x = lerpf(x, 6.6, .2)
+						turn = PI / 2
+					"lean", "sip":
+						act = "lean"
+						turn = .25
+				x += v * .05
+				f.root.position = Vector3(x, 0, z)
+				f.root.rotation.y = lerp_angle(f.root.rotation.y, turn, .3) if beat[0] != "lean" or t > .1 else turn
+				chest.rotation.y = -PI / 2
+				f.update(.05, v, act, 0., 0., 0.)
+				if beat[0] == "lift":
+					crate.global_transform = from.interpolate_with(Haul.in_arms(f, K.crate, 0.), smoothstep(Haul.GRAB, .86, t))
+				elif beat[0] == "walk":
+					crate.global_transform = Haul.in_arms(f, K.crate, 0.)
+				elif beat[0] == "set" and t < Haul.DOWN + .05:
+					var end := Transform3D(Basis(Vector3.UP, PI / 2), Vector3(x + .62, 0, z))
+					crate.global_transform = Haul.in_arms(f, K.crate, 0.).interpolate_with(end, smoothstep(.2, .5, t) * .93 + .07 * smoothstep(.5, Haul.DOWN, t))
+				if beat[0] == "go":
+					z = lerpf(z, .75 if t < .5 else .1, .3)
+				if beat[0] == "sit" and t < .1 or beat[0] == "lean" and t < .1:
+					look = x
+				look = lerpf(look, x + .4, .12)
+				cam.look_at_from_position(Vector3(look, 1.6, 4.7), Vector3(look, .66, 0))
+				await process_frame
+				await RenderingServer.frame_post_draw
+				root.get_viewport().get_texture().get_image().save_png("%s/mv-fourth-%03d.png" % [a[0], n])
+				n += 1
+	elif a[1] == "still": # the fourth set, a moment of each: lying, leaning two ways, carrying, pushing high and low, drinking
+		var l := []
+		for q in [["minjae", "lie"], ["seungjun", "lean"], ["hohyeon", "lean"], ["minseo", "load"], ["dowon", "push", "drawers", .46 + .26], ["gangjae", "push", "deck", .5 + .57], ["jaemin", "sip"], ["frieren", "sip2"]]:
+			var i := l.size()
+			var f := person(q[0], -2.9 + i % 4 * 1.95, 0. if i < 4 else 20., [1.2, .5, -.5, .6, 1.1, 1.1, .4, -.3][i])
+			if i == 1 or i == 2:
+				var o := f.root.position - Vector3(sin(f.root.rotation.y), 0, cos(f.root.rotation.y)) * .51
+				slab(o + Vector3(0, .95, 0), Vector3(1.3, 1.9, .2), Color("#efe6d6"))
+				(root.get_child(-1) as Node3D).rotation.y = f.root.rotation.y
+			if q[1] == "push":
+				var g := Goods.make(q[2])
+				g.rotation.y = f.root.rotation.y
+				g.position = f.root.position + Vector3(sin(g.rotation.y), 0, cos(g.rotation.y)) * q[3]
+				root.add_child(g)
+				f.low = q[2] == "deck"
+			if q[1] == "load":
+				f.load_on = true
+				var g := Goods.make("crate")
+				f.root.add_child(g)
+				g.position = Vector3(0, .44, .36)
+			if q[1].begins_with("sip"):
+				f.hold_cup(true)
+			l.append([f, q[1]])
+		for n in 64:
+			for e in l:
+				var f: Figure = e[0]
+				if e[1] == "lie":
+					f.pose = "lie"
+				if n == 22 and e[1] == "sip" or n == 50 and e[1] == "sip2":
+					f.clip = "sip"
+				f.update(.033, 1.2 if e[1] in ["load", "push"] else 0., {lie = "sit", lean = "lean", push = "push"}.get(e[1], "idle"), 0., .02, 0.)
+			await process_frame
+		for i in 2:
+			cam.look_at_from_position(Vector3(0, 1.9, 7.6 + i * 20.), Vector3(0, .62, i * 20.))
+			await process_frame
+			await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_viewport().get_texture().get_image().save_png("%s/still-%d.png" % [a[0], i])
 	elif a[1] == "row": # who:feeling,who:feeling ... all at once, five to a row
 		var l := a[2].split(",")
 		var kind := {}

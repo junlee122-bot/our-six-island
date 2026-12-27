@@ -21,10 +21,10 @@ var hold_fore: float
 var t := 0.
 var phase := 0.
 var v := 0.
-var blink := 2.
+var blink := randf_range(1., 4.5)
 var smile := 0.
 var look := 0.
-var w := {sit = 0., dance = 0., fish = 0., wave = 0., eat = 0., hold = 0.}
+var w := {sit = 0., dance = 0., fish = 0., wave = 0., eat = 0., hold = 0., lean = 0., push = 0., load = 0., cup = 0.}
 
 func _init(isle: Island, who: String, o: Dictionary) -> void:
 	leg = o.leg
@@ -330,10 +330,11 @@ func _upright(n: Node3D, h: Vector3) -> void:
 
 ## Ways to sit. Heights are the hips above the ground; `out` opens the knees, `roll` lays the shins flat.
 const SITS := {
-	chair = {h = 0., leg = -1.5, knee = 1.42, out = .06, roll = 0., aL = Vector3(-.55, 0, .12), f = -.5, lean = 0., nod = 0.},
-	cross = {h = .13, leg = -1.42, knee = 2.05, out = .86, roll = 1.25, aL = Vector3(-.5, 0, .2), f = -.35, lean = .04, nod = 0.},
-	hug = {h = .12, leg = -2.3, knee = 2.36, out = .03, roll = 0., aL = Vector3(-1.05, 0, -.12), f = -.55, lean = .2, nod = -.12},
-	out = {h = .12, leg = -1.5, knee = .08, out = .2, roll = 0., aL = Vector3(.62, 0, .16), f = -.05, lean = -.2, nod = .12},
+	chair = {h = 0., leg = -1.5, knee = 1.42, out = .06, roll = 0., aL = Vector3(-.55, 0, .12), f = -.5, lean = 0., nod = 0., lay = 0.},
+	cross = {h = .13, leg = -1.42, knee = 2.05, out = .86, roll = 1.25, aL = Vector3(-.5, 0, .2), f = -.35, lean = .04, nod = 0., lay = 0.},
+	hug = {h = .12, leg = -2.3, knee = 2.36, out = .03, roll = 0., aL = Vector3(-1.05, 0, -.12), f = -.55, lean = .2, nod = -.12, lay = 0.},
+	out = {h = .12, leg = -1.5, knee = .08, out = .2, roll = 0., aL = Vector3(.62, 0, .16), f = -.05, lean = -.2, nod = .12, lay = 0.},
+	lie = {h = .17, leg = -.32, knee = .06, out = .07, roll = 0., aL = Vector3(-.74, -.64, -.42), f = -.49, lean = .16, nod = .1, lay = 1.}, # on the back, one arm for a pillow, one knee up
 }
 ## How each friend likes to sit on the ground.
 const FLOOR := {seungjun = "hug", dowon = "out", gangjae = "out", minseo = "hug", minjae = "cross", jaemin = "out", hohyeon = "cross", yuchan = "cross"}
@@ -351,6 +352,54 @@ var wait := randf_range(4., 12.)
 var fid := 0
 var fid_t := 9.
 var turn_head := 0.
+
+## Who crosses their arms when they lean; the others put their hands behind them.
+const CROSSED := ["gangjae", "hohyeon", "minjae", "dowon"]
+var bed := 0. # how high the thing is that they lie or sit upon with their legs up
+var low := false # what they push is no higher than the knee
+var stuck := false # pushing, and it does not move yet
+var load_on := false
+var lie_t := 0.
+var lean_t := 0.
+var cup: Node3D
+var steam: Array = []
+## A cup of tea in the right hand, or none.
+func hold_cup(yes: bool) -> void:
+	if cup:
+		cup.queue_free()
+	cup = null
+	for b in steam:
+		b.queue_free()
+	steam = []
+	if clip == "sip":
+		clip = ""
+	if yes:
+		cup = Goods.make("cup")
+		for c in cup.get_children():
+			c.scale = Vector3.ONE * 1.22
+		root.add_child(cup)
+		for i in 3:
+			var b := Feel.ball(.02 + i * .005, "#fffffe", true)
+			(b.material_override as StandardMaterial3D).albedo_color.a = .26
+			root.add_child(b)
+			steam.append(b)
+func _cup(act: String) -> void:
+	var on := cup != null and act in ["idle", "sit", "lean"] and not load_on and clip in ["", "sip"] and not feel_on
+	if cup:
+		cup.visible = w.cup > .35
+		var both := _in(clip_t, .05, .3, 1.95, 2.35) if clip == "sip" else 0.
+		var r: Vector3 = sk.get_bone_global_pose(bone.handR) * Vector3(.02, -.05, .03)
+		var l: Vector3 = sk.get_bone_global_pose(bone.handL) * Vector3(-.02, -.05, .03)
+		var tip0 := _in(clip_t, 1.12, 1.3, 1.62, 1.8) if clip == "sip" else 0.
+		var at: Vector3 = r.lerp((l + r) * .5, both) + Vector3(0, .015, .02)
+		cup.transform = sk.transform * Transform3D(Basis(Vector3.RIGHT, -.75 * tip0), at)
+		for i in steam.size():
+			var o := fposmod(t * .5 + i / 3., 1.)
+			var n: Node3D = steam[i]
+			n.visible = cup.visible and tip0 < .1
+			n.scale = Vector3.ONE * maxf(.01, sin(o * PI))
+			n.position = sk.transform * at + Vector3(sin(t * 1.4 + i * 2.) * .012 * (1. + o), .06 + .15 * o, 0)
+	w.cup = lerpf(w.cup, 1. if on else 0., .16)
 
 var clip := "": # a thing done once from beginning to end: pick, give, take
 	set(v):
@@ -422,6 +471,21 @@ func _face(dt: float, act: String) -> void:
 		e = Vector4(.45, .45, -1, 0)
 	elif fid_t < FIDGET[fid] and fid == 1 and fid_t > .3 and fid_t < 1.6:
 		e = Vector4(1, 1, -1, 0)
+	if clip == "sip":
+		if clip_t > .3 and clip_t < .88:
+			e = Vector4(.35, .35, -1, 0)
+			m = Vector4(.009, -.007, .014, .004)
+		elif clip_t > 1.05 and clip_t < 1.75:
+			e = Vector4(1, 1, -1, 0)
+		elif clip_t >= 1.75:
+			e = Vector4(1, 1, 1, .15)
+	elif act == "push":
+		e = Vector4(1, 1, -1, .2) if stuck else Vector4(.3, .3, -1, .2)
+		m = Vector4(.02, -.004, 0, 0)
+	elif clip == "lift" and clip_t > .4 and clip_t < .85:
+		e = Vector4(1, 1, -1, 0)
+	elif lie_t > 14.: # and slowly the eyes fall shut
+		e = Vector4(1, 1, -1, 0) if lie_t > 18. else Vector4(.55, .55, -1, 0)
 	if feel and feel_on:
 		match feel:
 			"joy":
@@ -530,7 +594,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	else:
 		phase += v * dt * 3.35 / size
 	was_rung = rung
-	for k in ["dance", "fish", "wave", "eat"]:
+	for k in ["dance", "fish", "wave", "eat", "lean", "push"]:
 		w[k] = lerpf(w[k], 1. if act == k else 0., f)
 	var going := sit_u < 1. and act == "sit"
 	sit_u = move_toward(sit_u, 1. if act == "sit" else 0., dt / (.85 if act == "sit" else .22 if v > .6 else .6)) # walking off cuts it short
@@ -686,11 +750,12 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	if w.sit > .001 or act == "sit":
 		var q: float = w.sit
 		if act == "sit":
+			var anew := sit_u < .1 or p.is_empty()
 			for k in SITS[pose]:
-				p[k] = SITS[pose][k] if sit_u < .1 or p.is_empty() else lerp(p[k], SITS[pose][k], 1. - exp(-dt * 7.))
+				p[k] = SITS[pose][k] if anew else lerp(p[k], SITS[pose][k], 1. - exp(-dt * 7.))
 		var mid := sin(sit_u * PI) # half way, bent over, hands to the knees
 		var hop := sin(clampf((sit_u - .74) / .26, 0., 1.) * PI) if going else 0.
-		var h: float = seat + .02 if pose == "chair" else p.h
+		var h: float = seat + .02 if pose == "chair" else p.h + bed
 		var th: float = p.leg
 		var kn2 := Vector2(p.knee, p.knee)
 		if pose == "chair":
@@ -711,11 +776,23 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		lean = lerpf(lean, p.lean, q) + .42 * mid
 		hx += -.25 * mid + p.nod * q + .05 * hop
 		tw *= 1. - q
+		if p.lay > .01: # the arm that is a pillow, and slow breathing
+			var y: float = p.lay * q
+			aR = aR.lerp(Vector3(-2.72, 0, -.3), y)
+			fR = lerpf(fR, -1.75, y)
+			turn_head += .22 * sin(t * .23) * y
+			lean += .03 * sin(t * 1.3) * y
+			lie_t = lie_t + dt if y > .9 else 0.
+		else:
+			lie_t = 0.
 		if going: # one look behind before the seat takes them
 			turn_head = -.7 * sin(clampf(sit_u / .42, 0., 1.) * PI)
 		for i in 2:
 			var o := 1. if i == 0 else -1.
 			var thigh := Basis(Vector3.UP, p.out * o) * Basis(Vector3.RIGHT, th) * Basis(Vector3.UP, p.roll * o)
+			if i == 1: # one knee stands up
+				thigh = Basis(Vector3.UP, p.out * o) * Basis(Vector3.RIGHT, th - .82 * p.lay) * Basis(Vector3.UP, p.roll * o)
+				kn2.y += 1.5 * p.lay
 			fold.append([thigh.get_rotation_quaternion(), Quaternion(Vector3.RIGHT, kn2[i])])
 	clip_t += dt
 	match clip:
@@ -769,16 +846,113 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 				hz += .14 * smoothstep(.8, 1., u)
 			elif mood == "like":
 				lean += .16 * _in(re, 0., .18, .3, .5)
+		"lift": # feet apart, down at the knees with a straight back, and the legs do the work
+			var d := _in(clip_t, 0., .3, .5, .86)
+			var a := smoothstep(.05, .32, clip_t)
+			L = L.lerp(Vector2(-1.3, -1.3), d)
+			K = K.lerp(Vector2(2.1, 2.1), d)
+			hy = lerpf(hy, -.22, d)
+			lean += .4 * d - .12 * _in(clip_t, .72, .86, .9, 1.05)
+			hx += .12 * d
+			aL = aL.lerp(Vector3(-.72, 0, -.03), a)
+			aR = aR.lerp(Vector3(-.72, 0, .03), a)
+			fL = lerpf(fL, -.35, a)
+			fR = fL
+		"set": # a look past it at the place, down, slow for the last hand's breadth; then the dust off the hands
+			var d := _in(clip_t, .16, .52, .62, .92)
+			var a := 1. - smoothstep(.62, .82, clip_t)
+			turn_head += .6 * _in(clip_t, 0., .12, .22, .4)
+			L = L.lerp(Vector2(-1.3, -1.3), d)
+			K = K.lerp(Vector2(2.1, 2.1), d)
+			hy = lerpf(hy, -.22, d)
+			lean += .4 * d
+			hx += .14 * d
+			aL = aL.lerp(Vector3(-.72, 0, -.03), a)
+			aR = aR.lerp(Vector3(-.72, 0, .03), a)
+			fL = lerpf(fL, -.35, a)
+			fR = lerpf(fR, -.35, a)
+			var rub := _in(clip_t, .92, 1.06, 1.42, 1.6)
+			if rub > 0.:
+				var o := sin((clip_t - .98) * 15.)
+				var c0: Vector4 = Feel.HAND.shut
+				aL = aL.lerp(Vector3(c0.x + .16 * o, c0.y, c0.z), rub)
+				aR = aR.lerp(Vector3(c0.x - .16 * o, -c0.y, -c0.z), rub)
+				fL = lerpf(fL, c0.w, rub)
+				fR = lerpf(fR, c0.w, rub)
+				hx += .12 * rub
+			if clip_t > 1.62:
+				clip = ""
 	if clip != "take":
 		spin = 0.
 	sk_turn()
+	# A box against the chest, chin on the lid. Every few steps they look round it.
+	w.load = move_toward(w.load, 1. if load_on else 0., dt / .28)
+	if w.load > .01:
+		var g: float = w.load * (1. - (_in(clip_t, 0., .1, .5, .8) if clip in ["lift", "set"] else 0.))
+		var h: Vector4 = Feel.HAND.hold
+		aL = aL.lerp(Vector3(h.x, h.y, h.z), g)
+		aR = aR.lerp(Vector3(h.x, -h.y, -h.z), g)
+		fL = lerpf(fL, h.w, g)
+		fR = lerpf(fR, h.w, g)
+		lean = lerpf(lean, -.1, g)
+		tw *= 1. - .8 * g
+		var n := fposmod(phase / PI, 8.)
+		var peek := _in(n, 3., 3.5, 4.6, 5.2) - _in(n, 7., 7.4, 7.8, 8.)
+		turn_head += .55 * peek * g * W
+		bz += .05 * peek * g * W
+		hx -= .06 * g
+		hy -= .012 * g
+	# A back against a wall or a trunk, one sole flat against it.
+	if w.lean > .01:
+		var g := smoothstep(0., 1., w.lean)
+		lean_t = lean_t + dt if act == "lean" else 0.
+		var touch := _in(lean_t, 0., .1, .2, .42) # a hand first, to see that it holds
+		L = L.lerp(Vector2(.02, -.66), g)
+		K = K.lerp(Vector2(0., 1.34), g)
+		var h: Vector4 = Feel.HAND.over
+		if wears.head in CROSSED:
+			aL = aL.lerp(Vector3(h.x, h.y, h.z), g)
+			fL = lerpf(fL, h.w, g)
+			h = Feel.HAND.under
+			aR = aR.lerp(Vector3(h.x, -h.y, -h.z), g)
+			fR = lerpf(fR, h.w, g)
+		else:
+			aL = aL.lerp(Vector3(.5, 0, -.16), g)
+			aR = aR.lerp(Vector3(.5, 0, .16), g)
+			fL = lerpf(fL, -.5, g)
+			fR = lerpf(fR, -.5, g)
+		aR = aR.lerp(Vector3(.75, 0, -.2), touch)
+		lean += .04 * g
+		turn_head += .6 * sin(t * .37) * smoothstep(.2, .8, absf(sin(t * .37))) * g
+		hx += (.05 + .03 * sin(t * .9)) * g
+		tw *= 1. - g
+	# All of you behind it: arms straight, head down, the feet a long way back.
+	if w.push > .01:
+		var g: float = w.push
+		if stuck:
+			phase += dt * 8.5
+		var kick := Vector2(sin(phase), -sin(phase)) * (.5 if stuck else .42)
+		L = L.lerp(Vector2(.18, .18) + kick - Vector2(.35, .35) * float(low), g)
+		K = K.lerp(Vector2(.35 + maxf(0., -cos(phase)) * .6, .35 + maxf(0., cos(phase)) * .6) + Vector2(.5, .5) * float(low), g)
+		var h: Vector4 = Feel.HAND.low if low else Feel.HAND.push
+		aL = aL.lerp(Vector3(h.x, h.y, h.z), g)
+		aR = aR.lerp(Vector3(h.x, -h.y, -h.z), g)
+		fL = lerpf(fL, h.w, g)
+		fR = lerpf(fR, h.w, g)
+		lean = lerpf(lean, .42 if low else .2, g)
+		hx += (-.08 + .05 * sin(phase * 2.)) * g
+		hy = lerpf(hy, -.1 if low else -.035, g)
+		tw = lerpf(tw, .1 * sin(phase), g)
+		bz += .04 * sin(phase) * g
+	if sk:
+		sk.rotation.x = -.1 * w.lean + (.2 if low else .3) * w.push
 	# Feelings.
 	if feel:
 		feel_t += dt * pace
 		idle = 0.
 		var hy0 := hy
 		var tw0 := tw
-		if feel_t > Feel.ALL[feel].t or v > .5 or not act in ["idle", "sit"] or clip:
+		if feel_t > Feel.ALL[feel].t or v > .5 or not act in ["idle", "sit", "lean"] or clip or load_on:
 			feel_on = false
 		feel_w = move_toward(feel_w, 1. if feel_on else 0., dt / (.14 if feel_on else .22 if v > .3 else .34))
 		var g := smoothstep(0., 1., feel_w)
@@ -970,6 +1144,26 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		aL = aL.lerp(Vector3(-1.35 + m, 0, -.42), w.eat)
 		fL = lerpf(fL, -1.55, w.eat)
 		hx += .1 * w.eat + m
+	if sk:
+		_cup(act)
+	if w.cup > .01:
+		var g: float = w.cup
+		var h: Vector4 = Feel.HAND.cup
+		var up := 0.
+		if clip == "sip": # both hands round it, a breath over the top, the cup tips and not the head, and the shoulders come down
+			var both := _in(clip_t, .05, .3, 1.95, 2.35)
+			up = _in(clip_t, .92, 1.12, 1.66, 1.92)
+			var warm: Vector4 = h.lerp(Feel.HAND.sip, .34)
+			h = h.lerp(warm, both).lerp(Feel.HAND.sip, up)
+			aL = aL.lerp(Vector3(h.x, h.y, h.z), both * g)
+			fL = lerpf(fL, h.w, both * g)
+			hx += .13 * _in(clip_t, .28, .42, .8, .95) - .05 * up
+			hy -= .012 * smoothstep(1.8, 2.05, clip_t) * (1. - w.sit)
+			lean += .05 * _in(clip_t, 1.8, 2.05, 2.2, 2.5)
+			if clip_t > 2.55:
+				clip = ""
+		aR = aR.lerp(Vector3(h.x, -h.y, -h.z), g)
+		fR = lerpf(fR, h.w, g)
 	if w.hold > .01:
 		if hold_right:
 			aR = aR.lerp(hold_pose, w.hold)
@@ -999,7 +1193,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		sk.set_bone_pose_position(bone.hips, Vector3(0, leg + hy, 0))
 	else:
 		j.hips.position.y = leg + hy
-	_rot("hips", 0, tw * .5, bz)
+	_rot("hips", -1.22 * float(p.get("lay", 0.)) * w.sit, tw * .5, bz)
 	_rot("chest", lean + br * .008, -tw)
 	look = lerpf(look, clampf(look_y, -1., 1.), 1. - exp(-dt * 6.))
 	_rot("head", hx - lean * .7 + br * .012, clampf(look + tw * .4 + turn_head + seek * .5, -1.25, 1.25), hz + sin(t * .7) * .02)

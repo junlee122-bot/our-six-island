@@ -66,6 +66,10 @@ func _init() -> void:
 		goods()
 		quit()
 		return
+	if "leans" in OS.get_cmdline_user_args(): # only where you can rest your back: `-- leans`
+		leans()
+		quit()
+		return
 	if "sway" in OS.get_cmdline_user_args(): # only how freely hair and hems swing: `-- sway`
 		sway()
 		quit()
@@ -140,6 +144,7 @@ func _init() -> void:
 		save(r, "res://people/%s.scn" % who)
 	friends()
 	sway()
+	leans()
 	quit()
 
 func person(d: Dictionary) -> Node3D:
@@ -294,3 +299,91 @@ func goods() -> void:
 		for c in j.goods[id]:
 			r.add_child(inst(c.k, int(c.m)))
 		save(r, "res://goods/%s.scn" % id)
+
+## Where a back can rest: flat walls felt out with rays, and trunks whose leaves begin above the head.
+func leans() -> void:
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://baked/land.json"))
+	Place.setup(info)
+	var isle := (load("res://baked/island.scn") as PackedScene).instantiate()
+	var walls := []
+	for b in info.places:
+		var n := isle.get_node_or_null(NodePath(b.id)) as Node3D
+		if n == null or b.id.begins_with("lot"):
+			continue
+		var l := []
+		for c in n.get_children():
+			if c is MeshInstance3D and c.mesh is ArrayMesh:
+				l.append([(n.transform * c.transform).affine_inverse(), c.mesh.generate_triangle_mesh()])
+		var turn := Basis(Vector3.UP, b.r)
+		for side in 4:
+			var out := turn * Basis(Vector3.UP, side * PI / 2.) * Vector3.BACK
+			var along := Vector3.UP.cross(out)
+			var far: float = (b.d if side % 2 == 0 else b.w) / 2. + 2.4
+			var wide: float = (b.w if side % 2 == 0 else b.d) / 2. + 1.
+			var u := -wide
+			while u <= wide:
+				var o := Vector3(b.x, 0, b.z) + out * far + along * u
+				u += .55
+				var near := 99.
+				var last := 0.
+				var y := Place.walk_y(o.x - out.x * 1.6, o.z - out.z * 1.6)
+				for h in [.35, .7, 1.05, 1.4]:
+					for v in [-.34, -.17, 0., .17, .34]:
+						var from: Vector3 = Vector3(o.x, y + h, o.z) + along * v
+						var hit := 99.
+						for t in l:
+							var r: Dictionary = t[1].intersect_ray(t[0] * from, t[0].basis * -out)
+							if r:
+								hit = minf(hit, (t[0].affine_inverse() * r.position - from).length())
+						near = minf(near, hit)
+						last = maxf(last, hit)
+				if near > 5. or last - near > .13:
+					continue
+				var p := o - out * (near - .41)
+				var q := Vector2(p.x, p.z)
+				var before := q + Vector2(out.x, out.z) * .45
+				if absf(Place.walk_y(q.x, q.y) - y) > .12 or not Place.stand(before, .28):
+					continue
+				var free := true
+				for c in Place.hash.get(Vector2i(floori(q.x / 4.), floori(q.y / 4.)), []):
+					if c[2] < 1. and q.distance_to(Vector2(c[0], c[1])) < c[2] + .3:
+						free = false
+				if free:
+					walls.append([snappedf(q.x, .001), snappedf(q.y, .001), snappedf(atan2(out.x, out.z), .001)])
+	var trunks := []
+	var seen := {}
+	for n in isle.get_children():
+		if not n is MultiMeshInstance3D or not n.get_meta("n") in ["pine", "cherry", "fresh", "persimmon", "magnolia", "willow", "birch", "giant", "fir", "green", "lilac", "apple"]:
+			continue
+		var kind: String = n.get_meta("n")
+		if not seen.has(kind): # how low the leaves hang within reach of a head
+			var low := 9.
+			for m in isle.get_children():
+				if m is MultiMeshInstance3D and m.get_meta("n") == kind and m.get_meta("k") == "tree":
+					for i in m.multimesh.mesh.get_surface_count():
+						for v in m.multimesh.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+							if v.y > .5 and Vector2(v.x, v.z).length() > .42 and Vector2(v.x, v.z).length() < 1.05:
+								low = minf(low, v.y)
+					break
+			seen[kind] = [low, {}, 0]
+		var g: PackedFloat32Array = n.multimesh.buffer
+		for i in int(n.multimesh.instance_count):
+			var a := i * 16
+			var x := g[a + 3]
+			var z := g[a + 11]
+			var at := Vector2(snappedf(x, .01), snappedf(z, .01))
+			if seen[kind][1].has(at):
+				continue
+			seen[kind][1][at] = true
+			var s := Vector3(g[a + 1], g[a + 5], g[a + 9]).length()
+			for c in Place.hash.get(Vector2i(floori(x / 4.), floori(z / 4.)), []):
+				if c[3] == 0. and at.distance_to(Vector2(c[0], c[1])) < .02 and seen[kind][0] * s > 1.5:
+					trunks.append([c[0], c[1], c[2]])
+					seen[kind][2] += 1
+					break
+	for k in seen:
+		print(k, " leaves from ", seen[k][0], " of ", seen[k][1].size(), " leaned on ", seen[k][2])
+	print("walls ", walls.size(), " trunks ", trunks.size())
+	var f := FileAccess.open("res://baked/leans.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({walls = walls, trunks = trunks}))
+	f.close()

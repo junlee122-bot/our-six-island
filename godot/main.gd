@@ -90,7 +90,7 @@ func _ready() -> void:
 	choose("day", "clear", true)
 	quality(0)
 	tick(.016, true)
-	if OS.get_cmdline_user_args().size():
+	if OS.get_cmdline_user_args().size() and OS.get_cmdline_user_args()[0].ends_with(".json"):
 		add_child(load("res://probe.gd").new())
 
 ## The other friends stand about the plaza until they can really come online.
@@ -150,6 +150,8 @@ func become(who: String) -> void:
 	keep()
 	if carry.main:
 		carry.lay()
+	if haul.main:
+		haul.lay()
 
 var purse := Purse.new()
 var book := Book.new()
@@ -205,6 +207,9 @@ func recall() -> void:
 
 ## Takes the notebook out, or stands you before the mirror.
 func open_book(mode: String) -> void:
+	if haul.busy():
+		toast("두 손이 차 있어요")
+		return
 	if sea.busy() or carry.busy() or talking and not mode in ["gift", "sell", "clothes", "goods", "salon"]:
 		return
 	begin()
@@ -279,6 +284,8 @@ func hold_up(k: String, cm: float) -> void:
 	sea.show_off(k, cm)
 
 var carry := Carry.new()
+var haul := Haul.new()
+var tea := 0 # sips left in your cup
 var how := 1
 var dawn := 0.
 func _extras() -> void:
@@ -287,8 +294,11 @@ func _extras() -> void:
 	add_child(carry)
 	book.main = self
 	hud.root.add_child(book)
+	haul.setup(self)
+	add_child(haul)
 	recall()
 	carry.lay()
+	haul.lay()
 
 	# A stick float: a slim painted body, a thin tip with rings of colour that stands out of the water.
 	for q in [[.034, .16, 0., "#e9d9b0"], [.0345, .034, .045, "#1f5c57"], [.007, .2, .15, "#fbf6e8"], [.0085, .035, .24, "#d8582c"], [.0085, .03, .175, "#e2b23c"], [.006, .1, -.12, "#4a3a2a"]]:
@@ -339,6 +349,7 @@ func choose(t: String, w: String, now := false) -> void:
 	hud.mark("time", sky.time)
 	hud.mark("weather", sky.weather)
 func go(to: Vector2) -> void:
+	haul.cancel()
 	stop()
 	P.p = to
 	P.goal = null
@@ -391,9 +402,13 @@ func neighbour(at := P.p, reach := 2.1) -> Dictionary:
 func nearest() -> Array:
 	if P.act == "fish":
 		return sea.button()
-	if P.act == "sit":
-		return ["stop", "일어나기"]
-	if P.act == "pick":
+	if haul.carrying():
+		return ["put", "내려놓기   R 돌리기"]
+	if P.act == "push":
+		return ["stop", "손 떼기   R 돌리기"]
+	if P.act in ["sit", "lean"]:
+		return ["sip", "한 모금 마시기"] if tea > 0 else ["stop", "일어나기" if P.act == "sit" else "그만 기대기"]
+	if P.act in ["pick", "haul"]:
 		return []
 	var n := neighbour()
 	var i: int = carry.near(P.p, .8 if n else 1.1)
@@ -401,13 +416,23 @@ func nearest() -> Array:
 		return ["pick", Goods.about(carry.lying[i].get_meta("k")).name + " 줍기"]
 	if n:
 		return ["talk", Talk.with(n.name) + " 말하기"]
+	var it := haul.near(P.p, P.a)
+	if it:
+		var k: Dictionary = Haul.KINDS[it.k]
+		return ["push" if k.heavy else "lift", k.name + (" 밀기" if k.heavy else " 들기") + ("   X 앉기" if k.has("seat") else "")]
 	if P.p.distance_to(cart) < 1.9:
 		return ["eat", "붕어빵 먹기"]
+	if tea < 4 and haul.stands.any(func(q): return P.p.distance_to(q) < 1.6):
+		return ["tea", "유자차 한 잔 받기"]
+	if tea > 0:
+		return ["sip", "한 모금 마시기"]
 	bench = near_bench()
 	if bench:
 		return ["sit", "벤치에 앉기"]
 	if Place.shore(P.p, P.a) != null:
 		return ["fish", "낚시하기"]
+	if P.v < .4 and Place.lean_at(P.p, .6):
+		return ["lean", "기대기"]
 	return []
 
 ## Moves you somewhere at once and lets the body glide after.
@@ -417,13 +442,15 @@ func glide(to: Vector2) -> void:
 
 func stop() -> void:
 	carry.leave()
-	if P.act == "sit" and P.fig.pose == "chair":
-		var fwd := Vector2(sin(P.want), cos(P.want))
-		for o in [0., .45, -.45, .9, -.9, 1.4, -1.4]: # a lamp may stand right in front
-			var q: Vector2 = P.p + fwd * .66 + Vector2(fwd.y, -fwd.x) * o
-			if Place.bare(q, .34) or o == -1.4:
+	haul.leave()
+	if P.act == "lean" or P.act == "sit" and (P.fig.bed > 0. or P.fig.pose == "chair"): # to where feet can stand: straight ahead if they can
+		var way := Vector2(sin(P.want), cos(P.want))
+		for i in 60:
+			var q: Vector2 = P.p + way.rotated([0., .5, -.5, .9, -.9, 1.4, -1.4][i % 7] if i < 21 else i * 2.4) * ((.36 if P.act == "lean" else .66) + i / 7 * .12)
+			if Place.stand(q, .3) or i == 59:
 				glide(q)
 				break
+		P.fig.bed = 0.
 	P.act = "idle"
 	P.lock = 0.
 	sea.stop()
@@ -434,7 +461,12 @@ func feel(k: String) -> void:
 	hud.moods.visible = false
 	if talking or sea.busy() or carry.busy() or book.visible or not P.hop.is_empty():
 		return
-	if P.act != "sit":
+	if haul.busy():
+		toast("두 손이 차 있어요")
+		return
+	if P.fig.clip == "sip":
+		P.fig.clip = ""
+	if not P.act in ["sit", "lean"]:
 		stop()
 	P.goal = null
 	P.fig.show_feel(k)
@@ -446,7 +478,7 @@ func feel(k: String) -> void:
 			best = P.p.distance_to(q.p)
 			nearest_ = q.who
 			toward = q.p
-	if P.act != "sit": # toward whoever is near, but never with your back to the camera
+	if not P.act in ["sit", "lean"]: # toward whoever is near, but never with your back to the camera
 		var to := atan2(toward.x - P.p.x, toward.y - P.p.y) if best < 3. else P.a
 		P.want = c.yaw + clampf(angle_difference(c.yaw, to), -.75, .75)
 	caught = {}
@@ -503,6 +535,18 @@ func _catching(dt: float) -> void:
 		care[w] -= dt
 		if care[w] <= 0.:
 			care.erase(w)
+	for q in crowd:
+		if q.has("tea"):
+			q.tea[1] -= dt
+			if q.tea[1] <= 0.:
+				if q.tea[0] == 0:
+					q.fig.hold_cup(false)
+					q.erase("tea")
+				elif q.fig.clip == "" and not q.fig.feel_on and not (talking and mate.who == q.who):
+					q.tea = [q.tea[0] - 1, randf_range(4., 7.)]
+					q.fig.clip = "sip"
+				else:
+					q.tea[1] = 1.
 	# And now and then something comes over somebody all by themselves.
 	alone -= dt
 	if alone <= 0.:
@@ -511,6 +555,10 @@ func _catching(dt: float) -> void:
 		if l:
 			var q: Dictionary = l.pick_random()
 			var own: Array = Feel.own(q.who)[3]
+			if q.who in Feel.DRINK and randf() < .5 and not q.has("tea") and not (Figure.LANTERNS.has(q.who) and sky.glow > .25):
+				q.fig.hold_cup(true)
+				q.tea = [3, 1.4]
+				return
 			Feel.on(q.who, q.fig, "sleepy" if sky.glow > .5 and randf() < .5 else own.pick_random(), true)
 var care := {} # who is turned toward you, and for how long yet
 var alone := 9.
@@ -526,7 +574,13 @@ func doing(k: String) -> void:
 		hud.moods.visible = not hud.moods.visible
 		return
 	hud.moods.visible = false
-	if k != "act":
+	if k == "turn" or haul.busy() and k == "wave": # R
+		haul.turn()
+		return
+	if haul.busy() and not k in ["act", "put", "stop"]:
+		toast("두 손이 차 있어요")
+		return
+	if k != "act" and k != "sip":
 		P.fig.feel_on = false
 	match k:
 		"act":
@@ -554,6 +608,41 @@ func doing(k: String) -> void:
 			P.act = "eat"
 			P.lock = 4.
 			toast("팥이 꽉 찼어요")
+		"lift", "push":
+			var it := haul.near(P.p, P.a, 1.3)
+			if it:
+				stop()
+				P.goal = null
+				haul.call("push" if Haul.KINDS[it.k].heavy else "lift", it)
+		"put":
+			haul.put()
+		"tea":
+			P.fig.hold_cup(true)
+			tea = 4
+			toast("유자차가 따끈해요. 걸어도, 앉아도 마실 수 있어요")
+		"sip":
+			if P.fig.clip == "" and P.fig.cup:
+				P.goal = null
+				P.fig.clip = "sip"
+				tea -= 1
+		"lean":
+			var at := Place.lean_at(P.p, 1.)
+			if at:
+				stop()
+				P.goal = null
+				glide(at[0])
+				P.want = at[1]
+				P.act = "lean"
+		"seat": # on a stool or the edge of the platform
+			var at := haul.seat(P.p)
+			if at:
+				stop()
+				P.goal = null
+				P.act = "sit"
+				P.fig.pose = "chair"
+				P.fig.seat = at[2]
+				P.want = at[1]
+				glide(at[0])
 		"sit":
 			stop()
 			P.act = "sit"
@@ -566,17 +655,41 @@ func doing(k: String) -> void:
 			var o := Vector2(bench[0], bench[2])
 			glide(o + side * clampf((P.p - o).dot(side), -.5, .5) + fwd * .06)
 		"rest": # on the ground wherever you are; again for another way to sit
-			var ways := ["cross", "hug", "out"]
-			if P.act == "sit" and P.fig.pose != "chair":
-				P.fig.pose = ways[(ways.find(P.fig.pose) + 1) % 3]
+			var ways := ["cross", "hug", "out", "lie"]
+			if P.act == "lean":
+				stop()
+				return
+			if P.act == "sit" and P.fig.pose != "chair" and P.fig.bed <= 0.:
+				var to: String = ways[(ways.find(P.fig.pose) + 1) % 4]
+				if to == "lie" and not Place.stand(P.p - Vector2(sin(P.want), cos(P.want)) * .7, .2):
+					to = "cross" # something stands where the head would go
+				P.fig.pose = to
 				P.fig.sit_u = .76
 				return
 			if P.act == "sit":
+				var on: Array = haul.seat(P.p, .3)
+				if P.fig.pose == "chair" and on and Haul.KINDS[on[3].k].has("lie"): # from the edge of the platform onto its middle
+					var it: Dictionary = on[3]
+					var way := Vector2(cos(it.a), -sin(it.a))
+					if way.dot(Vector2(sin(c.yaw), cos(c.yaw))) < 0.:
+						way = -way
+					P.fig.bed = on[2]
+					P.fig.pose = "lie"
+					P.fig.sit_u = .76
+					P.want = atan2(way.x, way.y)
+					glide(it.p + way * .2)
+					return
 				stop()
+				return
+			if haul.seat(P.p):
+				doing("seat")
 				return
 			bench = near_bench()
 			if bench:
 				doing("sit")
+				return
+			if Place.lean_at(P.p, .7):
+				doing("lean")
 				return
 			stop()
 			P.goal = null
@@ -652,6 +765,9 @@ func pick(i: int) -> void:
 func talk() -> void:
 	var n := neighbour(P.p, 3.)
 	if n.is_empty():
+		return
+	if haul.busy():
+		toast("두 손이 차 있어요")
 		return
 	mate = n
 	talking = true
@@ -742,7 +858,7 @@ func _unhandled_input(e: InputEvent) -> void:
 						if sea.busy():
 							held = false
 							return
-						if P.act in ["sit", "fish", "dance", "eat"]:
+						if P.act in ["sit", "fish", "dance", "eat", "lean", "push", "haul"]:
 							stop()
 						var q := Vector2(hit.x, hit.z)
 						P.gt = 0.
@@ -801,10 +917,18 @@ func move_player(dt: float) -> void:
 		var cs := cos(c.yaw)
 		var sn := sin(c.yaw)
 		d = Vector2(d.x * cs + d.y * sn, d.y * cs - d.x * sn)
-		if sea.busy():
+		if P.act == "push":
+			pass
+		elif sea.busy():
 			d = Vector2.ZERO
 		elif P.act != "idle":
 			stop()
+		if P.fig.clip in ["sip", "set"]:
+			P.fig.clip = ""
+	if P.act == "push":
+		if haul.shoving(d, dt):
+			turn(P, dt, 12.)
+			return
 	elif P.goal != null:
 		var e: Vector2 = P.goal - P.p
 		P.gt += dt
@@ -816,7 +940,8 @@ func move_player(dt: float) -> void:
 		else:
 			d = e.normalized()
 	var flight := Place.stair(P.p.x, P.p.y)
-	P.v = lerpf(P.v, (6.4 if run else 3.2) * (.74 if flight else 1.) if d != Vector2.ZERO else 0., 1. - exp(-dt * 11.))
+	var laden := haul.carrying()
+	P.v = lerpf(P.v, (6.4 if run and not laden else 3.2) * (.74 if flight else 1.) * (.7 if laden else 1.) if d != Vector2.ZERO else 0., 1. - exp(-dt * 11.))
 	P.fig.aim = angle_difference(P.a, atan2(d.x, d.y)) if d != Vector2.ZERO else 0.
 	if d != Vector2.ZERO:
 		P.want = atan2(d.x, d.y)
@@ -831,7 +956,7 @@ func move_player(dt: float) -> void:
 			var drop := y - Place.walk_y(ahead.x, ahead.y) if not flight else 0.
 			# held up by a ledge, or at the brink of one
 			P.push = P.push + dt if r.distance_to(P.p) < P.v * dt * .45 or drop > .32 else 0.
-			if P.push > (.02 if drop > .32 else .1) and absf(angle_difference(P.a, P.want)) < .5:
+			if not laden and P.push > (.02 if drop > .32 else .1) and absf(angle_difference(P.a, P.want)) < .5:
 				var to = Place.ledge(P.p, d, y)
 				P.push = 0.
 				if to != null:
@@ -955,6 +1080,13 @@ func move_cam(dt: float, now: bool) -> void:
 	at += Vector3(cos(yaw), 0, -sin(yaw)) * -.95 * q * clampf(asp - .9, 0., 1.)
 	pit = lerpf(pit, maxf(.1, minf(c.lift, .8)), c.show * (1. - o))
 	cam.position = at + Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit)) * d
+	c.sky = lerpf(c.get("sky", 0.), 1. if P.fig.lie_t > 2.5 and not held and not talking and not book.visible and not c.wide else 0., k.call(1.1))
+	if c.sky > .002: # from beside the feet, over the face, to the clouds and the stars
+		var u := smoothstep(0., 1., c.sky)
+		var fwd := Vector3(sin(P.a), 0, cos(P.a))
+		var me_: Vector3 = P.fig.root.position + Vector3(0, P.fig.bed, 0)
+		cam.position = cam.position.lerp(me_ + fwd * 3.9 + Vector3(0, .8, 0) + Vector3(fwd.z, 0, -fwd.x) * 1.1, u)
+		at = at.lerp(me_ - fwd * 1.2 + Vector3(0, 1.22, 0), u)
 	cam.look_at(at)
 	c.d = d
 	c.o = o
@@ -969,7 +1101,7 @@ func move_cam(dt: float, now: bool) -> void:
 	sky.sun.directional_shadow_max_distance = d + 34. + 60. * o
 
 func labels() -> void:
-	var vis: bool = c.o < .25 and not talking and not book.visible
+	var vis: bool = c.o < .25 and c.get("sky", 0.) < .3 and not talking and not book.visible
 	var i := 0
 	for o in [P, G]:
 		var l: Label = hud.tags[i]
@@ -997,7 +1129,7 @@ func labels() -> void:
 		p.tag.visible = vis and not cam.is_position_behind(at) and at.distance_to(P.fig.root.position) < 16.
 		p.tag.position = cam.unproject_position(at) - p.tag.size * Vector2(.5, 1.)
 	var n := nearest() if started and not talking and not c.wide and not book.visible else []
-	hud.act.visible = not n.is_empty() and not hud.moods.visible
+	hud.act.visible = not n.is_empty() and not hud.moods.visible and c.get("sky", 0.) < .5
 	if n:
 		hud.act.text = "E   " + n[1]
 		hud.act.modulate = Color(1.25, 1.1, .7) if n[0] == "hook" else Color.WHITE
@@ -1008,7 +1140,7 @@ func tick(dt: float, now := false) -> void:
 	move_gab(dt)
 	var pt := P.fig.parts
 	pt.scarf.visible = sky.snow > .35
-	pt.umbrella.visible = sky.rain > .3 and not P.act in ["fish", "eat", "dance", "sit"]
+	pt.umbrella.visible = sky.rain > .3 and not P.act in ["fish", "eat", "dance", "sit", "lean", "push", "haul"] and not haul.busy() and tea == 0
 	pt.rod.visible = false
 	sea.step(dt)
 	_spin(dt)
@@ -1054,6 +1186,10 @@ func tick(dt: float, now := false) -> void:
 		p.near = d < (4.4 if p.near else 3.4)
 		p.fig.update(dt, 0., "idle" if p.fig.feel_on else "wave" if p.hi > 0. else "idle" if p.act == "wave" else p.act, 1. if p.fig.parts.umbrella.visible or lit else 0., see, sky.glow)
 	_catching(dt)
+	haul.step(dt)
+	if tea == 0 and P.fig.cup and P.fig.clip != "sip": # the last of it
+		P.fig.hold_cup(false)
+		P.fig.smile = 1.6
 	carry.step(dt)
 	dawn += dt
 	if dawn > 20.: # a new day puts out new things
