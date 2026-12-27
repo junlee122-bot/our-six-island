@@ -7,6 +7,7 @@ uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest
 uniform vec3 deep : source_color = vec3(.12, .36, .42); uniform vec3 shallow : source_color = vec3(.4, .7, .66);
 uniform float flow = .5; uniform float river = 0.; uniform float clear = 2.4; uniform float side = 0.; uniform float along = 0.; uniform float sea = 0.; uniform float fall = 0.; // a bowl with water dropping into it
 global uniform vec3 g_rim; global uniform vec3 g_mid; global uniform vec3 g_orb; global uniform vec3 g_at; // the sky, for the sea to give back
+global uniform vec4 g_beam; // the lighthouse: x, z, which way, how bright
 varying vec3 wp; varying vec2 uvv; varying vec3 lp;
 float hh(vec2 p) { vec2 q = p + vec2(g_time * flow, 0.); return vn(vec3(q * vec2(1.3, 2.6), g_time * .15)) * .6 + vn(vec3(q * vec2(3.1, 5.) + vec2(g_time * .3, 4.), 1.)) * .3 + vn(vec3(q * 8. - g_time * .5, 2.)) * .1; }
 void vertex() { if (sea > .5) VERTEX.y += sin(VERTEX.x * .23 + g_time * .9) * .05 + sin(VERTEX.z * .31 - g_time * 1.1) * .05 - .02; uvv = UV; lp = VERTEX; wp = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; }
@@ -47,6 +48,12 @@ void fragment() {
 			float fr = pow(1. - clamp(V.y, 0., 1.), 4.) * .78; float low = 1. - smoothstep(.15, .5, g_at.y); vec3 sk = mix(mix(g_mid * vec3(.62, .84, .98), g_rim, .25 + .75 * low), g_mid, smoothstep(.02, .5, R.y));
 			vec2 h1 = normalize(-V.xz), h2 = normalize(g_at.xz + 1e-5); float road = pow(max(dot(h1, h2), 0.), mix(26., 90., far)) * smoothstep(.75, .2, abs(V.y - g_at.y * .7)) , wink = smoothstep(.46, .7, a + .12 * vn(vec3(wp.xz * 2.3, g_time * 1.6)));
 			ALBEDO *= 1. - fr; EMISSION = mix(EMISSION, sk * .82, fr) + g_orb * road * (.1 + wink * .9) * fr * (.35 + 2.6 * low); }
+		if (sea > .5 && g_beam.w > .01) { // a road of light goes round over the water, broken by every wave
+			vec2 r_ = wp.xz - g_beam.xy; float ds = length(r_), an = atan(r_.x, r_.y) - g_beam.z; an = abs(mod(an + 3.14159, 6.28318) - 3.14159);
+			float road_ = exp(-an * an / .013) + .22 * exp(-an * an / .1), reach = smoothstep(4., 16., ds) * exp(-ds / 120.);
+			float glint = smoothstep(.44, .68, a + .14 * vn(vec3(wp.xz * 2.1, g_time * 1.5))) * .9 + smoothstep(.62, .75, vn(vec3(wp.xz * vec2(.7, 1.6) - g_time * .2, g_time * .3))) * .5;
+			EMISSION += vec3(1., .83, .5) * g_beam.w * road_ * reach * (.3 + glint * 1.5);
+		}
 		ROUGHNESS = mix(.06, .35, ice); SPECULAR = .6; METALLIC = 0.;
 	}
 }

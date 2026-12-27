@@ -54,6 +54,46 @@ var up_: Button
 var again_: Button
 var board := PanelContainer.new()
 var asked := false
+## What a cork leaves on you: a face full of soot that goes with you out of the door, until it is washed off or has worn off.
+const SOOT := 600. # seconds
+var soot := 0.
+var told: Array = []
+const SEEN := {shanks = "다하하! 그 얼굴 좋다! 오늘은 닦지 마라, 훈장이다.", fortune = "그을음이 잘 어울리네. 다음엔 표정부터 숨겨.", gabung = "검댕이다! 용감하게 당긴 자의 표시다! 자랑스럽게 들고 다녀라!", gwen = "어머, 뻥 맞았구나! 부스스한 앞머리가 의외로 어울려요.",
+	nasera = "얼굴이 화분 흙빛입니다. 물을 주어야겠습니다.", hyungman = "아이고, 저도 어제 그 얼굴이었어요. 동지네요, 동지.", bongmison = "세상에, 세수부터 하고 와요! 수건 빌려줘요?", volibas = "수상한 얼굴이다! …아, 뻥총이군. 무죄다!",
+	himmel = "잠깐, 그 얼굴 그대로 사진 한 장 찍을까?", frieren = "그을음을 지우는 마법이 있어. 그냥 물이야.", beatrice = "그 얼굴로 책을 만지면 안 되는 거야.", lux = "반짝반짝 대신 까맣까맣! 그래도 멋져요!", thresh = "후후, 등불을 닦던 손보다 까맣군요.",
+	makima = "옷에는 안 묻었네요. 다행이에요.", valkyrie = "검댕은 땀으로 지운다! 농담이다. 분수로 가라.", charong = "따뜻한 물수건, 여기 있어요. 천천히 닦아요.", ttukkang = "깡. …내 얼굴이랑 같네. 좋다.", mongeul = "우리 까만 양이랑 똑같네요. 귀여워요."}
+var smear := ColorRect.new()
+var hit := 9. # seconds since it went off in my own hand
+var fast_: Button
+var set_: Button
+var bell_: Button
+var fill_: Button
+var fast := false
+func wash(said := "") -> void:
+	if soot <= 0.:
+		return
+	soot = 0.
+	main.P.fig.sooty(false)
+	if said:
+		main.P.fig.smile = 2.5
+		main.toast(said)
+func _soot(dt: float) -> void:
+	hit += dt
+	smear.visible = hit < 3.4
+	if smear.visible: # it lands on the glass before your own eyes, and runs off
+		smear.material.set_shader_parameter("amount", smoothstep(0., .08, hit) * (1. - smoothstep(1.5, 3.3, hit)) * (.45 if Prefs.now.calm else 1.))
+		smear.material.set_shader_parameter("run", hit)
+	if soot <= 0.:
+		return
+	soot -= dt
+	main.P.fig.sooty(true) # new clothes do not wash a face
+	if soot <= 0.:
+		main.P.fig.sooty(false)
+	elif not on:
+		if main.play.wet:
+			wash("바닷물에 말끔해졌어요")
+		elif main.sky.rain > .4 and not main.shop.inside():
+			wash("비가 검댕을 씻어 주었어요")
 static var atlas: Texture2D
 static var mats := {}
 
@@ -62,6 +102,13 @@ func setup(m: Node3D) -> void:
 	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.visible = false
+	smear.set_anchors_preset(Control.PRESET_FULL_RECT)
+	smear.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	smear.visible = false
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://shaders/smear.gdshader")
+	smear.material = sm
+	main.hud.root.add_child(smear)
 	main.hud.root.add_child(ui)
 	var h = main.hud
 	h._label(say, 25, Hud.INK_, Color("#fbf4e4"))
@@ -94,10 +141,14 @@ func setup(m: Node3D) -> void:
 	row.offset_right = -24
 	row.offset_bottom = -22
 	ui.add_child(row)
+	set_ = _button(row, "준비  Enter", func(): set_ready(who[0], not ready_[0]), true)
+	bell_ = _button(row, "친구 부르기  B", bell)
+	fill_ = _button(row, "주민과 연습  P", residents)
 	play_ = _button(row, "내기  Enter", put, true)
 	call_ = _button(row, "거짓말!  L", call_out)
 	pull_ = _button(row, "당기기  Space", pull, true)
-	again_ = _button(row, "한 판 더", begin, true)
+	again_ = _button(row, "한 판 더  Enter", again, true)
+	fast_ = _button(row, "빨리 보기", func(): fast = true; _buttons())
 	up_ = _button(row, "일어나기  Esc", stand)
 	board.add_theme_stylebox_override("panel", Hud.flat(Hud.CREAM, 24, Vector2(32, 24)))
 	board.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
@@ -177,10 +228,12 @@ static func pistol() -> Node3D: # stout and round, a wide mouth: a toy, held to 
 		n.add_child(m)
 	return n
 func spot(i: int, r := REACH) -> Vector2:
-	var a := i * TAU / 4.
+	var a := _ang(i)
 	return Shop.base("tavern") + AT + Vector2(sin(a), cos(a)) * r
+func _ang(i: int) -> float: # players are counted round the table; the chair each one took may be further on
+	return (chair[i] if i < chair.size() else i) * TAU / 4.
 func _way(i: int) -> float:
-	return i * TAU / 4. + PI
+	return _ang(i) + PI
 
 # ---- sitting down and getting up
 func open_now() -> bool:
@@ -196,22 +249,15 @@ func sit() -> void:
 	main.hud.note("", "")
 	on = true
 	ui.visible = true
-	who = [main.me.who] + FOLK
+	who = [main.me.who]
 	figs = [main.P.fig]
-	for i in range(1, 4):
-		var props := (load("res://people/me.scn") as PackedScene).instantiate()
-		main.isle.dress(props, true)
-		var f := Figure.friend(who[i], props)
-		add_child(f.root)
-		for q in f.parts:
-			f.parts[q].visible = false
-		var p := spot(i)
-		f.root.position = Vector3(p.x, 0, p.y)
-		f.root.rotation.y = _way(i)
-		f.pose = "chair"
-		f.seat = SEAT
-		f.sit_u = 1.
-		figs.append(f)
+	chair = [0]
+	human = [true]
+	ready_ = [false]
+	line = []
+	v = {}
+	g = {}
+	count = 0.
 	var P = main.P
 	P.goal = null
 	P.act = "sit"
@@ -222,15 +268,149 @@ func sit() -> void:
 	main.glide(spot(0))
 	for b in main.hud.bars:
 		b.visible = false
-	begin()
+	_waiting()
+## The table waits. Friends sit down when they like, everyone says when they are ready, and only then are the cards dealt.
+## join, leave and set_ready are all the server will ever have to call.
+var chair: Array = [0]
+var human: Array = [true]
+var ready_: Array = [false]
+var line: Array = [] # who came while a match was on
+var count := 0. # seconds everybody has been ready
+const COUNT := 3.
+func join(w: String, is_friend := true) -> bool:
+	if not on or w in who or w in line:
+		return false
+	if v or who.size() >= 4:
+		line.append(w)
+		_captain(fill("{name:이가} 왔다! 이번 판은 구경하고 다음 판에 앉아라.", {name = name_of(w)}))
+		return false
+	var c := 0
+	for k in [2, 1, 3]: # across from you first
+		if not k in chair:
+			c = k
+			break
+	var at := 0
+	while at < chair.size() and chair[at] < c:
+		at += 1
+	var props := (load("res://people/me.scn") as PackedScene).instantiate()
+	main.isle.dress(props, true)
+	var f := Figure.friend(w, props)
+	add_child(f.root)
+	for q in f.parts:
+		f.parts[q].visible = false
+	chair.insert(at, c)
+	who.insert(at, w)
+	human.insert(at, is_friend)
+	ready_.insert(at, not is_friend) # residents are always ready
+	figs.insert(at, f)
+	var p := spot(at)
+	f.root.position = Vector3(p.x, 0, p.y)
+	f.root.rotation.y = _way(at)
+	f.pose = "chair"
+	f.seat = SEAT
+	f.sit_u = 1.
+	_waiting()
+	return true
+func leave(w: String) -> void:
+	line.erase(w)
+	var i := who.find(w)
+	if i < 1 or v: # during a match a resident plays the hand on
+		return
+	figs[i].root.queue_free()
+	for l in [chair, who, human, ready_, figs]:
+		l.remove_at(i)
+	if line:
+		join(line.pop_front())
+	_waiting()
+func set_ready(w: String, yes: bool) -> void:
+	var i := who.find(w)
+	if i >= 0 and v.is_empty() and on:
+		ready_[i] = yes
+		_waiting()
+func residents() -> void: # an evening with the residents, for practice
+	if on and v.is_empty():
+		for w in FOLK:
+			if who.size() < 4:
+				join(w, false)
+		ready_[0] = true
+		if human.count(true) == 1:
+			begin()
+		else:
+			_waiting()
+func bell() -> void:
+	figs[0].clip = "ring_bell"
+	_captain("종소리는 좋은데, 지금 섬엔 너 혼자다. 서버가 열리면 친구들한테 들린다.")
+func again() -> void: # the same faces, and anyone who has been waiting
+	if v.is_empty() or v.phase != "over":
+		return
+	if human.count(true) == 1 and line.is_empty():
+		begin()
+		return
+	_clear()
+	_wash()
+	board.visible = false
+	v = {}
+	g = {}
+	for i in ready_.size():
+		ready_[i] = not human[i]
+		figs[i].clip = ""
+	while line and (who.size() < 4 or false in human):
+		if who.size() == 4:
+			leave(who[human.rfind(false)]) # residents make room for friends, and leave() seats the next one
+		else:
+			join(line.pop_front())
+	_waiting()
+func _waiting() -> void:
+	count = 0.
+	for b in [play_, call_, pull_, again_, fast_]:
+		b.visible = false
+	set_.visible = true
+	set_.text = "잠깐만  Enter" if ready_[0] else "준비  Enter"
+	set_.disabled = who.size() < 2
+	bell_.visible = who.size() < 4
+	fill_.visible = who.size() < 4
+	fill_.text = "주민과 연습  P" if human.count(true) == 1 else "빈자리는 주민이  P"
+	hint.text = "친구가 앉으면 준비를 눌러요. 두 명부터 할 수 있어요" if who.size() < 2 else "모두 준비하면 셋을 세고 시작해요"
+	hint.reset_size()
+	var late := []
+	for i in who.size():
+		if not ready_[i]:
+			late.append(name_(i))
+	_captain("먼저 앉은 사람이 주인이다. 종을 쳐서 친구를 불러 봐라." if who.size() < 2 else "좋아, 모두 준비됐다! 코르크 넣는다." if late.is_empty() else fill("{name:이가} 준비되면 시작하자.", {name = ", ".join(late)}))
+func _wait(dt: float) -> void:
+	if who.size() > 1 and not false in ready_:
+		count += dt
+		if count > COUNT:
+			begin()
+			return
+	clock.text = str(ceili(COUNT - count)) if count > 0. else ""
+	for c in 4:
+		var i := chair.find(c)
+		var a := c * TAU / 4.
+		var p: Vector2 = Shop.base("tavern") + AT + Vector2(sin(a), cos(a)) * REACH
+		var at := Vector3(p.x, 1.62 if i >= 0 else .95, p.y)
+		var l: Label = tags[c]
+		l.visible = near > .7 and not main.cam.is_position_behind(at)
+		l.text = "빈자리" if i < 0 else name_(i) + ("   준비!" if ready_[i] else "")
+		l.modulate = Color(1, 1, 1, .6) if i < 0 else Color("#ffe2a0") if ready_[i] else Color.WHITE
+		l.reset_size()
+		l.position = main.cam.unproject_position(at) - l.size * Vector2(.5, 1.)
+		l.position.y = maxf(l.position.y, 132.)
+	for i in range(1, figs.size()):
+		if figs[i].clip == "" and ready_[i] and count > 0. and count < .1:
+			figs[i].show_feel("hooray")
+		figs[i].update(dt, 0., "sit", 0., 0., 0.)
 func begin() -> void:
+	for b in [set_, bell_, fill_]:
+		b.visible = false
 	fell = []
+	fast = false
 	asked = false
 	board.visible = false
 	_wash()
 	var n: int = main.purse.cards.get("n", 0) + 1
 	main.purse.cards.n = n
-	g = LiarsBar.fresh("%s-%d" % [who[0], n], 4, 0, n)
+	g = LiarsBar.fresh("%s-%d" % [who[0], n], who.size(), 0, n)
 	for f in figs:
 		f.clip = "fan"
 	_show()
@@ -241,10 +421,22 @@ func stand() -> void:
 		asked = true
 		_captain("지금 일어나면 이번 판은 기권이다. 정말 갈래? 한 번 더 누르면 일어난다.")
 		return
-	if g and g.phase != "over" and g.alive[0]:
-		fell.append(0)
+	if g and g.phase != "over":
+		if g.alive[0]:
+			fell.append(0)
+			g = LiarsBar.act(g, 0, {kind = "forfeit"})
+		for i in 4000: # the others play on without you, and the evening counts
+			if g.phase == "over":
+				break
+			var a := LiarsBar.actor(g)
+			g = LiarsBar.advance(g) if a < 0 else LiarsBar.act(g, a, LiarsBar.bot(LiarsBar.view(g, a)))
+			if g.phase == "shot" and g.lastShot.out:
+				fell.append(g.lastShot.seat)
 		_score()
+		main.toast("이번 판은 %d등으로 적어 두었어요" % (who.size() - fell.find(0)))
 	on = false
+	hit = 9.
+	main.hud.where.visible = true
 	ui.visible = false
 	board.visible = false
 	_clear()
@@ -289,13 +481,13 @@ func _move(to: Dictionary) -> void:
 	asked = false
 	_show()
 func put() -> void:
-	if on and v.legal.play and picked:
+	if on and v and v.legal.play and picked:
 		_play(0, {kind = "play", ids = picked.duplicate()})
 func call_out() -> void:
-	if on and v.legal.call:
+	if on and v and v.legal.call:
 		_play(0, {kind = "call"})
 func pull() -> void:
-	if on and v.legal.trigger and t > .9:
+	if on and v and v.legal.trigger and t > .9:
 		_play(0, {kind = "trigger"})
 func _play(i: int, a: Dictionary, auto := false) -> void:
 	var to := LiarsBar.act(g, i, a, auto)
@@ -311,9 +503,9 @@ func _play(i: int, a: Dictionary, auto := false) -> void:
 				var from := spot(i, .86)
 				n.position = Vector3(from.x, .92, from.y)
 				var at := spot(i, .47)
-				var side := Vector2(cos(i * TAU / 4.), -sin(i * TAU / 4.))
+				var side := Vector2(cos(_ang(i)), -sin(_ang(i)))
 				at += side * ((l.size() - (a.ids.size() - 1) / 2.) * .1)
-				n.rotation = Vector3(-PI / 2, i * TAU / 4. + randf_range(-.12, .12), 0)
+				n.rotation = Vector3(-PI / 2, _ang(i) + randf_range(-.12, .12), 0)
 				var tw := create_tween()
 				tw.tween_property(n, "position", Vector3(at.x, .716 + .003 * pile.size() + .001 * l.size(), at.y), .35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 				l.append(n)
@@ -354,7 +546,7 @@ func _show() -> void:
 	for f in fans:
 		f.queue_free()
 	fans = []
-	for i in 4:
+	for i in who.size():
 		var f := Node3D.new()
 		var p := spot(i, .93)
 		f.position = Vector3(p.x, .86, p.y)
@@ -383,6 +575,9 @@ func _show() -> void:
 			tw.tween_property(n, "position", Vector3(c0.x + (i - (l.size() - 1) / 2.) * .24, 1.08, c0.y + .3), .5).set_delay(.4 + i * .4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			tw.tween_property(n, "rotation", Vector3(-.5, 0, 0), .5).set_delay(.4 + i * .4)
 			tw.tween_property(n, "scale", Vector3.ONE * 1.35, .5).set_delay(.4 + i * .4)
+	for f in figs:
+		if f.clip == "sooted":
+			f.clip = "slump"
 	if v.phase == "trigger":
 		for p in pile:
 			for c in p[0]:
@@ -395,17 +590,21 @@ func _show() -> void:
 		var f: Figure = figs[v.lastShot.seat]
 		if v.lastShot.out:
 			fell.append(v.lastShot.seat)
-			f.clip = "slump"
+			f.clip = "sooted" # sits there, blinks twice, and only then keels over
 			f.sooty(true)
+			if v.lastShot.seat == 0:
+				soot = SOOT
+				told = []
+				hit = 0.
 			_bang(f)
 		else:
 			f.clip = "phew"
 	elif v.phase == "play":
-		for i in 4:
+		for i in who.size():
 			if v.alive[i] and figs[i].clip in ["", "gun_up", "phew"]:
 				figs[i].clip = "fan"
 	if v.phase == "over":
-		for i in 4:
+		for i in who.size():
 			if v.alive[i]:
 				figs[i].clip = ""
 				figs[i].show_feel("hooray")
@@ -456,10 +655,12 @@ func _bang(f: Figure) -> void:
 	add_child(smoke)
 func _wash() -> void:
 	for f in figs:
-		f.sooty(false)
+		f.sooty(f == main.P.fig and soot > 0.)
 		if f != main.P.fig:
 			f.feel_on = false
 
+func name_of(w: String) -> String:
+	return main.NAMES.get(w, NAMES.get(w, w))
 func name_(i: int) -> String:
 	return main.NAMES.get(who[i], NAMES.get(who[i], ""))
 static func fill(s: String, o: Dictionary) -> String:
@@ -506,7 +707,8 @@ func _buttons() -> void:
 	call_.visible = may.call
 	pull_.visible = may.trigger
 	again_.visible = v.phase == "over"
-	hint.text = "1~5 또는 카드 누르기: 고르기\n오른쪽 끌기: 둘러보기   V: 시점" if may.play else "다른 사람 손이 다 비었어요. 거짓말!만 할 수 있어요" if may.forced else "뻥총은 하늘로. 준비되면 당겨요" if may.trigger else "구경하는 중이에요   Esc로 일어나 돌아다녀도 돼요" if v.role == "out" and v.phase != "over" else "오른쪽 끌기: 둘러보기   V: 시점"
+	fast_.visible = v.role == "out" and v.phase != "over" and not fast
+	hint.text = "1~5 또는 카드 누르기: 고르기\n오른쪽 끌기: 둘러보기   V: 시점" if may.play else "다른 사람 손이 다 비었어요. 거짓말!만 할 수 있어요" if may.forced else "뻥총은 하늘로. 준비되면 당겨요" if may.trigger else "뻗었어요. 끝까지 구경해도, 일어나서 놀아도 돼요" if v.role == "out" and v.phase != "over" else "오른쪽 끌기: 둘러보기   V: 시점"
 	hint.reset_size()
 
 # ---- the standings
@@ -518,16 +720,19 @@ func _table() -> Dictionary:
 	if c.get("season", "") != season():
 		c.season = season()
 		c.l = {}
-	return c.l
+		c.f = {}
+	if not c.has("f"):
+		c.f = {}
+	return c.f if human.count(true) >= 3 else c.l # evenings among friends are counted apart from practice
 func _score() -> void:
 	var order := fell.duplicate()
-	for i in 4:
+	for i in who.size():
 		if not i in order:
 			order.append(i)
 	order.reverse() # first the one who stood longest
 	var l := _table()
-	var pts: Array = POINTS[4]
-	for k in 4:
+	var pts: Array = POINTS[who.size()]
+	for k in who.size():
 		var w: String = who[order[k]]
 		if not l.has(w):
 			l[w] = []
@@ -557,8 +762,8 @@ func _board(order: Array) -> void:
 		box.add_child(l)
 	put_.call("오늘 판", 32, Hud.INK_, true)
 	for k in order.size():
-		put_.call("%d등   %s   +%d점" % [k + 1, name_(order[k]), POINTS[4][k]], 20, Hud.TEAL if order[k] == 0 else Hud.INK_)
-	put_.call("%s 순위" % season().get_slice("-", 1), 32, Hud.INK_, true)
+		put_.call("%d등   %s   +%d점" % [k + 1, name_(order[k]), POINTS[who.size()][k]], 20, Hud.TEAL if order[k] == 0 else Hud.INK_)
+	put_.call("%s %s" % [season().get_slice("-", 1), "친구 순위" if human.count(true) >= 3 else "연습 순위"], 32, Hud.INK_, true)
 	var l := standing()
 	for k in mini(l.size(), 6):
 		put_.call("%d   %s   %d점   (%d판)" % [k + 1, main.NAMES.get(l[k][0], NAMES.get(l[k][0], "")), l[k][1], l[k][2]], 20, Hud.TEAL if l[k][0] == who[0] else Hud.INK_)
@@ -568,8 +773,11 @@ func _board(order: Array) -> void:
 
 # ---- every tick
 func run(dt: float) -> void:
+	_soot(dt)
+	if on:
+		main.hud.where.visible = false # the sign of the house is not wanted over the cards
 	near = lerpf(near, 1. if on else 0., 1. - exp(-dt * 4.))
-	hand.visible = on and near > .6 and v and v.role == "player" and v.phase in ["play", "reveal"]
+	hand.visible = on and near > .6 and not v.is_empty() and v.role == "player" and v.phase in ["play", "reveal"]
 	if not on:
 		return
 	var P = main.P
@@ -577,8 +785,11 @@ func run(dt: float) -> void:
 		asked = true
 		stand()
 		return
-	t += dt
-	for i in range(1, 4):
+	if v.is_empty():
+		_wait(dt)
+		return
+	t += dt * (4. if fast and v.role != "player" else 1.)
+	for i in range(1, figs.size()):
 		var f: Figure = figs[i]
 		var a: int = v.shooter if v.phase in ["trigger", "shot"] else v.turn if v.turn >= 0 else v.reveal.target if v.reveal else 0
 		var look := 0.
@@ -593,6 +804,8 @@ func run(dt: float) -> void:
 		gun.rotation = Vector3(0, f.root.rotation.y, 0) # always at the ceiling
 		if v.phase == "shot" and t > 1.1:
 			gun.visible = false
+	if v.phase == "shot" and v.lastShot.out and t > 2.1:
+		figs[v.lastShot.seat].clip = "slump"
 	if cork:
 		cork_v.y -= 9.8 * dt
 		cork.position += cork_v * dt
@@ -613,7 +826,9 @@ func run(dt: float) -> void:
 			_play(0, LiarsBar.fallback(g, 0), true)
 	elif a > 0 and t > (1.9 if v.phase == "trigger" else 1.5 + .9 * float(absi(hash([v.id, v.revision])) % 100) / 100.):
 		_play(a, LiarsBar.bot(LiarsBar.view(g, a), "easy" if int(main.purse.cards.get("n", 0)) <= 3 else "normal"))
-	for i in 4:
+	for i in range(who.size(), 4):
+		tags[i].visible = false
+	for i in who.size():
 		var at: Vector3 = figs[i].root.position + Vector3(0, 1.62, 0)
 		var l: Label = tags[i]
 		var cam: Camera3D = main.cam
@@ -634,6 +849,7 @@ func _first() -> bool: # looking out of my own head just now
 	return how == "first" or how == "auto" and (v.legal.play or v.legal.call or v.phase == "reveal")
 func _mine(yes: bool) -> void: # my own body is not in my own way
 	main.P.fig.root.visible = yes
+var faced := false
 func look(cam: Camera3D, dt: float) -> void:
 	if near < .002:
 		return
@@ -654,7 +870,7 @@ func look(cam: Camera3D, dt: float) -> void:
 		var d := (c + Vector3(0, .02, 0) - pos).normalized().rotated(Vector3.UP, yaw)
 		to = pos + d.rotated(d.cross(Vector3.UP).normalized(), pit)
 		f = 62.
-	elif on and how != "wide" and v.phase in ["trigger", "shot"] and v.shooter >= 0: # across the table at whoever holds it
+	elif on and v and how != "wide" and v.phase in ["trigger", "shot"] and v.shooter >= 0: # across the table at whoever holds it
 		var i: int = v.shooter
 		var d := spot(i) - c2
 		var side := Vector2(d.y, -d.x).normalized()
@@ -663,7 +879,12 @@ func look(cam: Camera3D, dt: float) -> void:
 		var s := spot(i)
 		to = Vector3(s.x, 1.16, s.y)
 		f = 50.
-	elif on and how != "wide" and v.phase == "reveal":
+		if v.phase == "shot" and v.lastShot.out: # the face afterwards, from the height of the table
+			p = c2 - d.normalized() * .55 + side * .2
+			pos = Vector3(p.x, 1.2, p.y)
+			to = Vector3(s.x, 1.1, s.y)
+			f = 44.
+	elif on and v and how != "wide" and v.phase == "reveal":
 		pos = c + Vector3(.9, 1.6, .9)
 		to = c + Vector3(0, .18, .1)
 		f = 42.
@@ -673,6 +894,11 @@ func look(cam: Camera3D, dt: float) -> void:
 		to = c + Vector3(0, .16, 0)
 		f = 40.
 	var goal := Transform3D(Basis(), pos).looking_at(to)
+	var face: bool = on and not v.is_empty() and v.phase == "shot" and v.lastShot.out
+	if on and faced and not face: # cut away: gliding would take the eye through a head
+		eye = goal
+		fov = f
+	faced = face
 	var k := 1. - exp(-dt * 5.5) if near < .98 or eye != Transform3D.IDENTITY else 1.
 	eye = goal if eye == Transform3D.IDENTITY else eye.interpolate_with(goal, k)
 	fov = lerpf(fov, f, k)
@@ -705,7 +931,7 @@ func input(e: InputEvent) -> void:
 			still = 0.
 			yaw = clampf(yaw - e.relative.x * .0032 * Prefs.now.look, -1.3, 1.3)
 			pit = clampf(pit - e.relative.y * .0026 * Prefs.now.look * (-1. if Prefs.now.flip else 1.), -.5, .32)
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and v.legal.play:
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and v and v.legal.play:
 		var best := 46. * main.get_viewport().get_visible_rect().size.y / 720.
 		var hit := -1
 		for q in cards:
@@ -723,10 +949,17 @@ func input(e: InputEvent) -> void:
 				if i < cards.size():
 					pick(cards[i][1])
 			KEY_ENTER, KEY_KP_ENTER:
-				if again_.visible:
-					begin()
+				if v.is_empty():
+					if who.size() > 1:
+						set_ready(who[0], not ready_[0])
+				elif again_.visible:
+					again()
 				else:
 					put()
+			KEY_B:
+				if v.is_empty():
+					bell()
+			KEY_P: residents()
 			KEY_L: call_out()
 			KEY_SPACE: pull()
 			KEY_V:
@@ -737,11 +970,17 @@ func input(e: InputEvent) -> void:
 			KEY_ESCAPE, KEY_X: stand()
 	elif e is InputEventJoypadButton and e.pressed:
 		match e.button_index:
-			JOY_BUTTON_A: pull() if v.legal.trigger else put()
+			JOY_BUTTON_A:
+				if v.is_empty():
+					set_ready(who[0], who.size() > 1 and not ready_[0])
+				elif v.legal.trigger:
+					pull()
+				else:
+					put()
 			JOY_BUTTON_Y: call_out()
 			JOY_BUTTON_B: stand()
 func pick(id: int) -> void:
-	if not v.legal.play:
+	if v.is_empty() or not v.legal.play:
 		return
 	if id in picked:
 		picked.erase(id)

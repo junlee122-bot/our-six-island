@@ -22,6 +22,9 @@ var sun := DirectionalLight3D.new()
 var lamps: Array[OmniLight3D] = []
 var fill := OmniLight3D.new()
 var beam := SpotLight3D.new()
+var pivot := Node3D.new()
+var ray := MeshInstance3D.new() # the same light, seen in the air
+var flick := 1. # 가붕 can make it blink
 var cover := GPUParticlesCollisionHeightField3D.new()
 var spots: Array = []
 var share_t := 0.
@@ -90,6 +93,22 @@ func setup(isle: Island) -> void:
 		if p.id == "lighthouse":
 			beam.position = Vector3(p.x, p.get("y", 5.2) + 10.75, p.z) # the lens
 	add_child(beam)
+	var cone := CylinderMesh.new()
+	cone.height = 120.
+	cone.top_radius = .42
+	cone.bottom_radius = 10.
+	cone.cap_top = false
+	cone.cap_bottom = false
+	cone.radial_segments = 40
+	ray.mesh = cone
+	ray.rotation.x = PI / 2
+	ray.position.z = -60.
+	ray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var rm := ShaderMaterial.new()
+	rm.shader = preload("res://shaders/beam.gdshader")
+	ray.material_override = rm
+	pivot.add_child(ray)
+	add_child(pivot)
 	flakes = _fall(5200, Vector3(15, .1, 14), 7.5, .017, false)
 	drops = _fall(2200, Vector3(14, .1, 13), .75, .012, true)
 	cover.size = Vector3(34, 26, 34)
@@ -357,8 +376,13 @@ func step(dt: float, focus: Vector3, far := 0.) -> void:
 			l.light_energy = l.get_meta("e") * 1.9 * glow * glow * (1. - .35 * snow) * l.get_meta("on")
 		l.visible = on and glow > .02
 	beam.rotation = Vector3(-.045, clock * .35, 0)
-	beam.light_energy = 14. * glow * glow
+	beam.light_energy = 14. * glow * glow * flick
 	beam.visible = glow > .3 and quality < 2
+	pivot.position = beam.position
+	pivot.rotation = Vector3(-.045, beam.rotation.y, 0)
+	pivot.visible = glow > .15
+	ray.material_override.set_shader_parameter("power", glow * glow * flick)
+	RenderingServer.global_shader_parameter_set("g_beam", Vector4(beam.position.x, beam.position.z, wrapf(beam.rotation.y + PI, -PI, PI), glow * glow * flick))
 	var cell := (focus / 6.).round() * 6.
 	if cover.position.distance_to(Vector3(cell.x, focus.y + 6., cell.z)) > 3.:
 		cover.position = Vector3(cell.x, focus.y + 6., cell.z)

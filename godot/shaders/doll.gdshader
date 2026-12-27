@@ -13,6 +13,15 @@ uniform sampler2D hang : filter_nearest, repeat_disable; uniform float hangs = 0
 uniform float soot = 0.; uniform float face = 0.; instance uniform vec4 lids = vec4(0.); instance uniform vec4 lips = vec4(0.);
 varying vec3 wn; varying vec3 wp;
 vec3 near_skin(vec2 at) { return textureLod(tex, vec2((at.x + .36) / .72, (1.54 - at.y) / .72), 4.).rgb; }
+// Soot: a thumb on the nose, a swipe on each cheek, one over the brow, two small spots. The skin between stays as clean as it was.
+float dab(vec2 q, vec2 at, vec2 r, float turn) { q -= at; q = vec2(q.x * cos(turn) + q.y * sin(turn), q.y * cos(turn) - q.x * sin(turn)) / r; float d = length(q) + (vn(vec3(q * vec2(1.1, 2.6), at.x * 90.)) - .5) * .5; return 1. - smoothstep(.7, 1.1, d); }
+float dabs(vec2 q) {
+	float k = dab(q, vec2(.004, .993), vec2(.032, .022), .2);
+	k = max(k, dab(q, vec2(-.176, .915), vec2(.062, .03), .45)); k = max(k, dab(q, vec2(.19, .93), vec2(.046, .034), -.5));
+	k = max(k, dab(q, vec2(.085, 1.105), vec2(.06, .024), -.25)); k = max(k, dab(q, vec2(-.06, .858), vec2(.034, .016), .1));
+	k = max(k, max(dab(q, vec2(-.115, .945), vec2(.01), 0.), dab(q, vec2(.13, .888), vec2(.012), 0.)));
+	return k * .86;
+}
 // lids: left shut, right shut, how the shut line bends (1 a smile, -1 asleep), blush. lips: half width, corners up, how far open, how far up.
 vec3 feel(vec3 c, vec2 q, vec3 brown) {
 	float e = q.x < 0. ? lids.x : lids.y; vec2 p = vec2(abs(q.x) - .154, q.y);
@@ -55,7 +64,7 @@ void fragment() {
 		c = mix(pow(min(h, vec3(1.)), vec3(2.2)), c, skin);
 	}
 	if (face > .5) { c = feel(c, vec2(UV.x * .72 - .36, 1.54 - UV.y * .72), vec3(.035, .012, .01)); }
-	if (soot > .01 && face > .5) { vec2 q_ = vec2(UV.x * .72 - .36, 1.54 - UV.y * .72); float b_ = vn(vec3(q_ * 13., 2.)) * .65 + vn(vec3(q_ * 34., 5.)) * .35; float s_ = smoothstep(.34, .6, b_ + .3 * (1. - smoothstep(.1, .3, length(q_ - vec2(0., .97))))) * step(.8, q_.y) * soot; c = mix(c, vec3(.05, .042, .04), s_ * .82); }
+	if (soot > .01 && face > .5) { c = mix(c, vec3(.06, .052, .05), dabs(vec2(UV.x * .72 - .36, 1.54 - UV.y * .72)) * soot); }
 	c *= tint; c *= 1. - g_wet * .14;
 	float s = .55 * smoothstep(.55, .95, wn.y + (vn(wp * 14.) - .5) * .5) * smoothstep(.4, 1., g_snow);
 	ALBEDO = mix(c, vec3(.88, .92, .96), s * .5); ROUGHNESS = mix(rough, .3, g_wet * .5); SPECULAR = .35; SSS_STRENGTH = soft;

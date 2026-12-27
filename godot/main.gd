@@ -480,6 +480,8 @@ func nearest() -> Array:
 	if shop.inside():
 		var in_ := shop.offer()
 		return in_ if in_ else ["sip", "한 모금 마시기"] if tea > 0 else []
+	if cards.soot > 0. and P.p.length() < 4.6 and play.job.is_empty():
+		return ["wash", "분수에서 세수하기"]
 	var n := neighbour()
 	var way_in := shop.door_near(P.p)
 	if way_in and n and way_in.p.distance_to(P.p) < n.p.distance_to(P.p): # right at the door, whoever stands beside it
@@ -725,6 +727,12 @@ func doing(k: String) -> void:
 	if k == "use":
 		homes.use()
 		return
+	if k == "wash":
+		play.empty()
+		stop()
+		face(P, Vector2.ZERO)
+		play._work("wash_face", func(): cards.wash("뽀득뽀득. 다시 말간 얼굴이에요"), 1.7)
+		return
 	if k == "bed":
 		var bed: Dictionary = homes.thing()
 		if bed:
@@ -957,7 +965,11 @@ func talk_to(n: Dictionary) -> void:
 	hud.box.visible = true
 	for b in hud.bars:
 		b.visible = false
-	show_lines(Talk.open(mate.who, me.who, sky), choices)
+	var first: Array = Talk.open(mate.who, me.who, sky)
+	if cards.soot > 0. and not mate.who in cards.told: # one word about your face, once from each
+		cards.told.append(mate.who)
+		first = [CardTable.SEEN.get(mate.who, "…얼굴에 뭐 묻었어요. 이마랑, 볼이랑, 음, 전부요.")] + first
+	show_lines(first, choices)
 func end_talk() -> void:
 	talking = false
 	carry.drop()

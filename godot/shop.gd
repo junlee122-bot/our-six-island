@@ -478,6 +478,7 @@ func step(dt: float) -> void:
 	if now != id:
 		_move(now)
 	wink = maxf(0., wink - dt)
+	main.sky.flick = 1. if wink <= 0. or fmod(wink, 1.) > .45 else .04 # seen from everywhere
 	if inside():
 		_light(dt)
 		room.watch(main.cam)

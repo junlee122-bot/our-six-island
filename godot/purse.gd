@@ -8,7 +8,7 @@ const FIRST := {top = 1800, bottom = 1600, shoes = 1200} # a friend's own first 
 var who := "seungjun"
 var all := {}
 var museum := {} # what stands in the museum: kind -> who brought the first
-var cards := {n = 0, season = "", l = {}}
+var cards := {n = 0, season = "", l = {}, f = {}}
 var last := [] # the last thing sold, until you leave the shop: [pocket, 범]
 
 static func fresh() -> Dictionary:
@@ -178,10 +178,11 @@ func open(path: String) -> void:
 	if d.get("cards") is Dictionary: # the standings at the card table
 		cards.n = int(d.cards.get("n", 0))
 		cards.season = str(d.cards.get("season", ""))
-		if d.cards.get("l") is Dictionary:
-			for w in d.cards.l:
-				if d.cards.l[w] is Array:
-					cards.l[str(w)] = d.cards.l[w].map(func(q): return clampi(int(q), 0, 5)).slice(0, CardTable.BEST)
+		for k in ["l", "f"]: # with residents, among friends
+			if d.cards.get(k) is Dictionary:
+				for w in d.cards[k]:
+					if d.cards[k][w] is Array:
+						cards[k][str(w)] = d.cards[k][w].map(func(q): return clampi(int(q), 0, 5)).slice(0, CardTable.BEST)
 	for w in d.all:
 		if not d.all[w] is Dictionary:
 			continue

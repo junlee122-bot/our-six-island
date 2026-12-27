@@ -1,5 +1,5 @@
 extends SceneTree
-## godot --headless --path godot --script check_cards.gd : sits down, plays whole matches to the end, gets up in every way there is
+## godot --headless --path godot --script check_cards.gd [-- table, only the gathering and the soot] : sits down, plays whole matches to the end, gets up in every way there is
 var m
 var bad := 0
 func ok(what: String, yes: bool) -> void:
@@ -31,14 +31,19 @@ func _go() -> void:
 	var steps := 0
 	var plays := 0
 	var rounds := 0
-	for who in ["hohyeon", "chaerin", "minseo"]:
+	for who in ([] if "table" in OS.get_cmdline_user_args() else ["hohyeon", "chaerin", "minseo"]):
 		m.become(who)
 		m.go(Shop.base("tavern") + Vector2(.7, 2.35))
 		pass_(.2)
 		ok("offered %s" % [m.nearest()], m.nearest() and m.nearest()[0] == "cards")
 		m.doing("act")
 		pass_(1.)
-		ok("sitting", C.on and m.P.act == "sit" and C.figs.size() == 4)
+		ok("sitting", C.on and m.P.act == "sit" and C.figs.size() == 1 and C.v.is_empty())
+		key(KEY_ENTER)
+		pass_(4.)
+		ok("not alone", C.v.is_empty() and not C.ready_[0])
+		key(KEY_P)
+		ok("the residents come", C.figs.size() == 4 and C.v.phase == "play")
 		for match_ in 3:
 			while C.v.phase != "over" and steps < 200000:
 				pass_(.25)
@@ -79,12 +84,81 @@ func _go() -> void:
 		ok("up again", not C.on and m.P.act == "idle" and Place.stand(m.P.p, .15) and m.P.fig.root.visible and m.P.fig.clip == "")
 	# in the middle of a match it asks once
 	C.sit()
+	key(KEY_P)
 	pass_(1.)
 	key(KEY_ESCAPE)
 	ok("asks first", C.on and C.asked)
 	key(KEY_ESCAPE)
 	pass_(.8)
 	ok("then lets you go", not C.on)
+	# friends: two, three and four of them, one who comes late, one who goes home
+	m.become("yuchan")
+	for n in [2, 3, 4]:
+		C.sit()
+		var l := ["chaerin", "minjae", "hohyeon"].slice(0, n - 1)
+		for w in l:
+			ok("a chair for " + w, C.join(w))
+			ok("nobody twice", not C.join(w))
+		ok("in order round the table %s" % [C.chair], C.chair == [0] + ([2] if n == 2 else [1, 2] if n == 3 else [1, 2, 3]))
+		pass_(.5)
+		key(KEY_ENTER)
+		pass_(4.)
+		ok("waits for everyone", C.v.is_empty() and C.count == 0.)
+		for w in l:
+			C.set_ready(w, true)
+		pass_(1.)
+		key(KEY_ENTER)
+		pass_(3.)
+		ok("a moment, please", C.v.is_empty())
+		key(KEY_ENTER)
+		pass_(3.3)
+		ok("dealt to %d" % n, not C.v.is_empty() and C.v.alive.size() == n)
+		ok("late", not C.join("minseo") and C.line == ["minseo"])
+		var k := 0
+		while C.v.phase != "over" and k < 6000:
+			C._move(LiarsBar.advance(C.g) if LiarsBar.actor(C.g) < 0 else LiarsBar.act(C.g, LiarsBar.actor(C.g), LiarsBar.bot(LiarsBar.view(C.g, LiarsBar.actor(C.g)))))
+			pass_(.05)
+			k += 1
+		ok("it ends for %d" % n, C.v.phase == "over" and C.fell.size() == n - 1)
+		ok("two lists", m.purse.cards.f.is_empty() == (n < 3))
+		key(KEY_ENTER)
+		pass_(.2)
+		ok("again, everyone is asked %s %s" % [C.who, C.line], C.v.is_empty() and not true in C.ready_ and (("minseo" in C.who) if n < 4 else C.line == ["minseo"]))
+		C.leave("chaerin")
+		ok("one goes home", not "chaerin" in C.who and C.figs.size() == C.who.size() and C.chair.size() == C.who.size())
+		key(KEY_P)
+		for w in C.who:
+			C.set_ready(w, true)
+		pass_(3.3)
+		ok("the rest is filled %s" % [C.who], C.who.size() == 4 and not C.v.is_empty() and C.human.count(true) == n and C.line.is_empty())
+		key(KEY_ESCAPE)
+		key(KEY_ESCAPE)
+		pass_(.6)
+		ok("home", not C.on)
+	# soot
+	m.choose("dusk", "clear", true)
+	C.sit()
+	key(KEY_P)
+	C.g.merge({phase = "trigger", shooter = 0, chamber = [0, 5, 5, 5], pulls = [0, 1, 0, 2]}, true)
+	C._show()
+	pass_(1.)
+	key(KEY_SPACE)
+	pass_(.2)
+	ok("out with a face full", not C.v.alive[0] and C.soot > 0. and C.smear.visible and C.fast_.visible)
+	var before: int = m.purse.cards.l.get("yuchan", []).size()
+	key(KEY_ESCAPE)
+	pass_(.6)
+	ok("up without being asked, and it counts", not C.on and m.purse.cards.l.yuchan.size() == mini(before + 1, 10) and not C.smear.visible)
+	ok("still sooty", C.soot > 0.)
+	m.go(Vector2(2.6, 3.))
+	pass_(.2)
+	ok("a fountain %s" % [m.nearest()], m.nearest() and m.nearest()[0] == "wash")
+	m.doing("act")
+	pass_(4.)
+	ok("clean", C.soot <= 0. and (not m.nearest() or m.nearest()[0] != "wash"))
+	C.soot = 1.
+	pass_(1.5)
+	ok("or it wears off", C.soot <= 0.)
 	for w in C.standing():
 		ok("ten evenings at most", w[2] <= CardTable.BEST)
 	var path := "user://check_cards.json"
