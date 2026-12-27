@@ -128,6 +128,56 @@ func _go(a: PackedStringArray) -> void:
 				await RenderingServer.frame_post_draw
 				root.get_viewport().get_texture().get_image().save_png("%s/mv-hands-%03d.png" % [a[0], n])
 				n += 1
+	elif a[1] == "faces": # every feeling close up, for one or more people: rows are people
+		var who := a[2].split(",")
+		cam.fov = 24.
+		var n := 0
+		for q in who:
+			var f := person(q, 0., 0., .12)
+			for k in [""] + Feel.ORDER:
+				f.show_feel(k)
+				for i in 60:
+					f.blink = 3.
+					f.update(.04 if k == "sleepy" else .022, 0., "idle", 0., .02, 0.)
+				cam.look_at_from_position(Vector3(0, 1.12, 2.9), Vector3(0, 1.0, 0))
+				await process_frame
+				await RenderingServer.frame_post_draw
+				root.get_viewport().get_texture().get_image().save_png("%s/faces-%03d.png" % [a[0], n])
+				n += 1
+			f.root.visible = false
+	elif a[1] == "row": # who:feeling,who:feeling ... all at once, five to a row
+		var l := a[2].split(",")
+		var kind := {}
+		for i in l.size():
+			var q := l[i].split(":")
+			var f := person(q[0], -2.7 + (i % 5) * 1.35, -.0 if i > 4 else -1.5, 0.)
+			f.root.position.y = 0. if i > 4 else 1.05
+			if i < 5:
+				slab(Vector3(f.root.position.x, .52, -1.5), Vector3(1.36, 1.05, 1.3), Color("#e9e2d2"))
+			kind[f] = q
+		for n in 110:
+			Feel.clock += .05
+			for f in figs:
+				if f.feel == "" and n % 10 == 0:
+					Feel.on(kind[f][0], f, kind[f][1], true)
+				f.update(.05, 0., "idle", 0., .02, 0.)
+			cam.look_at_from_position(Vector3(0, 2.2, 7.7), Vector3(0, 1.22, 0))
+			await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_viewport().get_texture().get_image().save_png("%s/mv-row-%03d.png" % [a[0], n])
+	elif a[1] == "feels": # each feeling from beginning to end: <who> <feeling,feeling>
+		var f := person(a[2], 0., 0., .3)
+		var n := 0
+		for k in a[3].split(",") if a.size() > 3 else Feel.ORDER:
+			f.show_feel(k)
+			for i in int((Feel.ALL[k].t + .5) * 20.):
+				Feel.clock += .05
+				f.update(.05, 0., "idle", 0., .02, 0.)
+				cam.look_at_from_position(Vector3(0, 1.4, 5.0), Vector3(0, .8, 0))
+				await process_frame
+				await RenderingServer.frame_post_draw
+				root.get_viewport().get_texture().get_image().save_png("%s/mv-feels-%03d.png" % [a[0], n])
+				n += 1
 	elif a[1] == "swing": # hair and hems as far as they ever go: to the side, ahead, back
 		var l := ["minseo", "gangjae", "yuchan", "gwen", "thresh", "frieren", "beatrice", "makima", "lumi"]
 		for i in l.size():

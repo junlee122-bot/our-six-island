@@ -25,6 +25,7 @@ var line := Label.new()
 var more := Label.new()
 var picks := HBoxContainer.new()
 var pic := TextureRect.new()
+var moods := HBoxContainer.new()
 var nm := Label.new()
 var segs := {}
 var wide := Button.new()
@@ -34,6 +35,54 @@ var where_t := 0.
 var title: Label
 var card := PanelContainer.new() # what you caught
 var card_l: Array[Label] = []
+
+## One face on a button, drawn with a few strokes.
+class Mood extends Button:
+	var k := ""
+	var no := 0
+	var font: Font
+	func _draw() -> void:
+		var c := Vector2(size.x * .5, 40)
+		var ink := Color("#4a2b25")
+		draw_circle(c, 26., Color("#fbdcc8"), true, -1., true)
+		if k in ["shy", "joy", "laugh", "hooray", "angry"]:
+			for s in [-1., 1.]:
+				draw_circle(c + Vector2(17. * s, 7), 5.5 if k == "shy" else 4.5, Color(.93, .5, .45, .75 if k == "shy" else .42), true, -1., true)
+		for s in [-1., 1.]:
+			var e: Vector2 = c + Vector2(11. * s, -2)
+			match k:
+				"joy", "laugh", "hooray", "clap": draw_arc(e + Vector2(0, 3), 5., PI * 1.12, PI * 1.88, 10, ink, 2.4, true)
+				"shy", "sleepy", "sad": draw_arc(e - Vector2(0, 3), 5., PI * .12, PI * .88, 10, ink, 2.4, true)
+				"angry":
+					draw_circle(e + Vector2(0, 1), 3.2, ink, true, -1., true)
+					draw_line(e + Vector2(5. * s, -9), e + Vector2(-4. * s, -5), ink, 2.4, true)
+				"think": draw_circle(e + Vector2(2, -2), 3.4, ink, true, -1., true)
+				_: draw_circle(e, 4.2, ink, true, -1., true)
+		var m := c + Vector2(0, 11)
+		match k:
+			"laugh", "hooray":
+				var pts := PackedVector2Array()
+				for i in 13:
+					pts.append(m + Vector2(cos(PI * i / 12.), sin(PI * i / 12.)) * Vector2(8, 9) - Vector2(0, 3))
+				draw_colored_polygon(pts, Color("#b8433a"))
+			"gasp": draw_circle(m + Vector2(0, 1), 4., Color("#b8433a"), true, -1., true)
+			"sad", "angry": draw_arc(m + Vector2(0, 6), 6., PI * 1.2, PI * 1.8, 10, ink, 2.2, true)
+			"think": draw_line(m + Vector2(-4, 1), m + Vector2(5, -1), ink, 2.2, true)
+			"sleepy": draw_circle(m + Vector2(9, -3), 6., Color(.6, .84, .92, .9), true, -1., true)
+			_: draw_arc(m - Vector2(0, 5), 7., PI * .2, PI * .8, 10, ink, 2.2, true)
+		if k == "sad":
+			draw_circle(c + Vector2(-13, 8), 3.4, Color("#7cc3de"), true, -1., true)
+		elif k == "hooray" or k == "clap":
+			for s in [-1., 1.]:
+				var h: Vector2 = c + (Vector2(27. * s, -15) if k == "hooray" else Vector2(6. * s, 24))
+				draw_circle(h, 6.5, Color("#f6cdb6"), true, -1., true)
+		elif k == "gasp":
+			draw_line(c + Vector2(25, -26), c + Vector2(23, -15), Color("#d8582c"), 4., true)
+			draw_circle(c + Vector2(22.4, -9), 2.4, Color("#d8582c"), true, -1., true)
+		var n: String = Feel.ALL[k].name
+		var w := font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		draw_string(font, Vector2((size.x - w) * .5, size.y - 13), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
+		draw_string(font, Vector2(8, 18), str(no), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#1f5c57"))
 
 static func flat(c: Color, r := 8, pad := Vector2(16, 9)) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -144,7 +193,7 @@ func _init() -> void:
 		var b := _btn(Button.new(), o[1], TEAL, Color.WHITE)
 		b.pressed.connect(func(): did.emit(o[0]))
 		br.add_child(b)
-	for o in [["wave", "인사"], ["dance", "춤"], ["rest", "앉기 X"]]:
+	for o in [["wave", "인사"], ["dance", "춤"], ["rest", "앉기 X"], ["feel", "마음 F"]]:
 		var b := _btn(Button.new(), o[1])
 		b.pressed.connect(func(): did.emit(o[0]))
 		br.add_child(b)
@@ -153,7 +202,20 @@ func _init() -> void:
 	act.pressed.connect(func(): did.emit("act"))
 	_center(act, -92)
 	_center(_label(hint, 18), -160)
-	hint.text = "WASD 걷기 · Shift 달리기 · 누른 곳으로 걸어가요 · X 앉기 · 끌면 둘러봐요"
+	hint.text = "WASD 걷기 · Shift 달리기 · 누른 곳으로 걸어가요 · X 앉기 · F 마음 · 끌면 둘러봐요"
+	# Ten small faces in a row: a key each, or a press.
+	moods.add_theme_constant_override("separation", 6)
+	moods.visible = false
+	_center(moods, -78)
+	for i in Feel.ORDER.size():
+		var b := Mood.new()
+		b.k = Feel.ORDER[i]
+		_btn(b, "", PAPER, INK, 12)
+		b.custom_minimum_size = Vector2(88, 104)
+		b.font = ui
+		b.no = (i + 1) % 10
+		b.pressed.connect(func(): did.emit("feel-" + b.k))
+		moods.add_child(b)
 	_label(toast, 20, Color.WHITE, INK)
 	toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -210,7 +272,7 @@ func _init() -> void:
 
 ## Who is speaking: the original drawing, the name, and what you may ask.
 func speaker(who: String, name: String, asks: Array) -> void:
-	pic.texture = load("res://people/portrait-%s.webp" % who)
+	face(who, "")
 	nm.text = name
 	nm.reset_size()
 	for i in picks.get_child_count():
@@ -336,3 +398,14 @@ func _center(c: Control, y: float) -> void:
 	c.offset_top = y
 	c.visible = false
 	root.add_child(c)
+
+## The large drawing of whoever speaks, with the feeling of the moment if that one has been drawn.
+var shown := ""
+func face(who: String, k: String) -> void:
+	k = {joy = "laugh", hooray = "laugh", clap = "laugh", sleepy = "sad"}.get(k, k)
+	var at := "res://people/portrait-%s-%s.webp" % [who, k]
+	if k == "" or not ResourceLoader.exists(at):
+		at = "res://people/portrait-%s.webp" % who
+	if at != shown:
+		shown = at
+		pic.texture = load(at)

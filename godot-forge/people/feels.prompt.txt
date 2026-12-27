@@ -1,0 +1,17 @@
+model auto (seedream_5_5), use_case edit, 3:2, 2k, 1.5 credits a sheet, one resident at a time. Reference: in-<who>.png from `feels.mjs in`.
+
+Expression sheet for the talk window of a cozy village game: a 3 by 2 grid of six equal square panels with no gaps, no borders, plain white background. Every panel repeats the reference drawing exactly: same adult character, same crop, same head size, same head tilt and position inside the panel, same hair, same clothes, same clean linework, same colours and shading. ONLY the face changes: eyes, brows, mouth, blush.
+Top row, left to right: 1 laughing happily, eyes closed in happy upward arcs, open smile. 2 surprised, eyes wide, brows raised, small round open mouth. 3 shy, looking down and aside, soft blush across cheeks and nose, small wavy smile.
+Bottom row: 4 sad, brows tilted up in the middle, wet eyes, small downturned mouth. 5 sulking, brows drawn down, half-lidded eyes looking aside, small pout. 6 thinking, eyes looking up to one side, one brow raised, lips closed and pushed to one side.
+Gentle, pretty, natural expressions, not exaggerated. {OWN} No text, no numbers, no symbols, no labels, no watermark.
+
+{OWN}, by temper. Everyone else: leave it out.
+muzan, makima, frieren: Very restrained: each feeling is only a small change of the eyes and the corner of the mouth; the laugh is a quiet closed-mouth smile.
+nasera, jeong: Composed and elegant; the laugh is soft, with the mouth barely open.
+beatrice: Proud; even the laugh is a small smile she tries to hide.
+jjajang: Stern; the laugh is a short, honest smile.
+lux, lumi, valkyrie, gabung, bongmison, hyungman: Open and lively.
+thresh: Keeps the pointed teeth when smiling.
+volibas: Keeps the moustache exactly as it is.
+shanks: Keeps the three scars and the stubble.
+muzan, valkyrie: Keep the direction of the head and the shadow under the hair.

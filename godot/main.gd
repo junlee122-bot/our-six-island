@@ -257,6 +257,7 @@ func give(i: int) -> void:
 	if k == "":
 		return
 	come_near()
+	kept_face = {love = "laugh", like = "laugh", hate = "angry"}.get(Goods.taste(mate.who, k), "")
 	carry.deal(k, P.fig, mate.fig, Goods.taste(mate.who, k), func():
 		hud.box.visible = true
 		show_lines([Goods.thanks(mate.who, k, NAMES.get(me.who, ""))], func(): carry.drop(); choices()))
@@ -428,10 +429,105 @@ func stop() -> void:
 	sea.stop()
 	hud.card.visible = false
 
+## Shows what you feel. Sitting stays sitting; whoever is near may catch it.
+func feel(k: String) -> void:
+	hud.moods.visible = false
+	if talking or sea.busy() or carry.busy() or book.visible or not P.hop.is_empty():
+		return
+	if P.act != "sit":
+		stop()
+	P.goal = null
+	P.fig.show_feel(k)
+	var nearest_ := ""
+	var best := 5.
+	var toward := P.p
+	for q in [{who = "gabung", p = G.p}] + crowd:
+		if P.p.distance_to(q.p) < best:
+			best = P.p.distance_to(q.p)
+			nearest_ = q.who
+			toward = q.p
+	if P.act != "sit": # toward whoever is near, but never with your back to the camera
+		var to := atan2(toward.x - P.p.x, toward.y - P.p.y) if best < 3. else P.a
+		P.want = c.yaw + clampf(angle_difference(c.yaw, to), -.75, .75)
+	caught = {}
+	spread(k, P.p, nearest_)
+
+## From one to the next, each of them once and each a little later than the one before.
+var caught := {}
+var catches: Array = [] # {who, k, t, on}
+func spread(k: String, at: Vector2, sure := "") -> void:
+	var back: Array = Feel.ALL[k].back
+	for q in [{who = "gabung", p = G.p}] + crowd:
+		var d: float = at.distance_to(q.p)
+		if d > (7. if k in ["hooray", "clap"] else 5.) or caught.has(q.who):
+			continue
+		if q.who == sure or randi() % 10 < back[1]:
+			caught[q.who] = true
+			catches.append({who = q.who, k = back[0], t = .3 + d * .09 + randf() * .25, on = k == "hooray", sad = k == "sad"})
+func body_of(who: String) -> Figure:
+	if who == "gabung":
+		return G.fig
+	for q in crowd:
+		if q.who == who:
+			return q.fig
+	return null
+func _catching(dt: float) -> void:
+	Feel.clock = sky.clock
+	for c_ in catches.duplicate():
+		c_.t -= dt
+		if c_.t > 0.:
+			continue
+		catches.erase(c_)
+		var f := body_of(c_.who)
+		if f == null or talking and mate.who == c_.who:
+			continue
+		if c_.sad: # they do not cry along: they turn, tilt their head and nod
+			f.tilt = 1.
+			f.nod = 1.
+			care[c_.who] = 3.5
+			continue
+		if c_.who == "gabung":
+			if G.act in ["wave", "spin"]:
+				continue
+			G.act = "idle"
+			G.goal = null
+			G.wait = Feel.ALL[c_.k].t + .6
+			face(G, P.p)
+		Feel.on(c_.who, f, c_.k)
+		care[c_.who] = Feel.ALL[c_.k].t + .3
+		if c_.on:
+			for q in crowd:
+				if q.who == c_.who:
+					spread(c_.k, q.p)
+	for w in care.keys():
+		care[w] -= dt
+		if care[w] <= 0.:
+			care.erase(w)
+	# And now and then something comes over somebody all by themselves.
+	alone -= dt
+	if alone <= 0.:
+		alone = randf_range(7., 16.)
+		var l := crowd.filter(func(q): return q.p.distance_to(P.p) < 15. and q.p.distance_to(P.p) > 2.4 and q.act == "idle" and q.fig.feel == "" and not (talking and mate.who == q.who))
+		if l:
+			var q: Dictionary = l.pick_random()
+			var own: Array = Feel.own(q.who)[3]
+			Feel.on(q.who, q.fig, "sleepy" if sky.glow > .5 and randf() < .5 else own.pick_random(), true)
+var care := {} # who is turned toward you, and for how long yet
+var alone := 9.
+
 func doing(k: String) -> void:
 	begin()
 	if talking:
 		return
+	if k.begins_with("feel-"):
+		feel(k.substr(5))
+		return
+	if k == "feel":
+		hud.moods.visible = not hud.moods.visible
+		return
+	hud.moods.visible = false
+	if k != "act":
+		P.fig.feel_on = false
 	match k:
 		"act":
 			var n := nearest()
@@ -506,6 +602,7 @@ func doing(k: String) -> void:
 			sea.press()
 
 # ---- talk
+var kept_face := "" # what a present put on it
 var mate := {} # who you are talking to
 func show_lines(l: Array, then: Callable) -> void:
 	say = l.duplicate()
@@ -532,8 +629,14 @@ func next_line() -> void:
 	hud.line.text = ""
 	hud.picks.visible = false
 	hud.more.visible = true
-	mate.fig.smile = .6
+	var k := Feel.hear(full) # and what the words carry shows on the face, here and in the drawing
+	hud.face(mate.who, k if k else kept_face)
+	if k:
+		Feel.on(mate.who, mate.fig, k, true)
+	else:
+		mate.fig.smile = .6
 func choices() -> void:
+	kept_face = ""
 	hud.more.visible = false
 	hud.picks.visible = true
 func pick(i: int) -> void:
@@ -552,6 +655,9 @@ func talk() -> void:
 		return
 	mate = n
 	talking = true
+	hud.moods.visible = false
+	P.fig.feel_on = false
+	mate.fig.feel_on = false
 	stop()
 	P.goal = null
 	face(P, mate.p)
@@ -601,6 +707,12 @@ func _unhandled_input(e: InputEvent) -> void:
 				doing("wave")
 			KEY_X:
 				doing("rest")
+			KEY_F:
+				doing("feel")
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
+				doing("feel-" + Feel.ORDER[e.physical_keycode - KEY_1])
+			KEY_0:
+				doing("feel-" + Feel.ORDER[9])
 			KEY_C:
 				open_book("wardrobe")
 			KEY_TAB:
@@ -610,6 +722,7 @@ func _unhandled_input(e: InputEvent) -> void:
 					book.close()
 				elif talking:
 					end_talk()
+				hud.moods.visible = false
 			KEY_F11:
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	elif e is InputEventMouseButton:
@@ -679,6 +792,8 @@ func move_player(dt: float) -> void:
 	var run := Input.is_physical_key_pressed(KEY_SHIFT)
 	if d != Vector2.ZERO:
 		begin()
+		hud.moods.visible = false
+		P.fig.feel_on = false
 		if book.visible: # walking off folds it
 			book.close()
 		P.goal = null
@@ -882,7 +997,7 @@ func labels() -> void:
 		p.tag.visible = vis and not cam.is_position_behind(at) and at.distance_to(P.fig.root.position) < 16.
 		p.tag.position = cam.unproject_position(at) - p.tag.size * Vector2(.5, 1.)
 	var n := nearest() if started and not talking and not c.wide and not book.visible else []
-	hud.act.visible = not n.is_empty()
+	hud.act.visible = not n.is_empty() and not hud.moods.visible
 	if n:
 		hud.act.text = "E   " + n[1]
 		hud.act.modulate = Color(1.25, 1.1, .7) if n[0] == "hook" else Color.WHITE
@@ -930,12 +1045,15 @@ func tick(dt: float, now := false) -> void:
 		var lit: bool = Figure.LANTERNS.has(p.who) and sky.glow > .25
 		p.fig.parts.umbrella.visible = sky.rain > .3 and p.act != "dance" and not Figure.LANTERNS.has(p.who)
 		var home: float = atan2(P.p.x - p.p.x, P.p.y - p.p.y) if talking and mate.who == p.who else p.home
+		if care.has(p.who):
+			home = atan2(P.p.x - p.p.x, P.p.y - p.p.y)
 		p.fig.root.rotation.y = lerp_angle(p.fig.root.rotation.y, home, 1. - exp(-dt * 6.))
 		p.hi = maxf(0., p.hi - dt)
 		if d < 3.4 and not p.near:
 			p.hi = 1.8
 		p.near = d < (4.4 if p.near else 3.4)
-		p.fig.update(dt, 0., "wave" if p.hi > 0. else "idle" if p.act == "wave" else p.act, 1. if p.fig.parts.umbrella.visible or lit else 0., see, sky.glow)
+		p.fig.update(dt, 0., "idle" if p.fig.feel_on else "wave" if p.hi > 0. else "idle" if p.act == "wave" else p.act, 1. if p.fig.parts.umbrella.visible or lit else 0., see, sky.glow)
+	_catching(dt)
 	carry.step(dt)
 	dawn += dt
 	if dawn > 20.: # a new day puts out new things

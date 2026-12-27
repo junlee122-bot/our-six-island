@@ -202,7 +202,7 @@ var cast := {} # how to stand while fishing: Fishing.STANCE
 const RING := Vector3(-.405, .505, .09) # where the hanging thing is held, in its own drawing
 func _carry(act: String) -> void:
 	if held:
-		held.visible = not act in ["dance", "wave", "fish", "eat"]
+		held.visible = not act in ["dance", "wave", "fish", "eat"] and not feel_on
 	if plumb:
 		var light := plumb.get_node_or_null("Light") as OmniLight3D
 		var greet: Array = GREET.get(wears.head, [])
@@ -229,6 +229,7 @@ func dress(what: Dictionary) -> void:
 		plumb.queue_free()
 	plumb = null
 	held = null
+	skull = null
 	loose = {hair = [], cloth = []}
 	if hang.is_empty() and FileAccess.file_exists("res://people/sway.res"):
 		hang = load("res://people/sway.res").get_meta("of")
@@ -273,6 +274,9 @@ func dress(what: Dictionary) -> void:
 			if free:
 				mt.set_shader_parameter("hang", free[i])
 				mt.set_shader_parameter("hangs", 1.)
+			if part[0] == "head" and tex[i].get_width() == 1536: # the face
+				mt.set_shader_parameter("face", 1.)
+				skull = m
 			m.set_surface_override_material(i, mt)
 		if hang.has("%s-%s" % [kit.stand.get(from, from), part[0]]):
 			loose["hair" if part[0] in ["hair", "tie"] else "cloth"].append(m)
@@ -371,6 +375,99 @@ func palm(side := "") -> Vector3:
 	if side:
 		return sk.global_transform * (sk.get_bone_global_pose(bone["hand" + side]) * Vector3(0, -.05, .02))
 	return (palm("L") + palm("R")) * .5 + root.global_basis.z.normalized() * .05
+
+## A feeling, shown once from beginning to end. Walking off lets go of it.
+var feel := ""
+var feel_t := 0.
+var zest := 1. # how high and wide they feel things
+var pace := 1.
+var feel_w := 0.
+var feel_on := false
+var signs: Array = []
+var skull: MeshInstance3D
+var lids := Vector4.ZERO
+var lips := Vector4.ZERO
+func show_feel(k: String) -> void:
+	for n in signs:
+		n.queue_free()
+	signs = Feel.signs(k)
+	for n in signs:
+		n.visible = false
+		root.add_child(n)
+	feel = k
+	feel_t = 0.
+	feel_on = k != ""
+	idle = 0.
+	fid_t = 9.
+func _feel_signs() -> void:
+	if signs.is_empty():
+		return
+	var cam: Camera3D = root.get_viewport().get_camera_3d() if root.is_inside_tree() else null
+	var turn := Basis(Vector3.UP, (cam.global_rotation.y if cam else 0.) - root.global_rotation.y) if root.is_inside_tree() else Basis.IDENTITY
+	var head: Transform3D = Transform3D(Basis(Vector3.UP, sk.rotation.y), Vector3.ZERO) * sk.get_bone_global_pose(bone.head)
+	var on := func(v: Vector3) -> Vector3: return head * (v - Vector3(0, .84, -.01))
+	var hands: Vector3 = (sk.get_bone_global_pose(bone.handL) * Vector3(0, -.05, .02) + sk.get_bone_global_pose(bone.handR) * Vector3(0, -.05, .02)) * .5
+	Feel.place(feel, signs, feel_t if feel_on else 99., on, hands, turn)
+## Eyes and mouth. The painted face stays as it is until something is felt.
+func _face(dt: float, act: String) -> void:
+	if skull == null:
+		return
+	var e := Vector4(0, 0, -1, 0) # left shut, right shut, which way it bends, blush
+	var m := Vector4.ZERO
+	var u := feel_t
+	var glad := smile > 0. or act in ["wave", "dance"] and fmod(t, 5.) < 3. or act == "eat" or clip == "take" and mood in ["love", "like"] and clip_t > .5
+	if glad:
+		e = Vector4(1, 1, 1, 0)
+	elif clip == "take" and mood == "hate" and clip_t > .9:
+		e = Vector4(.45, .45, -1, 0)
+	elif fid_t < FIDGET[fid] and fid == 1 and fid_t > .3 and fid_t < 1.6:
+		e = Vector4(1, 1, -1, 0)
+	if feel and feel_on:
+		match feel:
+			"joy":
+				e = Vector4(1, 1, 1, .5)
+				m = Vector4(.034, .012, .026, 0)
+			"laugh":
+				e = Vector4(1, 1, 1, .4)
+				m = Vector4(.04, .01, .03 + .012 * absf(sin(u * 15.)), .004) if u < 1.7 else Vector4(.032, .012, .012, 0)
+			"gasp":
+				m = Vector4(.02, -.0185, .037, .0155) if u < 1.2 else Vector4(.011, -.007, .014, .006)
+			"shy":
+				e = Vector4(.4, .4, -1, 1.) if u < .7 or u > 2.1 else Vector4(1, 1, -1, 1.)
+				m = Vector4(.02, .006, 0, 0)
+			"angry":
+				var peek := u > 1.55 and u < 2.15
+				e = Vector4(1, 0. if peek else 1., -1, .45)
+				m = Vector4(.02, -.009, 0, .003)
+			"sad":
+				e = Vector4(.5, .5, -1, .25) if u < .9 or u > 2.5 else Vector4(1, 1, -1, .3)
+				m = Vector4(.023, -.009, 0, .002)
+			"sleepy":
+				var o := fposmod(u - .25, 1.)
+				e = Vector4(.55, .55, -1, 0) if u < .6 or u > 3.95 else Vector4(1, 1, -1, 0) if u < 3.3 else Vector4(0, 0, -1, 0)
+				m = Vector4(.009 + .004 * o, -.006, .012, .004) if u < 3.3 else Vector4(.013, -.01, .02, .008) if u < 3.8 else Vector4.ZERO
+			"think":
+				e = Vector4(.3, .3, -1, 0) if u < 2.3 else Vector4(1, 1, 1, 0)
+				m = Vector4(.014, -.003, 0, 0) if u < 2.3 else Vector4(.034, .012, .022, 0)
+			"hooray":
+				e = Vector4(1, 1, 1, .4)
+				m = Vector4(.042, .012, .042, .003)
+			"clap":
+				e = Vector4(1, 1, 1, .2)
+				m = Vector4(.034, .012, .02, 0)
+	var k := 1. - exp(-dt * 20.)
+	var bend := e.z if maxf(lids.x, lids.y) < .35 or maxf(e.x, e.y) > .9 else lids.z
+	lids = Vector4(lerpf(lids.x, e.x, k), lerpf(lids.y, e.y, k), lerpf(lids.z, bend, k), lerpf(lids.w, e.w, 1. - exp(-dt * 6.)))
+	# the mouth changes shape where it is; it neither appears nor vanishes half way
+	if m == Vector4.ZERO:
+		lips = Vector4(lips.x, lerpf(lips.y, .006, k), lerpf(lips.z, 0., k), lerpf(lips.w, 0., k))
+		if lips.z < .002:
+			lips = Vector4.ZERO
+	else:
+		lips = m if lips == Vector4.ZERO else lips.lerp(m, k)
+	var wink := sin(clampf(-blink / .16, 0., 1.) * PI) if blink < 0. else 0.
+	skull.set_instance_shader_parameter("lids", Vector4(maxf(lids.x, wink), maxf(lids.y, wink), lids.z, lids.w))
+	skull.set_instance_shader_parameter("lips", lips)
 
 var aim := 0. # how far you still have to turn
 var seek := 0.
@@ -675,9 +772,147 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	if clip != "take":
 		spin = 0.
 	sk_turn()
+	# Feelings.
+	if feel:
+		feel_t += dt * pace
+		idle = 0.
+		var hy0 := hy
+		var tw0 := tw
+		if feel_t > Feel.ALL[feel].t or v > .5 or not act in ["idle", "sit"] or clip:
+			feel_on = false
+		feel_w = move_toward(feel_w, 1. if feel_on else 0., dt / (.14 if feel_on else .22 if v > .3 else .34))
+		var g := smoothstep(0., 1., feel_w)
+		var st: float = 1. - w.sit # legs stay where they are on a seat
+		var u := feel_t
+		var l := Vector4(aL.x, aL.y, aL.z, fL)
+		var r := Vector4(aR.x, -aR.y, -aR.z, fR)
+		var H := Feel.HAND
+		var l1 := l
+		var r1 := r
+		match feel:
+			"joy": # hands together, two hops, the second higher
+				l1 = H.clasp
+				r1 = H.clasp
+				var a := sin(clampf((u - .22) / .3, 0., 1.) * PI)
+				var b := sin(clampf((u - .66) / .4, 0., 1.) * PI)
+				var bend := _in(u, .06, .18, .18, .28) + _in(u, .5, .6, .6, .7) + _in(u, 1.02, 1.1, 1.12, 1.3)
+				hy += (.06 * a + .12 * b - .035 * bend) * g * st
+				L -= Vector2(.45, .45) * bend * g
+				K += Vector2(.85, .85) * bend * g + Vector2(.5, .9) * b * g
+				hz += (.17 * smoothstep(1.1, 1.35, u) + .06 * a - .06 * b) * g
+				hx -= .1 * b * g
+			"laugh": # holding the belly, four shakes of the shoulders, then a tear wiped away
+				var sh := absf(sin((u - .3) * 9.4)) * _in(u, .28, .36, 1.5, 1.64)
+				var wipe := _in(u, 1.7, 1.92, 2.3, 2.6)
+				l1 = H.belly
+				r1 = H.belly.lerp(H.wipe + Vector4(0, .12 * sin(u * 16.), 0, 0), wipe)
+				lean += (-.12 * _in(u, 0., .22, .3, .5) + .26 * smoothstep(.3, .6, u) * (1. - smoothstep(1.6, 2., u)) - .07 * sh) * g
+				hx += (.12 * sh - .1 + .3 * wipe) * g
+				hy += (.022 * sh - .02) * g * st
+				K += Vector2(.25, .25) * g
+				L -= Vector2(.12, .12) * g
+			"gasp": # nothing at all for a twentieth of a second; then off the ground, arms wide; then a hand to the heart
+				var up := sin(clampf((u - .05) / .26, 0., 1.) * PI)
+				var wide := smoothstep(.05, .13, u)
+				var calm := smoothstep(.55, .85, u)
+				l1 = l.lerp(H.fling, wide).lerp(H.limp, calm)
+				r1 = r.lerp(H.fling, wide).lerp(H.heart, calm)
+				hy += .1 * up * g * st
+				lean -= (.17 * wide * (1. - calm) - .05 * sin(u * 9.) * calm * .3) * g
+				hx -= (.12 * wide * (1. - calm) - .1 * calm) * g
+				K += Vector2(.5, .3) * up * g
+			"shy": # hands to the cheeks, the whole body wrung to one side and back
+				l1 = H.cheek
+				r1 = H.cheek
+				var q := sin(clampf((u - .25) / 2.2, 0., 1.) * TAU)
+				tw += .35 * q * g
+				turn_head += (.3 * q + .12) * g
+				hx += .09 * g
+				lean += .08 * g
+				bz += .05 * q * g
+				hz += .1 * q * g
+				L += Vector2(-.12, .1) * g
+				K += Vector2(.3, .05) * g
+			"angry": # one stamp, arms crossed, head turned off; and a look with one eye
+				var lift0 := _in(u, .02, .14, .15, .23)
+				var thud := sin(clampf((u - .22) / .25, 0., 1.) * PI)
+				l1 = l.lerp(H.over, smoothstep(.25, .5, u))
+				r1 = r.lerp(H.under, smoothstep(.25, .5, u))
+				L.y -= .7 * lift0 * g
+				K.y += .9 * lift0 * g
+				hy -= .025 * thud * g * st
+				lean += (.12 * thud - .06) * g
+				turn_head += (-.6 * smoothstep(.45, .7, u) + .28 * _in(u, 1.5, 1.65, 2.1, 2.25)) * g
+				hx -= .1 * smoothstep(.45, .7, u) * g
+				tw -= .1 * g
+			"sad": # shoulders drop, a sleeve goes across the eyes twice
+				var wipe := _in(u, .85, 1.1, 2.2, 2.5)
+				l1 = H.limp
+				r1 = H.limp.lerp(H.wipe + Vector4(0, .22 * sin((u - .9) * 8.), 0, 0), wipe)
+				lean += .2 * smoothstep(0., .5, u) * g
+				hx += (.13 + .05 * sin(u * 7.) * wipe) * smoothstep(0., .5, u) * g
+				hy -= .012 * g * st
+				hz -= .06 * g
+			"sleepy": # the head goes down three times, further each time, and then up with a start
+				l1 = H.limp
+				r1 = H.limp
+				var n := clampi(int(u - .25), 0, 2)
+				var o := clampf(u - .25 - n, 0., 1.)
+				var fall: float = pow(smoothstep(0., .8, o), 2.) * (1. - smoothstep(.84, 1., o)) * [.2, .3, .44][n] * float(u < 3.25)
+				var wake := smoothstep(3.25, 3.36, u)
+				var jump := sin(clampf((u - 3.25) / .26, 0., 1.) * PI)
+				hx += (fall + .03 - .2 * wake * (1. - smoothstep(3.8, 4.2, u))) * g
+				lean += (.3 * fall + .05) * g
+				bz += .05 * sin(u * 2.1) * (1. - wake) * g
+				hy += .05 * jump * g * st
+				l1 = l1.lerp(H.fling, jump * .5)
+				r1 = r1.lerp(H.fling, jump * .5)
+				turn_head += .55 * sin(clampf((u - 3.45) / .9, 0., 1.) * TAU) * g
+			"think": # chin in hand, a toe taps twice; and a finger goes up
+				var got := smoothstep(2.3, 2.5, u)
+				l1 = H.elbow.lerp(H.limp, got)
+				r1 = H.chin.lerp(H.point, got)
+				turn_head += .28 * (1. - got) * sin(u * 1.5) * g
+				hx += (-.1 + .02 * sin(u * 2.)) * g
+				hz += .13 * (1. - got) * g
+				var tap := absf(sin(clampf((u - 1.0) / .5, 0., 1.) * TAU))
+				L.x -= .2 * tap * g
+				K.x += .08 * tap * g
+				hy += .03 * sin(clampf((u - 2.3) / .25, 0., 1.) * PI) * g * st
+			"hooray": # down, up with both arms, and down again softly
+				var gather := _in(u, 0., .2, .22, .32)
+				var air := clampf((u - .26) / .5, 0., 1.)
+				var land := _in(u, .72, .8, .84, 1.05)
+				var up := smoothstep(.2, .38, u)
+				l1 = Vector4(.6, 0., .1, -.3).lerp(H.up, up)
+				r1 = l1
+				l1.x += .16 * sin(u * 16.) * up
+				r1.x -= .16 * sin(u * 16.) * up
+				hy += (.24 * 4. * air * (1. - air) - .08 * gather - .06 * land) * g * st
+				L -= Vector2(.75, .75) * (gather + land * .8) * g + Vector2(.1, -.1) * sin(air * PI) * g
+				K += Vector2(1.3, 1.3) * (gather + land * .8) * g + Vector2(.9, 1.2) * sin(air * PI) * g
+				lean += (.25 * gather - .08 * up + .1 * land) * g
+				hx -= .16 * up * g
+			"clap": # in front of the chest; the clock is everybody's, so it falls into one beat
+				var o := .5 + .5 * cos(Feel.clock / Feel.BEAT * TAU)
+				l1 = H.open.lerp(H.shut, pow(o, 1.6))
+				r1 = l1
+				hy += .014 * o * g * st
+				hz += .07 * sin(Feel.clock / Feel.BEAT * PI) * g
+				hx += .05 * o * g
+		hy = hy0 + (hy - hy0) * (zest if hy > hy0 else 1.)
+		tw = tw0 + (tw - tw0) * zest
+		l = l.lerp(l1, g)
+		r = r.lerp(r1, g)
+		aL = Vector3(l.x, l.y, l.z)
+		aR = Vector3(r.x, -r.y, -r.z)
+		fL = l.w
+		fR = r.w
+		if not feel_on and feel_w <= 0.:
+			show_feel("")
 	# Talking hands: open palms now and then; both of them when it is exciting; one beside the mouth for a secret.
 	for i in 3:
-		says[i] = lerpf(says[i], 1. if say == i + 1 and clip == "" else 0., 1. - exp(-dt * 9.))
+		says[i] = lerpf(says[i], 1. if say == i + 1 and clip == "" and not feel_on else 0., 1. - exp(-dt * 9.))
 	if says[0] > .01:
 		var g: float = pow(maxf(0., sin(t * 2.7)), .7) * says[0]
 		var left := fmod(t * 2.7, TAU * 2.) > TAU
@@ -769,8 +1004,11 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	look = lerpf(look, clampf(look_y, -1., 1.), 1. - exp(-dt * 6.))
 	_rot("head", hx - lean * .7 + br * .012, clampf(look + tw * .4 + turn_head + seek * .5, -1.25, 1.25), hz + sin(t * .7) * .02)
 	_follow(dt)
+	if sk:
+		_face(dt, act)
+		_feel_signs()
 	blink -= dt
-	if blink < -.12:
+	if blink < -.16:
 		blink = randf_range(1.8, 4.8)
 	smile = maxf(0., smile - dt)
 	if not sk:
