@@ -140,7 +140,7 @@ func fine(q: int) -> void:
 func hour(night: float, rain: float) -> void:
 	sun.light_energy = .8 * (1. - .86 * night) * (1. - .3 * rain)
 	sun.light_color = Color("#fff0d8").lerp(Color("#8fa6e0"), night)
-	env.background_color = Color("#efe3cf").lerp(Color("#c9cfd2"), rain * .6).lerp(Color("#3f4350"), night)
+	env.background_color = Color("#efe3cf").lerp(Color("#c9cfd2"), rain * .6).lerp(Color("#e6b58f"), smoothstep(0., .45, night)).lerp(Color("#3f4350"), smoothstep(.55, 1., night)) # cream, apricot, dark blue
 	env.ambient_light_color = Color("#ffeedd").lerp(Color("#f3cfae"), night)
 	env.ambient_light_energy = lerpf(.8, .5, night)
 	for l in lamps:
