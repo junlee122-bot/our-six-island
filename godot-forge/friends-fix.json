@@ -1,0 +1,6 @@
+{
+  "dowon": { "1": "bottom", "11": "head", "12": "head" },
+  "minseo": { "2": "top", "3": "bottom", "6": "sleeve", "11": "sleeve", "whole": [2, 6, 11], "collar": 0.945 },
+  "jaemin": { "1": "bottom" },
+  "hohyeon": { "shoe": [1] }
+}

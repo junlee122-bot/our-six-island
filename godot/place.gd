@@ -126,30 +126,25 @@ static func shore(p: Vector2, facing: float) -> Variant:
 static func region(p: Vector2) -> String:
 	var x := p.x
 	var z := p.y
-	if Vector2(x - 84., z - 50.).length() < 13.:
-		return "등대 곶"
-	if Vector2(x - 57., z + 31.).length() < 17.:
+	var up := z + x * x / 560.
+	if Vector2(x + 14.4, z - 47.).length() < 11.:
+		return "정자섬"
+	if Vector2(x - 72., z + 27.).length() < 19.:
 		return "호수"
-	if Vector2(x + 8., z + 41.).length() < 12.:
-		return "폭포"
-	if z < -50.:
+	if p.length() < 13.:
+		return "광장"
+	if z < -84.:
 		return "뒷산"
-	if x > 53. and z < 24.:
-		return "동쪽 숲"
-	if z > 27. and x > 35.:
-		return "항구"
-	if z < -23. and x < -20.:
-		return "언덕 주택가"
-	if z < -22.:
-		return "산기슭 마을"
-	if z > 37.:
-		return "남쪽 해변"
-	if x > 14. and z < 14.:
-		return "시장 거리"
-	if x < -24. and z < 23.:
-		return "우리 농장"
-	if x < -24.:
-		return "목장·과수원"
-	if z > 22. and x < -4.:
-		return "강변 캠프"
-	return "마을 광장"
+	if x > 52. and z < -8.:
+		return "솔숲"
+	if x > 60. and z > 14.:
+		return "동쪽 곶"
+	if up < -53.:
+		return "셋째 단"
+	if up < -27.:
+		return "둘째 단"
+	if x < -54.:
+		return "들판"
+	if x < -20. and z < 3.:
+		return "서쪽 길"
+	return "물가 거리"

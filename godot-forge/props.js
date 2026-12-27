@@ -3,16 +3,16 @@ import * as T from 'three';
 import { Builder, box, cyl, ball, cap, lathe, blob, sweep, rr, rnd, lerp } from './kit.js';
 import { jar, chorong } from './build.js';
 const DARK = '#5b3a26', WOOD = '#7d5233', STONE = '#b5ad9f', VERM = '#c9452f', V = (x, y, z) => new T.Vector3(x, y, z);
-const B = (f) => () => { const b = new Builder(); f(b); return b; };
+export const B = (f) => () => { const b = new Builder(); f(b); return b; };
 const Z = V(0, 0, 1), Q1 = new T.Quaternion(), Q2 = new T.Quaternion(), M = new T.Matrix4();
 const LEAF = (() => { const g = new T.BufferGeometry(), k = 0.118; g.setAttribute('position', new T.Float32BufferAttribute([0, -k, 0, k * 0.74, 0, 0.03, 0, k, 0, 0, -k, 0, 0, k, 0, -k * 0.74, 0, 0.03], 3)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 0, 1, 0.4, 0, 0.9, 0, 0, 1, 0, 0, 1, 0, 0, 1, -0.4, 0, 0.9], 3)); return g; })();
 /** A cloud of leaves over a soft core. */
-function puff(b, x, y, z, r, cols, n, flat = 1, size = 1) {
+export function puff(b, x, y, z, r, cols, n, flat = 1, size = 1) {
   b.add(blob(r * 0.84, 0, 0.2), cols[0], { p: [x, y, z], s: [1, flat, 1] }, 'tree', 0.03);
   for (let i = 0; i < n; i++) { const u = rnd() * 1.75 - 0.75, a = rnd() * 6.283, q = Math.sqrt(Math.max(0, 1 - u * u)), v = V(Math.cos(a) * q, u, Math.sin(a) * q), k = r * rr(0.8, 1.06); const g = LEAF.clone(); Q1.setFromUnitVectors(Z, v.clone().add(V(rr(-0.45, 0.45), rr(-0.1, 0.6), rr(-0.45, 0.45))).normalize()); Q1.multiply(Q2.setFromAxisAngle(Z, rr(0, 6.28))); const s = size * rr(0.8, 1.3); g.applyMatrix4(M.compose(V(x + v.x * k, y + v.y * k * flat, z + v.z * k), Q1, V(s, s, s))); b.add(g, cols[1 + Math.floor(rnd() * (cols.length - 1))], {}, 'tree', 0.04); }
 }
 const trunk = (b, pts, r, c = '#6b4a34') => b.add(sweep(pts, (t) => r * (1 - 0.62 * t) * (1 + 0.35 * Math.max(0, 0.12 - t) * 8), { n: 7 }), c, {}, 'tree');
-const crown = (cols, list, tr, trC, dens = 1, flat = 1, size = 1) => B((b) => { trunk(b, tr, 0.19, trC); for (const [x, y, z, r] of list) { puff(b, x, y, z, r, cols, Math.round(185 * r * r * dens), flat, size); if (flat < 1) trunk(b, [[tr.at(-2)[0], y - 0.8, tr.at(-2)[2]], [x * 0.8, y - 0.12, z * 0.8]], 0.06, trC); } });
+export const crown = (cols, list, tr, trC, dens = 1, flat = 1, size = 1) => B((b) => { trunk(b, tr, 0.19, trC); for (const [x, y, z, r] of list) { puff(b, x, y, z, r, cols, Math.round(185 * r * r * dens), flat, size); if (flat < 1) trunk(b, [[tr.at(-2)[0], y - 0.8, tr.at(-2)[2]], [x * 0.8, y - 0.12, z * 0.8]], 0.06, trC); } });
 export const PROPS = {
   ginkgo: crown(['#c9921f', '#f0bd35', '#f7cf52', '#e2a427', '#d8b63a'], [[0, 2.5, 0, 1.2], [-0.8, 2.2, 0.2, 0.8], [0.85, 2.3, -0.1, 0.85], [0.1, 2.1, 0.8, 0.8], [0, 3.5, 0, 0.95], [-0.4, 3.0, 0.5, 0.7], [0.05, 4.35, 0, 0.6]], [[0, -0.3, 0], [0.05, 1, 0], [-0.03, 2.2, 0.05], [0, 3.6, 0]], '#7d6a55'),
   maple: crown(['#9c2f22', '#c8412f', '#d9572f', '#b5332c', '#e2743a'], [[0, 2.4, 0, 1.05], [-0.95, 2.0, 0.1, 0.75], [0.95, 2.1, 0.1, 0.8], [0, 1.95, 0.85, 0.75], [0.1, 3.1, -0.1, 0.75]], [[0, -0.3, 0], [0.12, 0.8, 0], [-0.05, 1.9, 0]], '#5b4336', 1.1, 0.78),

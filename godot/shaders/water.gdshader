@@ -24,7 +24,18 @@ void fragment() {
 		float foam = river * smoothstep(.2, .04, thick + (a - .5) * .16) * .55 + smoothstep(.67, .7, a) * smoothstep(.77, .72, a) * .22 * smoothstep(70., 18., -VERTEX.z);
 		if (sea > .5) { float w = fract(thick * .55 + g_time * .16 + a * .35); foam = max(foam * .6, smoothstep(1.7, .1, thick) * smoothstep(.8, .97, w) * .8 + smoothstep(.22, .03, thick) * .7); }
 		vec3 c = mix(shallow, deep, clamp(thick * 1.1, 0., 1.));
-		ALBEDO = mix(c * k * .6 + vec3(foam), vec3(.78, .87, .93), ice); EMISSION = bed * (1. - k) * (1. - foam) * (1. - ice) * mix(vec3(1.), shallow * 1.5, .5);
+		if (sea > .5) {
+			// Straight-down depth, not depth along the view: colour then stays with the sea floor.
+			vec4 pr = INV_PROJECTION_MATRIX * vec4(uv * 2. - 1., under < 0. ? z1 : z0, 1.); vec3 bw = (INV_VIEW_MATRIX * vec4(pr.xyz / pr.w, 1.)).xyz; float dp = max(0., wp.y - bw.y);
+			float m1 = smoothstep(0., 1.7, dp), m2 = smoothstep(1.7, 4.6, dp);
+			c = mix(mix(vec3(.36, .84, .76), vec3(.085, .56, .6), m1), vec3(.03, .27, .44), m2) * (.94 + .12 * a);
+			k = mix(.16, .8, smoothstep(0., 1.9, dp)) + .2 * m2;
+			// Net of light on the sand, and a scatter of glints on top.
+			vec2 cq = bw.xz * .62; float c1 = abs(vn(vec3(cq + vec2(g_time * .16, 0.), g_time * .22)) - .5), c2 = abs(vn(vec3(cq * 1.7 - vec2(0., g_time * .13), 5. + g_time * .2)) - .5);
+			bed += vec3(.5, .52, .42) * pow(1. - min(1., (c1 + c2) * 2.6), 3.) * smoothstep(3.2, .3, dp) * smoothstep(0., .25, dp) * (1. - .8 * g_wet);
+			foam += smoothstep(.83, .87, vn(vec3(wp.xz * vec2(1.1, 2.3) + g_time * .22, g_time * .5))) * .55 * smoothstep(150., 30., -VERTEX.z);
+		}
+		ALBEDO = mix(c * k * (sea > .5 ? .8 : .6) + vec3(foam), vec3(.78, .87, .93), ice); EMISSION = bed * (1. - k) * (1. - foam) * (1. - ice) * (sea > .5 ? vec3(.86, 1.04, 1.) : mix(vec3(1.), shallow * 1.5, .5));
 		ROUGHNESS = mix(.06, .35, ice); SPECULAR = .6; METALLIC = 0.;
 	}
 }

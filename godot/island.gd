@@ -26,7 +26,7 @@ func mat(key: String, t: Texture2D = null) -> Material:
 		"river", "lake", "sea", "basin":
 			m.shader = preload("res://shaders/water.gdshader")
 			var p: Dictionary = {
-				river = {along = 1., flow = .9, river = 1., clear = 2.2}, lake = {flow = .12, river = 1., clear = 1.5, deep = Color("#2d6f7c"), shallow = Color("#7fbfb0")},
+				river = {along = 1., flow = .9, river = 1., clear = 1.7, deep = Color("#2f97a0"), shallow = Color("#93e0cd")}, lake = {flow = .12, river = 1., clear = 1.5, deep = Color("#2f8f9c"), shallow = Color("#93dccb")},
 				sea = {sea = 1., flow = .18, clear = 1.35, deep = Color("#1f5f86"), shallow = Color("#6fc6c0")}, basin = {flow = .1, clear = 3., deep = Color("#3f9a9c"), shallow = Color("#9adbd0")},
 			}[key]
 			for k in p:

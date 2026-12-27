@@ -12,8 +12,8 @@ void fragment() {
 	float n1 = vn(wp * 1.1), n2 = vn(wp * 4.7), n3 = vn(wp * 15.), big = vn(vec3(wp.x * .11, 2., wp.z * .11));
 	float wob = (n1 - .5) * .5 + (n2 - .5) * .3;
 	float stone = 1.5 - s.r * 3. + wob * .35, dirt = 1.5 - s.g * 3. + wob, soil = s.a * 3. - 1.5 + wob * .25;
-	vec3 c = mix(vec3(.335, .39, .13), vec3(.5, .435, .17), smoothstep(.3, .75, n1 * .5 + big * .5));
-	c = mix(c, vec3(.24, .33, .125), smoothstep(.55, .8, big));
+	vec3 c = mix(vec3(.3, .44, .13), vec3(.42, .5, .17), smoothstep(.3, .75, n1 * .5 + big * .5));
+	c = mix(c, vec3(.235, .39, .13), smoothstep(.55, .8, big));
 	c *= .84 + .32 * n2 * (.6 + .8 * n3);
 	vec3 earth = mix(vec3(.52, .355, .2), vec3(.62, .46, .28), n2) * (.88 + .24 * n3);
 	c = mix(c, earth, smoothstep(.35, -.15, dirt)); c = mix(c, earth * vec3(.86, .86, .88), smoothstep(.42, .1, stone));

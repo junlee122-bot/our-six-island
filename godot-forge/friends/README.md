@@ -1,5 +1,9 @@
 # 친구 여덟 명의 원화와 모델
 
+![일곱 명](../../handover/design/img/island-3d/friends.webp)
+
+유찬만 아직이에요. 그림 하루 한도가 풀리면 만들어요.
+
 화풍은 `seungjun.jpg`, `minjae.jpg`로 정했어요(3등신, 매끈한 얼굴, 팔을 벌린 자세). 새 친구도 이 두 장과 같은 비율·얼굴로 그려야 옷이 서로 맞아요.
 
 순서: 원화 1장 → 트리포 `image_to_model`(v3.5, 20만 면, 그림자 제거) → `segment_model`(balanced) → GLB를 `<친구>-seg.glb`로 이 폴더에 → `friends.mjs`.
