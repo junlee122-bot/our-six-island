@@ -72,7 +72,7 @@ func dress(n: Node, person := false) -> void:
 			if k == "tree" or k == "tuft":
 				g.layers = 2
 			if k == "tuft":
-				g.visibility_range_end = 46.
+				g.visibility_range_end = 420. if kind.begins_with("bed") or kind in ["lavender", "canola"] else 46.
 				g.visibility_range_end_margin = 6.
 				g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 				if kind == "grass":

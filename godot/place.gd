@@ -135,10 +135,20 @@ static func region(p: Vector2) -> String:
 		return "광장"
 	if z < -84.:
 		return "뒷산"
+	if Vector2(x + 101., z + 15.).length() < 13.:
+		return "연꽃못"
+	if x > 122. and z < -24.:
+		return "캠핑 숲"
 	if x > 52. and z < -8.:
 		return "솔숲"
+	if x > 124.:
+		return "긴 모래사장"
 	if x > 60. and z > 14.:
 		return "동쪽 곶"
+	if x < -92. and z < -20.:
+		return "대숲"
+	if x < -98.:
+		return "꽃 언덕"
 	if up < -53.:
 		return "셋째 단"
 	if up < -27.:

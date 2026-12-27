@@ -9,6 +9,22 @@
 순서: 원화 1장 → 트리포 `image_to_model`(v3.5, 20만 면, 그림자 제거) → `segment_model`(balanced) → GLB를 `<친구>-seg.glb`로 이 폴더에 → `friends.mjs`.
 안경은 원화에 그리지 않고 `looks.mjs` 치수로 따로 만들어요. 글만으로 모델을 뽑으면 머리가 잘려서 쓰지 않아요.
 
+## 모두 한 식구처럼
+
+원화가 비슷해도 3D로 바꾸면 머리 크기가 30%까지 달라져요. 그래서 `friends.mjs`가 **마네킹 하나**(`looks.mjs`의 `FIT`)에 모두 맞춰요.
+
+| 맞추는 것 | 값 |
+| --- | --- |
+| 귀까지 얼굴 폭 | 73cm |
+| 턱 높이 | 84.8cm |
+| 가운데에서 손끝까지 | 43cm, 높이 50cm |
+| 피부색 | 모두 같은 한 가지 |
+| 검은 머리와 검은 옷 | 주름이 보이게 같은 만큼 밝힘 |
+
+머리 모양에 따라 키는 156~161cm로 조금씩 달라요. 새 친구나 주민을 넣은 뒤에는 꼭 나란히 세워 치수를 봐요.
+
+    node godot-forge/lineup.mjs godot/raw/friends 나란히.png
+
 공통 글: same chibi vinyl figure family as the reference: same three-heads-tall body, same head shape, same smooth face with big amber-brown almond eyes, blush and small smile, same A-pose with arms away from the body and legs apart, same plain light grey background, soft even light, no glasses, no text.
 
 | 친구 | 남길 느낌 | 새 모습 |

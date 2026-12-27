@@ -70,7 +70,7 @@ func _ready() -> void:
 	hud.travel.connect(go)
 	cam.fov = 27
 	cam.near = .5
-	cam.far = 420
+	cam.far = 760
 	cam.attributes = sky.cam_attr
 	add_child(cam)
 	_extras()
@@ -615,10 +615,10 @@ func move_cam(dt: float, now: bool) -> void:
 	var g := G.p - P.p
 	var ty := clampf(atan2(g.y, -g.x) if g.x < 0. else atan2(-g.y, g.x), -1., 1.)
 	c.tyaw = lerp_angle(c.tyaw, ty if talking else c.yaw, k.call(3.))
-	var at := Vector3(lerpf(c.x + sin(P.want) * 1.3 * c.fish, 6., o), lerpf(c.y, -4., o), lerpf(c.z + cos(P.want) * 1.3 * c.fish, -2., o))
+	var at := Vector3(lerpf(c.x + sin(P.want) * 1.3 * c.fish, 6., o), lerpf(c.y, -4., o), lerpf(c.z + cos(P.want) * 1.3 * c.fish, -14., o))
 	var yaw := lerp_angle(lerp_angle(c.yaw, c.tyaw, q), sin(sky.clock * .12) * .12, o)
 	var pit := lerpf(maxf(lerpf(c.pitch, .24, q), c.lift), .82, o)
-	var d := lerpf(lerpf(c.dist, 8.2, q), 258. * clampf(1.62 / asp, 1., 2.6), o)
+	var d := lerpf(lerpf(c.dist, 8.2, q), 345. * clampf(1.62 / asp, 1., 2.6), o)
 	# Rise over whatever roof or hill stands behind you.
 	var need := 0.
 	for i in range(2, int(c.dist * 2.)):

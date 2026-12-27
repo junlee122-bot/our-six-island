@@ -1,0 +1,27 @@
+// Stands the friends side by side, square to the page, and measures them:
+//   node godot-forge/lineup.mjs godot/raw/friends out.png [side]
+import { readFile } from 'node:fs/promises'; import { fileURLToPath } from 'node:url'; import sharp from 'sharp';
+export async function load(dir) {
+  const { people } = JSON.parse(await readFile(`${dir}/friends.json`, 'utf8')), out = {};
+  for (const [id, ps] of Object.entries(people)) { out[id] = []; for (const p of ps) { const b = await readFile(`${dir}/${p.file}.bin`), f = (o, n) => new Float32Array(b.buffer.slice(b.byteOffset + o, b.byteOffset + o + n * 4)), v = p.v, { data, info } = await sharp(`${dir}/${p.file}.png`).removeAlpha().raw().toBuffer({ resolveWithObject: true }); out[id].push({ kind: p.kind, pos: f(0, v * 3), nor: f(v * 12, v * 3), uv: f(v * 24, v * 2), idx: new Int32Array(b.buffer.slice(b.byteOffset + v * 64, b.byteOffset + v * 64 + p.i * 4)), tex: data, w: info.width, h: info.height }); } } return out;
+}
+const at = (p, u, v) => { const q = (Math.min(p.h - 1, Math.max(0, Math.floor(v * p.h))) * p.w + Math.min(p.w - 1, Math.max(0, Math.floor(u * p.w)))) * 3; return [p.tex[q], p.tex[q + 1], p.tex[q + 2]]; };
+/** Front (or side) view at `k` pixels a metre: colour, depth and which piece. */
+export function view(ps, k = 420, W = 420, H = 760, side = false) {
+  const rgb = new Float32Array(W * H * 3).fill(232), z = new Float32Array(W * H).fill(-9), who = new Int8Array(W * H).fill(-1), foot = H - 24;
+  ps.forEach((p, n) => { for (let i = 0; i < p.idx.length; i += 3) { const t = [p.idx[i], p.idx[i + 1], p.idx[i + 2]], X = t.map((v) => W / 2 + (side ? p.pos[v * 3 + 2] : p.pos[v * 3]) * k), Y = t.map((v) => foot - p.pos[v * 3 + 1] * k), Z = t.map((v) => (side ? -p.pos[v * 3] : p.pos[v * 3 + 2])), D = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]); if (Math.abs(D) < 1e-6) continue;
+    for (let y = Math.max(0, Math.ceil(Math.min(...Y))); y <= Math.min(H - 1, Math.max(...Y)); y++) for (let x = Math.max(0, Math.ceil(Math.min(...X))); x <= Math.min(W - 1, Math.max(...X)); x++) { const b = ((x - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (y - Y[0])) / D, c = ((X[1] - X[0]) * (y - Y[0]) - (x - X[0]) * (Y[1] - Y[0])) / D, a = 1 - b - c; if (a < -0.001 || b < -0.001 || c < -0.001) continue; const d = a * Z[0] + b * Z[1] + c * Z[2], q = y * W + x; if (d <= z[q]) continue; z[q] = d; who[q] = n; const col = at(p, a * p.uv[t[0] * 2] + b * p.uv[t[1] * 2] + c * p.uv[t[2] * 2], a * p.uv[t[0] * 2 + 1] + b * p.uv[t[1] * 2 + 1] + c * p.uv[t[2] * 2 + 1]), ny = a * p.nor[t[0] * 3 + 1] + b * p.nor[t[1] * 3 + 1] + c * p.nor[t[2] * 3 + 1], l = 0.9 + 0.12 * ny; for (let m = 0; m < 3; m++) rgb[q * 3 + m] = Math.min(255, col[m] * l); } } });
+  return { rgb, z, who, W, H, k, foot };
+}
+/** Sizes in millimetres, read off the front view. */
+export function measure(ps) {
+  const heads = ps.filter((p) => p.kind === 'head'), v = view(heads, 1000, 1000, 1700), { rgb, who, W, foot } = v, box = (l) => { const o = [9, 9, 9, -9, -9, -9]; for (const p of l) for (let i = 0; i < p.pos.length; i++) { o[i % 3] = Math.min(o[i % 3], p.pos[i]); o[3 + (i % 3)] = Math.max(o[3 + (i % 3)], p.pos[i]); } return o; };
+  const eye = [[0, 0, 0], [0, 0, 0]], span = [[9e9, -9e9, 9e9, -9e9], [9e9, -9e9, 9e9, -9e9]]; let chin = -9e9; for (let y = 0; y < 1700; y++) for (let x = 0; x < W; x++) { const q = y * W + x; if (who[q] < 0) continue; const h = foot - y, u = x - W / 2; if (Math.abs(u) < 30) chin = Math.max(chin, y); const [r, g, b] = [rgb[q * 3], rgb[q * 3 + 1], rgb[q * 3 + 2]], lum = r * 0.3 + g * 0.6 + b * 0.1; if (lum < 105 && h > 930 && Math.abs(u) > 45 && Math.abs(u) < 260) { const s = u > 0 ? 1 : 0; eye[s][0] += u; eye[s][1] += h; eye[s][2]++; } }
+  const e = eye.map(([x, y, n]) => [x / n, y / n, n]), hb = box(heads), hair = box(ps.filter((p) => p.kind === 'hair')), top = box(ps.filter((p) => p.kind === 'top')), arm = box(ps.filter((p) => p.kind === 'arms')), bot = box(ps.filter((p) => p.kind === 'bottom')), shoe = box(ps.filter((p) => p.kind === 'shoes')), mm = (a) => Math.round(a * 1000);
+  const wide = (y0, y1, kinds) => { let m = 0; for (const p of ps) if (kinds.includes(p.kind)) for (let i = 0; i < p.pos.length; i += 3) if (p.pos[i + 1] > y0 && p.pos[i + 1] < y1) m = Math.max(m, Math.abs(p.pos[i])); return m; };
+  return { 키: mm(hair[4]), 턱: Math.round(foot - chin), 얼굴폭: mm(hb[3] - hb[0]), 눈사이: Math.round(e[1][0] - e[0][0]), 눈높이: Math.round((e[0][1] + e[1][1]) / 2), 눈넓이: Math.round((e[0][2] + e[1][2]) / 2), 머리높이: mm(hair[4]) - Math.round(foot - chin), 머리깊이: mm(hair[5] - hair[2]), 손끝: mm(arm[3]), 손높이: mm(arm[1]), 허리폭: mm(wide(0.5, 0.56, ['top', 'bottom']) * 2), 바지폭: mm(bot[3] - bot[0]), 신발폭: mm(shoe[3] - shoe[0]), 신발길이: mm(shoe[5] - shoe[2]), 옷깃: mm(top[4]) };
+}
+export async function sheet(all, out, side) {
+  const ids = Object.keys(all), W = 340, H = 760, buf = Buffer.alloc(W * ids.length * H * 3); ids.forEach((id, n) => { const v = view(all[id], 420, W, H, side); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let m = 0; m < 3; m++) buf[(y * W * ids.length + n * W + x) * 3 + m] = v.rgb[(y * W + x) * 3 + m]; }); await sharp(buf, { raw: { width: W * ids.length, height: H, channels: 3 } }).png().toFile(out);
+}
+if (process.argv[1] === fileURLToPath(import.meta.url)) { const all = await load(process.argv[2]); console.table(Object.fromEntries(Object.entries(all).map(([k, p]) => [k, measure(p)]))); await sheet(all, process.argv[3], process.argv[4] === 'side'); }

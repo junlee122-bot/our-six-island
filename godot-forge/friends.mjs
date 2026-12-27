@@ -7,7 +7,7 @@ const req = createRequire(process.env.MESHTOOLS ?? import.meta.url), load = (n) 
 const { NodeIO } = await load('@gltf-transform/core'), { ALL_EXTENSIONS } = await load('@gltf-transform/extensions'), { MeshoptDecoder, MeshoptSimplifier } = await load('meshoptimizer'), sharp = createRequire(import.meta.url)('sharp');
 await MeshoptDecoder.ready; await MeshoptSimplifier.ready; MeshoptSimplifier.useExperimentalFeatures = true;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
-import { glasses } from './specs.mjs'; import { LOOKS } from './looks.mjs';
+import { glasses } from './specs.mjs'; import { LOOKS, FIT } from './looks.mjs';
 export const IDS = ['dowon', 'gangjae', 'minseo', 'seungjun', 'minjae', 'jaemin', 'hohyeon', 'yuchan'];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ss = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 /** Collar height every body is scaled to, and the joints (metres, x = the person's left). */
@@ -97,12 +97,42 @@ function bone(kind, x, y) {
 function tone(p) { const l = []; for (let i = 0; i < p.pos.length / 3; i += 3) { const c = sample(p, i); if (isSkin(c)) l.push(c); } return l.length ? [0, 1, 2].map((k) => l.map((c) => c[k]).sort((a, b) => a - b)[l.length >> 1]) : null; }
 /** Hands rest against the trousers in the model; they must not pull on each other. */
 const apart = (kind, b) => (kind === 'arms' ? /^(hips|leg|shin)/ : ['bottom', 'legs', 'shoes'].includes(kind) ? /^(arm|fore|hand)/ : kind === 'top' ? /^(fore|hand|shin)/ : /^$/).test(b);
+/** Brings a friend to the shared mannequin: same face, same reach, same shoes, same skin and same softness of black. */
+function fit(keep, look, log) {
+  const all = (kinds) => keep.filter((p) => kinds.includes(p.kind)), ext = (l, k, fn) => { let m = 0; for (const p of l) for (let i = 0; i < p.pos.length; i += 3) m = Math.max(m, fn(p.pos[i], p.pos[i + 1], p.pos[i + 2])); return m; };
+  const heads = all(['head']), big = [...heads].sort((a, b) => b.s.n - a.s.n)[0]; let chin = 9; for (let i = 0; i < big.pos.length; i += 3) if (big.pos[i + 2] > big.s.hi[2] - 0.12 && Math.abs(big.pos[i]) < 0.05) chin = Math.min(chin, big.pos[i + 1]);
+  const lo = Math.min(...heads.map((p) => p.s.lo[0])), hi = Math.max(...heads.map((p) => p.s.hi[0])), mid = (lo + hi) / 2, H = (FIT.face / (hi - lo)) * (look?.head ?? 1);
+  const arms = all(['arms']), reach = ext(arms, 0, (x) => Math.abs(x)), K = clamp(FIT.reach / reach, 0.94, 1.18); let hand = 9; for (const p of arms) hand = Math.min(hand, p.s.lo[1]); const drop = hand - FIT.hand;
+  for (const p of keep) {
+    const up = ['hair', 'head', 'face'].includes(p.kind);
+    for (let i = 0; i < p.pos.length; i += 3) { let x = p.pos[i], y = p.pos[i + 1], z = p.pos[i + 2];
+      if (up) { const t = p.kind === 'hair' ? ss(chin - 0.42, chin + 0.02, y) : ss(chin - 0.05, chin + 0.01, y), k = K + (H - K) * t; x = (x - mid) * k; z = (z + 0.01) * k - 0.01; y = FIT.chin + (y - chin) * (y > chin ? H : 1); }
+      else { x *= K; z *= K; const a = Math.abs(x); if (['arms', 'sleeve', 'top'].includes(p.kind)) y -= drop * ss(0.13, FIT.reach, a); }
+      p.pos[i] = x; p.pos[i + 1] = y; p.pos[i + 2] = z; }
+    p.s = stats(p);
+  }
+  // Colour: one skin for every face, arm and leg; blacks that keep their folds.
+  for (const p of keep) { let g = null; if (['head', 'arms', 'legs', 'face'].includes(p.kind)) { const t = tone(p.kind === 'face' ? big : p); if (t) g = FIT.skin.map((v, k) => clamp(v / t[k], 0.85, 1.2)); } const dye = p.kind === 'hair' ? look?.hair : null;
+    for (let q = 0; q < p.tex.length; q += 3) { if (dye) { const l = (p.tex[q] * 0.5 + p.tex[q + 1] * 0.3 + p.tex[q + 2] * 0.2) / dye.of; for (let k = 0; k < 3; k++) p.tex[q + k] = clamp(dye.to[k] * Math.pow(l, dye.pow ?? 0.8), 0, 255); } else for (let k = 0; k < 3; k++) { let v = p.tex[q + k]; if (g) v *= 1 + (g[k] - 1) * ss(60, 150, p.tex[q]); else v += [15, 14, 17][k] * (1 - v / 255) ** 4; p.tex[q + k] = clamp(v, 0, 255); } } }
+  log(`  맞춤: 머리 ×${H.toFixed(3)} 몸 ×${K.toFixed(3)} 손 ${(-drop * 1000).toFixed(0)}mm 턱 ${chin.toFixed(3)}→${FIT.chin}`);
+}
+/** Slims a painted brow to the family's fine line: finds it column by column and paints skin over the rest. */
+function slimBrow(heads, { lo, hi, half, dark = 118 }, log) {
+  const N = 700, sum = new Float32Array(N), cnt = new Float32Array(N), each = (fn) => { for (const p of heads) raster(p, (q, a, b, c, i0, i1, i2) => { const g = (k) => a * p.pos[i0 * 3 + k] + b * p.pos[i1 * 3 + k] + c * p.pos[i2 * 3 + k], x = g(0), y = g(1); if (g(2) < 0.05 || y < lo || y > hi + 0.05 || Math.abs(x) > 0.3 || Math.abs(x) < 0.03) return; fn(p, q, x, y, p.tex[q * 3] * 0.3 + p.tex[q * 3 + 1] * 0.6 + p.tex[q * 3 + 2] * 0.1); }); };
+  each((p, q, x, y, l) => { if (l < dark && y > lo && y < hi) { const i = Math.round((x + 0.35) * 1000); sum[i] += y; cnt[i]++; } });
+  const mid = new Float32Array(N); for (let i = 0; i < N; i++) { let a = 0, n = 0; for (let k = -14; k <= 14; k++) { a += sum[i + k] || 0; n += cnt[i + k] || 0; } mid[i] = n > 20 ? a / n : 0; }
+  const ref = [[], [], []]; each((p, q, x, y, l) => { if (y > hi && l > 150 && Math.abs(x) < 0.2) for (let k = 0; k < 3; k++) ref[k].push(p.tex[q * 3 + k]); }); const skin = ref.map((l, k) => (l.length ? Float32Array.from(l).sort()[l.length >> 1] : FIT.skin[k]));
+  let edge = [0, 0].map((_, s) => { let a = N, b = 0; for (let i = s ? 351 : 0; i < (s ? N : 350); i++) if (cnt[i] > 4) { a = Math.min(a, i); b = Math.max(b, i); } return [a, b]; }), n = 0;
+  each((p, q, x, y, l) => { const i = Math.round((x + 0.35) * 1000), c = mid[i]; if (!c || Math.abs(y - c) > 0.052) return; const [a, b] = edge[x > 0 ? 1 : 0], u = clamp((i - a) / (b - a)), taper = Math.sqrt(clamp(Math.min(u, 1 - u) * 5)), d = Math.abs(y - c) - half * (0.35 + 0.65 * taper), t = ss(0, 0.003, d); if (t <= 0) return; const f = t * ss(lo, lo + 0.006, y); for (let k = 0; k < 3; k++) p.tex[q * 3 + k] += (skin[k] - p.tex[q * 3 + k]) * f; n++; });
+  log(`  눈썹 다듬기: ${n}점`);
+}
 const TRIS = { hair: 15000, head: 6500, face: 900, glasses: 6000, arms: 1500, legs: 1500, top: 5200, sleeve: 1300, bottom: 5000, shoes: 1700 };
 export async function friend(id, dir, out, fix = {}, log = console.log) {
   const ps = await read(`${dir}/${id}-seg.glb`); log(id); { let lo = 9, hi = -9; for (const p of ps) for (let i = 1; i < p.pos.length; i += 3) { lo = Math.min(lo, p.pos[i]); hi = Math.max(hi, p.pos[i]); } const q = 1.6 / (hi - lo); for (const p of ps) for (let i = 0; i < p.pos.length; i++) p.pos[i] = (p.pos[i] - (i % 3 === 1 ? lo : 0)) * q; } ps.forEach((p, i) => { p.s = stats(p); p.kind = fix[i] ?? kind(p.s); p.whole = fix.whole?.includes(i); p.shoe = fix.shoe?.includes(i); });
   const keep = separate(ps.filter((p) => p.kind !== 'drop'), log).map((p) => sweep(p, log)), top = keep.filter((p) => p.kind === 'top'), foot = Math.min(...keep.map((p) => p.s.lo[1])), collar = fix.collar ?? Math.max(...top.map((p) => p.s.hi[1])), K = COLLAR / (collar - foot); let cx = 0, cz = 0, cn = 0; for (const p of top) for (let i = 0; i < p.pos.length; i += 3) { cx += p.pos[i]; cz += p.pos[i + 2]; cn++; } cx /= cn; cz /= cn;
   for (const p of keep) { for (let i = 0; i < p.pos.length; i += 3) { p.pos[i] = (p.pos[i] - cx) * K; p.pos[i + 1] = (p.pos[i + 1] - foot) * K; p.pos[i + 2] = (p.pos[i + 2] - cz) * K; } p.s = stats(p); }
   keep.forEach((p, i) => log(`  ${i} ${p.kind.padEnd(7)} n${p.s.n} y ${p.s.lo[1].toFixed(2)}–${p.s.hi[1].toFixed(2)} x ${p.s.lo[0].toFixed(2)}–${p.s.hi[0].toFixed(2)} skin ${p.s.skin.toFixed(2)} rgb ${p.s.col}`)); log(`  키 ${Math.max(...keep.map((p) => p.s.hi[1])).toFixed(2)}m 배율 ${K.toFixed(3)}`);
+  fit(keep, LOOKS[id], log); if (LOOKS[id]?.brow) slimBrow(keep.filter((p) => ['head', 'face'].includes(p.kind)), LOOKS[id].brow, log);
   const head = keep.filter((p) => p.kind === 'head').sort((a, b) => b.s.n - a.s.n)[0]; { let chin = 9; for (let i = 0; i < head.pos.length; i += 3) if (head.pos[i + 2] > head.s.hi[2] - 0.12 && Math.abs(head.pos[i]) < 0.05) chin = Math.min(chin, head.pos[i + 1]); const f = { chin, half: Math.max(-head.s.lo[0], head.s.hi[0]), tall: fix.tall ?? 0.36 }; log(`  턱 ${chin.toFixed(3)} 반폭 ${f.half.toFixed(3)}`); if (LOOKS[id]?.iron) smoothFace(head, f, log); }
   const wear = LOOKS[id]?.glasses; if (wear) { const g = glasses(head, wear); g.s = stats(g); keep.push(g); }
   for (const p of keep) { const goal = TRIS[p.kind] * 3; if (p.idx.length > goal) { const [ix] = MeshoptSimplifier.simplifyWithAttributes(p.idx, p.pos, 3, p.uv, 2, [0.6, 0.6], null, goal, 0.02, ['LockBorder']); p.idx = ix; } const [map, n] = MeshoptSimplifier.compactMesh(p.idx); const cut = (a, k) => { const o = new Float32Array(n * k); map.forEach((v, i) => { if (v !== 0xffffffff) for (let q = 0; q < k; q++) o[v * k + q] = a[i * k + q]; }); return o; }; p.pos = cut(p.pos, 3); p.nor = cut(p.nor, 3); p.uv = cut(p.uv, 2); }

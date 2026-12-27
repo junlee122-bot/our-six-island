@@ -17,7 +17,11 @@ export const MORE = {
   picket: B((b) => { for (let i = 0; i < 6; i++) { const x = -0.88 + i * 0.35; b.add(new T.CapsuleGeometry(0.075, 0.6, 3, 8), WHITE, { p: [x, 0.36, 0], s: [1, 1, 0.5] }, 'clay', 0.02); } for (const y of [0.24, 0.52]) b.add(box(2.02, 0.08, 0.05, 0.02), WHITE, { p: [0, y, -0.03] }); }),
   bollard: B((b) => { b.add(cyl(0.13, 0.15, 0.62, 12), WHITE, { p: [0, 0.28, 0] }); b.add(ball(0.17, 12, 8), '#e2796a', { p: [0, 0.64, 0], s: [1, 0.7, 1] }); }),
   spring: B((b) => { for (let i = 0; i < 17; i++) { const a = (i / 17) * 6.283; b.add(blob(0.42, 1, 0.16), '#b7b0a4', { p: [Math.cos(a) * 2.35, 0.2, Math.sin(a) * 2.35], s: [1, 0.85, 1] }, 'stone', 0.05); } b.add(cyl(2.2, 2.2, 0.2, 26), '#8fb7b0', { p: [0, 0.06, 0] }); b.add(cyl(0.22, 0.2, 0.2, 14), WOOD, { p: [1.0, 0.42, 0.7] }); }),
+  lavender: B((b) => { for (let i = 0; i < 9; i++) { const x = rr(-0.3, 0.3), z = rr(-0.2, 0.2), h = rr(0.34, 0.5); b.add(cyl(0.008, 0.011, h, 4), '#8aa86a', { p: [x, h / 2, z] }, 'tuft'); b.add(blob(0.055, 0, 0.1), ['#b497d6', '#9f80c8', '#c9b1e3'][i % 3], { p: [x, h + 0.04, z], s: [0.8, 2.1, 0.8] }, 'tuft', 0.05); } }),
+  canola: B((b) => { for (let i = 0; i < 8; i++) { const x = rr(-0.3, 0.3), z = rr(-0.2, 0.2), h = rr(0.38, 0.56); b.add(cyl(0.01, 0.013, h, 4), '#7fae5a', { p: [x, h / 2, z] }, 'tuft'); for (let q = 0; q < 3; q++) b.add(blob(0.062, 0, 0.12), ['#f6d85c', '#f9e58a', '#f0c63f'][q], { p: [x + rr(-0.06, 0.06), h + q * 0.045, z + rr(-0.06, 0.06)] }, 'tuft', 0.05); } }),
+  cairn: B((b) => { let y = 0; for (const [r, h] of [[0.62, 0.34], [0.5, 0.3], [0.4, 0.27], [0.3, 0.22], [0.2, 0.18], [0.12, 0.13]]) { b.add(blob(r, 2, 0.1), ['#bdb4a6', '#a9a194', '#cbc2b3'][Math.round(y * 5) % 3], { p: [rr(-0.05, 0.05), y + h * 0.5, rr(-0.05, 0.05)], s: [1, h / r * 0.62, 1], r: [0, rr(0, 6), 0] }, 'stone', 0.05); y += h * 0.92; } }),
+  log: B((b) => { b.add(cyl(0.24, 0.26, 1.7, 14), WOOD, { p: [0, 0.25, 0], r: [0, 0, Math.PI / 2] }); for (const s of [-1, 1]) b.add(cyl(0.2, 0.2, 0.03, 14), '#e2c08d', { p: [s * 0.86, 0.25, 0], r: [0, 0, Math.PI / 2] }); }),
   sail: sail('#4f8fb0', '#f4a6b5'), sailB: sail('#e2796a', '#8fd0c4'),
 };
-export const MORE_SOLID = { cherry: 0.3, fresh: 0.32, birch: 0.24, giant: 0.9, picket: [1.0, 0.08], bollard: 0.18 };
+export const MORE_SOLID = { cherry: 0.3, fresh: 0.32, birch: 0.24, giant: 0.9, picket: [1.0, 0.08], bollard: 0.18, cairn: 0.6, log: [0.9, 0.26] };
 void rr;
