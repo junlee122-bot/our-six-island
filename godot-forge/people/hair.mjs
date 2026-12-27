@@ -18,6 +18,8 @@ export function hairdo(K, A, own, bare, blond, warm) {
   };
   /** Any lock along free points. */
   const lock = (points, r, k, { up = 0.2, down = 0.4, flat = 0.55, y, mid } = {}) => A.lock(f, points, body(r, up, down), hue(k, y), flat, mid);
+  /** One band of hair wound round and round a path, narrowing, its colour turning toward the tip. */
+  const drill = (e, path, { turns = 8.5, r0 = 0.118, r1 = 0.052, turn = 0.6 } = {}) => f.sheet(44, 190, (u, w) => { const a = u * TAU * e, p = path(w), ph = (((w * turns - (a * e) / TAU) % 1) + 1) % 1, R = lerp(r0, r1, Math.pow(w, 1.2)) * ss(-0.03, 0.05, w) * Math.pow(Math.min(1, (1 - w) / 0.045), 0.6), r = R * (0.72 + 0.34 * Math.pow(Math.sin(Math.PI * ph), 0.55)); return [p[0] + Math.cos(a) * r, p[1] - 0.012 * ph, p[2] + Math.sin(a) * r]; }, (u, w) => { const ph = (((w * turns - u) % 1) + 1) % 1; return mul(mix(blond, warm, ss(turn, 0.98, w) * 0.95), 0.86 + 0.17 * Math.pow(Math.sin(Math.PI * ph), 0.5)); }, { ring: true, px: [64, 480] });
   const piece = () => f.piece('hair', own, bones);
   const ray = (hair, d) => { let m = 0; for (const p of hair) for (let i = 0; i < p.idx.length; i += 3) { const P = [0, 1, 2].map((k) => { const v = p.idx[i + k] * 3; return [p.pos[v] - c[0], p.pos[v + 1] - c[1], p.pos[v + 2] - c[2]]; }); if (P[0][0] * d[0] + P[0][1] * d[1] + P[0][2] * d[2] < 0.2) continue; const e1 = P[1].map((v, k) => v - P[0][k]), e2 = P[2].map((v, k) => v - P[0][k]), h = [d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]], det = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2]; if (Math.abs(det) < 1e-9) continue; const s = P[0].map((v) => -v), u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / det; if (u < 0 || u > 1) continue; const q = [s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]], v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / det; if (v < 0 || u + v > 1) continue; m = Math.max(m, (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / det); } return m; };
   /** A band from ear to ear over the crown, laid on whatever hair is there. */
@@ -25,5 +27,5 @@ export function hairdo(K, A, own, bare, blond, warm) {
   const M = 41; let g = Array.from({ length: M }, (_, i) => ray(hair, line((i / (M - 1) - 0.5) * 2.84))); for (let j = 0; j < 3; j++) g = g.map((v, i) => Math.max(v * 0.6 + v * 0.4, ((g[i - 1] ?? v) + 2 * v + (g[i + 1] ?? v)) / 4));
   const h = new Trim(); h.sheet(80, 10, (u, w) => { const x = u * (M - 1), i = Math.min(M - 2, Math.floor(x)), end = ss(0, 0.05, Math.min(u, 1 - u)), r = lerp(g[i], g[i + 1], x - i) + lerp(-0.03, 0.002, end) + 0.012 * Math.pow(Math.sin(Math.PI * w), 0.5), b = (u - 0.5) * 2.84, d = line(b, (w - 0.5) * 0.15 * (0.6 + 0.4 * Math.cos(b))); return [c[0] + d[0] * r, c[1] + d[1] * r, c[2] + d[2] * r]; }, (u, w) => mul(ink, 0.95 + 0.3 * Math.sin(Math.PI * w)), { px: [120, 24] }); return h.piece('hat', own.map((p) => ({ ...p, kind: 'hat' })), bones);
   };
-  return { c, rad, on, f, curve, body, ease, hue, line, fringe, waves, lock, piece, ray, ribbon };
+  return { c, rad, on, f, curve, body, ease, hue, line, fringe, waves, lock, drill, piece, ray, ribbon };
 }

@@ -1,7 +1,7 @@
 // Things painted on a face's own picture. X and Y are where they sit on the head (X = 0 is the middle, Y as in the model).
 import { copy } from '../clothes/cloth.mjs';
 /** fn(X, Y, at(X, Y) -> colour there before, colour here) gives [colour, strength] or nothing. */
-export const draw = (K, ps, fn, [x0, x1, y0, y1]) => ps.map((p) => { if (p.kind !== 'head' || p.w < 1500) return p; const o = copy(p), PX = p.w / 0.72, at = (X, Y) => { const q = (Math.round((1.54 - Y) * PX - 0.5) * p.w + Math.round((X + 0.36) * PX - 0.5)) * 3; return [p.tex[q], p.tex[q + 1], p.tex[q + 2]]; };
+export const draw = (K, ps, fn, [x0, x1, y0, y1]) => ps.map((p) => { if (p.kind !== 'head' || p.w !== 1536) return p; const o = copy(p), PX = p.w / 0.72, at = (X, Y) => { const q = (Math.round((1.54 - Y) * PX - 0.5) * p.w + Math.round((X + 0.36) * PX - 0.5)) * 3; return [p.tex[q], p.tex[q + 1], p.tex[q + 2]]; };
   for (let y = Math.max(0, Math.round((1.54 - y1) * PX)); y < (1.54 - y0) * PX; y++) for (let x = Math.round((x0 + 0.36) * PX); x < (x1 + 0.36) * PX; x++) { const X = -0.36 + (x + 0.5) / PX, Y = 1.54 - (y + 0.5) / PX, q = (y * p.w + x) * 3, r = fn(X, Y, at, [p.tex[q], p.tex[q + 1], p.tex[q + 2]]); if (r) for (let k = 0; k < 3; k++) o.tex[q + k] = p.tex[q + k] + (r[0][k] - p.tex[q + k]) * r[1]; } return o; });
 /** A wide open smile in place of the small one. */
 export const laugh = (K, ps, { my = 0.947, wide = 0.037, deep = 0.034 } = {}) => { const { lerp, ss } = K, e = 0.0012; return draw(K, ps, (X, Y, at, here) => {

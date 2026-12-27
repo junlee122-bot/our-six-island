@@ -55,9 +55,7 @@ func _ready() -> void:
 	var his := (load("res://people/me.scn") as PackedScene).instantiate()
 	isle.dress(his, true)
 	G.fig = Figure.friend("gabung", his)
-	G.fig.hold_right = true # the lantern goes up in his right hand after dark
-	G.fig.hold_pose = Vector3(-1.15, 0, -.3)
-	G.fig.hold_fore = -.75
+	lift(G.fig)
 	for q in G.fig.parts:
 		G.fig.parts[q].visible = false
 	add_child(P.fig.root)
@@ -100,7 +98,15 @@ const SPOTS := [["dowon", "도원", 3.2, 6.8, -2.6, "idle"], ["gangjae", "강재
 ## Villagers, each in front of their own door.
 const VILLAGERS := [["nasera", "나세라", -36.2, -8.2, .2, "idle"], ["lux", "럭스", 29.1, 12.9, -.45, "idle"],
 	["fortune", "미스 포츈", 15.4, 35.9, -1.75, "idle"], ["jjajang", "신짜장", 19.0, -7.2, .1, "idle"], ["hyungman", "신형만", -26.0, -7.5, .1, "idle"],
-	["beatrice", "베아트리스", .3, -60.1, 0., "idle"], ["shanks", "샹크스", -30.1, 15.2, .62, "idle"]]
+	["beatrice", "베아트리스", .3, -60.1, 0., "idle"], ["shanks", "샹크스", -30.1, 15.2, .62, "idle"],
+	["frieren", "프리렌", 26.9, -8.3, 0., "idle"], ["thresh", "쓰레쉬", 35.3, -8.0, -.08, "idle"], ["gwen", "그웬", 42.6, -5.1, -.36, "idle"],
+	["muzan", "무잔", 61.95, 2.2, -.42, "idle"], ["valkyrie", "발키리", -47.2, -7.6, .05, "idle"]]
+
+## A lantern goes up in the right hand after dark.
+func lift(f: Figure) -> void:
+	f.hold_right = true
+	f.hold_pose = Vector3(-1.15, 0, -.3)
+	f.hold_fore = -.75
 
 func gather() -> void:
 	for s in SPOTS + VILLAGERS:
@@ -111,6 +117,8 @@ func gather() -> void:
 		f.root.position = Vector3(s[2], Place.walk_y(s[2], s[3]), s[3])
 		f.root.rotation.y = s[4]
 		f.t = randf() * 9.
+		if Figure.LANTERNS.has(s[0]):
+			lift(f)
 		for q in f.parts:
 			f.parts[q].visible = false
 		crowd.append({who = s[0], fig = f, act = s[5], tag = hud.add_tag(s[1]), hi = 0., near = false, name = s[1], p = Vector2(s[2], s[3]), home = s[4]})
@@ -745,14 +753,15 @@ func tick(dt: float, now := false) -> void:
 		var d := P.p.distance_to(Vector2(p.fig.root.position.x, p.fig.root.position.z))
 		var see: float = angle_difference(p.fig.root.rotation.y, atan2(P.p.x - p.fig.root.position.x, P.p.y - p.fig.root.position.z)) if d < 3.6 else 0.
 		p.fig.parts.scarf.visible = sky.snow > .35
-		p.fig.parts.umbrella.visible = sky.rain > .3 and p.act != "dance"
+		var lit: bool = Figure.LANTERNS.has(p.who) and sky.glow > .25
+		p.fig.parts.umbrella.visible = sky.rain > .3 and p.act != "dance" and not Figure.LANTERNS.has(p.who)
 		var home: float = atan2(P.p.x - p.p.x, P.p.y - p.p.y) if talking and mate.who == p.who else p.home
 		p.fig.root.rotation.y = lerp_angle(p.fig.root.rotation.y, home, 1. - exp(-dt * 6.))
 		p.hi = maxf(0., p.hi - dt)
 		if d < 3.4 and not p.near:
 			p.hi = 1.8
 		p.near = d < (4.4 if p.near else 3.4)
-		p.fig.update(dt, 0., "wave" if p.hi > 0. else "idle" if p.act == "wave" else p.act, 1. if p.fig.parts.umbrella.visible else 0., see, sky.glow)
+		p.fig.update(dt, 0., "wave" if p.hi > 0. else "idle" if p.act == "wave" else p.act, 1. if p.fig.parts.umbrella.visible or lit else 0., see, sky.glow)
 	if a != P.step:
 		P.step = a
 		if P.v > 1.:

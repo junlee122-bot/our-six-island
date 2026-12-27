@@ -1,18 +1,14 @@
 // 신형만: plots, moving house, a bigger room. From his old picture: short black curls, thick brows, a lavender-blue suit
 // worn open over an untucked shirt, a mustard tie pulled loose, brown shoes. The keys come out when he greets somebody.
-import * as T from 'three'; import { armour } from '../armour.mjs'; import { hairdo } from '../hair.mjs'; import { laugh, draw } from '../paint.mjs';
+import * as T from 'three'; import { armour } from '../armour.mjs'; import { hairdo } from '../hair.mjs'; import { jacket } from '../tailor.mjs'; import { laugh, draw } from '../paint.mjs';
 export const name = '신형만';
 export default async (K) => {
   const { TAU, people, sweat, top, pants, shoes, collar, button, mul, mix, hex, noise, out, lerp, ss, clamp, Trim, bones, hash } = K, A = armour(K);
   const suit = hex('#8087b6'), dim = hex('#6d74a2'), white = hex('#f7f4ee'), tie = hex('#b98a35'), knotC = hex('#a77a2c'), gold = hex('#d2a24c'), brown = hex('#6b4430'), sole = hex('#3e2a22');
-  const cloth = (c) => (u, w) => mul(c, 0.965 + 0.05 * noise(u * 210, w * 190)), g = (y) => lerp(0.3, 0.62, ss(0.8, 0.44, y)); // how wide the jacket stands open
+  const g = (y) => lerp(0.3, 0.62, ss(0.8, 0.44, y)); // how wide the jacket stands open
   const base = sweat(); for (const p of base) for (let i = 0; i < p.pos.length; i += 3) { const y = p.pos[i + 1], k = Math.abs(p.pos[i]) < 0.24 ? 1 - 0.07 * ss(0.68, 0.56, y) : 1; p.pos[i] *= k; p.pos[i + 2] *= k; }
   let trim = null; await top('x_hyungman', name, 0, '', base, (q) => (q.part === 'arm' ? (q.t > 0.9 ? white : q.t > 0.875 ? dim : mul(suit, 0.965 + 0.05 * noise(q.u * 200, q.v * 200))) : mul(white, 0.98 + 0.02 * noise(q.u * 90, q.v * 90))), (t, S) => { trim = t;
-    // The jacket, front edges falling away; a vent behind.
-    A.close(t, () => t.sheet(120, 28, (u, w) => { const y = lerp(0.835, 0.4, w), lim = g(y), a = lerp(lim, TAU - lim, u), top0 = Math.min(S.top(a) + 0.004, 0.836), yy = lerp(top0, 0.4 + 0.012 * Math.cos(a), w), o = 0.01 + 0.012 * ss(0.6, 0.42, yy) + 0.006 * Math.sin(a * 5) * ss(0.55, 0.42, yy); const r = Math.min(Math.max(S.R(a, Math.max(0.49, yy)), 0.15) + o, 0.112 + (0.85 - yy) / 1.35); return [Math.sin(a) * r, yy, Math.cos(a) * r]; }, (u, w) => (w > 0.975 || Math.min(u, 1 - u) < 0.006 ? dim : Math.abs(u - 0.5) < 0.002 && w > 0.2 ? dim : cloth(suit)(u, w)), { px: [620, 220] }));
-    // Lapels, a pocket and its flap on each side, two buttons left undone.
-    for (const e of [-1, 1]) { t.sheet(14, 20, (u, w) => { const y = lerp(0.79, 0.6, w), lim = g(y), wide = 0.42 * Math.sin(Math.PI * Math.min(1, 0.16 + w * 0.84)) ** 0.8 * (w < 0.33 ? 1 : 1) + 0.02, a = e * (lim - 0.02 + wide * u); return S.P(a, y + 0.02 * u * ss(0.5, 0.2, w), 0.024 + 0.008 * Math.sin(Math.PI * clamp(u, 0, 1)) ** 0.5 - 0.022 * ss(0.25, 0, w)); }, (u, w) => (u > 0.93 || Math.abs(w - 0.34 - 0.07 * u) < 0.014 ? dim : mul(suit, 1.05)), { px: [60, 90] });
-      t.sheet(12, 6, (u, w) => { const a = e * lerp(0.86, 1.4, u); return S.P(a, lerp(0.51, 0.478, w), 0.028 + 0.006 * Math.sin(Math.PI * clamp(u, 0.01, 0.99)) ** 0.4); }, (u, w) => (w > 0.84 || Math.min(u, 1 - u) < 0.05 ? dim : mul(suit, 1.03)), { px: [48, 20] }); }
+    jacket(K, A, t, S, { suit, dim, open: g });
     for (const y of [0.578, 0.52]) button(t, S, -g(y) - 0.07, y, 0.011, brown, 0.026);
     // Shirt collar, the tie a little askew.
     collar(t, S, white, (d) => (d < 60 ? 0.058 - d * 0.0003 : 0.034), { gap: 10, stand: 0.014, o: 0.012 });

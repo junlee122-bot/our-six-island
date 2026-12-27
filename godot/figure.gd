@@ -190,10 +190,12 @@ static func rail() -> Dictionary:
 var held: MeshInstance3D
 var plumb: BoneAttachment3D
 var weighing := false # the hanging thing comes out only for work, such as weighing seed
-const LANTERNS := ["gabung"] # theirs is a light: it comes out with the dark
+## Theirs is a light: it comes out with the dark. What it throws, the glass, its fire.
+const LANTERNS := {gabung = ["#ffc46a", "#ffdf9a", "#ffb347"], thresh = ["#6ff0b4", "#b9ffdf", "#2fd896"]}
 ## What comes out of a pocket to greet somebody: how far it leans away, how far it rocks, how fast.
-const GREET := {lux = [.45, .4, 22.], fortune = [.1, .06, 5.], jjajang = [.15, .05, 6.], hyungman = [0., .25, 14.], beatrice = [.12, .04, 4.], shanks = [.12, .1, 6.]}
-const FAIR := ["lux", "fortune", "beatrice", "shanks"] # light or bright hair keeps its own colour
+const GREET := {lux = [.45, .4, 22.], fortune = [.1, .06, 5.], jjajang = [.15, .05, 6.], hyungman = [0., .25, 14.], beatrice = [.12, .04, 4.], shanks = [.12, .1, 6.],
+	frieren = [.1, .05, 3.], gwen = [.1, .12, 16.], muzan = [.05, .08, 4.], valkyrie = [.15, .2, 9.]}
+const FAIR := ["lux", "fortune", "beatrice", "shanks", "frieren", "thresh", "gwen", "valkyrie"] # light or bright hair keeps its own colour
 var dusk := 0.
 const RING := Vector3(-.405, .505, .09) # where the hanging thing is held, in its own drawing
 func _carry(act: String) -> void:
@@ -260,10 +262,10 @@ func dress(what: Dictionary) -> void:
 			sk.add_child(at)
 			at.bone_name = "handR"
 			at.add_child(m)
-			if from in LANTERNS:
+			if LANTERNS.has(from):
 				var l := OmniLight3D.new()
 				l.name = "Light"
-				l.light_color = Color("#ffc46a")
+				l.light_color = Color(LANTERNS[from][0])
 				l.omni_range = 6.5
 				l.shadow_enabled = false
 				at.add_child(l)
@@ -276,9 +278,9 @@ func dress(what: Dictionary) -> void:
 				glow.mesh = c
 				glow.position = RING + Vector3(0, -.14, 0)
 				var g := StandardMaterial3D.new()
-				g.albedo_color = Color("#ffdf9a")
+				g.albedo_color = Color(LANTERNS[from][1])
 				g.emission_enabled = true
-				g.emission = Color("#ffb347")
+				g.emission = Color(LANTERNS[from][2])
 				g.emission_energy_multiplier = 2.4
 				glow.material_override = g
 				m.add_child(glow)
