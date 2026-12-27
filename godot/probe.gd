@@ -43,8 +43,14 @@ func _ready() -> void:
 			_key(OS.find_keycode_from_string(kc), true)
 		if j.has("pick"):
 			m.pick(int(j.pick))
-		if j.has("hook"):
-			m.fishing.t = 99.
+		if j.has("yaw"):
+			m.c.yaw = j.yaw
+		if j.has("cast"): # {phase, kind, t, steps}
+			m.P.act = "fish"
+			m.P.want = float(Place.shore(m.P.p, m.P.a))
+			m.P.a = m.P.want
+			m.sea.start(m.P.p, m.P.want)
+			m.sea.skip(j.cast.phase, j.cast.get("kind", ""), j.cast)
 		for q in j.get("wore", []):
 			m.wear(q[0], int(q[1]))
 		m.hud.shelf.visible = j.has("shelf")
@@ -57,6 +63,8 @@ func _ready() -> void:
 			crew[q.i].weighing = q.has("weighing")
 			if q.has("act") and q.i > 0:
 				m.crowd[int(q.i) - 1].act = q.act
+		for i in int(j.get("run", 0)): # time passes, nothing is drawn
+			m.tick(float(j.get("dt", .033)), not j.has("soft"))
 		var n := int(j.get("frames", 24))
 		var t0 := Time.get_ticks_msec()
 		for i in n:
@@ -72,6 +80,11 @@ func _ready() -> void:
 				m.cam.attributes = null
 				m.cam.look_at_from_position(Vector3(j.cam[0], gy + j.cam[1], j.cam[2]), Vector3(j.cam[3], gy + j.cam[4], j.cam[5]))
 			await get_tree().process_frame
+			if j.has("film"): # every picture kept; `film` steps of time between them
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("%s/film-%s-%03d.png" % [j.out, j.name, i])
+				for s in int(j.film) - 1:
+					m.tick(float(j.get("dt", .033)), not j.has("soft"))
 		for kc in j.get("keys", []):
 			_key(OS.find_keycode_from_string(kc), false)
 		if j.has("log"):

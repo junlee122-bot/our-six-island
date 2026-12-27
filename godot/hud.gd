@@ -32,6 +32,8 @@ var wide := Button.new()
 var where := Label.new()
 var spots: Array = []
 var where_t := 0.
+var card := PanelContainer.new() # what you caught
+var card_l: Array[Label] = []
 var shelf := PanelContainer.new()
 var names := {}
 
@@ -295,6 +297,49 @@ func signposts(places: Array) -> void:
 func enter(name: String) -> void:
 	where.text = name
 	where_t = 3.2
+
+## Beside the angler, on whichever side has room.
+func reel_at(r: Control, at: Vector2) -> void:
+	if r.visible:
+		var s := root.size
+		r.position = Vector2(clampf(at.x + 120., 20., s.x - r.size.x - 20.), clampf(at.y - r.size.y * .62, 20., s.y - r.size.y - 40.))
+
+func catch_card(name: String, cm: float, say: String, more: bool) -> void:
+	if not card_l:
+		var b := StyleBoxFlat.new()
+		b.bg_color = PAPER
+		b.set_corner_radius_all(10)
+		b.border_color = TEAL
+		b.border_width_top = 4
+		b.shadow_color = Color(0, 0, 0, .18)
+		b.shadow_size = 8
+		b.content_margin_left = 26
+		b.content_margin_right = 26
+		b.content_margin_top = 12
+		b.content_margin_bottom = 14
+		card.add_theme_stylebox_override("panel", b)
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 3)
+		card.add_child(v)
+		for q in [[sign_font, 30, TEAL], [ui, 17, RED], [ui, 16, INK]]:
+			var l := Label.new()
+			l.add_theme_font_override("font", q[0])
+			l.add_theme_font_size_override("font_size", q[1])
+			l.add_theme_color_override("font_color", q[2])
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(l)
+			card_l.append(l)
+		card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		card.offset_bottom = -138
+		card.offset_top = -138
+		root.add_child(card)
+	card_l[0].text = name + ("를" if (name.unicode_at(name.length() - 1) - 0xAC00) % 28 == 0 else "을") + " 낚았어요!"
+	card_l[1].text = "%.1f cm" % cm + ("  ·  지금까지 가장 커요" if more else "")
+	card_l[2].text = say
+	card.visible = true
 
 func _center(c: Control, y: float) -> void:
 	c.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)

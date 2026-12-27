@@ -198,6 +198,7 @@ const GREET := {lux = [.45, .4, 22.], fortune = [.1, .06, 5.], jjajang = [.15, .
 	lumi = [.35, .12, 8.], jeong = [.08, .05, 3.], bongmison = [0., .1, 7.], volibas = [.1, .45, 12.], himmel = [.2, .08, 4.]}
 const FAIR := ["lux", "fortune", "beatrice", "shanks", "frieren", "thresh", "gwen", "valkyrie", "lumi", "volibas", "himmel"] # light or bright hair keeps its own colour
 var dusk := 0.
+var cast := {} # how to stand while fishing: Fishing.STANCE
 const RING := Vector3(-.405, .505, .09) # where the hanging thing is held, in its own drawing
 func _carry(act: String) -> void:
 	if held:
@@ -367,13 +368,20 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		fR = lerpf(fR, -.5, w.sit)
 		lean *= 1. - w.sit
 	if w.fish > .01:
-		var jg := sin(t * 1.3) * .04
-		aL = aL.lerp(Vector3(-.95 + jg, 0, -.22), w.fish)
-		aR = aR.lerp(Vector3(-1.05 + jg, 0, .16), w.fish)
-		fL = lerpf(fL, -.6, w.fish)
-		fR = lerpf(fR, -.5, w.fish)
-		lean += .06 * w.fish
-		hx += .12 * w.fish
+		var q: Dictionary = cast if cast else Fishing.STANCE.hold
+		var jg := sin(t * 1.3) * .03
+		aL = aL.lerp(q.aL + Vector3(jg, 0, 0), w.fish)
+		aR = aR.lerp(q.aR + Vector3(jg, 0, 0), w.fish)
+		fL = lerpf(fL, q.fL, w.fish)
+		fR = lerpf(fR, q.fR, w.fish)
+		lean = lerpf(lean, q.lean, w.fish)
+		tw = lerpf(tw, q.tw, w.fish)
+		hx = lerpf(hx, q.hx, w.fish)
+		hz = lerpf(hz, q.hz, w.fish)
+		bz = lerpf(bz, q.bz, w.fish)
+		hy = lerpf(hy, q.hy, w.fish)
+		L = L.lerp(q.L, w.fish)
+		K = K.lerp(q.K, w.fish)
 	if w.eat > .01:
 		var m := sin(t * 6.) * .05
 		aR = aR.lerp(Vector3(-1.35 + m, 0, .42), w.eat)

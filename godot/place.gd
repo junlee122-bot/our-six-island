@@ -114,6 +114,13 @@ static func top(x: float, z: float) -> float:
 				return b.y + b.h
 	return ground(x, z)
 
+## Nothing solid within r: no rock where the float should land.
+static func bare(q: Vector2, r: float) -> bool:
+	for s in hash.get(Vector2i(floori(q.x / 4.), floori(q.y / 4.)), []):
+		if q.distance_to(Vector2(s[0], s[1])) < s[2] + r:
+			return false
+	return true
+
 ## Which way there is water to fish, or null.
 static func shore(p: Vector2, facing: float) -> Variant:
 	for i in [0, 1, -1, 2, -2, 3, -3, 4]:

@@ -25,17 +25,15 @@ var hud := Hud.new()
 var cam := Camera3D.new()
 var isle: Island
 var area := ""
-var c := {yaw = 0., tyaw = 0., pitch = .36, dist = 13.5, zoom = 13.5, x = 0., y = 1., z = 0., over = 1., talk = 0., fish = 0., lift = 0., wide = false, d = 60., o = 1.}
+var c := {yaw = 0., tyaw = 0., pitch = .36, dist = 13.5, zoom = 13.5, x = 0., y = 1., z = 0., over = 1., talk = 0., fish = 0., show = 0., lift = 0., wide = false, d = 60., o = 1.}
 var started := false
 var talking := false
 var hint_t := 0.
 var toast_t := 0.
 var slow := 0.
 var auto := true
-var fishing := {t = 0., bite = 0., next = 3., dir = 1.}
+var sea := Fishing.new()
 var bob := Node3D.new()
-var line_m := ImmediateMesh.new()
-var line_i := MeshInstance3D.new()
 var prints := MultiMeshInstance3D.new()
 var pi_ := 0
 var say: Array = []
@@ -207,28 +205,30 @@ func _extras() -> void:
 	hud.wore.connect(wear)
 	recall()
 
-	for k in 2:
+	# A stick float: a slim painted body, a thin tip with rings of colour that stands out of the water.
+	for q in [[.034, .16, 0., "#e9d9b0"], [.0345, .034, .045, "#1f5c57"], [.007, .2, .15, "#fbf6e8"], [.0085, .035, .24, "#d8582c"], [.0085, .03, .175, "#e2b23c"], [.006, .1, -.12, "#4a3a2a"]]:
 		var m := MeshInstance3D.new()
-		var s := SphereMesh.new()
-		s.radius = .075
-		s.height = .075
-		s.is_hemisphere = true
+		var s: PrimitiveMesh
+		if q[0] == .034:
+			s = SphereMesh.new()
+			s.radius = q[0]
+			s.height = q[1]
+		else:
+			s = CylinderMesh.new()
+			s.top_radius = q[0]
+			s.bottom_radius = q[0]
+			s.height = q[1]
 		m.mesh = s
-		m.rotation.x = PI * k
+		m.position.y = q[2]
 		var mt := StandardMaterial3D.new()
-		mt.albedo_color = [Color("#d8412c"), Color.WHITE][k]
+		mt.albedo_color = Color(q[3])
 		mt.roughness = .3
 		m.material_override = mt
 		bob.add_child(m)
 	bob.visible = false
 	add_child(bob)
-	line_i.mesh = line_m
-	var lm := StandardMaterial3D.new()
-	lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lm.albedo_color = Color(.95, .95, .95, .7)
-	lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	line_i.material_override = lm
-	add_child(line_i)
+	add_child(sea)
+	sea.setup(self)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var cm := CylinderMesh.new()
@@ -305,7 +305,7 @@ func neighbour(at := P.p, reach := 2.1) -> Dictionary:
 
 func nearest() -> Array:
 	if P.act == "fish":
-		return ["hook", "당기기!"] if fishing.bite > 0. else ["stop", "낚시 그만"]
+		return sea.button()
 	if P.act == "sit":
 		return ["stop", "일어나기"]
 	var n := neighbour()
@@ -325,8 +325,8 @@ func stop() -> void:
 		P.p += Vector2(sin(P.a), cos(P.a)) * .62
 	P.act = "idle"
 	P.lock = 0.
-	bob.visible = false
-	line_i.visible = false
+	sea.stop()
+	hud.card.visible = false
 
 func doing(k: String) -> void:
 	begin()
@@ -369,17 +369,11 @@ func doing(k: String) -> void:
 			P.p = o + side * clampf((P.p - o).dot(side), -.5, .5) + fwd * .06
 		"fish":
 			stop()
-			fishing = {t = 0., bite = 0., next = randf_range(2.6, 5.), dir = 0.}
 			P.want = float(Place.shore(P.p, P.a))
-			var fp := P.p + Vector2(sin(P.want), cos(P.want)) * 2.6
-			fishing.at = Vector3(fp.x, Place.water(fp.x, fp.y), fp.y)
 			P.act = "fish"
+			sea.start(P.p, P.want)
 		"hook":
-			toast(["붕어를 낚았어요", "피라미를 낚았어요", "잉어를 낚았어요!"].pick_random())
-			P.fig.smile = 1.6
-			fishing.t = 0.
-			fishing.bite = 0.
-			fishing.next = randf_range(3., 6.)
+			sea.press()
 
 # ---- talk
 var mate := {} # who you are talking to
@@ -484,6 +478,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				if held and drag < 9. and not talking and not c.wide:
 					var hit = ground_at(e.position)
 					if hit != null:
+						if sea.busy():
+							held = false
+							return
 						if P.act in ["sit", "fish", "dance", "eat"]:
 							stop()
 						var q := Vector2(hit.x, hit.z)
@@ -497,7 +494,7 @@ func _unhandled_input(e: InputEvent) -> void:
 							P.near = 1.5
 							P.then = "talk"
 				held = false
-	elif e is InputEventMouseMotion and held:
+	elif e is InputEventMouseMotion and held and not sea.busy():
 		drag += e.relative.length()
 		if drag > 9.:
 			c.yaw = wrapf(c.yaw - e.relative.x * .005, -PI, PI)
@@ -523,7 +520,9 @@ func move_player(dt: float) -> void:
 		var cs := cos(c.yaw)
 		var sn := sin(c.yaw)
 		d = Vector2(d.x * cs + d.y * sn, d.y * cs - d.x * sn)
-		if P.act != "idle":
+		if sea.busy():
+			d = Vector2.ZERO
+		elif P.act != "idle":
 			stop()
 	elif P.goal != null:
 		var e: Vector2 = P.goal - P.p
@@ -624,37 +623,6 @@ func footstep(o: Body, s: float) -> void:
 	pi_ += 1
 	mm.visible_instance_count = mini(pi_, 240)
 
-func fish(dt: float) -> void:
-	if P.act != "fish":
-		return
-	var f := fishing
-	f.t += dt
-	if f.t > f.next + .9 and f.bite <= 0.:
-		f.bite = 1.7
-	elif f.bite > 0.:
-		f.bite -= dt
-		if f.bite <= 0.:
-			f.bite = 0.
-			f.t = .9
-			f.next = randf_range(2., 5.)
-			toast("놓쳤어요")
-	var t := clampf((f.t - .35) / .55, 0., 1.)
-	var tip: Vector3 = (P.fig.parts.rod as Node3D).global_transform * Vector3(0, 1.62, 1.32)
-	var to: Vector3 = f.at
-	var b := tip.lerp(to, t)
-	b.y += sin(t * PI) * .9
-	if t >= 1.:
-		b.y += -.09 + sin(f.t * 26.) * .05 if f.bite > 0. else sin(sky.clock * 2.3) * .02 + .02
-	bob.visible = f.t > .3
-	line_i.visible = bob.visible
-	bob.position = b
-	line_m.clear_surfaces()
-	line_m.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
-	for i in 14:
-		var k := i / 13.
-		line_m.surface_add_vertex(tip.lerp(b + Vector3(0, .07, 0), k) - Vector3(0, sin(k * PI) * (.03 if f.bite > 0. else .3) * t, 0))
-	line_m.surface_end()
-
 # ---- camera
 func move_cam(dt: float, now: bool) -> void:
 	var k := func(s: float) -> float: return 1. if now else 1. - exp(-dt * s)
@@ -662,6 +630,7 @@ func move_cam(dt: float, now: bool) -> void:
 	c.talk = lerpf(c.talk, 1. if talking else 0., k.call(3.4))
 	c.dist = lerpf(c.dist, c.zoom, k.call(7.))
 	c.fish = lerpf(c.fish, 1. if P.act == "fish" else 0., k.call(3.))
+	c.show = lerpf(c.show, 1. if sea.phase == "show" or sea.phase == "land" and sea.t > .7 else 0., k.call(4.2))
 	var q: float = c.talk
 	var o := smoothstep(0., 1., c.over)
 	var s := get_viewport().get_visible_rect().size
@@ -676,8 +645,9 @@ func move_cam(dt: float, now: bool) -> void:
 	c.tyaw = lerp_angle(c.tyaw, ty if talking else c.yaw, k.call(3.))
 	var at := Vector3(lerpf(c.x + sin(P.want) * 1.3 * c.fish, 6., o), lerpf(c.y, -4., o), lerpf(c.z + cos(P.want) * 1.3 * c.fish, -14., o))
 	var yaw := lerp_angle(lerp_angle(c.yaw, c.tyaw, q), sin(sky.clock * .12) * .12, o)
+	at = at.lerp(P.fig.root.position + Vector3(0, .98, 0), c.show)
 	var pit := lerpf(maxf(lerpf(c.pitch, .24, q), minf(c.lift, lerpf(1.28, .42, q))), .82, o)
-	var d := lerpf(lerpf(c.dist, 8.2, q), 345. * clampf(1.62 / asp, 1., 2.6), o)
+	var d := lerpf(lerpf(lerpf(c.dist, 8.2, q), 5.2, c.show), 345. * clampf(1.62 / asp, 1., 2.6), o)
 	# Rise over whatever roof or hill stands behind you.
 	var need := 0.
 	for i in range(2, int(c.dist * 2.)):
@@ -685,6 +655,7 @@ func move_cam(dt: float, now: bool) -> void:
 		need = maxf(need, atan2(Place.top(f.x, f.z) + .1 - (at.y - 1.05), i * .5))
 	c.lift = lerpf(c.lift, clampf(need, 0., 1.28), k.call(2.2))
 	at += Vector3(cos(yaw), 0, -sin(yaw)) * -.95 * q * clampf(asp - .9, 0., 1.)
+	pit = lerpf(pit, maxf(.1, minf(c.lift, .8)), c.show * (1. - o))
 	cam.position = at + Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit)) * d
 	cam.look_at(at)
 	c.d = d
@@ -740,7 +711,9 @@ func tick(dt: float, now := false) -> void:
 	var pt := P.fig.parts
 	pt.scarf.visible = sky.snow > .35
 	pt.umbrella.visible = sky.rain > .3 and not P.act in ["fish", "eat", "dance", "sit"]
-	pt.rod.visible = P.act == "fish"
+	pt.rod.visible = false
+	sea.step(dt)
+	P.fig.cast = sea.pose
 	pt.bun.visible = P.act == "eat"
 	for o in [P, G]:
 		var y := Place.walk_y(o.p.x, o.p.y)
@@ -775,7 +748,10 @@ func tick(dt: float, now := false) -> void:
 	if sky.snow < .4:
 		prints.multimesh.visible_instance_count = 0
 		pi_ = 0
-	fish(dt)
+	sea.draw(dt)
+	if sea.phase == "show":
+		P.want = c.yaw # turn and show it
+	hud.reel_at(sea.reel, cam.unproject_position(P.fig.root.position + Vector3(0, .9, 0)))
 	var now_in := Place.region(P.p)
 	if now_in != area:
 		area = now_in
