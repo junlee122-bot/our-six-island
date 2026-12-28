@@ -1,8 +1,8 @@
 # 친구 여덟 명의 원화와 모델
 
-![일곱 명](../../handover/design/img/island-3d/friends.webp)
+![아홉 명](../../handover/design/img/island-3d/friends.webp)
 
-유찬만 아직 원화가 없어요. 그때까지는 `godot-forge/people/`에서 코드로 지은 임시 모습으로 서 있어요.
+여덟 명 모두 원화와 모델이 있어요. 유찬은 2026년 12월 28일에 마지막으로 들어왔어요. 채린은 코드로 지었어요(`godot-forge/people/cast/chaerin.mjs`).
 
 화풍은 `seungjun.jpg`, `minjae.jpg`로 정했어요(3등신, 매끈한 얼굴, 팔을 벌린 자세). 새 친구도 이 두 장과 같은 비율·얼굴로 그려야 옷이 서로 맞아요.
 

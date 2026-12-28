@@ -11,7 +11,7 @@
 | `godot-forge/moshi/chart.mjs` | 이름 붙인 지도 그림 그리기 |
 | `godot-forge/map.js`, `build.js`, `props.js`, `forge.mjs` | 먼저 만들었던 섬. 나무와 도구 일부를 새 섬이 함께 씀 |
 | `godot/bake.gd` | 고도 장면으로 굽기 (`godot/baked`, `godot/people/*.scn`) |
-| `godot-forge/friends.mjs` | 트리포로 만든 친구를 (지금 일곱 명, 유찬은 아직) 머리·얼굴·안경·상의·하의·신발로 나누고, 얼굴선을 펴고, 같은 뼈대에 맞추기 |
+| `godot-forge/friends.mjs` | 트리포로 만든 친구를 (채린만 빼고 여덟 명) 머리·얼굴·안경·상의·하의·신발로 나누고, 얼굴선을 펴고, 같은 뼈대에 맞추기 |
 | `godot/people/<친구>-<부위>.res` | 그렇게 나온 옷장. 새 옷은 같은 뼈대·같은 이름 규칙으로 한 벌만 더하면 여덟 명이 다 입을 수 있음 |
 | `godot/check.gd` | 모든 길과 문 앞까지 걸어 보는 검사 |
 | `godot/probe.gd` | 정해 둔 장면을 찍거나 키를 눌러 보는 시험 |

@@ -4,7 +4,7 @@ import { copy } from '../clothes/cloth.mjs'; import { draw } from '../people/pai
 /** Where each brow sits: inner end, outer end, how high it bows between, half its thickness. */
 export const BROWS = {
   seungjun: [0.084, 1.162, 0.215, 1.142, 0.014, 0.0112], dowon: [0.087, 1.17, 0.212, 1.153, 0.014, 0.0088], gangjae: [0.066, 1.158, 0.218, 1.152, 0.02, 0.0145], minseo: [0.074, 1.157, 0.21, 1.148, 0.015, 0.0092],
-  minjae: [0.084, 1.166, 0.215, 1.154, 0.012, 0.0112], jaemin: [0.082, 1.158, 0.212, 1.146, 0.013, 0.0108], hohyeon: [0.061, 1.141, 0.226, 1.148, 0.017, 0.0118],
+  minjae: [0.084, 1.166, 0.215, 1.154, 0.012, 0.0112], jaemin: [0.082, 1.158, 0.212, 1.146, 0.013, 0.0108], hohyeon: [0.061, 1.141, 0.226, 1.148, 0.017, 0.0118], yuchan: [0.072, 1.15, 0.222, 1.15, 0.016, 0.0122],
 };
 export function bare(K, id) {
   const { lerp, ss, Trim, bones, people } = K, heads = people[id].filter((p) => p.kind === 'head'), skin = FIT.skin, off = (c) => { const l = (c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1) / (skin[0] * 0.3 + skin[1] * 0.6 + skin[2] * 0.1); return Math.max(ss(0.62, 0.45, l), ss(1.35, 1.75, c[0] / Math.max(1, c[1]))); };

@@ -36,8 +36,8 @@ vec3 feel(vec3 c, vec2 q, vec3 brown) {
 		float thick = .0112 * sqrt(max(0., 1. - n * n * .9)) * (.8 + .35 * n) * smoothstep(0., .25, e);
 		float d = abs(q.y - at) ;
 		c = mix(c, brown, (1. - smoothstep(thick - .002, thick + .002, d)) * (1. - smoothstep(.97, 1.03, abs(n))));
-		vec2 f = p - vec2(.071, (bend > 0. ? shut - .028 * bend : shut + .012) - 0.); // one lash turned out at the corner
-		float lash = abs(f.y - f.x * (bend > 0. ? -.25 : .55)); c = mix(c, brown, (1. - smoothstep(.0025, .005, lash)) * step(-.004, f.x) * (1. - smoothstep(.012, .022, f.x)) * smoothstep(.75, 1., e));
+		vec2 f = p - vec2(.071, shut + .012); // one lash turned out at the corner; a smiling eye has none
+		float lash = abs(f.y - f.x * .55); c = mix(c, brown, step(bend, 0.) * (1. - smoothstep(.0025, .005, lash)) * step(-.004, f.x) * (1. - smoothstep(.012, .022, f.x)) * smoothstep(.75, 1., e));
 	}
 	if (lips.x > .001) {
 		vec2 m = vec2(q.x, q.y - .936); vec2 r = (m + vec2(0., .004)) / vec2(.066, .034);
