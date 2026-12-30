@@ -145,6 +145,7 @@ func gather() -> void:
 			lift(f)
 		for q in f.parts:
 			f.parts[q].visible = false
+		hud.NAMES_[s[0]] = s[1]
 		crowd.append({who = s[0], fig = f, act = s[5], tag = hud.add_tag(s[1]), hi = 0., near = false, name = s[1], p = Vector2(s[2], s[3]), home = s[4]})
 		if room.size() > 3: # on a seat of the room
 			var seat: Array = JSON.parse_string(FileAccess.get_file_as_string("res://baked/rooms.json"))[Shop.inside_at(crowd[-1].p)].seats[room[3]]
@@ -781,7 +782,7 @@ func doing(k: String) -> void:
 			"talk":
 				talk()
 			"enter":
-				ride.down(func(): doing("enter"))
+				ride.to_door(shop.door_near(P.p, 2.2).get("id", ""))
 			"wave":
 				ride.greet()
 			"stop":
@@ -1598,6 +1599,7 @@ func labels() -> void:
 							if r.intersects(Rect2(l.position, l.size)):
 								l.position.y = r.end.y + 2.
 					laid.append(Rect2(l.position, l.size))
+	hud.peep_at(cam)
 	hud.bubbles_at(func(w):
 		var f: Figure = P.fig if w == me.who else net.mates[w].fig if net.mates.has(w) and net.mates[w].here else null if net.mates.has(w) else body_of(w)
 		var low: bool = f != null and (P.act if w == me.who else str(net.mates[w].is_.act) if net.mates.has(w) else "idle") == "sit"

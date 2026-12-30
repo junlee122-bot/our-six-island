@@ -507,7 +507,8 @@ func _yut(dt: float) -> void:
 		var flat := yut.filter(func(n): return n.get_meta("flat")).size()
 		main.toast(THROWS[flat] + ("!" if flat % 4 else "! 한 번 더!"))
 		var big := flat % 4 == 0
-		job.after = func(): if big: main.feel("hooray")
+		if not job.is_empty(): # you may have walked off while they were in the air
+			job.after = func(): if big: main.feel("hooray")
 		for q in main.crowd:
 			if q.p.distance_to(m.p) < 6.:
 				main.care[q.who] = 3.

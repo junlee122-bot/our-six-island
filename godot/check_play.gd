@@ -246,6 +246,16 @@ func _go() -> void:
 		run(2.8)
 		fell[m.play.yut.filter(func(n): return n.get_meta("flat")).size()] = true
 		ok("they lie on the mat", m.play.yut.all(func(n): return Vector2(n.position.x, n.position.z).distance_to(m.play.spots.mat.p) < .6 and absf(n.position.y - m.play.spots.mat.n.position.y) < .1))
+		for early in [.95, 1.3, 1.7]: # thrown, and walked off before they lie: nothing is left half done
+			m.play.leave()
+			m.stop()
+			m.doing("yut")
+			for i_ in int(early * 30.):
+				m.tick(1. / 30., false)
+			m.stop()
+			for i_ in 70:
+				m.tick(1. / 30., false)
+			ok("walked off after %.2f s: %s" % [early, m.play.job.keys()], m.play.job.is_empty())
 		run(2.2)
 	ok("not always the same: %d" % fell.size(), fell.size() >= 3)
 	m.sky.choose("day", "snow", true)

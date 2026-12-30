@@ -241,12 +241,12 @@ func open(path: String) -> String:
 				m.crops.append([str(q[0]), float(q[1]), float(q[2]), int(q[3]), bool(q[4])])
 		if o.get("yodongi") is Dictionary: # 민재's: that they have met, and who has said what about it
 			var was: Dictionary = o.yodongi
-			m.yodongi = {v = 1, met = is_same(was.get("met"), true), talk = {}}
+			m.yodongi = {v = 1, met = is_same(was.get("met"), true), talk = {}, doors = int(was.doors) if was.get("doors") is float or was.get("doors") is int else 0}
 			if was.get("talk") is Dictionary:
 				for k in was.talk:
 					if Ride.WORDS.has(str(k)) and was.talk[k] is Dictionary:
 						var r := {met = is_same(was.talk[k].get("met"), true)}
-						for q in ["line", "signal", "spot"]:
+						for q in ["line", "signal", "spot", "door"]:
 							if was.talk[k].get(q) is float or was.talk[k].get(q) is int:
 								r[q] = int(was.talk[k][q])
 						m.yodongi.talk[str(k)] = r

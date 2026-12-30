@@ -84,9 +84,9 @@ func _go() -> void:
 		print("asked ", asked, " problems ", bad)
 		quit(int(bad > 0))
 		return
-	for k in ["others", "meeting", "in_time", "speed", "miku", "bridges", "stairs", "ashore", "doors", "elsewhere", "kept", "mashing"]:
+	for k in ["others", "meeting", "in_time", "speed", "miku", "outdoors", "indoors", "bridges", "stairs", "ashore", "doors", "elsewhere", "kept", "mashing"]:
 		call(k)
-	ok("all twelve parts came to their end: %d" % through, through == 12)
+	ok("all fourteen parts came to their end: %d" % through, through == 14)
 	print("asked ", asked, " problems ", bad)
 	quit(int(bad > 0))
 
@@ -299,6 +299,149 @@ func miku() -> void:
 	if m.talking:
 		m.end_talk()
 	pass_(.3)
+	through += 1
+
+## Everyone out of doors, from the saddle: the first time, another day, in rain and snow, and after the greeting of the two.
+func outdoors() -> void:
+	ok("twenty-two of them, 118 lines", Ride.WORDS.size() == 22 and Ride.WORDS.values().reduce(func(a, w): return a + w.size(), 0) == 118)
+	for w in Ride.WORDS:
+		ok("%s is one of the residents" % w, Talk.WORDS.has(w) and m.body_of(w) != null)
+	var met := 0
+	for w in ["gabung", "fortune", "lumi", "jeong", "volibas", "ttukkang", "mongeul", "muzan"]:
+		m.choose("day", "clear", true)
+		at(Vector2(1., 5.4))
+		m.shop.hours(true)
+		m.G.wait = 1e6
+		m.G.goal = null
+		up()
+		r.notes().talk = {}
+		var p: Vector2 = m.G.p if w == "gabung" else m.crowd.filter(func(q): return q.who == w)[0].p
+		var here := false
+		for i in 40: # beside them, wherever it can stand
+			var q := p + Vector2.from_angle(i * 2.4) * (2.1 + i * .015)
+			m.P.p = q
+			m.P.a = atan2(p.x - q.x, p.y - q.y) + PI / 2.
+			var n: Dictionary = m.neighbour(q, 2.9)
+			if Place._ok(q, q, Place.walk_y(q.x, q.y), .3) and n and n.who == w:
+				here = true
+				break
+		ok("%s: ridden up to" % w, here)
+		m.P.want = m.P.a
+		m.P.v = 0.
+		pass_(.3)
+		for turn in [["clear", "first"], ["clear", "again"], ["rain", "rain"], ["snow", "snow"]]:
+			m.choose("day", turn[0], true)
+			if r._record(w).has("line"):
+				r._record(w).line = 1
+			Talk.met[w + "minjae"] = true
+			m.talk()
+			pass_(.1)
+			ok("%s, %s: %s" % [w, turn[1], m.full], m.talking and m.mate.who == w and r.step == "on" and m.full == Ride.WORDS[w][turn[1]])
+			m.next_line()
+			m.next_line()
+			m.end_talk()
+			pass_(.1)
+		m.choose("day", "clear", true)
+		r.hush = 0.
+		tap(KEY_R)
+		pass_(1.4)
+		if not r.seen.has(w): # a neighbour stands nearer
+			r.seen[w] = 8.
+		m.talk()
+		pass_(.1)
+		ok("%s, after the greeting: %s" % [w, m.full], m.full == Ride.WORDS[w]["signal"])
+		m.next_line()
+		m.next_line()
+		m.end_talk()
+		met += 1
+	ok("eight of them", met == 8)
+	through += 1
+
+## At every shop: somebody looks out as you get down, that one speaks of it inside, and nobody else does.
+func indoors() -> void:
+	r.notes().talk = {}
+	var spoke := {}
+	for turn in 2:
+		for d in m.shop.doors:
+			var id: String = d.id
+			if not Shop.ROOMS.has(id) or id == "lens":
+				continue
+			var folk: Array = Shop.ROOMS[id].folk.keys() if id != "light" else ["gabung"]
+			if turn == 1 and folk.size() < 2:
+				continue
+			m.choose({antique = "night", light = "dusk"}.get(id, "day"), "clear", true)
+			var out: Vector2 = (d.out - d.p).normalized()
+			at(Vector2(1., 5.4)) # and ridden there
+			m.shop.hours(true)
+			if not up():
+				ok("up before %s: %s" % [id, r.step], false)
+				continue
+			m.P.p = Place.free_near(d.out + out * .9)
+			m.P.a = atan2(-out.x, -out.y)
+			m.P.want = m.P.a
+			m.P.v = 0.
+			pass_(.2)
+			m.doing("enter")
+			var who := ""
+			var looked := false
+			for i in 60:
+				m.tick(1. / 30., false)
+				if m.hud.peep_.visible:
+					looked = true
+					who = r.door.get("who", "")
+			ok("%s: %s looks out" % [id, who], looked and who in folk)
+			for i in 90:
+				if m.shop.inside() and m.shop.going.is_empty():
+					break
+				m.tick(1. / 30., false)
+			pass_(.2)
+			ok("%s: in, on foot, without it" % id, m.shop.id == id and m.P.act == "idle" and not r.y.visible and not m.hud.peep_.visible)
+			ok("%s: and calls out" % id, m.hud.sheets.has(who) or r._record(who).get("spot", -1) == Purse.day())
+			var crew: Array = [{who = "gabung", name = "가붕", p = m.G.p, fig = m.G.fig}] + m.crowd
+			for w in folk:
+				var q: Dictionary = crew.filter(func(o): return o.who == w)[0]
+				Talk.met[w + "minjae"] = true
+				m.talk_to(q)
+				var about: bool = m.full in Ride.WORDS[w].values()
+				ok("%s in %s %s: %s" % [w, id, "speaks of it" if w == who else "saw nothing", m.full], about == (w == who))
+				if w == who:
+					ok("%s: the first time" % w, m.full == Ride.WORDS[w].first)
+				m.next_line()
+				m.next_line()
+				m.end_talk()
+			ok("%s: heard once" % who, r._record(who).met and not spoke.has(who))
+			spoke[who] = true
+			m.shop.doing("leave")
+			pass_(2.)
+			# on foot the same day, and on foot another day: nothing about it
+			r._record(who).line = 1
+			m.P.p = d.out
+			m.doing("enter")
+			pass_(2.)
+			if m.shop.inside():
+				m.talk_to(crew.filter(func(o): return o.who == who)[0])
+				ok("%s: come on foot, an ordinary hello" % who, not m.full in Ride.WORDS[who].values())
+				m.end_talk()
+			else:
+				ok("%s: in on foot" % id, false)
+			m.shop.doing("leave")
+			pass_(2.)
+	ok("everyone who is ever indoors: %d %s" % [spoke.size(), spoke.keys()], spoke.size() == 16)
+	# walking off while somebody looks out
+	m.choose("day", "clear", true)
+	var b: Dictionary = m.shop.doors.filter(func(q): return q.id == "bakery")[0]
+	at(Place.free_near(b.out + (b.out - b.p).normalized() * 4.))
+	if up():
+		m.P.p = Place.free_near(b.out + (b.out - b.p).normalized() * .9)
+		pass_(.1)
+		m.doing("enter")
+		while r.step != "by" and r.step != "on":
+			m.tick(1. / 30., false)
+		face((b.out - b.p).normalized())
+		key(KEY_W, true)
+		pass_(1.)
+		key(KEY_W, false)
+		ok("you may still walk off", not m.shop.inside() and r.door.is_empty() and not m.hud.peep_.visible)
 	through += 1
 
 func bridges() -> void:

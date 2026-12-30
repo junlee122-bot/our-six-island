@@ -29,6 +29,8 @@ var chin := 0. # held up, to answer
 var chin_to := 0.
 var wink := 0.
 var wink_to := 0.
+var doze := 0. # both eyes
+var doze_to := 0.
 var shine := 0.
 var flick := -1. # seconds into the one last beat of the tail
 var fast := 0. # how long it has been running
@@ -155,6 +157,7 @@ func step(dt: float, speed: float) -> void:
 	look = look.lerp(look_to, 1. - exp(-dt * 5.))
 	chin = lerpf(chin, chin_to, 1. - exp(-dt * 11.))
 	wink = lerpf(wink, wink_to, 1. - exp(-dt * 18.))
+	doze = lerpf(doze, doze_to, 1. - exp(-dt * 7.))
 	shine = maxf(0., shine - dt * 2.4)
 	var br := sin(t * 1.9)
 	var still := 1. - go
@@ -219,4 +222,4 @@ func step(dt: float, speed: float) -> void:
 	if blink < -.17:
 		blink = randf_range(1.8, 5.)
 	var shut := sin(clampf(-blink / .17, 0., 1.) * PI) if blink < 0. else 0.
-	skin.set_instance_shader_parameter("mood", Vector3(maxf(shut, wink), shut, shine))
+	skin.set_instance_shader_parameter("mood", Vector3(maxf(maxf(shut, wink), doze), maxf(shut, doze), shine))

@@ -11,11 +11,8 @@ const DOWN := .5
 const BODY := .42 # how wide a way it needs
 const NOSE := .95 # and how far ahead its head goes
 const GIFT := ["민재야, 네가 섬에 심어 둔 반짝임 하나가 어느 날 꼬리를 달고 널 따라다니더라.", "모시모시 섬의 특수효과를 만들어 준 민재에게, 고마운 마음을 담아."]
-## What they say when they see the two of you. More of them come once this one is right.
-const WORDS := {
-	"lumi": {"spot": "딱 그 박자야!", "first": "민재야, 방금 들었어? 발소리는 딱 멎는데 꼬리가 한 박자 더 가!", "again": "오늘도 요동이가 마지막 박자 해 줄 거지? 난 거기서 숨 쉬려고.",
-		"rain": "민재야, 빗방울 소리에 맞춰 걷는 거야? 요동이 발이 하나도 안 틀려!", "snow": "오늘은 요동이가 소리 없이 왔네. 나도 한 소절만 작게 불러 볼게.", "signal": "민재야, 네가 반짝, 요동이가 반짝. 그 사이 한 박자는 꼭 비워 둘게."},
-}
+const WORDS := RideWords.ALL
+const LOOK := .62 # how long somebody looks out of the door before you go in
 var main: Node3D
 var y: Yodongi
 var step := ""
@@ -31,8 +28,11 @@ var tilt := Vector2.ZERO
 var hi := -1. # seconds into the greeting of the two
 var seen := {} # who saw it answer, and how long that is fresh
 var told := {} # the line being read: {who, k, day}
+var eyes := 0. # it looks down at the handle, or shuts its eyes, for this long
+var down_ := false
 var near_t := 0.
 var hush := 0. # nobody calls out again just yet
+var door := {} # who looked out of which door as you got down: {who, id, sky, t, called}
 var stars: Array = []
 static var spark: ImageTexture
 
@@ -323,6 +323,7 @@ func run(dt: float) -> void:
 		if seen[w] <= 0. or main.P.p.distance_to(main.body_of(w).root.position.x * Vector2.RIGHT + main.body_of(w).root.position.z * Vector2.DOWN) > 9.:
 			seen.erase(w)
 	_stars(dt)
+	_threshold(dt)
 	if step == "" or y == null:
 		return
 	var P = main.P
@@ -402,6 +403,8 @@ func run(dt: float) -> void:
 			if t > 1.3:
 				step = ""
 				y.visible = false
+	eyes = maxf(0., eyes - dt)
+	y.doze_to = 1. if eyes > 0. and not down_ else 0.
 	_hello(dt)
 func _put(q: Vector2, b: float, speed: float, now: bool, dt := 0.) -> void:
 	var way := Vector2(sin(b), cos(b))
@@ -424,7 +427,7 @@ func gaze() -> float:
 	if main.talking and main.mate:
 		var d: Vector2 = main.mate.p - main.P.p
 		var way := angle_difference(main.P.a, atan2(d.x, d.y))
-		y.look_to = Vector2(clampf(way, -1.05, 1.05), .16)
+		y.look_to = Vector2(clampf(way, -1.05, 1.05), -.35 if eyes > 0. and down_ else .16)
 		return way
 	if on() and hi < 0.:
 		y.look_to = Vector2.ZERO
@@ -479,6 +482,63 @@ static func hold(f: Figure, beast: Yodongi, hands: float, feet: float) -> void:
 	f.brace = {handL = [beast.on_body(g), hands], handR = [beast.on_body(g * Vector3(-1, 1, 1)), hands], footL = [beast.on_body(q), feet], footR = [beast.on_body(q * Vector3(-1, 1, 1)), feet]}
 	f.brace_way = beast.sk.global_basis.orthonormalized()
 
+# ---- at a door
+## Gets down, and whoever is inside looks out for a moment. Then in.
+func to_door(id: String) -> void:
+	if step != "on":
+		return
+	down(func():
+		door = {who = _doorkeeper(id), id = id, sky = main.sky.weather, t = 0., called = false}
+		if door.who:
+			_record(door.who).door = int(notes().get("doors", 0)) + 1
+			notes().doors = int(notes().get("doors", 0)) + 1
+			main.hud.peep(door.who, main.shop.about(id).name, _door_at(id)))
+## Of those who are in there now: first who has not spoken of it yet, then who looked out longest ago.
+func _doorkeeper(id: String) -> String:
+	var best := ""
+	var least := INF
+	var o := Shop.base(id)
+	for q in [{who = "gabung", p = main.G.p}] + main.crowd:
+		if not WORDS.has(q.who) or q.p.distance_to(o) > 9.:
+			continue
+		var r := _record(q.who)
+		var n := (1e6 if r.get("met", false) else 0.) + float(r.get("door", 0))
+		if n < least:
+			least = n
+			best = q.who
+	return best
+func _door_at(id: String) -> Vector3:
+	var d: Dictionary = main.shop.doors.filter(func(q): return q.id == id)[0]
+	return Vector3(d.p.x, Place.walk_y(d.out.x, d.out.y) + 1.5, d.p.y)
+func _threshold(dt: float) -> void:
+	if door.is_empty():
+		return
+	var P = main.P
+	var in_: bool = main.shop.inside()
+	if in_ and main.shop.id != door.id: # up in the glass room, or somewhere else: that is another visit
+		door = {}
+		return
+	if in_:
+		if not door.called and main.shop.going.is_empty() and door.who:
+			door.called = true
+			hush = 0. # whoever called out elsewhere, this one has just seen you
+			_call_out(door.who)
+		return
+	if not main.shop.going.is_empty():
+		return
+	door.t += dt
+	if door.t < 5. and door.who and step == "by": # it looks at who is looking
+		var d := _door_at(door.id)
+		_watch(Vector2(d.x, d.z))
+	if door.has("in") or P.v > .3 or door.t > 1.5 or step != "by": # it did not open, you came out again, or walked off
+		main.hud.peep("", "", Vector3.ZERO)
+		door = {}
+	elif door.t >= (LOOK if door.who else 0.):
+		door["in"] = true
+		main.hud.peep("", "", Vector3.ZERO)
+		var id: String = door.id
+		main.shop.through(id, true)
+
 # ---- what others see
 func _last_beat() -> void: # the feet have stopped, the tail has not
 	if step != "on":
@@ -491,7 +551,7 @@ func _last_beat() -> void: # the feet have stopped, the tail has not
 func _seer(far: float) -> String:
 	var best := far
 	var who := ""
-	for q in main.crowd:
+	for q in [{who = "gabung", p = main.G.p}] + main.crowd:
 		var d: float = main.P.p.distance_to(q.p)
 		if WORDS.has(q.who) and d < best and _sees(q.p):
 			best = d
@@ -530,19 +590,31 @@ func _record(w: String) -> Dictionary:
 ## The line they say instead of the usual one, if there is one for today. Only what is read to its end counts as heard.
 func word(w: String) -> String:
 	told = {}
-	if not on() or not WORDS.has(w):
+	var out := on()
+	if not WORDS.has(w) or not out and not (door.get("who", "") == w and main.shop.inside() and main.shop.id == door.id):
 		return ""
 	var r := _record(w)
+	var weather: String = main.sky.weather if out else door.sky
 	var k := ""
 	if not r.get("met", false):
 		k = "first"
-	elif seen.has(w) and int(r.get("signal", -1)) != Purse.day():
+	elif out and seen.has(w) and WORDS[w].has("signal") and int(r.get("signal", -1)) != Purse.day():
 		k = "signal"
 	elif int(r.get("line", -1)) != Purse.day():
-		k = main.sky.weather if main.sky.weather in ["rain", "snow"] else "again"
+		k = weather if weather in ["rain", "snow"] else "again"
 	if k == "":
 		return ""
 	told = {who = w, k = k, day = Purse.day()}
+	if out and k != "signal": # and it answers in its own way
+		match w:
+			"lumi":
+				y.flick = -.35
+			"ttukkang":
+				eyes = 1.6
+				down_ = true
+			"mongeul":
+				eyes = 2.2
+				down_ = false
 	return WORDS[w][k]
 func heard() -> void: # read, and gone on from
 	if told.is_empty():

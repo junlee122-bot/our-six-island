@@ -486,6 +486,60 @@ func gift(lines: Array, picked: Callable) -> void:
 		b.pressed.connect(func(): picked.call(o[1]))
 		h.add_child(b)
 	gift_.reset_size()
+## Somebody looks out of a door: their small portrait and name beside it.
+var peep_ := PanelContainer.new()
+var peep_from := Vector3.ZERO
+func peep(who: String, place: String, at: Vector3) -> void:
+	peep_.visible = false
+	if who == "":
+		return
+	if peep_.get_parent() == null:
+		var b := flat(CREAM, 22, Vector2(10, 8))
+		b.set_border_width_all(3)
+		b.border_color = TEAL
+		peep_.add_theme_stylebox_override("panel", b)
+		peep_.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(peep_)
+	for q in peep_.get_children():
+		peep_.remove_child(q)
+		q.queue_free()
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 2)
+	peep_.add_child(v)
+	var frame := Control.new() # from the chest up
+	frame.clip_contents = true
+	frame.custom_minimum_size = Vector2(150, 138)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(frame)
+	var t: Texture2D = load("res://people/portrait-%s.webp" % who)
+	var p := TextureRect.new()
+	p.texture = t
+	p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var im := t.get_image() # drawn this small it needs its smaller copies
+	if im.is_compressed():
+		im.decompress()
+	im.generate_mipmaps()
+	p.texture = ImageTexture.create_from_image(im)
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var wide_ := 250.
+	p.size = Vector2(wide_, wide_ * t.get_height() / t.get_width())
+	p.position = Vector2((150. - wide_) * .5, -6.)
+	frame.add_child(p)
+	var l := _label(Label.new(), 17, INK_, Color(0, 0, 0, 0))
+	l.text = NAMES_[who] if NAMES_.has(who) else place
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+	peep_.reset_size()
+	peep_from = at
+	peep_.visible = true
+var NAMES_ := {gabung = "가붕"} # residents, as main knows them
+func peep_at(cam: Camera3D) -> void:
+	if peep_.visible and peep_.get_parent():
+		var q := cam.unproject_position(peep_from)
+		peep_.position = (q + Vector2(46, -peep_.size.y * .75)).clamp(Vector2(16, 90), root.size - peep_.size - Vector2(16, 120))
 func hush(who: String) -> void:
 	if sheets.has(who):
 		sheets[who].queue_free()
