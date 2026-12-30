@@ -6,7 +6,7 @@
 
 화풍은 `seungjun.jpg`, `minjae.jpg`로 정했어요(3등신, 매끈한 얼굴, 팔을 벌린 자세). 새 친구도 이 두 장과 같은 비율·얼굴로 그려야 옷이 서로 맞아요.
 
-순서: 원화 1장 → 트리포 `image_to_model`(v3.5, 20만 면, 그림자 제거) → `segment_model`(balanced) → GLB를 `<친구>-seg.glb`로 이 폴더에 → `friends.mjs`.
+순서: 원화 1장 → 트리포 `image_to_model`(v3.5, 20만 면, 그림자 제거) → `segment_model`(balanced) → GLB를 `<친구>-seg.glb`로 이 폴더에 → `friends.mjs` → `mend.mjs`(호현과 유찬의 뜯긴 목선을 깁는다).
 안경은 원화에 그리지 않고 `looks.mjs` 치수로 따로 만들어요. 글만으로 모델을 뽑으면 머리가 잘려서 쓰지 않아요.
 
 ## 모두 한 식구처럼
