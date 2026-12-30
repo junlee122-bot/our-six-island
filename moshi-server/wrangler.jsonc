@@ -1,12 +1,32 @@
 // 모시모시 섬(범타듀밸리2)의 서버. 옛 웹 게임 서버(server/)와는 이름, 저장, 배포가 모두 따로다.
 // 비밀 값은 여기 적지 않는다: 운영자 열쇠는 `wrangler secret put OWNER_KEY`.
+// 섬은 둘이다. `--env test`는 시험 섬, `--env main`은 진짜 섬. 이름, 저장, 백업 상자가 서로 다르다.
+// 아무것도 붙이지 않으면 내 컴퓨터에서만 쓰는 섬이다(올리지 않는다).
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
-  "name": "moshi-island",
+  "name": "moshi-island-local",
   "main": "src/worker.ts",
   "compatibility_date": "2026-05-01",
   "workers_dev": true,
   "observability": { "enabled": true },
+  "vars": { "STAGE": "local", "BUILD": "" },
   "durable_objects": { "bindings": [{ "name": "ISLAND", "class_name": "Island" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Island"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Island"] }],
+  "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "moshi-backup-local" }],
+  "env": {
+    "test": {
+      "name": "moshi-island-test",
+      "vars": { "STAGE": "test", "BUILD": "" },
+      "durable_objects": { "bindings": [{ "name": "ISLAND", "class_name": "Island" }] },
+      "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "moshi-backup-test" }],
+      "triggers": { "crons": ["20 20 * * *"] }
+    },
+    "main": {
+      "name": "moshi-island",
+      "vars": { "STAGE": "main", "BUILD": "" },
+      "durable_objects": { "bindings": [{ "name": "ISLAND", "class_name": "Island" }] },
+      "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "moshi-backup" }],
+      "triggers": { "crons": ["20 20 * * *"] }
+    }
+  }
 }

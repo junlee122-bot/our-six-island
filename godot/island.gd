@@ -13,6 +13,7 @@ const SPEC := {
 var info: Dictionary
 var root: Node3D
 var mats := {}
+static var FEET := PackedVector4Array([Vector4(-14., -71.4, 2.2, 10.1), Vector4(-18.6, -53., 2.2, 5.8), Vector4(-20.3, -26.8, 2.4, 1.6)]) # where the falls come down
 var tufts: Array[MultiMeshInstance3D] = []
 
 func _init() -> void:
@@ -27,9 +28,12 @@ func mat(key: String, t: Texture2D = null) -> Material:
 	match key:
 		"river", "lake", "sea", "basin":
 			m.shader = preload("res://shaders/water.gdshader")
+			m.set_shader_parameter("waves", preload("res://shaders/water.res"))
 			var p: Dictionary = {
-				river = {along = 1., flow = .9, river = 1., clear = 1.7, deep = Color("#2f97a0"), shallow = Color("#93e0cd")}, lake = {flow = .12, river = 1., clear = 1.5, deep = Color("#2f8f9c"), shallow = Color("#93dccb")},
-				sea = {sea = 1., flow = .18, clear = 1.35, deep = Color("#1f5f86"), shallow = Color("#6fc6c0")}, basin = {fall = 1., flow = .1, clear = 3., deep = Color("#3f9a9c"), shallow = Color("#9adbd0")},
+				river = {river = 1., along = 1., flow = .55, size = .8, chop = .2, clear = .95, deep = Color("#2c8d95"), shallow = Color("#86d3c4"), feet = FEET},
+				lake = {river = 1., flow = .02, size = 1.1, chop = .11, clear = .8, deep = Color("#2a8593"), shallow = Color("#83cdbd"), feet = FEET},
+				sea = {sea = 1., flow = .05, size = 1.6, chop = .17, clear = .58, deep = Color("#176a92"), shallow = Color("#46d2c6")},
+				basin = {fall = 1., flow = .02, size = .5, chop = .12, clear = 1.3, deep = Color("#3d9ea3"), shallow = Color("#9adfd2")},
 			}[key]
 			for k in p:
 				m.set_shader_parameter(k, p[k])
@@ -37,6 +41,7 @@ func mat(key: String, t: Texture2D = null) -> Material:
 			m.shader = preload("res://shaders/fall.gdshader")
 		"cascade":
 			m.shader = preload("res://shaders/cascade.gdshader")
+			m.set_shader_parameter("waves", preload("res://shaders/water.res"))
 		"glass":
 			m.shader = preload("res://shaders/glass.gdshader")
 		"land":

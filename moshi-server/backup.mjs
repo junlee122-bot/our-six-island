@@ -1,0 +1,30 @@
+// The island in one file, and back again. The owner's key is read from MOSHI_OWNER_KEY and is never written down or shown.
+//   node moshi-server/backup.mjs save <address> <folder>        take a copy; keep the folder outside this repository: it is public
+//   node moshi-server/backup.mjs try  <file>                    a rehearsal: put it back on a server on this computer and compare
+//   node moshi-server/backup.mjs back <address> <file> [--over] put it back for real; without --over only onto an empty island
+import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
+
+const [what, a, b, ...rest] = process.argv.slice(2), key = process.env.MOSHI_OWNER_KEY ?? '';
+const out = (s) => { console.error(s); process.exit(1); };
+const ask = async (url, path, k, body) => {
+  if (!/^https:\/\/|^http:\/\/127\.0\.0\.1:/.test(url)) out('주소는 https로 시작해야 해요.');
+  const r = await fetch(new URL(path, url), { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${k}`, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }), o = await r.json().catch(() => ({}));
+  if (!r.ok) out(`섬이 거절했어요 (${r.status}): ${o.error ?? ''}`); return o;
+};
+const names = (o) => `${o.books.length}명의 기록, 지난 기록 ${o.olds.length}개, 컴퓨터 열쇠 ${o.keys.length}개 (${new Date(o.at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })})`;
+const pages = (o) => JSON.stringify([...o.books].sort((x, y) => (x.who < y.who ? -1 : 1)).concat([...o.olds].sort((x, y) => (x.who + x.rev < y.who + y.rev ? -1 : 1))));
+
+if (what === 'save' && a && b) {
+  if (!key) out('MOSHI_OWNER_KEY가 비어 있어요.');
+  const dir = resolve(b), here = resolve(fileURLToPath(new URL('..', import.meta.url))); if ((dir + '/').startsWith(here + '/')) out('이 저장소는 공개라서 여기에는 저장하지 않아요. 다른 폴더를 적어 주세요.');
+  const o = await ask(a, '/owner/export', key), file = join(dir, `moshi-${new Date(o.at + 9 * 3600e3).toISOString().slice(0, 16).replace(':', '')}.json`);
+  await mkdir(dir, { recursive: true }); await writeFile(file, JSON.stringify(o), { mode: 0o600 }); await chmod(file, 0o600); console.log(`${file}\n${names(o)}`);
+} else if (what === 'try' && a) {
+  const o = JSON.parse(await readFile(a, 'utf8')), { OWNER, kit } = await import('./kit.mjs'), k = await kit(9700); await k.serve();
+  const put = await k.ask('/owner/import', { copy: o }), got = await k.ask('/owner/export'); k.ok(`받아들임: ${put.status} ${put.error ?? ''}`, put.status === 200 && OWNER); k.ok('한 글자도 다르지 않음', got.status === 200 && pages(got) === pages(o)); console.log(names(o)); await k.done();
+} else if (what === 'back' && a && b) {
+  if (!key) out('MOSHI_OWNER_KEY가 비어 있어요.');
+  const o = JSON.parse(await readFile(b, 'utf8')), r = await ask(a, '/owner/import', key, { copy: o, over: rest.includes('--over') }); console.log(`${r.books}명의 기록을 되돌려 놓았어요. ${names(o)}`);
+} else out('save <주소> <폴더> | try <파일> | back <주소> <파일> [--over]');

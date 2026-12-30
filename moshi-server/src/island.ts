@@ -1,39 +1,45 @@
 // The island itself: who may come in, who is here, and passing on where they
-// walk and what they say. What is said is passed on and forgotten.
+// walk and what they say, and keeping each friend's page. What is said is passed on and forgotten.
 import { DurableObject } from 'cloudflare:workers';
+import { Books, LONGEST, dump, putBack, sound, whole } from './books.ts';
 import { bearer, newCode, newKey, print, readCode, same, spoken } from './keys.ts';
-import { FRIENDS, NAMES, OLDEST, VERSION, hear, isFriend, type As, type At, type Wear, type Who } from './words.ts';
+import { FRIENDS, NAMES, OLDEST, VERSION, hear, isFriend, type As, type At, type How, type Wear, type Who } from './words.ts';
 
-export interface Env { ISLAND: DurableObjectNamespace<Island>; OWNER_KEY?: string }
+export interface Env { ISLAND: DurableObjectNamespace<Island>; OWNER_KEY?: string; STAGE?: string; BUILD?: string; BACKUPS?: R2Bucket }
 
 /** What an open line remembers of its friend, so that the object may sleep between messages. */
-type Line = { who: Who; key: string; at?: At; as?: As; wear?: Wear; n: number; since: number };
+type Line = { who: Who; key: string; at?: At; as?: As; wear?: Wear; how?: How; n: number; since: number };
 
 const DAY = 86_400_000;
 const INVITED = 14 * DAY; // how long an invitation is good
 const COMPUTERS = 2; // keys a friend may hold; a third puts out the oldest
 const WRONG = 5, REST = 10 * 60_000; // so many wrong tries, and then a rest
 const RATE = 25, BURST = 60; // messages a second
-const SILENT = 70_000; // a game says "ping" every twenty seconds
-export const REPLACED = 4001, CUT = 4003, NOISY = 4008, QUIET = 4009;
+const SILENT = 28_000, LOOK = 15_000; // a game says "ping" every eight seconds; how often we look for those who no longer do
+const GATHER = 70; // ms: where everybody walks is told together, not one step at a time
+export const REPLACED = 4001, CUT = 4003, NOISY = 4008, QUIET = 4009, TURNED = 4010;
 
 export class Island extends DurableObject<Env> {
   sql = this.ctx.storage.sql;
+  books = new Books(this.sql);
+  moved = new Set<WebSocket>();
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); // answered without waking
     this.sql.exec(`CREATE TABLE IF NOT EXISTS invites (code TEXT PRIMARY KEY, who TEXT NOT NULL, until INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS keys (key TEXT PRIMARY KEY, who TEXT NOT NULL, made INTEGER NOT NULL, seen INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS tries (who TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL);`);
+      CREATE TABLE IF NOT EXISTS tries (who TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS days (day TEXT NOT NULL, k TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, k));`);
   }
 
   async fetch(req: Request): Promise<Response> {
     const { pathname } = new URL(req.url), no = (status: number, error: string, more = {}) => Response.json({ error, ...more }, { status });
-    if (pathname === '/walk' ? req.headers.get('upgrade')?.toLowerCase() !== 'websocket' : pathname === '/hello' || pathname === '/owner/friends' ? req.method !== 'GET' : req.method !== 'POST') return no(405, 'not like that');
+    if (pathname === '/walk' ? req.headers.get('upgrade')?.toLowerCase() !== 'websocket' : pathname === '/book' ? !['GET', 'PUT'].includes(req.method) : ['/hello', '/owner/friends', '/owner/olds', '/owner/export'].includes(pathname) ? req.method !== 'GET' : req.method !== 'POST') return no(405, 'not like that');
     // Read to the end before anything is answered: a half-read question breaks the line it came on.
-    if (Number(req.headers.get('content-length') ?? 0) > 1000) return no(413, 'too long');
+    const text = req.method === 'POST' || req.method === 'PUT' ? await all(req, pathname === '/book' ? LONGEST * 3 : pathname === '/owner/import' ? 24 << 20 : 1000) : '';
+    if (text === null) return no(413, 'too long');
     let body: Record<string, unknown> = {};
-    if (req.method === 'POST') try { const v = JSON.parse((await req.text()).slice(0, 1000)); if (v && typeof v === 'object') body = v; } catch { /* nothing in it */ }
+    if (text) try { const v = JSON.parse(text); if (v && typeof v === 'object') body = v; } catch { /* nothing in it */ }
     if (pathname === '/join') return this.join(req, body, no);
     if (pathname.startsWith('/owner/')) return this.owner(req, body, pathname, no);
 
@@ -43,7 +49,8 @@ export class Island extends DurableObject<Env> {
     const theirs = Number(req.headers.get('x-moshi') ?? 0);
     if (!(theirs >= OLDEST)) return no(426, 'too old', { v: VERSION });
     const now = Date.now();
-    if (pathname === '/hello') return Response.json({ who: row.who, v: VERSION, now });
+    if (pathname === '/hello') return Response.json({ who: row.who, v: VERSION, now, build: this.env.BUILD ?? '' });
+    if (pathname === '/book') return this.book(req, body, row.who, key as string, no);
 
     // One friend, one body: whoever comes last is the one who is here.
     for (const ws of this.lines(row.who)) this.close(ws, REPLACED, 'came in somewhere else', false);
@@ -54,9 +61,30 @@ export class Island extends DurableObject<Env> {
     this.sql.exec('UPDATE keys SET seen = ? WHERE key = ?', now, key);
     ours.send(JSON.stringify({ t: 'here', you: row.who, v: VERSION, now, friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
     this.tell({ t: 'came', who: row.who }, row.who);
-    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + 60_000);
+    this.count('in');
+    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + LOOK);
     return new Response(null, { status: 101, webSocket: theirsEnd });
   }
+
+  // ---- their page
+  book(req: Request, body: Record<string, unknown>, who: Who, key: string, no: (status: number, error: string, more?: object) => Response): Response {
+    if (req.method === 'GET') { const b = this.books.read(who); return b ? new Response(`{"rev":${b.rev},"at":${b.at},"turned":${b.id.startsWith('turned')},"had":${this.books.had(who, new URL(req.url).searchParams.get('id') ?? '')},"page":${b.page}}`, { headers: { 'content-type': 'application/json' } }) : Response.json({ rev: 0, at: 0 }); }
+    // While they walk about at one computer, another of theirs writes nothing.
+    if (this.lines(who).some((ws) => this.line(ws)?.key !== key)) return no(423, 'here from another computer');
+    const { base, id, page, over } = body;
+    if (!Number.isInteger(base) || typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id) || !sound(page, who)) return no(400, 'not a page');
+    const s = JSON.stringify(page);
+    if (s.length > LONGEST) return no(413, 'too long');
+    const done = this.ctx.storage.transactionSync(() => this.books.write(who, base as number, id, s, over === true));
+    if (!done.ok) this.count('clash');
+    return done.ok ? Response.json({ rev: done.rev, at: done.at }) : no(409, 'there is a newer page', { rev: done.rev, at: done.at });
+  }
+  /** Small sums by the day: how often somebody came, was lost, wrote over. Never who, never what. */
+  count(k: string): void {
+    const day = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
+    this.sql.exec('INSERT INTO days (day, k, n) VALUES (?, ?, 1) ON CONFLICT (day, k) DO UPDATE SET n = n + 1', day, k);
+  }
+  dump(): string { return dump(this.sql); }
 
   // ---- coming in
   async join(req: Request, body: Record<string, unknown>, no: (status: number, error: string, more?: object) => Response): Promise<Response> {
@@ -97,11 +125,34 @@ export class Island extends DurableObject<Env> {
     const now = Date.now();
     this.sql.exec('DELETE FROM invites WHERE until < ?', now);
     if (path === '/owner/friends') {
+      const day = new Date(now + 9 * 3_600_000).toISOString().slice(0, 10), days = this.sql.exec<{ day: string; k: string; n: number }>('SELECT day, k, n FROM days WHERE day > ? ORDER BY day DESC', new Date(now - 14 * DAY).toISOString().slice(0, 10)).toArray();
       const keys = this.sql.exec<{ who: string; n: number; seen: number }>('SELECT who, COUNT(*) AS n, MAX(seen) AS seen FROM keys GROUP BY who').toArray(), asked = this.sql.exec<{ who: string }>('SELECT DISTINCT who FROM invites').toArray().map((r) => r.who);
-      return Response.json({ friends: FRIENDS.map((who) => ({ who, name: NAMES[who], here: this.lines(who).length > 0, computers: keys.find((k) => k.who === who)?.n ?? 0, seen: keys.find((k) => k.who === who)?.seen ?? 0, invited: asked.includes(who) })) });
+      return Response.json({ friends: FRIENDS.map((who) => ({ who, name: NAMES[who], here: this.lines(who).length > 0, computers: keys.find((k) => k.who === who)?.n ?? 0, seen: keys.find((k) => k.who === who)?.seen ?? 0, invited: asked.includes(who), how: this.lines(who).map((ws) => this.line(ws)?.how)[0], book: this.books.when(who) })), today: Object.fromEntries(days.filter((d) => d.day === day).map((d) => [d.k, d.n])), days, build: this.env.BUILD ?? '', bucket: !!this.env.BACKUPS, size: this.sql.databaseSize });
     }
-    const who = body.who;
+    if (path === '/owner/export') return new Response(dump(this.sql), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+    if (path === '/owner/backup') {
+      if (!this.env.BACKUPS) return no(501, 'no bucket');
+      const name = `by-hand/${new Date(now).toISOString().slice(0, 19).replace(/:/g, '')}.json`;
+      await this.env.BACKUPS.put(name, dump(this.sql));
+      return Response.json({ name });
+    }
+    if (path === '/owner/import') {
+      const why = whole(body.copy);
+      if (why) return no(400, why);
+      if (body.over !== true && this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM books').one().n) return no(409, 'there are pages here already');
+      for (const ws of this.lines()) this.close(ws, 1012, 'the island was put back', false); // they come in again by themselves
+      this.ctx.storage.transactionSync(() => putBack(this.sql, body.copy as Parameters<typeof putBack>[1]));
+      return Response.json({ books: (body.copy as { books: [] }).books.length });
+    }
+    const who = path === '/owner/olds' ? new URL(req.url).searchParams.get('who') : body.who;
     if (!isFriend(who)) return no(400, 'who?');
+    if (path === '/owner/olds') return Response.json({ olds: this.books.olds(who) });
+    if (path === '/owner/turn') {
+      const rev = this.ctx.storage.transactionSync(() => this.books.turn(who, Number(body.rev)));
+      if (rev === null) return no(404, 'no such page');
+      for (const ws of this.lines(who)) this.close(ws, TURNED, 'the page was turned back');
+      return Response.json({ rev });
+    }
     if (path === '/owner/cut') for (const k of this.sql.exec<{ key: string }>('SELECT key FROM keys WHERE who = ?', who).toArray()) this.cut(k.key);
     this.sql.exec('DELETE FROM invites WHERE who = ?', who); // one letter to each friend at a time
     const code = newCode(), mark = await print('code', code);
@@ -120,12 +171,14 @@ export class Island extends DurableObject<Env> {
     if (line.n < 0) return this.close(ws, NOISY, 'too much at once');
     const m = typeof raw === 'string' ? hear(raw) : null;
     if (m?.t === 'at') line.at = m.at;
+    if (m?.t === 'how') line.how = m.how;
     if (m?.t === 'as') { if (m.as.act === 'ride' && line.who !== 'minjae') m.as.act = 'idle'; line.as = m.as; } // 요동이 carries 민재 and nobody else
     if (m?.t === 'wear') line.wear = m.wear;
     ws.serializeAttachment(line);
-    if (m) this.tell({ ...m, who: line.who }, line.who);
+    if (m?.t === 'at') { if (!this.moved.size) setTimeout(() => this.steps(), GATHER); this.moved.add(ws); }
+    else if (m && m.t !== 'how') this.tell({ ...m, who: line.who }, line.who);
   }
-  webSocketClose(ws: WebSocket, code: number): void { this.close(ws, code >= 1000 && code < 5000 && ![1005, 1006, 1015].includes(code) ? code : 1000, ''); }
+  webSocketClose(ws: WebSocket, code: number): void { this.close(ws, code >= 1000 && code < 5000 && ![1005, 1006, 1015].includes(code) ? code : 1011, ''); }
   webSocketError(ws: WebSocket): void { this.close(ws, 1011, ''); }
 
   line(ws: WebSocket): Line | null { try { return ws.deserializeAttachment() as Line | null; } catch { return null; } }
@@ -134,20 +187,37 @@ export class Island extends DurableObject<Env> {
     const s = JSON.stringify(m);
     for (const ws of this.lines()) if (this.line(ws)?.who !== but) try { ws.send(s); } catch { /* it is on its way out */ }
   }
+  /** Where those who moved are now, in one word to each of the others. */
+  steps(): void {
+    const l = [...this.moved].flatMap((ws) => { const q = this.line(ws); return q?.at ? [{ who: q.who, s: JSON.stringify({ who: q.who, at: q.at }) }] : []; });
+    this.moved.clear();
+    for (const ws of this.lines()) {
+      const who = this.line(ws)?.who, s = l.filter((q) => q.who !== who).map((q) => q.s).join();
+      if (s) try { ws.send(`{"t":"ats","l":[${s}]}`); } catch { /* it is on its way out */ }
+    }
+  }
   /** Shuts one line. The others hear of it once, and only if the friend is really gone. */
   close(ws: WebSocket, code: number, why: string, say = true): void {
     const l = this.line(ws);
-    if (l) ws.serializeAttachment(null);
+    if (l) { ws.serializeAttachment(null); this.moved.delete(ws); this.count(code === 1000 || code === 1001 ? 'out' : code === REPLACED || code === CUT || code === TURNED ? 'moved' : 'lost'); }
     try { ws.close(code, why); } catch { /* shut already */ }
     if (l && say && !this.lines(l.who).length) this.tell({ t: 'gone', who: l.who }, l.who);
   }
-  /** Once a minute while anybody is here: a computer that was switched off says no goodbye. */
+  /** Now and then while anybody is here: a computer that was switched off says no goodbye. */
   async alarm(): Promise<void> {
     const now = Date.now();
     for (const ws of this.lines()) {
       const heard = Math.max(this.line(ws)!.since, this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0);
       if (now - heard > SILENT) this.close(ws, QUIET, 'not heard for a while');
     }
-    if (this.lines().length) await this.ctx.storage.setAlarm(now + 60_000);
+    if (this.lines().length) await this.ctx.storage.setAlarm(now + LOOK);
   }
+}
+
+/** The whole of what was sent, or null when it is longer than it may be; never more in memory than that. */
+async function all(req: Request, most: number): Promise<string | null> {
+  const parts: Uint8Array<ArrayBuffer>[] = [], reader = req.body?.getReader();
+  let n = 0;
+  for (let q = await reader?.read(); q && !q.done; q = await reader?.read()) if ((n += q.value.length) <= most) parts.push(q.value as Uint8Array<ArrayBuffer>); else if (n > most + (1 << 20)) { await reader?.cancel(); return null; }
+  return n > most ? null : new TextDecoder().decode(await new Blob(parts).arrayBuffer());
 }

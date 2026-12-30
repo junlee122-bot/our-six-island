@@ -89,7 +89,7 @@ func _ready() -> void:
 	hud.wide_toggled.connect(look_wide)
 	hud.menu_called.connect(func(): call_menu())
 	hud.title_called.connect(func(): nap.night(func(): title.open()))
-	hud.quit_called.connect(func(): nap.night(func(): get_tree().quit()))
+	hud.quit_called.connect(func(): nap.night(bye))
 	get_tree().auto_accept_quit = not kept()
 	hud.keeps = kept()
 	if kept():
@@ -230,6 +230,8 @@ func keep() -> bool: # false: it could not be written down
 	if purse.shut:
 		return false
 	purse.me = me
+	if net and net.page:
+		net.page.changed()
 	if purse.save(book_at()):
 		grumbled = false
 		return true
@@ -245,6 +247,8 @@ func recall() -> void:
 		return
 	purse.shut = "reading"
 	var was := purse.open(book_at())
+	if was == "ok":
+		Shelf.daily(book_at())
 	var d := purse.me
 	if d.is_empty(): # older books had this on a leaf of its own
 		d = _old_leaf()
@@ -273,12 +277,28 @@ func _old_leaf() -> Dictionary:
 	var p := book_at().get_base_dir().path_join("me.json")
 	var j := JSON.new()
 	return j.data if FileAccess.file_exists(p) and j.parse(FileAccess.get_file_as_string(p)) == OK and j.data is Dictionary else {}
+var going := false
+func bye() -> void: # everything is written down, here and, if it answers soon, on the island
+	if going:
+		return
+	going = true
+	keep()
+	var until := Time.get_ticks_msec() + 2500
+	for i in 2:
+		if net.page and net.key and net.page.owed and not net.page.clash and not net.page.busy:
+			net.page.write()
+		while net.page and net.page.busy and Time.get_ticks_msec() < until:
+			await get_tree().process_frame
+	get_tree().quit()
 func reread() -> void:
 	purse.clear()
 	recall()
 	_lay_all()
 func turn_back() -> void: # to the book before the last
 	Shelf.turn_back(book_at())
+	reread()
+func to_day(p: String) -> void: # to how it was on another day
+	Shelf.from_day(book_at(), p)
 	reread()
 func start_over() -> void: # a new book; what could not be read is laid aside. You are still who you were
 	Shelf.aside(book_at())
@@ -1884,8 +1904,7 @@ func _process(raw: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and kept():
 		if title.visible or not started:
-			keep()
-			get_tree().quit()
+			bye()
 		else:
 			hud.menu.visible = false
-			nap.night(func(): get_tree().quit())
+			nap.night(bye)

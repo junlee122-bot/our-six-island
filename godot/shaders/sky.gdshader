@@ -26,7 +26,7 @@ void sky() {
 	else {
 		vec3 d = EYEDIR; float y = d.y, up = max(y, 0.);
 		vec3 low = mix(bot, top, smoothstep(-.7, -.22, y));
-		if (y < -.12) { COLOR = low; }
+		if (y < -.12) { COLOR = low; } // straight into the sea's own edge just under the horizon, so that no dark line is left between them
 		else {
 			float sd = dot(d, at), side = .5 + .5 * dot(normalize(d.xz + 1e-5), normalize(at.xz + 1e-5));
 			// The band along the sea is warm toward the sun and cool behind you.
@@ -73,7 +73,7 @@ void sky() {
 				vec2 q = vec2(atan(d.x, -d.z) * 3.2, up * 34.); float bar = smoothstep(.56, .8, fbm(q + vec2(now * .004, 3.), 4)) * smoothstep(.0, .03, up) * smoothstep(.26, .08, up);
 				c = mix(c, mix(dim, lit, .35 + .65 * side), bar * dusk * .8 * clear);
 			}
-			COLOR = mix(low, c, smoothstep(-.012, .002, y));
+			COLOR = mix(mix(low, rim * mix(vec3(.80, .93, 1.), vec3(1.), dusk), smoothstep(-.12, -.05, y)), c, smoothstep(-.008, .002, y));
 		}
 	}
 }

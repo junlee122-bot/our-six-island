@@ -279,11 +279,16 @@ func open(path: String) -> String:
 	return "ok"
 ## The only friend anything has ever happened to, or "".
 func only() -> String:
-	var l := all.keys().filter(func(w):
-		var o: Dictionary = all[w].duplicate()
-		o.merge({found = [0, o.found[1]], dug = [0, o.dug[1]]}, true) # what day it was looked at is nothing yet
-		return JSON.stringify(o) != JSON.stringify(fresh()))
+	var l := all.keys().filter(touched)
 	return l[0] if l.size() == 1 else ""
+## Whether anything has ever happened to them.
+func touched(w: String) -> bool:
+	if not all.has(w):
+		return false
+	var o: Dictionary = all[w].duplicate()
+	var new_ := fresh()
+	o.merge({found = [0, o.found[1]], dug = [0, o.dug[1]], post = new_.post}, true) # what day it was looked at is nothing yet
+	return JSON.stringify(o) != JSON.stringify(new_)
 
 ## 12,300
 static func num(n: int) -> String:

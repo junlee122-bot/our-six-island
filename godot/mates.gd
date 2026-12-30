@@ -1,6 +1,6 @@
 class_name Mate extends RefCounted
 ## A friend who is here from another computer: the same body as yours, moved by what their game says.
-const LATE := 130. # ms behind, so that there is always a next step to walk toward
+const LATE := [120., 420.] # ms behind, so that there is always a next step to walk toward: little on a good line, more on a rough one
 const FAR := 7. # further than this at once is not walking: they are simply there
 var main: Node3D
 var who := ""
@@ -13,6 +13,8 @@ var a := 0.
 var v := 0.
 var steps: Array = [] # [their clock, position, which way, how fast]
 var gap := INF # their clock to ours
+var rough := 0. # how much later than the quickest words the late ones come
+var late := 170.
 var is_ := {act = "idle"}
 var hop := -1.
 var talks := 0.
@@ -116,6 +118,7 @@ func see(m: Dictionary) -> void:
 			steps = []
 			gap = INF
 		gap = minf(gap, Time.get_ticks_msec() - s) if here else Time.get_ticks_msec() - s
+		rough = maxf(rough * .985, Time.get_ticks_msec() - s - gap)
 		steps.append([s, Vector3(q[0], q[1], q[2]), float(q[3]), float(q[4])])
 		if steps.size() > 40:
 			steps.pop_front()
@@ -202,7 +205,8 @@ func _where(dt: float) -> void:
 	if steps.is_empty():
 		return
 	gap += dt * .3 # clocks drift; the quickest word of late is the measure
-	var s := Time.get_ticks_msec() - gap - LATE
+	late = move_toward(late, clampf(rough + 100., LATE[0], LATE[1]), dt * 60.) # so slowly that nobody sees them hurry
+	var s := Time.get_ticks_msec() - gap - late
 	while steps.size() > 1 and steps[1][0] <= s:
 		steps.pop_front()
 	var q: Array = steps[0]

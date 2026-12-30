@@ -60,6 +60,8 @@ func setup(m: Node3D) -> void:
 	v.add_theme_constant_override("separation", 16)
 	setting.add_child(v)
 	main.hud.fill_settings(v, false)
+	if main.kept():
+		v.add_child(_button("지난 기록 보기", func(): go("past")))
 	v.add_child(_button("돌아가기", func(): go("list")))
 	_low(setting, -56)
 	trouble.add_theme_stylebox_override("panel", Hud.flat(Hud.CREAM, 26, Vector2(42, 32)))
@@ -209,7 +211,7 @@ func go(s: String) -> void:
 	who.get_child(0).get_child(0).visible = s == "who"
 	sure.visible = s == "sure"
 	list.visible = s == "list"
-	trouble.visible = s in ["trouble", "code", "far", "old", "asking"]
+	trouble.visible = s in ["trouble", "code", "far", "old", "asking", "two", "past"]
 	if s == "trouble":
 		_trouble()
 	elif trouble.visible:
@@ -227,8 +229,13 @@ func go(s: String) -> void:
 		var two := HBoxContainer.new()
 		two.add_theme_constant_override("separation", 14)
 		two.add_child(_button("설정", func(): go("set"), false, 183.))
-		two.add_child(_button("끝내기", func(): get_tree().quit(), false, 183.))
+		two.add_child(_button("끝내기", main.bye, false, 183.))
 		list.add_child(two)
+		if main.net.newest and main.net.newest != main.net.build:
+			var l: Label = main.hud._label(Label.new(), 19, Color.WHITE, Color(.05, .16, .18, .6))
+			l.text = "새 판이 나왔어요. 받아 두면 다음부터 새 모습이에요."
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			list.add_child(l)
 	name_.queue_redraw()
 	fill.queue_redraw()
 func input(e: InputEvent) -> void:
@@ -239,7 +246,7 @@ func input(e: InputEvent) -> void:
 		t = maxf(t, 1.9)
 	elif step == "press":
 		go("list")
-	elif e is InputEventKey and e.physical_keycode == KEY_ESCAPE and step in ["who", "set", "sure", "code", "far"]:
+	elif e is InputEventKey and e.physical_keycode == KEY_ESCAPE and step in ["who", "set", "sure", "code", "far", "two", "past"]:
 		go("who" if step == "sure" else "list")
 	elif e is InputEventKey and e.physical_keycode in [KEY_ENTER, KEY_SPACE, KEY_E] and step == "list":
 		if main.net.url:
@@ -296,15 +303,45 @@ func _door(s: String) -> void:
 		"asking":
 			_line(v, "섬에 묻고 있어요…", 34, Hud.INK_, main.hud.sign_font)
 		"far":
-			_line(v, "섬에 닿지 못했어요", 34, Hud.INK_, main.hud.sign_font)
+			_line(v, {elsewhere = "다른 컴퓨터에서 들어왔어요", turned = "기록을 지난 날로 되돌렸어요"}.get(cause, "섬에 닿지 못했어요"), 34, Hud.INK_, main.hud.sign_font)
+			cause = ""
 			_line(v, why if why else "인터넷을 확인하고 다시 해 주세요. 혼자 걷는 동안에는 친구들이 보이지 않아요.", 20, Color("#7d7164"))
 			why = ""
 			v.add_child(_button("다시 해 보기", _knock, true, 440.))
 			v.add_child(_row(([_button("혼자 걷기", enter, false, 200.)] if main.known or main.purse.been else []) + [_button("돌아가기", func(): go("list"), false, 200.)]))
+		"two":
+			_line(v, "기록이 두 개 있어요", 34, Hud.INK_, main.hud.sign_font)
+			_line(v, "다른 컴퓨터에서도 놀았나 봐요. 어느 기록으로 이어 갈까요? 고르지 않은 것도 지우지 않고 따로 남겨 둬요.", 20, Color("#7d7164"))
+			var there: Dictionary = main.net.page.theirs
+			v.add_child(_button("섬에 있는 기록   %s" % _tell(there.page.mine, there.at / 1000.), func(): _choose(true), true, 640.))
+			v.add_child(_button("이 컴퓨터 기록   %s" % _tell(main.purse.mine(), FileAccess.get_modified_time(main.book_at())), func(): _choose(false), false, 640.))
+			v.add_child(_row([_button("돌아가기", func(): go("list"), false, 200.)]))
+		"past":
+			_line(v, "지난 기록", 34, Hud.INK_, main.hud.sign_font)
+			var l: Array = Shelf.days(main.book_at(), Purse.sound).slice(0, 7)
+			_line(v, "켠 날마다 하나씩 남겨요. 되돌려도 지금 기록은 따로 남아요." if l else "아직 남은 기록이 없어요. 켠 날마다 하나씩 남겨요.", 20, Color("#7d7164"))
+			for q in l:
+				var d: PackedStringArray = q.day.split("-")
+				v.add_child(_button("%d월 %d일 처음 켰을 때   %s" % [int(d[1]), int(d[2]), _tell(q.page.all.get(main.me.who, {}), 0.)], func(): main.to_day(q.path); go("list"), false, 560.))
+			v.add_child(_row([_button("돌아가기", func(): go("list"), false, 200.)]))
 		"old":
 			_line(v, "게임이 조금 오래됐어요", 34, Hud.INK_, main.hud.sign_font)
 			_line(v, "새 게임을 받으면 다시 들어올 수 있어요. 기록은 그대로 남아 있어요.", 20, Color("#7d7164"))
-			v.add_child(_row([_button("돌아가기", func(): go("list"), false, 200.), _button("끝내기", func(): get_tree().quit(), false, 200.)]))
+			v.add_child(_row([_button("돌아가기", func(): go("list"), false, 200.), _button("끝내기", main.bye, false, 200.)]))
+var cause := ""
+## 12,300범 · 집 2번째 크기 · 3월 4일 21시 05분
+func _tell(m: Dictionary, at: float) -> String:
+	var s := "%s범" % Purse.num(int(m.get("beom", 0)))
+	var l := int(m.get("bag", []).size())
+	if l:
+		s += " · 가방 %d칸" % l
+	if at > 0.:
+		var d := Time.get_datetime_dict_from_unix_time(int(at) + Time.get_time_zone_from_system().bias * 60)
+		s += " · %d월 %d일 %d시 %02d분" % [d.month, d.day, d.hour, d.minute]
+	return s
+func _choose(island: bool) -> void:
+	main.net.page.choose(island)
+	enter()
 func _enter_code() -> void:
 	var s := code.text
 	if s.strip_edges() == "" or step != "code":
@@ -332,13 +369,20 @@ func _knock() -> void:
 ## The server has said who this is.
 func _welcome() -> void:
 	main.become(main.net.who)
-	main.purse.been = true
-	main.keep()
-	enter()
+	main.net.page.meet(func(r):
+		if step != "asking":
+			return
+		if r != "ok":
+			go(r)
+			return
+		main.purse.been = true
+		main.keep()
+		enter())
 func sent_back(r: String) -> void: # the line was cut from the other side
 	open()
-	why = {elsewhere = "다른 컴퓨터에서 들어와서 여기는 자리를 비켰어요.", code = "이 컴퓨터의 열쇠가 바뀌었어요. 새 초대 코드를 받아 주세요."}.get(r, "")
-	go("far" if r == "elsewhere" else r)
+	cause = r
+	why = {elsewhere = "그래서 여기는 자리를 비켰어요. 여기서 다시 하려면 아래를 눌러 주세요.", turned = "운영자가 되돌려 둔 기록이 기다리고 있어요. 다시 들어가면 그 기록으로 이어져요.", code = "이 컴퓨터의 열쇠가 바뀌었어요. 새 초대 코드를 받아 주세요."}.get(r, "")
+	go("far" if r in ["elsewhere", "turned"] else r)
 func _sheet() -> VBoxContainer:
 	for q in trouble.get_children():
 		trouble.remove_child(q)
@@ -390,7 +434,7 @@ func _trouble() -> void:
 	h.add_child(_button("다시 읽기", func(): main.reread(); go("list"), newer, 200.))
 	if not newer and last.state != "ok":
 		h.add_child(_button("처음부터 시작하기", func(): main.start_over(); go("list"), false, 260.))
-	h.add_child(_button("끝내기", func(): get_tree().quit(), false, 200.))
+	h.add_child(_button("끝내기", main.bye, false, 200.))
 	v.add_child(h)
 
 ## The first time only: who you are. This computer remembers, and there is no way to change it. Once there is a server the invitation says it instead.

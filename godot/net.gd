@@ -1,11 +1,14 @@
 class_name Net extends Node
 ## The line to the island's server: who you are by your key, where the others walk, what is said, and one sky for everybody.
-## Without an address in server.json the game is played alone, as before.
+## Without an address in server.json the game is played alone, as before. Your page is written down here first, always, and on the island as soon as it can be.
 const V := 1
 const EVERY := .1 # how often you say where you are, while it changes
+const PING := 8. # a sign of life, and how long it takes
+const SILENT := 20000 # ms without an answer: the line is dead, however open it looks
 const DAYS := 3600. # a day of the island is an hour
 var main: Node3D
 var url := ""
+var build := ""
 var key := ""
 var who := "" # as the server says, never as this computer thinks
 var ws: WebSocketPeer
@@ -14,10 +17,15 @@ var t := 0.
 var tries := 0
 var mates := {} # friend -> Mate
 var ahead := 0. # the server's clock less this one, in ms
-var heard := 0. # since the last word from the server
+var heard := 0 # when the server last said anything, by this computer's own ticks: they go on while the game stands still
+var pause := 1. # until the next try
+var lag := {ms = 0., worst = 0., again = 0, sent = 0} # there and back
+var left := {} # friend -> when they went out of sight
+var newest := "" # the build the island knows of
 var sent_at := []
 var sent := {}
 var at_t := 0.
+var how_t := 0.
 var ping_t := 0.
 var last := {clip = "", clip_t = 0., feel = "", feel_t = 0., n = 0}
 
@@ -26,6 +34,7 @@ func setup(m: Node3D) -> void:
 	var j := JSON.new()
 	if j.parse(FileAccess.get_file_as_string("res://server.json")) == OK and j.data is Dictionary:
 		url = str(j.data.get("url", ""))
+		build = str(j.data.get("build", ""))
 	if OS.has_feature("editor") and OS.get_environment("MOSHI_URL"): # trying it out on this computer
 		url = OS.get_environment("MOSHI_URL")
 	if not (url.begins_with("https://") or url.begins_with("http://127.0.0.1:")) or not main.kept(): # a key is never sent in the open
@@ -36,6 +45,8 @@ func setup(m: Node3D) -> void:
 		if got.get("url", "") == url:
 			key = got.key
 			who = got.who
+		page = Pages.new(self)
+var page: Pages
 func _leaf() -> String:
 	return main.book_at().get_base_dir().path_join("key.json")
 static func _sound(d) -> String:
@@ -47,7 +58,7 @@ func _forget() -> void: # the key opens nothing any more
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(_leaf() + p))
 
 # ---- the door
-func _ask(path: String, method: int, body: String, then: Callable) -> void: # then(status, answer); status 0 when nobody answers
+func ask(path: String, method: int, body: String, then: Callable) -> void: # then(status, answer); status 0 when nobody answers
 	var q := HTTPRequest.new()
 	q.timeout = 12.
 	q.max_redirects = 0
@@ -64,7 +75,7 @@ func _ask(path: String, method: int, body: String, then: Callable) -> void: # th
 		then.call(0, {})
 ## With the letter somebody sent you. then("ok" | "no" | "wait" | "far", minutes)
 func join(code: String, then: Callable) -> void:
-	_ask("/join", HTTPClient.METHOD_POST, JSON.stringify({code = code}), func(st, o):
+	ask("/join", HTTPClient.METHOD_POST, JSON.stringify({code = code}), func(st, o):
 		if st == 200 and o.get("who") in main.FRIENDS and o.get("key") is String:
 			key = o.key
 			who = o.who
@@ -74,10 +85,11 @@ func join(code: String, then: Callable) -> void:
 			then.call("no" if st == 404 else "wait" if st == 429 else "far", ceili(float(o.get("wait", 0)) / 60.)))
 ## Is the key still good, and whose is it? then("ok" | "code" | "old" | "far")
 func knock(then: Callable) -> void:
-	_ask("/hello", HTTPClient.METHOD_GET, "", func(st, o):
+	ask("/hello", HTTPClient.METHOD_GET, "", func(st, o):
 		if st == 200 and o.get("who") in main.FRIENDS:
 			who = o.who
 			ahead = float(o.get("now", 0.)) - Time.get_unix_time_from_system() * 1000.
+			newest = str(o.get("build", ""))
 			then.call("ok")
 		elif st == 401:
 			_forget()
@@ -98,6 +110,8 @@ func leave() -> void:
 		ws.poll()
 	ws = null
 	state = ""
+	if page and page.owed: # what was not yet written there
+		page.write()
 	_alone()
 	main.hud.friends(null)
 func _alone() -> void:
@@ -123,8 +137,13 @@ func _go(s: String) -> void:
 		if ws.connect_to_url(url.replace("http", "ws") + "/walk") != OK: # http -> ws, https -> wss
 			_go("wait")
 	elif s == "wait":
+		if ws:
+			ws.close(1000, "") # it may be half dead; the island hears of it if it can
+			ws.poll()
 		ws = null
 		tries += 1
+		lag.again += 1
+		pause = minf(15., pow(2., tries - 1)) * randf_range(.6, 1.2) # nine games never knock at the same moment
 		main.hud.friends(null, "섬과 다시 잇는 중이에요")
 ## Shown the door: back to the first page, which says why.
 func _out(r: String) -> void:
@@ -145,15 +164,14 @@ func step(dt: float) -> void:
 	t += dt
 	match state:
 		"wait":
-			if t > minf(15., pow(2., tries - 1)) * (.8 + .4 * randf()):
+			if t > pause:
 				_go("ask")
 			if t > 5. and mates:
 				_alone()
 		"open", "on":
 			ws.poll()
-			heard += dt
 			while ws and ws.get_available_packet_count() > 0:
-				heard = 0.
+				heard = Time.get_ticks_msec()
 				_hear(ws.get_packet().get_string_from_utf8())
 			if ws == null:
 				return
@@ -164,25 +182,37 @@ func step(dt: float) -> void:
 				elif code == 4003:
 					_forget()
 					_out("code")
+				elif code == 4010:
+					_out("turned")
 				else:
 					_go("wait")
-			elif state == "open" and t > 12. or state == "on" and heard > 50.:
+			elif state == "open" and t > 12. or state == "on" and Time.get_ticks_msec() - heard > SILENT:
 				_go("wait")
 			elif state == "on":
 				_tell(dt)
+	if page and state == "on":
+		page.step(dt)
 	for w in mates:
 		mates[w].step(dt)
 
 func _say(o: Dictionary) -> void:
 	ws.send_text(JSON.stringify(o))
 func say(s: String) -> void:
-	if on() and s.strip_edges():
+	if not s.strip_edges():
+		return
+	if not on():
+		main.toast("지금은 섬과 이어져 있지 않아요. 다시 이어지면 말해 주세요")
+	else:
 		_say({t = "say", text = s})
 		main.hud.said(main.NAMES[main.me.who], s, true)
 		main.hud.bubble(main.me.who, s)
 func _hear(raw: String) -> void:
 	var j := JSON.new()
-	if raw == "pong" or j.parse(raw) != OK or not j.data is Dictionary:
+	if raw == "pong":
+		lag.ms = lerpf(lag.ms, Time.get_ticks_msec() - lag.sent, .3) if lag.ms else float(Time.get_ticks_msec() - lag.sent)
+		lag.worst = maxf(lag.worst * .9, Time.get_ticks_msec() - lag.sent)
+		return
+	if j.parse(raw) != OK or not j.data is Dictionary:
 		return
 	var m: Dictionary = j.data
 	var w = m.get("who")
@@ -190,7 +220,9 @@ func _hear(raw: String) -> void:
 		"here":
 			state = "on"
 			tries = 0
-			ping_t = 0.
+			ping_t = PING
+			how_t = 0.
+			ws.set_no_delay(true) # small words at once, not gathered up by the computer
 			sent_at = []
 			sent = {}
 			ahead = float(m.now) - Time.get_unix_time_from_system() * 1000.
@@ -209,11 +241,15 @@ func _hear(raw: String) -> void:
 				var new_: bool = not mates.has(w)
 				_mate(w)
 				main.hud.friends(mates.keys().map(func(x): return main.NAMES[x]))
-				if new_:
+				if new_ and Time.get_ticks_msec() - int(left.get(w, -1000000)) > 60000: # not every time a line stumbles
 					main.toast("%s%s 섬에 왔어요" % [main.NAMES[w], "이" if (main.NAMES[w].unicode_at(main.NAMES[w].length() - 1) - 0xAC00) % 28 else "가"])
 		"gone":
 			_gone(w)
 			main.hud.friends(mates.keys().map(func(x): return main.NAMES[x]))
+		"ats":
+			for q in m.get("l", []):
+				if q is Dictionary and mates.has(q.get("who")):
+					mates[q.who].see(q)
 		"at", "as", "wear":
 			if mates.has(w):
 				mates[w].see(m)
@@ -228,6 +264,7 @@ func _mate(w: String) -> Mate:
 	return mates[w]
 func _gone(w) -> void:
 	if mates.has(w):
+		left[w] = Time.get_ticks_msec()
 		mates[w].free_()
 		mates.erase(w)
 
@@ -241,9 +278,14 @@ func _wear() -> void:
 var worn := ""
 func _tell(dt: float) -> void:
 	ping_t += dt
-	if ping_t > 20.:
+	if ping_t > PING:
 		ping_t = 0.
+		lag.sent = Time.get_ticks_msec()
 		ws.send_text("ping")
+	how_t += dt
+	if how_t > 60.: # for whoever looks after the island
+		how_t = 0.
+		_say({t = "how", ms = lag.ms, worst = lag.worst, again = lag.again, fps = Engine.get_frames_per_second()})
 	at_t += dt
 	if at_t < EVERY:
 		return

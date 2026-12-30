@@ -62,6 +62,12 @@ func _init() -> void:
 		quit()
 		return
 	DirAccess.make_dir_recursive_absolute("res://baked")
+	if "water" in OS.get_cmdline_user_args(): # only the picture the waters move by: `-- water`
+		var im := Image.load_from_file("res://raw/water.png")
+		im.generate_mipmaps()
+		ResourceSaver.save(ImageTexture.create_from_image(im), "res://shaders/water.res", ResourceSaver.FLAG_COMPRESS)
+		quit()
+		return
 	if "beasts" in OS.get_cmdline_user_args(): # only 요동이: `-- beasts`
 		beasts()
 		quit()

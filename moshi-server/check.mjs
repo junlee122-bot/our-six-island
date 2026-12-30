@@ -1,5 +1,5 @@
 // node moshi-server/check.mjs [--slow] : the island's server, whole, on this computer
-// Nothing outside is touched. With --slow it also waits out a computer that was switched off (two minutes).
+// Nothing outside is touched. With --slow it also waits out a computer that was switched off (a minute).
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -25,22 +25,25 @@ ok('codes differ and read back', many.size === 5000 && [...many].every((c) => re
 ok('no code from nonsense', [null, 7, '', 'AAAA', '0000-0000-0000', 'A'.repeat(50)].every((c) => readCode(c) === null));
 
 // ---- the server
-const child = spawn('node_modules/.bin/wrangler', ['dev', '--config', 'moshi-server/wrangler.jsonc', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', dir, '--var', `OWNER_KEY:${OWNER}`, '--show-interactive-dev-session=false'], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
-let log = ''; child.stdout.on('data', (d) => (log += d)); child.stderr.on('data', (d) => (log += d));
-const end = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ } };
+let log = ''; const extra = [];
+const serve = (p, d) => { const c = spawn('node_modules/.bin/wrangler', ['dev', '--config', 'moshi-server/wrangler.jsonc', '--port', String(p), '--ip', '127.0.0.1', '--inspector-port', String(p + 400), '--persist-to', d, '--var', `OWNER_KEY:${OWNER}`, '--show-interactive-dev-session=false', '--test-scheduled'], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } }); c.stdout.on('data', (x) => (log += x)); c.stderr.on('data', (x) => (log += x)); return c; };
+const up = async (a) => { for (let i = 0; i < 60; i++) { try { await fetch(a + '/hello'); return; } catch { await nap(500); } } };
+const child = serve(port, dir);
+const end = () => { for (const c of [child, ...extra.map((e) => e[0])]) try { process.kill(-c.pid, 'SIGKILL'); } catch { /* gone */ } };
 for (const s of ['SIGTERM', 'SIGINT', 'exit']) process.on(s, () => { end(); if (s !== 'exit') process.exit(1); });
-const stop = async () => { end(); await nap(300); await rm(dir, { recursive: true, force: true }); };
-const call = async (path, { key, body, method, headers } = {}) => { const r = await fetch(at + path, { method: method ?? (body ? 'POST' : 'GET'), headers: { ...(key ? { authorization: `Bearer ${key}` } : {}), 'x-moshi': '1', ...headers }, body: body && JSON.stringify(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
+const stop = async () => { end(); await nap(300); for (const d of [dir, ...extra.map((e) => e[1])]) await rm(d, { recursive: true, force: true }); };
+const call = async (path, { key, body, method, headers } = {}, a = at) => { const r = await fetch(a + path, { method: method ?? (body ? 'POST' : 'GET'), headers: { ...(key ? { authorization: `Bearer ${key}` } : {}), 'x-moshi': '1', ...headers }, body: body && JSON.stringify(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
 const walk = (key, headers = {}) => new Promise((done) => {
   const ws = new WebSocket(at.replace('http', 'ws') + '/walk', { headers: { authorization: `Bearer ${key}`, 'x-moshi': '1', ...headers } }), me = { ws, got: [], shut: null, status: 101 };
   me.send = (o) => ws.send(typeof o === 'string' ? o : JSON.stringify(o)); me.of = (t) => me.got.filter((m) => m.t === t);
-  ws.on('message', (d) => { const s = String(d); if (s === 'pong') me.pong = true; else { me.got.push(JSON.parse(s)); if (me.got.length === 1) done(me); } });
+  ws.on('message', (d) => { const s = String(d); if (s === 'pong') me.pong = true; else { const m = JSON.parse(s); if (m.t === 'ats') me.got.push(...m.l.map((q) => ({ t: 'at', ...q }))); else me.got.push(m); if (me.got.length === 1) done(me); } });
   ws.on('close', (code) => { me.shut = code; });
   Object.defineProperty(me, 'told', { get: () => me.shut ?? ws._closeCode }); /* the goodbye has come, though this computer may not have hung up yet */ ws.on('unexpected-response', (_, r) => { me.status = r.statusCode; done(me); }); ws.on('error', () => {});
 });
 try {
-  for (let i = 0; i < 60; i++) { try { await fetch(at + '/hello'); break; } catch { await nap(500); } }
+  await up(at);
   ok('nobody without a key', (await call('/hello')).status === 401 && (await call('/hello', { key: 'x'.repeat(43) })).status === 401);
+  ok('it is alive', (await call('/health')).ok === true);
   ok('nothing else is there', (await call('/')).status === 404 && (await call('/owner/none', { key: OWNER })).status === 404);
   ok('no walking in by the back', (await walk('x'.repeat(43))).status === 401);
   ok('a page elsewhere may not ask', (await call('/owner/friends', { key: OWNER, headers: { origin: 'https://elsewhere.example' } })).status === 403);
@@ -85,7 +88,7 @@ try {
   const t0 = Date.now(); for (let i = 0; i < 100; i++) c.send({ t: 'at', p: [i, 0, 0, 0, 6], s: t0 + i }); await until(() => c.told === 4008);
   ok('a flood is shut out', c.told === 4008 && b.of('gone').some((m) => m.who === 'hohyeon'));
   const d = await walk(yuha.key); for (let i = 0; i < 40; i++) { d.send({ t: 'at', p: [i / 10, 0, 0, 0, 3], s: t0 + i * 100 }); await nap(60); } await nap(100);
-  ok('ten a second is no flood', d.shut === null && b.of('at').filter((m) => m.who === 'jaemin').length >= 40);
+  ok('ten a second is no flood', d.shut === null && b.of('at').filter((m) => m.who === 'jaemin' && m.at.s >= t0).length >= 20 && b.of('at').at(-1).at.p[0] === 3.9);
 
   // ---- computers
   const pc2 = await join(await invite('jaemin')); ok('a second computer, and the first still good', (await call('/hello', { key: yuha.key })).status === 200 && (await call('/hello', { key: pc2.key })).status === 200);
@@ -97,6 +100,41 @@ try {
   ok('the owner sees who is here', m.here && m.computers === 1 && m.seen > t0 - 60000 && !list.find((f) => f.who === 'dowon').computers);
   ok('no fingerprint is shown', !/[0-9a-f]{40}/.test(JSON.stringify(list)));
 
+  // ---- each friend's page
+  const pageOf = (who, beom, bag = []) => ({ who, v: 1, mine: { beom, bag, home: { size: 0 } } }), put = (key, base, page, id = `check-${Math.random().toString(36).slice(2)}`) => call('/book', { key, method: 'PUT', body: { base, id, page } }), book = (key) => call('/book', { key });
+  ok('no page yet', (await book(back.key)).rev === 0 && (await call('/book')).status === 401);
+  const w1 = await put(back.key, 0, pageOf('jaemin', 1000), 'the-first-writing');
+  ok('written', w1.status === 200 && w1.rev === 1 && (await book(back.key)).page.mine.beom === 1000);
+  ok('asked twice, written once', (await put(back.key, 0, pageOf('jaemin', 1000), 'the-first-writing')).rev === 1);
+  ok('not over a page they have not read', (await put(back.key, 0, pageOf('jaemin', 5))).status === 409 && (await book(back.key)).page.mine.beom === 1000);
+  ok('nobody writes for another', (await put(minjae.key, 0, pageOf('jaemin', 9))).status === 400 && (await book(minjae.key)).rev === 0);
+  for (const p of [null, {}, { who: 'jaemin' }, pageOf('jaemin', -1), pageOf('jaemin', 'x'), pageOf('jaemin', 1e13)]) ok(`not a page: ${JSON.stringify(p)?.slice(0, 40)}`, (await put(back.key, 1, p)).status === 400);
+  ok('too long a page', (await put(back.key, 1, pageOf('jaemin', 1, ['x'.repeat(300 * 1024)]))).status === 413 && (await put(back.key, 1, pageOf('jaemin', 1, ['x'.repeat(900 * 1024)]))).status === 413);
+  const race = await Promise.all([1, 2, 3, 4, 5].map((n) => put(back.key, 1, pageOf('jaemin', 2000 + n)))); ok('five at once: one is written', race.filter((q) => q.status === 200).length === 1 && race.filter((q) => q.status === 409).length === 4 && (await book(back.key)).rev === 2);
+  const f1 = await walk(back.key), other = await join(await invite('jaemin'));
+  ok('while they walk at one computer, another writes nothing', (await put(other.key, 2, pageOf('jaemin', 1))).status === 423 && (await put(back.key, 2, pageOf('jaemin', 3000, ['a long bag '.repeat(50)]))).rev === 3); f1.ws.close(); await nap(200);
+  ok('another reads it', (await book(other.key)).page.mine.beom === 3000);
+  ok('nearly all of it gone at once: the one before is laid aside', (await put(other.key, 3, pageOf('jaemin', 0))).rev === 4 && (await call('/owner/olds?who=jaemin', { key: OWNER })).olds.some((o) => o.rev === 3 && o.beom === 3000));
+  const f2 = await walk(other.key), turned = await call('/owner/turn', { key: OWNER, body: { who: 'jaemin', rev: 3 } }); await until(() => f2.told === 4010);
+  const now5 = await book(other.key); ok('the owner turns it back, and they are asked in again', turned.rev === 5 && f2.told === 4010 && now5.page.mine.beom === 3000 && now5.turned === true && (await call('/owner/olds?who=jaemin', { key: OWNER })).olds.some((o) => o.rev === 4));
+  ok('only what is there', (await call('/owner/turn', { key: OWNER, body: { who: 'jaemin', rev: 77 } })).status === 404 && (await call('/owner/turn', { key: other.key, body: { who: 'jaemin', rev: 1 } })).status === 401);
+  // how their line is: only the owner sees it
+  const f3 = await walk(other.key); f3.send({ t: 'how', ms: 41.234, worst: 90, again: 2, fps: 60 }); await nap(150); const l3 = await call('/owner/friends', { key: OWNER }), j3 = l3.friends.find((f) => f.who === 'jaemin');
+  ok('the owner sees how the line is', j3.how?.ms === 41.234 && j3.how.again === 2 && j3.book.rev === 5 && l3.today.in > 5 && l3.today.clash >= 5 && b.of('how').length === 0); f3.ws.close();
+
+  // ---- a copy of everything, and a new island out of it
+  ok('a copy into the bucket', /^by-hand\/\d{4}/.test((await call('/owner/backup', { key: OWNER, body: { who: 'all' } })).name ?? ''));
+  const { status: st, ...copy } = await call('/owner/export', { key: OWNER }); ok('and one to take away', st === 200 && copy.books.length === 1 && copy.keys.length >= 3 && !JSON.stringify(copy).includes(other.key));
+  ok('not by strangers', (await call('/owner/export', { key: other.key })).status === 401);
+  const dir2 = await mkdtemp(`${tmpdir()}/moshi-`), port2 = port + 100, at2 = at.replace(port, port2), child2 = serve(port2, dir2); extra.push([child2, dir2]);
+  await up(at2); const there = (path, o) => call(path, o, at2);
+  ok('a new island knows nobody', (await there('/hello', { key: other.key })).status === 401);
+  ok('nothing is put back from nonsense', (await there('/owner/import', { key: OWNER, body: { copy: { ...copy, books: [{ ...copy.books[0], who: 'nobody' }] } } })).status === 400 && (await there('/owner/import', { key: OWNER, body: { copy: { ...copy, olds: undefined } } })).status === 400 && (await there('/hello', { key: other.key })).status === 401);
+  ok('put back', (await there('/owner/import', { key: OWNER, body: { copy } })).books === 1);
+  const again = await there('/book', { key: other.key }); ok('the same key opens it, and the page is the same', (await there('/hello', { key: other.key })).who === 'jaemin' && again.rev === 5 && JSON.stringify(again.page) === JSON.stringify(now5.page) && (await there('/owner/olds?who=jaemin', { key: OWNER })).olds.length === (await call('/owner/olds?who=jaemin', { key: OWNER })).olds.length);
+  ok('and not over pages without a word', (await there('/owner/import', { key: OWNER, body: { copy } })).status === 409 && (await there('/owner/import', { key: OWNER, body: { copy, over: true } })).status === 200);
+  back.key = other.key;
+
   // ---- guessing
   const good = await invite('dowon'); let last;
   for (let i = 0; i < 6; i++) last = await join(newCode());
@@ -106,11 +144,12 @@ try {
   for (let i = 0; i < 6; i++) last = await call('/owner/friends', { key: `wrong-owner-key-${i}` });
   ok('the owner’s door the same', last.status === 429 && (await call('/owner/friends', { key: OWNER })).status === 429);
 
+  ok('a night’s copy', (await fetch(`${at}/__scheduled?cron=20+20+*+*+*`)).status === 200);
   if (slow) {
     // one friend stays silent, as a computer whose plug was pulled; the other says "ping" as the game does
-    b.send('ping'); const beat = setInterval(() => b.send('ping'), 20_000), f = await walk(back.key), n = b.of('gone').length, t = Date.now();
+    b.send('ping'); const beat = setInterval(() => b.send('ping'), 8_000), f = await walk(back.key), n = b.of('gone').length, t = Date.now();
     await until(() => f.told === 4009, 140_000); await nap(300); clearInterval(beat); const took = Math.round((Date.now() - t) / 1000);
-    ok(`switched off: gone after a while, and the others hear it: ${f.told} ${took}s`, f.told === 4009 && took >= 65 && b.of('gone').length === n + 1); ok('whoever still answers stays', b.shut === null);
+    ok(`switched off: gone after a while, and the others hear it: ${f.told} ${took}s`, f.told === 4009 && took >= 27 && took <= 46 && b.of('gone').length === n + 1); ok('whoever still answers stays', b.shut === null);
   }
   b.ws.close();
 } catch (x) { bad++; console.log('BAD it broke off:', x); console.log(log.slice(-1500)); } finally { await stop(); }

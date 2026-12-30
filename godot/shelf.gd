@@ -57,3 +57,37 @@ static func _move(a: String, b: String) -> bool:
 	return DirAccess.rename_absolute(_abs(a), _abs(b)) == OK
 static func _abs(p: String) -> String:
 	return ProjectSettings.globalize_path(p)
+
+## A copy under another name, the last five of each kind.
+static func lay_by(path: String, why: String) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.copy_absolute(_abs(path), _abs("%s.%s-%s" % [path, why, Time.get_datetime_string_from_system().replace(":", "").replace("-", "")]))
+		_few(path.get_base_dir(), path.get_file() + "." + why + "-", 5)
+static func _few(dir: String, begins: String, most: int) -> void:
+	var l := Array(DirAccess.get_files_at(dir)).filter(func(f): return f.begins_with(begins))
+	l.sort()
+	for f in l.slice(0, maxi(0, l.size() - most)):
+		DirAccess.remove_absolute(_abs(dir.path_join(f)))
+## One copy a day, the first time it is opened: the last fourteen days it was played.
+static func daily(path: String) -> void:
+	var dir := path.get_base_dir().path_join("days")
+	var to := dir.path_join(Time.get_date_string_from_system() + ".json")
+	if not FileAccess.file_exists(to):
+		DirAccess.make_dir_recursive_absolute(_abs(dir))
+		DirAccess.copy_absolute(_abs(path), _abs(to))
+		_few(dir, "", 14)
+## [{day, path, page}] that can be read, the newest first.
+static func days(path: String, sound: Callable) -> Array:
+	var dir := path.get_base_dir().path_join("days")
+	var l := []
+	for f in DirAccess.get_files_at(dir) if DirAccess.dir_exists_absolute(_abs(dir)) else PackedStringArray():
+		if f.ends_with(".json"):
+			var o := _read(dir.path_join(f), sound)
+			if o.state == "ok":
+				l.push_front({day = f.get_basename(), path = dir.path_join(f), page = o.page})
+	return l
+## That day's page becomes the newest; what was there is laid by.
+static func from_day(path: String, day: String) -> bool:
+	if FileAccess.file_exists(path):
+		lay_by(path, "before-day")
+	return DirAccess.copy_absolute(_abs(day), _abs(path)) == OK

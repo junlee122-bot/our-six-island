@@ -1,0 +1,183 @@
+class_name Pages extends RefCounted
+## Your page on the island. The book on this computer is always written first; the island's copy follows a little later, and never
+## the other way round without somebody saying so. Each side knows which page the two last agreed on:
+## only one of them has changed since -> that one is right; both have -> you are asked.
+const SOON := 3. # after something changed
+const REST := 12. # between two writings
+var net: Net
+var main: Node3D
+var rev := 0 # the page both had last
+var mark := "" # and what it said
+var owed := false # something here is not there yet
+var under := {} # the writing on its way: {id, base, mark, body}. Asked again word for word until it is answered
+var busy := false
+var t := 0.
+var clash := false # another page got there first: nothing more is written until the first page has asked
+var theirs := {} # the island's page, while you choose
+
+func _init(n: Net) -> void:
+	net = n
+	main = n.main
+	var o: Dictionary = Shelf.read(_leaf(), _sound).page
+	if o.get("url", "") == net.url and o.get("who", "") == net.who:
+		_know(o)
+func _know(o: Dictionary) -> void:
+	rev = int(o.get("rev", 0))
+	mark = str(o.get("mark", ""))
+	sent = o.get("sent", {}) if o.get("sent") is Dictionary else {}
+var sent := {} # {id, mark}: written, but no answer heard yet when the game was closed
+func _leaf() -> String:
+	return main.book_at().get_base_dir().path_join("page.json")
+static func _sound(d) -> String:
+	return "ok" if d is Dictionary and d.get("who") is String and d.get("url") is String and (d.get("rev") is float or d.get("rev") is int) and d.get("mark") is String else "broken"
+func _agreed(r: int, m: String) -> void:
+	rev = r
+	mark = m
+	sent = {}
+	_leave_word()
+func _leave_word() -> void:
+	Shelf.write(_leaf(), {url = net.url, who = net.who, rev = rev, mark = mark, sent = sent}, _sound)
+
+# ---- what is written
+func now() -> Dictionary:
+	return {who = main.me.who, v = Purse.V, me = main.me, mine = main.purse.mine(), museum = main.purse.museum, cards = main.purse.cards}
+## The same words for the same page, whoever wrote the numbers down. Which day somebody last looked at the letter box or the shore is no change by itself.
+static func fingerprint(p: Dictionary) -> String:
+	var j := JSON.new()
+	j.parse(JSON.stringify(p, "", true))
+	var o: Dictionary = j.data
+	if o.get("mine") is Dictionary:
+		if o.mine.get("post") is Dictionary:
+			o.mine.post.erase("day")
+		for k in ["found", "dug"]:
+			if o.mine.get(k) is Array and o.mine[k].size() == 2:
+				o.mine[k] = o.mine[k][1]
+	return JSON.stringify(_plain(o), "", true).md5_text()
+static func _plain(v): # 3 and 3.0 are one number
+	if v is float or v is int:
+		return snappedf(float(v), .0001)
+	if v is Array:
+		return v.map(func(q): return _plain(q))
+	if v is Dictionary:
+		var o := {}
+		for k in v:
+			o[k] = _plain(v[k])
+		return o
+	return v
+
+## At the door, before you go in. then("ok" | "two" | "old"). When the island does not answer you go in with what is here.
+func meet(then: Callable) -> void:
+	if net.who != main.me.who:
+		main.become(net.who)
+	var o: Dictionary = Shelf.read(_leaf(), _sound).page
+	rev = 0
+	mark = ""
+	sent = {}
+	if o.get("url", "") == net.url and o.get("who", "") == net.who:
+		_know(o)
+	clash = false
+	theirs = {}
+	net.ask("/book" + ("?id=" + str(sent.get("id", "")) if sent else ""), HTTPClient.METHOD_GET, "", func(st, got):
+		if st != 200:
+			owed = true
+			then.call("ok")
+			return
+		var there := int(got.get("rev", 0))
+		var p = got.get("page")
+		if there == 0 or not p is Dictionary:
+			rev = 0
+			owed = true
+			then.call("ok")
+			return
+		if p.get("who") != main.me.who or not p.get("v") is float:
+			then.call("ok") # not a page of yours: leave both alone
+			return
+		if p.v > Purse.V:
+			then.call("old")
+			return
+		if got.get("had", false): # it had arrived after all
+			mark = str(sent.get("mark", ""))
+		var here := fingerprint(now())
+		if fingerprint(p) == here:
+			_agreed(there, here)
+			owed = false
+			then.call("ok")
+		elif there == rev: # only this one has changed since
+			owed = true
+			then.call("ok")
+		elif here == mark or not main.purse.touched(main.me.who) or got.get("turned", false): # only that one has; or nothing ever happened here
+			then.call("ok" if take(p, there) else "far")
+		else:
+			theirs = {rev = there, page = p, at = float(got.get("at", 0.))}
+			then.call("two"))
+## The island's page becomes the one here. What was here is laid by first.
+func take(p: Dictionary, r: int) -> bool:
+	var path: String = main.book_at()
+	Shelf.lay_by(path, "before-island")
+	var book: Dictionary = {v = Purse.V, been = true, me = p.get("me", {}), all = main.purse.all.duplicate(true), museum = p.get("museum", {}), cards = p.get("cards", {})}
+	book.all[main.me.who] = p.mine
+	if Purse.sound(JSON.parse_string(JSON.stringify(book))) != "ok" or not Shelf.write(path, book, Purse.sound):
+		return false
+	main.reread()
+	_agreed(r, fingerprint(now()))
+	owed = fingerprint(p) != mark # things that are no longer made were left out
+	return true
+func choose(island: bool) -> void:
+	if island:
+		take(theirs.page, theirs.rev)
+	else:
+		_agreed(theirs.rev, "")
+		owed = true
+		over = true
+	theirs = {}
+var over := false # you chose this page over the island's: that one must be laid by there
+
+# ---- while you walk
+func changed() -> void:
+	if not owed:
+		owed = true
+		t = maxf(t, REST - SOON)
+func step(dt: float) -> void:
+	t += dt
+	if owed and t > REST and not busy and not clash:
+		write()
+func write(then := Callable()) -> void:
+	t = 0.
+	if busy or clash or not net.key or net.who != main.me.who:
+		if then:
+			then.call()
+		return
+	if under.is_empty():
+		var p := now()
+		var m := fingerprint(p)
+		if m == mark:
+			owed = false
+			if then:
+				then.call()
+			return
+		under = {mark = m, id = "%x-%x-%x" % [int(Time.get_unix_time_from_system() * 1000.), randi(), randi()], base = rev}
+		sent = {id = under.id, mark = m}
+		_leave_word()
+		under.body = JSON.stringify({base = rev, id = under.id, page = p, over = over})
+	busy = true
+	owed = false # what changes from now on is owed anew
+	net.ask("/book", HTTPClient.METHOD_PUT, under.body, func(st, o):
+		busy = false
+		if st == 200:
+			_agreed(int(o.rev), under.mark)
+			under = {}
+			over = false
+			if owed and net.state == "": # you left while this one was on its way
+				write.call_deferred()
+		elif st == 409:
+			under = {}
+			clash = true
+			if net.on():
+				main.toast("섬에 더 새로운 기록이 있어요. 다음에 들어올 때 고를 수 있어요")
+		elif st in [400, 413]:
+			under = {} # it will not be taken, however often it is asked
+			push_warning("the island did not take the page: %d" % st)
+		else:
+			owed = true
+		if then:
+			then.call())
