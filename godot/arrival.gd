@@ -48,6 +48,8 @@ func begin() -> void:
 	stop()
 	for q in [["jjajang", GUIDE, .0], ["hyungman", FROM, 1.7]]:
 		_lend(q[0], q[1], q[2])
+	var her := Nests.spot(main, "fortune", "") # she brings you, whatever the hour
+	s._stand(one("fortune"), her[0], her[1])
 	_sail()
 	_board()
 	main.P.act = "idle"

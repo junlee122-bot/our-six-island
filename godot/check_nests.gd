@@ -1,7 +1,7 @@
 extends SceneTree
 ## Where residents live (nests.gd): who is where at which hour, knocking, being let in or met outside, what is there to touch,
 ## the one thing you do together (both answers, walking out of it, being put to bed), what they say of it later, and the page it is kept on.
-##   godot --headless --path godot --script check_nests.gd        (-- mend, pantry or plum: only that one)
+##   godot --headless --path godot --script check_nests.gd        (-- and names of rooms: only those, to run them side by side; hours: only the day of everybody)
 var bad := 0
 var asked := 0
 var m: Node3D
@@ -37,6 +37,12 @@ func fresh(who: String, n_: int, day := 20001) -> void:
 	r.said = {"14": 1, "30": 1, "known": 1}
 	r.erase("nest")
 	r.erase("story")
+	if who == "mongeul": # her chapters come first: nothing of them is waiting
+		r.story = {done = 2, day = day - 9, picks = {"14": 0, "30": 0}, note = 30}
+		r.said.story14 = 1
+		r.said.story30 = 1
+		r.said.visited = 1
+		r.visit = {next = -1, yes = day - 9, done = day - 8, n = 2, missed = 0}
 	m.shop.going = {}
 	secs(.2)
 func hour(t: String, w := "clear") -> void:
@@ -49,12 +55,23 @@ func body(who: String) -> Dictionary:
 	return m.crowd.filter(func(q): return q.who == who)[0]
 func room_of(who: String) -> String:
 	return Shop.inside_at(body(who).p)
+func shop_of(k: String) -> String: # behind which shop
+	return Nests.INNER[k][0] if Nests.INNER.has(k) else ""
 func before(k: String) -> void: # the door
-	if k == "pantry":
-		at(Shop.base("tea") + Vector2(3.75, -2.1))
-	else:
-		at(m.shop.doors.filter(func(d): return d.id == k)[0].out)
+	at(Nests.before(k) if Nests.INNER.has(k) else m.shop.doors.filter(func(d): return d.id == k)[0].out)
 	secs(.2)
+## An hour when somebody of this room is in it, or is not. 20001 is an odd day.
+func hour_of(k: String, home := true) -> void:
+	for d in 2:
+		for t in ["night", "dusk", "day"]:
+			m.sky.time = t
+			m.sky.weather = "clear"
+			var w = Nests.where(m, Nests.HOST[k])
+			if (w == k) == home and not (shop_of(k) == "antique" and t == "day"):
+				hour(t)
+				return
+		Purse.ahead += 1
+	ok("%s: there is such an hour" % k, false)
 func button() -> Array:
 	return m.nearest()
 func knock(k: String) -> void:
@@ -124,8 +141,9 @@ func _init() -> void:
 	n = st.nests
 	m.become("minseo")
 	only = Array(OS.get_cmdline_user_args()).filter(func(k): return Nests.HOST.has(k))
+	var hours := "hours" in OS.get_cmdline_user_args()
 	if only.is_empty():
-		only = Nests.HOST.keys()
+		only = [] if hours else Nests.HOST.keys()
 		hours_()
 		keeping()
 		m.become("minseo")
@@ -139,22 +157,23 @@ var only: Array = []
 
 func hours_() -> void:
 	fresh("jeong", 0)
-	var odd := 20001 if 20001 % 2 else 20002
-	var want := {day = ["", "tea", "plum", ""], dusk = ["", "pantry", "playhouse", "antique"], night = ["mend", "pantry", "playhouse", "antique"]}
-	for t in want:
-		hour(t)
-		for i in 4:
-			var w: String = ["ttukkang", "charong", "jeong", "muzan"][i]
-			ok("%s in the %s is at '%s', is '%s'" % [w, t, want[t][i], room_of(w)], room_of(w) == want[t][i])
-			var q := body(w)
-			ok("%s stands on the floor (%s)" % [w, t], absf(q.fig.root.position.y - Place.walk_y(q.p.x, q.p.y)) < .35 and q.fig.root.position.distance_to(Vector3(q.p.x, q.fig.root.position.y, q.p.y)) < .1)
-	Purse.ahead += 1
+	for d in 2:
+		for t in ["day", "dusk", "night"]:
+			for w in ["clear", "rain"]:
+				hour(t, w)
+				for q in m.crowd:
+					var k = Nests.where(m, q.who)
+					if k == null:
+						continue
+					ok("%s, %s %s, day %d: at '%s', is '%s'" % [q.who, w, t, d, k, room_of(q.who)], room_of(q.who) == k)
+					var y: float = q.fig.root.position.y
+					ok("%s stands or sits where they are (%s)" % [q.who, k], absf(y - Place.walk_y(q.p.x, q.p.y)) < .75 and Vector2(q.fig.root.position.x, q.fig.root.position.z).distance_to(q.p) < .1 and (q.act == "sit") == (q.who == "frieren" and k == "bakery"))
+				if t == "day":
+					ok("by day somebody is behind every counter", Nests.WORK.values().all(func(k): return m.crowd.any(func(q): return room_of(q.who) == k)))
+				if t == "night":
+					ok("the island is never empty at night (%d)" % d, m.crowd.filter(func(q): return room_of(q.who) == "" and not q.get("secret", false)).size() >= 2)
+		Purse.ahead += 1
 	hour("day")
-	ok("the other day 예림이 is on the square", room_of("jeong") == "" and body("jeong").p.length() < 14.)
-	hour("day", "rain")
-	ok("in the rain 뚜깡 mends indoors", room_of("ttukkang") == "mend")
-	hour("day")
-	ok("and is back at the forge after it", room_of("ttukkang") == "")
 	# nobody vanishes before your eyes
 	at(body("ttukkang").p + Vector2(1.6, 1.6))
 	secs(.2)
@@ -173,26 +192,22 @@ func _free(b: Dictionary) -> bool:
 	Place.put_solid(b.who, [b.p.x, b.p.y, .3, 0., 0.])
 	return o
 func doors_() -> void:
-	for q in [["mend", "ttukkang", "night"], ["pantry", "charong", "night"], ["plum", "jeong", "day"]]:
-		if not q[0] in only:
-			continue
-		var k: String = q[0]
-		var w: String = q[1]
+	for k: String in only:
+		var w: String = Nests.HOST[k]
+		var out_ := shop_of(k)
 		# not close yet: they come out, and can be talked to and given things
 		fresh(w, 5)
-		hour(q[2])
+		hour_of(k)
 		knock(k)
 		var b := body(w)
-		ok("%s: under 30 you are not let in" % k, m.shop.id == ("tea" if k == "pantry" else "") and not n._known(w))
+		ok("%s: under 30 you are not let in" % k, m.shop.id == out_ and not n._known(w))
 		ok("%s: but %s comes out to you and talks" % [k, w], m.talking and m.mate == b and b.p.distance_to(m.P.p) < 3.5 and m.full == Nests.OUTSIDE[w])
 		ok("%s: on ground where one can stand" % k, _free(b))
 		read()
 		ok("%s: the ordinary talk follows, with everything to choose" % k, m.hud.picks.visible and m.asks_of(w).any(func(o): return o[1] is String and o[1] == "gift"))
 		m.end_talk()
-		knock(k) if k != "mend" else before(k)
-		if m.talking:
-			m.end_talk()
 		at(Vector2(0, 12))
+		m.shop.hours(true)
 		secs(.4)
 		ok("%s: afterwards they go in again" % k, room_of(w) == k)
 		# never met: hello comes first and nothing before it
@@ -202,7 +217,7 @@ func doors_() -> void:
 		m.end_talk()
 		# invited
 		fresh(w, 32)
-		hour("dusk" if k == "mend" else "day" if k == "pantry" else "dusk")
+		hour_of(k, false)
 		at(b.p + Vector2(.9, .7))
 		m.talk_to(b)
 		ok("%s: at 30 they say where to knock" % k, m.full == Nests.INVITE[w])
@@ -212,33 +227,34 @@ func doors_() -> void:
 		ok("%s: once" % k, m.full != Nests.INVITE[w])
 		m.end_talk()
 		# away
-		if k != "mend":
-			hour("dusk" if k == "plum" else "day")
-			if k == "pantry":
-				body(w).p = Vector2(0, 40)
-			before(k)
-			m.doing(button()[0])
-			secs(2.5)
-			ok("%s: when nobody is in, the door says where they are (%s)" % [k, m.hud.card2.visible], m.shop.id in ["", "tea"] and not m.talking and m.hud.card2.visible)
-		hour(q[2])
+		if b.p.distance_to(Nests.before(k) if out_ else m.shop.doors.filter(func(d): return d.id == k)[0].out) < 8.: # right at the door they would simply be talked to
+			b.p = Vector2(0, 40)
+		before(k)
+		m.doing(button()[0])
+		var told := false
+		for i in 50:
+			m.tick(.05)
+			told = told or m.hud.card2.visible
+		ok("%s: when nobody is in, the door says where they are" % k, m.shop.id == out_ and not m.talking and told)
+		hour_of(k)
 		ok("%s: at home at that hour" % k, room_of(w) == k)
 		knock(k)
 		ok("%s: friends are let in (%s)" % [k, m.shop.id], m.shop.id == k and room_of(w) == k)
 		ok("%s: and it is remembered" % k, n._known(w))
 		ok("%s: greeted" % k, m.hud.sheets.has(w))
 		# the hour turns while you are their guest
-		m.sky.time = "dusk" if k != "pantry" else "day"
+		m.sky.time = "day" if m.sky.time != "day" else "dusk"
 		secs(3.)
 		ok("%s: they stay with their guest when the hour turns" % k, room_of(w) == k)
 		m.shop.doing("leave")
 		secs(2.)
-		ok("%s: out again (%s)" % [k, m.shop.id], m.shop.id == ("tea" if k == "pantry" else ""))
+		ok("%s: out again (%s)" % [k, m.shop.id], m.shop.id == out_)
 		ok("%s: and then they go where they belong" % k, room_of(w) == Nests.where(m, w))
 		ok("%s: you stand where you can walk" % k, Place.stand(m.P.p, .2))
 
 func enter(k: String, w: String, day := 20001) -> void:
 	fresh(w, 40, day)
-	hour("day" if k == "plum" else "night")
+	hour_of(k)
 	knock(k)
 func things() -> void:
 	for k in only:
@@ -287,10 +303,27 @@ func things() -> void:
 			seen[c] = true
 			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				todo.append(c + d)
+		var blind := 0
+		for c in seen:
+			m.P.p = m.shop.mats[k] + Vector2(c) * .15
+			blind += int(not m.shop.sees(m.shop.yaw_in(0.)))
+		ok("%s: no wall before you (%d of %d places)" % [k, blind, seen.size()], blind < seen.size() * .03 and seen.size() > 500)
 		for q in Shop.ROOMS[k].touch:
 			ok("%s: %s can be walked to" % [k, q[0]], seen.keys().any(func(c): return (m.shop.mats[k] + Vector2(c) * .15).distance_to(Shop.base(k) + Vector2(q[1], q[2])) < .4))
 
 const SPOTS := {mend = [Vector2(-2.1, -1.7)], pantry = [Vector2(-3., -1.5), Vector2(-1.0, 1.3), Vector2(1., 1.3)], plum = [Vector2(-.35, -1.7), Vector2(3.05, .4), Vector2(3.4, -1.8)]}
+func spots_(k: String) -> Array:
+	if SPOTS.has(k):
+		return SPOTS[k]
+	var l := []
+	for o in NestRooms.ALL[k].scene:
+		if o[0] == "press":
+			l.append(Vector2(o[2][0], o[2][1]))
+		if o[0] == "sit":
+			for i in [o[2], o[3]]:
+				var c: Array = m.shop.floors[k].seats[i]
+				l.append(Vector2(c[0] + sin(c[2]) * .5, c[1] + cos(c[2]) * .5))
+	return l
 func ask_(w: String) -> void:
 	at(body(w).p + Vector2(.55, .75))
 	m.talk_to(body(w))
@@ -306,7 +339,7 @@ func scenes() -> void:
 			ask_(w)
 			ok("%s: the scene begins" % k, n.room == k and st.running())
 			var had: int = m.bond.of(w).n
-			var spots: Array = SPOTS[k] if a == 0 else SPOTS[k].slice(1) + SPOTS[k].slice(0, 1)
+			var spots: Array = spots_(k) if a == 0 else spots_(k).slice(1) + spots_(k).slice(0, 1)
 			var l := play(a, spots)
 			ok("%s: played to its end with answer %d, %d lines" % [k, a, l.size()], n.done(w) and int(n.rec(w).pick) == a and l.size() >= 5)
 			ok("%s: nothing gained or lost by it" % k, m.bond.of(w).n == had)
@@ -323,9 +356,9 @@ func scenes() -> void:
 			secs(2.)
 			ok("%s: nothing of it the same day" % k, n.opening(w).is_empty())
 			Purse.ahead += 1
-			hour("day" if k == "pantry" else "dusk")
+			hour_of(k, false)
 			var q := body(w)
-			ok("%s: on their feet at work" % k, q.act != "sit" and q.fig.bed == 0. and q.fig.cup == null)
+			ok("%s: on their feet at work" % k, (q.act != "sit" or w == "frieren") and q.fig.bed == 0. and (q.fig.cup == null or q.has("tea")))
 			at(q.p + Vector2(.8, .7))
 			m.talk_to(q)
 			ok("%s: spoken of the next day" % k, m.full == Nests.AFTER[w][a])
@@ -336,10 +369,10 @@ func scenes() -> void:
 		for how in ["door", "stop"]:
 			enter(k, w)
 			ask_(w)
-			play(0, SPOTS[k], 0 if k != "plum" else 1, how)
+			play(0, spots_(k), 0 if k != "plum" else 1, how)
 			ok("%s: broken off by '%s', nothing is written" % [k, how], not n.done(w) and n._known(w) and n.room == "" and not st.running())
 			ok("%s: they are at their place again" % k, not body(w).get("secret", false) and body(w).act != "sit")
-			hour("day" if k == "plum" else "night")
+			hour_of(k)
 			knock(k)
 			ok("%s: and can be asked once more" % k, m.shop.id == k and n.asks(w).size() == 1)
 
@@ -353,4 +386,4 @@ func keeping() -> void:
 	m.become("dowon")
 	ok("another friend has not been there", not n._known("charong") or not n.done("charong"))
 	# the old rooms have not moved
-	ok("the new rooms stand behind all the others", Shop.order_().slice(-5) == ["hall", "playhouse", "mend", "pantry", "plum"])
+	ok("the new rooms stand behind all the others", Shop.order_().slice(32) == ["hall", "playhouse", "mend", "pantry", "plum"] + NestRooms.ALL.keys())

@@ -4,7 +4,7 @@ class_name Shop extends Node3D
 const FAR := 1000. # the first room; the others stand further along
 const GAP := 60.
 ## Whose room it is, the door it lies behind, where you come in, who is there and what can be touched: [what, x, z, how near, what the button says].
-const ROOMS := {
+const SHOPS := {
 	lamps = {door = "general", name = "등불 잡화점", mat = [-2.6, 2.95], folk = {thresh = [-1.9, -2.35, .15]}, touch = [
 		["drawer", .35, -3.15, 1.25, "서랍 열어 보기"], ["sell", -.95, -1.15, 1.0, "저울에 팔 것 올리기"], ["today", 1.35, 1.35, .9, "오늘의 가구 보기"]]},
 	clothes = {door = "tailor", name = "보송 옷집", mat = [.1, 2.95], folk = {makima = [2.9, .95, -.75], gwen = [-3.15, 1.75, .75]}, touch = [
@@ -24,7 +24,7 @@ const ROOMS := {
 	wood = {door = "wood", name = "목공방", mat = [.2, 2.95], folk = {valkyrie = [-3.0, -3.0, .05]}, touch = [
 		["craft", -2.6, -1.35, 1.0, ""], ["bigchair", -4.7, -1.45, .8, "커다란 의자 올려다보기"], ["colors", 3.5, -1.0, 1.0, "색 견본 보기"]]},
 	tea = {door = "tea", name = "날개 찻집", mat = [0., 2.95], folk = {charong = [1.55, -1.75, -.35]}, touch = [
-		["pour", 0., .35, 1.0, "차 한 잔 따르기"], ["leaves", -3.55, -.75, .9, "찻잎 향기 맡기"], ["knock", 3.85, -2.2, .85, "찬장방 문 두드리기"]]},
+		["pour", 0., .35, 1.0, "차 한 잔 따르기"], ["leaves", -3.55, -.75, .9, "찻잎 향기 맡기"]]},
 	museum = {door = "museum", name = "모시 박물관", mat = [0., 2.95], folk = {beatrice = [0., -2.3, 0.]}, touch = [["donate", 0., -.95, .8, ""]]},
 	realty = {door = "realty", name = "집 안내소", mat = [-.6, 2.95], folk = {hyungman = [-3.7, -2.15, .16], bongmison = [3.85, -2.35, -.16]}, touch = [
 		["model", 2.35, 2.2, 1.0, "섬 모형 들여다보기"], ["doll", 0., -2.85, 1.0, "인형 집 들여다보기"]]},
@@ -45,10 +45,12 @@ const ROOMS := {
 	plum = {door = "nh1", name = "예림이네 집", mat = [-.4, 2.75], folk = {jeong = [-1.95, -1.3, -2.8]}, touch = [
 		["j_bowls", 1.75, -.1, .7, "밥상 보기"], ["j_screen", 3.0, .45, .8, "돌려 세운 병풍 보기"], ["j_pot", -2.9, -1.5, .7, "솥 들여다보기"], ["j_jars", -3.0, .35, .85, "항아리 들여다보기"], ["j_moon", 1.75, -2.2, .7, "달창 내다보기"], ["j_plum", .3, -1.95, .55, "매화 가지 보기"]]}}
 ## Built after there were homes: they stand behind them all, so that a friend whose game is a little older is still seen in the right room.
-const LATER := ["hall", "playhouse", "mend", "pantry", "plum"]
+static var LATER: Array = ["hall", "playhouse", "mend", "pantry", "plum"] + NestRooms.ALL.keys()
+static var ROOMS: Dictionary = SHOPS.merged(NestRooms.rooms())
 const LENS := Vector3(60.6, 9.95, 90.) # where the glass room stands on the island, over the foot of the tower
 ## Things that have something to tell: what it is called, the movement, when the words come, where to look, and the lines. They come in turn, another first one every day.
-const TELL := {
+static var TELL: Dictionary = TELLS.merged(NestRooms.tells())
+const TELLS := {
 	m_warm = ["따뜻한 벽돌", "warm", 1.6, [2.3, -2.5], ["벽 너머가 대장간 화덕이래요. 불은 하나인데 두 방이 따뜻해요.", "양말이 세 짝 마르고 있어요. 네 번째는 어디 있는지 본인도 모른대요.", "벽돌 하나가 헐거워요. 뚜깡이 자기 것은 늘 '내일' 고친대요."]],
 	m_pot = ["금 간 찻주전자", "peep", .6, [1.3, -2.6], ["선반에 혼자 놓여 있어요. 옆구리에 가느다란 금이 하나 있어요.", "먼지가 하나도 없어요. 매일 닦나 봐요.", "꼬리표가 없어요. 고친 것에도, 고칠 것에도 안 섞여 있어요."]],
 	m_glove = ["뒤집힌 장갑", "peep", .6, [-2.1, -3.], ["한 짝이 반쯤 뒤집혀 있어요. 안쪽에 고른 바늘땀이 한 줄이에요.", "연장마다 벽에 제 그림자가 그려져 있어요. 빈 그림자는 없어요.", "바이스에 문고리가 물려 있어요. 누구네 것인지는 모른대요."]],
@@ -135,7 +137,7 @@ static func base(k: String) -> Vector2:
 	return Vector2(FAR + order_().find(k) * GAP, 0.)
 static func home_of(who: String) -> Array: # [x, z, which way, seat or nothing]
 	for k in ROOMS:
-		if ROOMS[k].folk.has(who):
+		if ROOMS[k].folk.has(who) and not Nests.HOST.has(k): # where they work, not where they sleep
 			var q: Array = ROOMS[k].folk[who].duplicate()
 			q[0] += base(k).x
 			q[1] += base(k).y
@@ -197,7 +199,7 @@ func on_map(p: Vector2) -> Vector3:
 	if p.x > Place.ROOMS_AT:
 		var k := inside_at(p)
 		for d in doors:
-			if d.id == k or d.id == "home" + k.trim_prefix("up") or d.id == {lens = "light", pantry = "tea"}.get(k, ""):
+			if d.id == k or d.id == "home" + k.trim_prefix("up") or d.id == ("light" if k == "lens" else Nests.INNER.get(k, [""])[0]):
 				return Vector3(d.p.x, 8., d.p.y)
 		return Vector3(0, 8., 0)
 	return Vector3(p.x, Place.walk_y(p.x, p.y) + 3., p.y)
@@ -224,6 +226,10 @@ func offer() -> Array:
 		if d < 1. and d < least:
 			least = d
 			best = [q[0], q[4]]
+	for k in Nests.INNER: # the small door at the back
+		if Nests.INNER[k][0] == id and P.p.distance_to(Nests.before(k)) < .8 and P.p.distance_to(Nests.before(k)) / .8 < least:
+			least = P.p.distance_to(Nests.before(k)) / .8
+			best = ["knock", main.story.nests.label(k)]
 	if best and Play.CROPS.has(best[0].trim_prefix("seed_")):
 		var c: String = best[0].trim_prefix("seed_")
 		best[1] = "%s 씨앗 사기 · %d범" % [Goods.about(c).name, Play.CROPS[c].price]
@@ -246,7 +252,7 @@ func offer() -> Array:
 	if best:
 		return best
 	if P.p.distance_to(mats[id]) < 1.05:
-		return ["leave", "아래로 내려가기" if id == "lens" else "찻방으로 나가기" if id == "pantry" else "밖으로 나가기"]
+		return ["leave", "아래로 내려가기" if id == "lens" else Nests.BACK.get(Nests.INNER[id][0], "가게로") + " 나가기" if Nests.INNER.has(id) else "밖으로 나가기"]
 	return []
 
 func seat_near(p: Vector2, reach := 1.15) -> Dictionary:
@@ -310,20 +316,32 @@ func hours(now := false) -> void:
 		coming = {}
 	for q in main.crowd:
 		var k = Nests.where(main, q.who)
-		if k == null or is_same(coming.get("q"), q) or main.yut.on and q.who == YutTable.HOST or main.talking and main.mate.get("who") == q.who or main.story and main.story.nests.stays(q):
+		if k == null or q.get("secret", false) or is_same(coming.get("q"), q) or main.yut.on and q.who == YutTable.HOST or main.talking and main.mate.get("who") == q.who or main.story and (main.story.nests.stays(q) or main.story.running() and main.story.who == q.who):
 			continue
 		var to: Array = Nests.spot(main, q.who, k)
-		if q.p.distance_to(to[0]) > 1. and (now or main.P.p.distance_to(q.p) > 40. and main.P.p.distance_to(to[0]) > 40.):
-			q.p = to[0]
-			q.home = to[1]
-			if q.act == "sit":
-				q.act = "idle"
-				q.fig.pose = "chair"
-				q.fig.bed = 0.
-				q.fig.hold_cup(false)
-			q.fig.root.position = Vector3(q.p.x, Place.walk_y(q.p.x, q.p.y) + (RUNG.get(q.who, 0.) if k else 0.), q.p.y)
-			q.fig.root.rotation.y = q.home
-			Place.put_solid(q.who, [q.p.x, q.p.y, .3, 0., 0.])
+		if (q.p.distance_to(to[0]) > 1. or q.act == "sit" and to[2] < 0) and (now or main.P.p.distance_to(q.p) > 40. and main.P.p.distance_to(to[0]) > 40.):
+			settle(q, to, k)
+func keeper_in(who: String) -> bool:
+	return main.crowd.any(func(q): return q.who == who and inside_at(q.p) == id)
+## Somebody takes their place: behind a counter, on a seat of their own, outside.
+func settle(q: Dictionary, to: Array, k: String) -> void:
+	q.p = to[0]
+	q.home = to[1]
+	q.fig.pose = "chair"
+	q.fig.bed = 0.
+	if q.act == "sit":
+		q.act = "idle"
+		q.fig.hold_cup(false)
+	q.fig.root.rotation.y = q.home
+	if to[2] >= 0:
+		var s: Array = floors[k].seats[to[2]]
+		q.act = "sit"
+		q.fig.seat = s[3]
+		q.fig.root.position = Vector3(q.p.x, s[4], q.p.y)
+		Place.drop_solid(q.who)
+		return
+	q.fig.root.position = Vector3(q.p.x, Place.walk_y(q.p.x, q.p.y) + (RUNG.get(q.who, 0.) if k and not Nests.HOST.has(k) else 0.), q.p.y)
+	Place.put_solid(q.who, [q.p.x, q.p.y, .3, 0., 0.])
 ## You were in the 놀이집 already when it grew dark: 예림이 comes in at the door and walks to her place.
 var coming := {}
 func _come(dt: float) -> void:
@@ -379,14 +397,17 @@ func doing(k: String) -> bool:
 			if not d.is_empty():
 				through(d.id, true)
 		"leave":
-			if id.begins_with("up") or id in ["lens", "pantry"]:
+			if id.begins_with("up") or id == "lens":
 				climb(false)
 			else:
 				through(id, false)
 		"climb":
 			climb(true)
 		"knock":
-			main.story.nests.knock("pantry")
+			for k_ in Nests.INNER:
+				if Nests.INNER[k_][0] == id:
+					main.story.nests.knock(k_)
+					return true
 		"signal": # it means: all is well
 			look(Vector2(1.75, -1.7))
 			main.play._work("drawer", func():
@@ -405,7 +426,7 @@ func doing(k: String) -> bool:
 				main.glide(s.p)
 		"sell", "clothes", "wardrobe":
 			for q in main.crowd: # through whoever keeps the shop
-				if q.who == {sell = "thresh", clothes = "makima"}.get(k, ""):
+				if q.who == {sell = "thresh", clothes = "makima"}.get(k, "") and inside_at(q.p) == id: # at night you serve yourself
 					main.talk_to(q)
 					main.show_lines([{sell = "어디 볼까요. 저울은 거짓말을 못 해요, 후후.", clothes = "입어 봐요. 거울 앞까지는 세 걸음이에요."}[k]], main.open_book.bind(k))
 					return true
@@ -468,7 +489,7 @@ func doing(k: String) -> bool:
 			main.play._work("drawer", func():
 				P.fig.hold_cup(true)
 				main.tea = 4
-				main.toast("박하차예요. 방석에 앉아서 마셔도 돼요" if main.crowd.any(func(q): return q.who == "charong" and inside_at(q.p) == id) else "차롱이 데워 두고 간 박하차예요. 저녁엔 마음껏 따라 마셔도 된대요"), .9)
+				main.toast("박하차예요. 방석에 앉아서 마셔도 돼요" if keeper_in("charong") else "차롱이 데워 두고 간 박하차예요. 저녁엔 마음껏 따라 마셔도 된대요"), .9)
 		"craft":
 			main.play.craft_at(base(id) + Vector2(-2.7, -1.35), PI)
 		"donate":
@@ -574,6 +595,12 @@ func through(k: String, inward: bool) -> void:
 	main.play.empty()
 	main.stop()
 	P.goal = null
+	if Nests.INNER.has(k):
+		if inward:
+			ResourceLoader.load_threaded_request("res://baked/room-%s.scn" % k)
+		going = {t = 0., to = mats[k] if inward else Nests.before(k), a = PI if inward else Nests.INNER[k][3], went = false}
+		main.hud.note("", "")
+		return
 	var d: Dictionary = doors.filter(func(q): return q.id == k)[0]
 	if inward:
 		if is_home(k):
@@ -594,14 +621,6 @@ func climb(up: bool) -> void:
 		main.stop()
 		main.P.goal = null
 		going = {t = 0., to = mats.lens if up else base("light") + Vector2(1.1, -.75), a = 2.6 if up else 0., went = false}
-		return
-	if id in ["tea", "pantry"]: # her own room lies behind the tea room
-		main.stop()
-		main.P.goal = null
-		main.story.nests.open_ = ""
-		if up:
-			ResourceLoader.load_threaded_request("res://baked/room-pantry.scn")
-		going = {t = 0., to = mats.pantry if up else base("tea") + Vector2(3.7, -2.0), a = PI if up else -.7, went = false}
 		return
 	var i: int = Homes.owner_of(id)
 	var to := ("up%d" if up else "home%d") % i

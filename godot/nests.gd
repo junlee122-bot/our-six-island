@@ -1,29 +1,49 @@
 class_name Nests extends RefCounted
-## Where residents live. So far three: 뚜깡's mending room beside the forge, 차롱's cupboard room behind the tea room, 예림이's house on the hill.
+## Where residents live. 뚜깡, 차롱 and 예림이 came first and are written out here; the others are in nest_rooms.gd. 가붕 has his bed in the lighthouse.
 ## You knock. Whoever knows you well enough (design paper 3: "invites you home" at 30) lets you in; anybody else comes out to you. Nobody is ever shut away.
 ## Everyone has one body: by the hour and the weather it is at work, on the square or at home, and it never moves while you could see it.
 ## In each room there is one thing to do together, once. It is an outing, not one of the five chapters: nothing is won or lost by it.
 ## The record: r.nest = {in: the day you were first let in, done: the day of what you did together, pick: 0 or 1}
 const FROM := 30
-const HOST := {mend = "ttukkang", pantry = "charong", plum = "jeong"}
-const TITLE := {ttukkang = "뒤집어 본 장갑", charong = "반 잔씩", jeong = "따라온 윷말"}
-const ASK := {ttukkang = "그 장갑은 왜 뒤집어 놨어?", charong = "나도 한 잔 마셔도 돼?", jeong = "뭐 찾고 있어?"}
+const HOST_ := {mend = "ttukkang", pantry = "charong", plum = "jeong"}
+static var HOST: Dictionary = HOST_.merged(NestRooms.by("who", true)) # room -> who answers the door
+const ALSO := {couple = "hyungman"} # and who else lives there
+## Behind which shop, where the small door is, and which way it looks. The others have a door of their own on the island.
+const INNER := {pantry = ["tea", 4.23, -2.64, -.82], nest = ["lamps", 4.2, -2.85, -.806], thread = ["clothes", 4.83, -3.58, 0.], heap = ["bakery", -1.52, -3.38, 0.], quarters = ["post", 1.88, -2.98, 0.], parlor = ["antique", 3.32, -2.95, -.6], cabin = ["tavern", -2.085, -4.18, .36],
+	glint = ["harbor", 2.76, -3.8, -.611], ward = ["seed", 4.33, -3.07, -.762], stump = ["wood", 1.3, -3.28, 0.], couple = ["realty", -4.86, -3.08, 0.], stacks = ["museum", -2.05, -1.4, .18]}
+const BACK := {tea = "찻방으로", museum = "박물관으로", tavern = "주점으로", post = "우체국으로", harbor = "기록소로", realty = "안내소로"}
+const TITLE_ := {ttukkang = "뒤집어 본 장갑", charong = "반 잔씩", jeong = "따라온 윷말"}
+const ASK_ := {ttukkang = "그 장갑은 왜 뒤집어 놨어?", charong = "나도 한 잔 마셔도 돼?", jeong = "뭐 찾고 있어?"}
 ## How they tell you that you may come, once. Then you know where and when.
-const INVITE := {ttukkang = "밤엔 대장간 옆방에 있어. 비 와도 거기고. 문 두드려. …안 두드려도 되고.", charong = "해가 지면 찻방 안쪽 작은 문 뒤에 있어요. 두드려 봐요. 물은 늘 두 사람 몫으로 끓이거든요.",
+const INVITE_ := {ttukkang = "밤엔 대장간 옆방에 있어. 비 와도 거기고. 문 두드려. …안 두드려도 되고.", charong = "해가 지면 찻방 안쪽 작은 문 뒤에 있어요. 두드려 봐요. 물은 늘 두 사람 몫으로 끓이거든요.",
 	jeong = "하루 걸러 낮엔 집에서 밥해. 북서쪽 길가, 고깔지붕 둥근 집. 두드리면 열어 줄게."}
-const WELCOME := {ttukkang = "어, 왔어? 벽돌 괸 의자는 살살 앉아.", charong = "어서 와요. 안쪽까지 온 손님은 오랜만이에요.", jeong = "왔어? 신은 댓돌에 벗고, 편하게 있어."}
-const COME_IN := {ttukkang = ["어. 들어와.", "문고리 괜찮지? 그거 내 거 아니야.", "거기 자루 넘어와. 응, 그렇게."], charong = ["들어와요. 막 식히던 참이에요.", "발소리가 귤껍질 말릴 때처럼 가볍네요.", "문 열린 소리에 물이 먼저 끓네요."],
+const WELCOME_ := {ttukkang = "어, 왔어? 벽돌 괸 의자는 살살 앉아.", charong = "어서 와요. 안쪽까지 온 손님은 오랜만이에요.", jeong = "왔어? 신은 댓돌에 벗고, 편하게 있어."}
+const COME_IN_ := {ttukkang = ["어. 들어와.", "문고리 괜찮지? 그거 내 거 아니야.", "거기 자루 넘어와. 응, 그렇게."], charong = ["들어와요. 막 식히던 참이에요.", "발소리가 귤껍질 말릴 때처럼 가볍네요.", "문 열린 소리에 물이 먼저 끓네요."],
 	jeong = ["열려 있어. 들어와.", "밥 냄새 맡고 왔지? 눈에 다 쓰여 있어.", "앉아. 방석은 네가 골라."]}
 ## Before the ordinary talk, when they come out to you instead.
-const OUTSIDE := {ttukkang = "잠깐. 안은 발 디딜 데가 없어. 여기서 하자.", charong = "안쪽은 아직 찻잎 천지라서요. 이쪽에서 이야기해요.", jeong = "문 두드리는 소리 좋네, 너. 집은 다음에. 바람이나 쐬자."}
+const OUTSIDE_ := {ttukkang = "잠깐. 안은 발 디딜 데가 없어. 여기서 하자.", charong = "안쪽은 아직 찻잎 천지라서요. 이쪽에서 이야기해요.", jeong = "문 두드리는 소리 좋네, 너. 집은 다음에. 바람이나 쐬자."}
 ## On the door, when nobody is in: where they are now.
-const AWAY := {ttukkang = {"" = "대장간 앞에 있음. 튀니까 한 발 뒤."}, charong = {tea = "찻방에 있어요. 물 끓는 소리를 따라오세요."}, jeong = {playhouse = "놀이집. 등 켜져 있으면 들어와.", "" = "광장에서 볕 쬐는 중. 밥은 불려 놨어."}}
-const AFTER := {ttukkang = ["그 장갑, 벽에 걸어 놨어. 삐뚤한 땀이 앞으로 오게.", "네가 펴자던 땀 있잖아. 자고 일어나니까 도로 삐뚤해. 고집 있더라, 걔."],
+const AWAY_ := {ttukkang = {"" = "대장간 앞에 있음. 튀니까 한 발 뒤."}, charong = {tea = "찻방에 있어요. 물 끓는 소리를 따라오세요."}, jeong = {playhouse = "놀이집. 등 켜져 있으면 들어와.", "" = "광장에서 볕 쬐는 중. 밥은 불려 놨어."}}
+const AFTER_ := {ttukkang = ["그 장갑, 벽에 걸어 놨어. 삐뚤한 땀이 앞으로 오게.", "네가 펴자던 땀 있잖아. 자고 일어나니까 도로 삐뚤해. 고집 있더라, 걔."],
 	charong = ["그 둥근 잔 둘이요. 나란히 엎어 뒀더니 아직도 하품하는 것 같아요.", "그 짝짝이 잔 둘이요. 찬장에서도 꼭 붙어 있어요. 제가 안 옮겼어요. 정말로요."],
 	jeong = ["소매에 넣어 간 그 윷말, 요즘 제일 먼저 나더라. 집 구경 하고 와서 그런가.", "재워 준 윷말 있지. 아침에 봐도 그릇 옆에 얌전하더라. 예의가 있어, 걔가."]}
 ## What a thing has to tell once you have been through it.
-const SINCE := {m_glove = ["ttukkang", ["삐뚤한 땀 하나가 그대로예요. 내가 문을 두드린 자리예요.", "한 땀을 풀었다가 다시 떴어요. 자세히 보면 도로 조금 삐뚤해요."]], p_cups = ["charong", ["둥근 잔 둘이 나란히 엎어져 있어요. 하품하는 것 같아요.", "짝이 다른 잔 둘이 어깨를 맞대고 있어요."]],
+const SINCE_ := {m_glove = ["ttukkang", ["삐뚤한 땀 하나가 그대로예요. 내가 문을 두드린 자리예요.", "한 땀을 풀었다가 다시 떴어요. 자세히 보면 도로 조금 삐뚤해요."]], p_cups = ["charong", ["둥근 잔 둘이 나란히 엎어져 있어요. 하품하는 것 같아요.", "짝이 다른 잔 둘이 어깨를 맞대고 있어요."]],
 	j_bowls = ["jeong", ["밥그릇 둘, 숟가락 둘. 따라온 윷말은 놀이집으로 돌아갔어요.", "밥그릇 둘, 숟가락 둘. 그 옆에 윷말 하나가 손님처럼 앉아 있어요."]]}
+static var TITLE: Dictionary = TITLE_.merged(NestRooms.by("title"))
+static var ASK: Dictionary = ASK_.merged(NestRooms.by("ask"))
+static var INVITE: Dictionary = INVITE_.merged(NestRooms.by("invite")).merged({hyungman = NestRooms.ALL.couple.invite2})
+static var WELCOME: Dictionary = WELCOME_.merged(NestRooms.by("welcome"))
+static var COME_IN: Dictionary = COME_IN_.merged(NestRooms.by("come"))
+static var OUTSIDE: Dictionary = OUTSIDE_.merged(NestRooms.by("outside")).merged({hyungman = NestRooms.ALL.couple.outside2})
+static var AWAY: Dictionary = AWAY_.merged(NestRooms.by("away"))
+static var AFTER: Dictionary = AFTER_.merged(NestRooms.by("after"))
+static var SINCE: Dictionary = SINCE_.merged(_since())
+static func _since() -> Dictionary:
+	var o := {}
+	for k in NestRooms.ALL:
+		o[NestRooms.ALL[k].since[0]] = [NestRooms.ALL[k].who, NestRooms.ALL[k].since[1]]
+	return o
 var main: Node3D
 var s: Story
 var room := "" # where a scene is being played
@@ -55,53 +75,92 @@ static func clean(o) -> Dictionary:
 	return n
 func done(who: String) -> bool:
 	return has(who) and int(rec(who).done) >= 0
-func welcome(who: String) -> bool:
-	return main.bond.met(who) and int(main.bond.of(who).n) >= FROM
+## The room somebody lives in, or "".
+static func room_of(who: String) -> String:
+	for k in HOST:
+		if HOST[k] == who or ALSO.get(k, "") == who:
+			return k
+	return ""
+static func people(k: String) -> Array:
+	return [HOST[k]] + ([ALSO[k]] if ALSO.has(k) else [])
+func welcome(who: String) -> bool: # whoever of them likes you, likes you for both
+	return people(room_of(who)).any(func(w): return main.bond.met(w) and int(main.bond.of(w).n) >= FROM)
+func body(who: String) -> Dictionary:
+	return main.crowd.filter(func(q): return q.who == who)[0]
 func host(k: String) -> Dictionary:
-	return main.crowd.filter(func(q): return q.who == HOST[k])[0]
+	return body(HOST[k])
 
 # ---- the day of each
 ## Where somebody belongs now: a room, or "" for their own spot outside. Nothing for those who never move.
+## Whoever keeps a counter goes in at night, and the shop stays open; those who work under the sky are at home every other night, so that the island never empties.
 static func where(m: Node3D, who: String):
 	var t: String = m.sky.time
+	var odd := Purse.day() % 2 == 1
 	match who:
-		"muzan":
-			return "" if t == "day" else "antique"
+		"muzan": # behind his shop while it opens, at the counter when it is dark
+			return {day = "", dusk = "parlor", night = "antique"}[t]
+		"shanks":
+			return "cabin" if t == "day" and odd else "tavern"
 		"jeong":
-			return "playhouse" if t != "day" else "plum" if Purse.day() % 2 else ""
+			return "playhouse" if t != "day" else "plum" if odd else ""
 		"charong":
 			return "tea" if t == "day" else "pantry"
 		"ttukkang":
 			return "mend" if t == "night" or m.sky.weather in ["rain", "snow"] else ""
-	return null
-static func spot(m: Node3D, who: String, k: String) -> Array: # [where, which way]
+		"fortune":
+			return "prow" if t == "night" and odd and not (m.story and (m.story.arrival.stage or m.story.arrival.old)) else ""
+		"volibas":
+			return "den" if t == "night" and odd else ""
+		"lumi":
+			return "note" if t == "night" and not odd else ""
+		"mongeul": # her chapters wait for her in the field
+			return "loft" if t == "night" and not odd and m.story and not (m.story.running() or m.story.hung or m.story.visit.stage or m.story.ready("mongeul") or m.story.coda("mongeul")) else ""
+	var k := room_of(who)
+	if k == "":
+		return null
+	return k if t == "night" else WORK[who]
+const WORK := {nasera = "seed", lux = "harbor", jjajang = "post", hyungman = "realty", bongmison = "realty", valkyrie = "wood", gwen = "clothes", makima = "clothes", himmel = "bakery", frieren = "bakery", thresh = "lamps", beatrice = "museum"}
+static func spot(m: Node3D, who: String, k: String) -> Array: # [where, which way, which seat or -1]
 	if k:
 		var q: Array = Shop.ROOMS[k].folk[who]
-		return [Shop.base(k) + Vector2(q[0], q[1]), q[2]]
+		return [Shop.base(k) + Vector2(q[0], q[1]), q[2], q[3] if q.size() > 3 else -1]
 	for v in m.VILLAGERS:
 		if v[0] == who:
-			return [Vector2(v[2], v[3]), v[4]]
+			return [Vector2(v[2], v[3]), v[4], -1]
 	return []
 ## They stay where they are as long as you are their guest.
 func stays(q: Dictionary) -> bool:
-	var k: String = HOST.keys().filter(func(o): return HOST[o] == q.who)[0] if q.who in HOST.values() else ""
+	var k := room_of(q.who)
 	return k != "" and Shop.inside_at(q.p) == k and (Shop.inside_at(main.shop.going.to) == k if not main.shop.going.is_empty() else main.shop.id == k)
+## A step before the small door of a room behind a shop.
+static func before(k: String) -> Vector2:
+	var q: Array = INNER[k]
+	return Shop.base(q[0]) + Vector2(q[1], q[2]) + Vector2(sin(q[3]), cos(q[3])) * .85
 
 # ---- at the door
 func label(k: String) -> String:
 	return Shop.ROOMS[k].name + " 문 두드리기"
-## Where you stand before the door, and where whoever comes out will: [the door, beside it].
+## The door, and beside it where whoever comes out will stand.
 func _door(k: String) -> Array:
-	if k == "pantry":
-		return [Shop.base("tea") + Vector2(4.23, -2.64), Shop.base("tea") + Vector2(2.95, -2.75)]
-	var d: Dictionary = main.shop.doors.filter(func(o): return o.id == k)[0]
-	var way := Vector2(sin(d.a), cos(d.a))
+	var p: Vector2
+	var out_: Vector2
+	var a: float
+	if INNER.has(k):
+		p = Shop.base(INNER[k][0]) + Vector2(INNER[k][1], INNER[k][2])
+		a = INNER[k][3]
+		out_ = before(k)
+	else:
+		var d: Dictionary = main.shop.doors.filter(func(o): return o.id == k)[0]
+		p = d.p
+		a = d.a
+		out_ = d.out
+	var way := Vector2(sin(a), cos(a))
 	var side := Vector2(way.y, -way.x)
-	for i in 24:
-		var p: Vector2 = d.out + (side * [1., -1.][i % 2] * (1.05 + .1 * (i / 8))).rotated(.22 * (i / 2 % 4))
-		if Place.stand(p, .3) and p.distance_to(main.P.p) > .75:
-			return [d.p, p]
-	return [d.p, Place.free_near(d.out + way)]
+	for i in 48:
+		var at_: Vector2 = out_ + (side * [1., -1.][i % 2] * (1.05 + .12 * (i / 16))).rotated(.26 * (i / 2 % 8) * [1., -1.][i % 2] * -1.)
+		if Place.stand(at_, .3) and at_.distance_to(main.P.p) > .75:
+			return [p, at_]
+	return [p, Place.free_near(out_ + way)]
 func knock(k: String) -> void:
 	if s.running() or not out.is_empty() or main.haul.busy():
 		if main.haul.busy():
@@ -121,10 +180,7 @@ func _answer(k: String) -> void:
 	var in_ := Shop.inside_at(q.p) == k
 	if where(main, who) == k and (welcome(who) or _known(who)):
 		open_ = k
-		if k == "pantry":
-			main.shop.climb(true)
-		else:
-			main.shop.through(k, true)
+		main.shop.through(k, true)
 	elif in_:
 		out = {who = who, k = k, t = 0., done = false}
 	elif q.p.distance_to(main.P.p) < 7. and not q.get("secret", false): # just outside, in plain sight
@@ -135,7 +191,8 @@ func _answer(k: String) -> void:
 		main.hud.note(Shop.ROOMS[k].name, AWAY[who].get(where(main, who), "잠깐 나가 있어요."))
 ## Once let in, always let in.
 func _known(who: String) -> bool:
-	return has(who) and int(rec(who)["in"]) >= 0
+	var w: String = HOST[room_of(who)]
+	return has(w) and int(rec(w)["in"]) >= 0
 func _come_out(dt: float) -> void:
 	if out.is_empty():
 		blink = 0.
@@ -164,15 +221,17 @@ func put(q: Dictionary, at: Vector2, a: float) -> void:
 	s._stand(q, at, a)
 ## What they begin with, for Bond.opening.
 func opening(who: String) -> Array:
-	if not who in HOST.values():
+	if room_of(who) == "":
 		return []
 	if done(who) and Purse.day() > int(rec(who).done) and not main.bond.of(who).said.has("nested"):
 		return ["nested", [AFTER[who][int(rec(who).pick)]]]
+	if who == "mongeul" and (s.ready(who) or s.coda(who)): # that comes first, and out in the field
+		return []
 	if welcome(who) and not _known(who) and not main.bond.of(who).said.has("invited"):
 		return ["invited", [INVITE[who]]]
 	return []
 func asks(who: String) -> Array:
-	return [[ASK[who], "nest"]] if main.shop.inside() and HOST.get(main.shop.id) == who and not done(who) and not s.running() else []
+	return [[ASK[who], "nest"]] if main.shop.inside() and HOST.get(main.shop.id) == who and not done(who) and not s.running() and not (NestRooms.ALL.get(main.shop.id, {}).get("clear", false) and main.sky.weather != "clear") else []
 func tells(k: String, l: Array) -> Array:
 	return [SINCE[k][1][int(rec(SINCE[k][0]).pick)]] + l.slice(1) if SINCE.has(k) and done(SINCE[k][0]) else l
 
@@ -189,8 +248,8 @@ func _rest(q: Dictionary) -> void: # back to what they were at
 	var k := Shop.inside_at(q.p)
 	q.fig.hold_cup(false)
 	q.erase("tea")
-	var at := spot(main, q.who, k)
-	put(q, at[0], at[1])
+	var at_ := spot(main, q.who, k if k in [room_of(q.who), WORK.get(q.who, "")] else "")
+	put(q, at_[0], at_[1])
 func step(dt: float) -> void:
 	_come_out(dt)
 	var k: String = main.shop.id
@@ -200,6 +259,7 @@ func step(dt: float) -> void:
 		return
 	if not HOST.has(k):
 		hello = ""
+		_dark(k)
 	elif hello != k and main.shop.going.is_empty() and not main.talking:
 		hello = k
 		var q := host(k)
@@ -210,6 +270,18 @@ func step(dt: float) -> void:
 			if first:
 				n["in"] = Purse.day()
 				main.keep()
+
+## A shop whose people have gone in for the night: a word about it, once a day.
+var told := {}
+func _dark(k: String) -> void:
+	if k == "" or not main.shop.going.is_empty() or told.get(k, -1) == Purse.day() or not WORK.values().has(k):
+		return
+	var l: Array = WORK.keys().filter(func(w): return WORK[w] == k)
+	if l.any(func(w): return Shop.inside_at(body(w).p) == k):
+		return
+	told[k] = Purse.day()
+	var in_: bool = INNER.values().any(func(q): return q[0] == k)
+	main.hud.note(Shop.about(k).name, "안쪽 문에 불이 켜져 있어요. " + ("고를 것은 그대로 골라도 돼요." if in_ else ""))
 
 # ---- the thing you do together
 func begin(who: String) -> void:
@@ -225,6 +297,7 @@ func begin(who: String) -> void:
 		"ttukkang": _glove(s.run)
 		"charong": _cups(s.run)
 		"jeong": _pawn(s.run)
+		_: _play(s.run, NestRooms.ALL[room])
 func _finish(r: int, pick: int) -> void:
 	if r != s.run or room == "":
 		return
@@ -246,6 +319,79 @@ func _finish(r: int, pick: int) -> void:
 	if q.act == "sit": # the two of you may stay as you are; they get up when you have gone
 		return
 	_rest(q)
+## A scene written down step by step in nest_rooms.gd.
+func _play(r: int, d: Dictionary) -> void:
+	var pick := 0
+	for o in d.scene:
+		match o[0]:
+			"say":
+				await s.say(o[1])
+			"ask":
+				pick = await s.ask(o[1], o[2])
+				await s.say(o[3 + pick])
+			"press":
+				s.shut()
+				await s.press(o[1], near(at(o[2][0], o[2][1]), .85))
+				main.face(main.P, at(o[3][0], o[3][1]))
+				await s.hands(o[4])
+			"walk":
+				s.shut()
+				await s.to(at(o[1][0], o[1][1]), 1.3)
+				s.turn_to(at(o[2][0], o[2][1]))
+			"call":
+				s.quiet()
+				s.call_out(o[1])
+				await s.wait(1.4)
+			"other":
+				s.quiet()
+				main.hud.bubble(ALSO[room], o[1])
+				await s.wait(.6)
+			"note":
+				main.hud.note(o[1], o[2])
+				await s.wait(1.6)
+			"quiet", "wait":
+				s.quiet()
+				await s.wait(o[1])
+			"theirs", "both":
+				s.quiet()
+				var l: Array = [s.her().fig] + ([main.P.fig] if o[0] == "both" else [])
+				for f in l:
+					f.clip = o[1]
+				await s.wait(o[2])
+				for f in l:
+					if f.clip == o[1]:
+						f.clip = ""
+						f.take("")
+			"sit":
+				await _sit_down(o[1], [o[2], o[3]], o[4])
+	_finish(r, pick)
+## Both of you take a seat, you the nearer one.
+func _sit_down(prompt: String, two: Array, tea: bool) -> void:
+	var seats: Array = main.shop.room.info.seats
+	var front := func(i: int, d := .3) -> Vector2: return at(seats[i][0] + sin(seats[i][2]) * d, seats[i][1] + cos(seats[i][2]) * d)
+	s.shut()
+	await s.press(prompt, func(): return two.any(func(i): return main.P.p.distance_to(front.call(i)) < 1.3))
+	if main.P.p.distance_to(front.call(two[1])) < main.P.p.distance_to(front.call(two[0])):
+		two = [two[1], two[0]]
+	var c: Array = seats[two[1]]
+	var q := s.her()
+	if q.p.distance_to(at(c[0], c[1])) < .5:
+		put(q, front.call(two[1], .7), c[2])
+	main.stop()
+	main.glide(front.call(two[0]))
+	main.shop.doing("seat")
+	await s.to(front.call(two[1], .5), 1.3)
+	var low: bool = c.size() > 5
+	s._sit(q, at(c[0], c[1]), c[2], "cross" if low else "chair")
+	q.fig.seat = c[3]
+	q.fig.bed = c[3] + c[4] - Place.walk_y(q.p.x, q.p.y) if low else 0.
+	if not low:
+		q.fig.root.position.y = c[4]
+	if tea:
+		main.P.fig.hold_cup(true)
+		main.tea = 2
+		q.fig.hold_cup(true)
+	await s.wait(.8)
 func at(x: float, z: float) -> Vector2:
 	return Shop.base(room) + Vector2(x, z)
 func near(p: Vector2, d := 1.) -> Callable:

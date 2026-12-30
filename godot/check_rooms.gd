@@ -18,6 +18,17 @@ func run(m, s: float) -> void:
 	for i in int(s / .04):
 		m.tick(.04, false)
 
+## An hour when everybody of this room is in it.
+func _when(m, k: String) -> void:
+	for d in 2:
+		for t in ["day", "dusk", "night"]:
+			m.choose(t, "clear", true)
+			m.sky.time = t
+			if Shop.about(k).folk.keys().all(func(w): return Nests.where(m, w) in [k, null]):
+				m.shop.hours(true)
+				return
+		Purse.ahead += 1
+	ok("%s: an hour when they are all there" % k, false)
 func _init() -> void:
 	_go.call_deferred()
 
@@ -28,7 +39,7 @@ func _go() -> void:
 	m.begin()
 	var sh: Shop = m.shop
 	var only := OS.get_cmdline_user_args()
-	ok("a door for every room and home", sh.doors.size() == Shop.ROOMS.size() - 2 + m.FRIENDS.size()) # the glass room is reached by the stair, 차롱's room through the tea room
+	ok("a door for every room and home", sh.doors.size() == Shop.ROOMS.values().filter(func(q): return q.door != "").size() + m.FRIENDS.size()) # the others are reached from inside: the glass room, the rooms behind the shops
 	var n := {seats = 0, things = 0, steps = 0, talks = 0, doors = 0}
 	for d in sh.doors:
 		if only and not d.id in only:
@@ -43,6 +54,8 @@ func _go() -> void:
 			run(m, 1.4)
 			ok("the antique shop is shut by day", sh.id == "")
 			m.choose("night", "clear", true)
+		if not Shop.is_home(d.id) and Shop.about(d.id).folk and not Nests.HOST.has(d.id):
+			_when(m, d.id)
 		ok(d.id + ": free ground before the door", Place.stand(d.out, .3))
 		# walk to the door, press the button
 		for who in m.FRIENDS:
@@ -51,11 +64,11 @@ func _go() -> void:
 				m.carry.lying[k].queue_free()
 			m.carry.lying = {}
 			if Nests.HOST.has(d.id): # somebody's home (check_nests.gd for all the rest): they are in, and know you well
-				Purse.ahead += 1 - posmod(Purse.day(), 2)
-				m.choose("day" if d.id == "plum" else "night", "clear", true)
-				m.shop.hours(true)
+				_when(m, d.id)
 				m.bond.of(Nests.HOST[d.id]).met = 1
 				m.bond.of(Nests.HOST[d.id]).n = 40
+				if d.id == "loft": # her chapters behind her; else she waits in the field
+					m.bond.of("mongeul").story = {done = 5, day = 1, picks = {"100": 0}, note = 100, coda = true}
 			m.go(d.out)
 			run(m, .1)
 			ok("%s %s: offered %s" % [who, d.id, m.nearest()], m.nearest().size() == 2 and m.nearest()[0] == "enter")

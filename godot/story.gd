@@ -138,6 +138,8 @@ func coda(w: String) -> bool:
 func asks(w: String) -> Array:
 	if nests.asks(w):
 		return nests.asks(w)
+	if w == nests.HOST.get(main.shop.id, ""): # her chapters are for the field
+		return []
 	return visit.asks() if w == "mongeul" and visit.shown else [["쪽지 보고 왔어", "story"]] if not running() and ready(w) > 14 else []
 func begin(w: String) -> void:
 	if running() or not ready(w):
