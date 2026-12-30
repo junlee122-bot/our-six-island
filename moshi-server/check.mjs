@@ -50,6 +50,8 @@ const child = serve(port, dir);
 const end = () => { for (const c of [child, ...extra.map((e) => e[0])]) try { process.kill(-c.pid, 'SIGKILL'); } catch { /* gone */ } };
 for (const s of ['SIGTERM', 'SIGINT', 'exit']) process.on(s, () => { end(); if (s !== 'exit') process.exit(1); });
 const stop = async () => { end(); await nap(300); for (const d of [dir, ...extra.map((e) => e[1])]) await rm(d, { recursive: true, force: true }); };
+// The practice stand (wrangler dev), not the island, now and then answers a PUT with a bare 503, "please try again". The game asks again word for word; so does this.
+const sent = async (f) => { for (let i = 0; ; i++) { const r = await f(); if (i > 3 || r.status !== 503 || r.error) return r; await nap(300); } };
 const call = async (path, { key, body, method, headers } = {}, a = at) => { const r = await fetch(a + path, { method: method ?? (body ? 'POST' : 'GET'), headers: { ...(key ? { authorization: `Bearer ${key}` } : {}), 'x-moshi': '1', ...headers }, body: body && JSON.stringify(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
 const walk = (key, headers = {}) => new Promise((done) => {
   const ws = new WebSocket(at.replace('http', 'ws') + '/walk', { headers: { authorization: `Bearer ${key}`, 'x-moshi': '1', ...headers } }), me = { ws, got: [], shut: null, status: 101 };
@@ -120,7 +122,7 @@ try {
   ok('no fingerprint is shown', !/[0-9a-f]{40}/.test(JSON.stringify(list)));
 
   // ---- each friend's page
-  const pageOf = (who, beom, bag = []) => ({ who, v: 1, mine: { beom, bag, home: { size: 0 } } }), put = (key, base, page, id = `check-${Math.random().toString(36).slice(2)}`) => call('/book', { key, method: 'PUT', body: { base, id, page } }), book = (key) => call('/book', { key });
+  const pageOf = (who, beom, bag = []) => ({ who, v: 1, mine: { beom, bag, home: { size: 0 } } }), put = (key, base, page, id = `check-${Math.random().toString(36).slice(2)}`) => sent(() => call('/book', { key, method: 'PUT', body: { base, id, page } })), book = (key) => call('/book', { key });
   ok('no page yet', (await book(back.key)).rev === 0 && (await call('/book')).status === 401);
   const w1 = await put(back.key, 0, pageOf('jaemin', 1000), 'the-first-writing');
   ok('written', w1.status === 200 && w1.rev === 1 && (await book(back.key)).page.mine.beom === 1000);
@@ -189,7 +191,7 @@ try {
     r = one.rev; const n = theirs.of('home').length; r = (await put(other.key, r, { ...full, mine: { ...full.mine, beom: 5 } })).rev; await nap(200); ok('money comes and goes unheard', theirs.of('home').length === n);
     const list = (await homes(minjae.key)).homes; ok('asked for, it is the same', list.length === 1 && list[0].who === 'jaemin' && list[0].rev === r && JSON.stringify(list[0].home) === JSON.stringify(told.home) && (await homes(other.key)).homes.length === 0);
     ok('not for strangers', (await call('/homes')).status === 401 && (await call('/homes', { key: 'x'.repeat(43) })).status === 401 && (await call('/homes', { key: minjae.key, method: 'POST', body: {} })).status === 405);
-    const lots = { ...full, mine: { ...full.mine, home: { ...full.mine.home, put: Array.from({ length: 900 }, () => ['stool', 0, 1.2345, 1.2345, 1.2345]) } } }; await put(other.key, r, lots); await until(() => theirs.of('home').length > n); ok(`however much there is, it is a small word: ${JSON.stringify(theirs.of('home').at(-1)).length}`, theirs.of('home').at(-1).home.put.length === 240 && JSON.stringify(theirs.of('home').at(-1)).length < 16000);
+    const lots = { ...full, mine: { ...full.mine, home: { ...full.mine.home, put: Array.from({ length: 900 }, () => ['stool', 0, 1.2345, 1.2345, 1.2345]) } } }; const laid = await put(other.key, r, lots); await until(() => theirs.of('home').length > n, 10_000); ok(`however much there is, it is a small word: ${JSON.stringify(theirs.of('home').at(-1)).length}, page ${JSON.stringify(laid).slice(0, 90)}, open ${theirs.shut === null}`, theirs.of('home').at(-1).home.put.length === 240 && JSON.stringify(theirs.of('home').at(-1)).length < 16000);
     mine.ws.close(); theirs.ws.close(); await nap(200); }
   b.ws.close();
 } catch (x) { bad++; console.log('BAD it broke off:', x); console.log(log.slice(-1500)); } finally { await stop(); }
