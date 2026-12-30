@@ -138,6 +138,9 @@ static func folk(b: Book) -> void:
 			var c := plate(b, p, Rect2(714 + (i % 6) * 98, y + 42 + (i / 6) * 118, 88, 108), Book.CELL, 14)
 			b._pic(c, ("fish:" if Goods.is_fish(k) else "good:") + k, Rect2(9, 2, 70, 70))
 			b._words(c, {love = "정말 좋아해요", like = "좋아해요", hate = "별로래요"}[t[k]], Rect2(0, 78, 88, 24), 13, CORAL if t[k] == "love" else Book.INK if t[k] == "like" else Book.SOFT, true)
+	var story: Story = b.main.story
+	if story.has(who) and int(story.rec(who).done):
+		b._words(p, "함께한 이야기   " + " · ".join(Bond.STEPS.slice(0, int(story.rec(who).done)).map(func(k): return Story.TITLES[who][k])), Rect2(714, 700, 590, 32), 20, Book.BLUE)
 	b._press(p, "×", Rect2(1262, 24, 52, 52), b.close)
 static func tick(b: Book, p: Control, r: Rect2, on: bool, s: String) -> void:
 	var c := Control.new()
@@ -215,8 +218,12 @@ static func read(b: Book, q: Dictionary, i: int) -> void:
 	b.sel = i
 	if not q.read:
 		q.read = true
+		if cushion(q) and b.main.story.seat():
+			b.main.toast("양털 구름 방석을 집 창고에 넣어 두었어요")
 		b.main.keep()
 	b.draw_all()
+static func cushion(q: Dictionary) -> bool: # too big for a bag; it goes straight home
+	return q.w == "mongeul" and str(q.k) == "100"
 ## So that a line ends between words and not inside one: a word joiner between the letters of each.
 static func whole(s: String) -> String:
 	var o := ""
@@ -261,7 +268,9 @@ static func paper(b: Book, p: Control, q: Dictionary) -> void:
 						b.main.toast("가방이 가득 찼어요. 편지에 그대로 둘게요")
 					b.draw_all(), true)
 		else:
-			b._words(c, "함께 온 것   " + it[1], Rect2(20, 16, 520, 32), 21)
+			b._words(c, "함께 온 것   " + it[1] + ("   (집 창고에 있어요)" if cushion(q) else ""), Rect2(20, 16, 520, 32), 21)
+	if str(q.k).begins_with("note"): # a note asks for nothing
+		return
 	if int(q.re) >= 0:
 		b._words(p, "내 답장   “%s”" % Bond.ANSWERS[int(q.re)], Rect2(716, 568, 560, 40), 23, Book.BLUE, true)
 		return

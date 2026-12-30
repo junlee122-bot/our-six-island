@@ -477,6 +477,7 @@ static func envelope() -> ImageTexture:
 class Heart extends Control:
 	var t := 0.
 	var who: Node3D
+	var up := 1.95
 	func _draw() -> void:
 		var pts := PackedVector2Array()
 		for i in 40:
@@ -489,10 +490,12 @@ class Heart extends Control:
 		draw_colored_polygon(pts, Color("#e8705f"))
 var hearts: Array[Heart] = []
 func heart(f: Figure) -> void:
-	if f == null:
-		return
+	if f:
+		heart_over(f.root, 1.95)
+func heart_over(n: Node3D, up: float) -> void:
 	var h := Heart.new()
-	h.who = f.root
+	h.who = n
+	h.up = up
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.visible = false
 	root.add_child(h)
@@ -504,7 +507,7 @@ func hearts_at(cam: Camera3D, dt: float, seen := true) -> void:
 			hearts.erase(h)
 			h.queue_free()
 			continue
-		var at: Vector3 = h.who.global_position + Vector3(0, 1.95 + .28 * smoothstep(0., 1.7, h.t), 0)
+		var at: Vector3 = h.who.global_position + Vector3(0, h.up + .28 * smoothstep(0., 1.7, h.t), 0)
 		h.visible = seen and h.who.is_visible_in_tree() and at.distance_to(cam.global_position) < 26. and not cam.is_position_behind(at)
 		h.position = cam.unproject_position(at)
 		h.scale = Vector2.ONE * (.4 + .6 * smoothstep(0., .22, h.t)) * (1. + .1 * sin(h.t * 9.))

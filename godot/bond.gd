@@ -118,6 +118,9 @@ func opening(who: String) -> Dictionary:
 				if not r.said.has(str(s)):
 					o = {key = str(s), l = [_line(who, str(s))]}
 				break
+		var after: Array = main.story.after(who) if main.story else []
+		if o.is_empty() and after:
+			o = {key = after[0], l = [after[1]]}
 		if o.is_empty() and int(r.last) >= 0 and Purse.day() - int(r.last) >= AGAIN:
 			o = {key = "long", l = [_line(who, "long")]}
 		if o.is_empty() and r.get("wrote", false):
@@ -187,7 +190,7 @@ func next_letter(who: String) -> String:
 		return ""
 	var own: bool = who == "nasera" and main.me.who == "hohyeon"
 	var l: Dictionary = wrote["nasera-hohyeon"] if own else wrote[who]
-	var had: Array = post().box.filter(func(q): return q.w == who)
+	var had: Array = post().box.filter(func(q): return q.w == who and not str(q.k).begins_with("note"))
 	if had and today - int(had.back().d) < (4 if own else 2):
 		return ""
 	for k in l:
@@ -205,19 +208,25 @@ func morning() -> int:
 		return 0
 	var most := A_DAY if int(b.day) < 0 or today - int(b.day) < 3 else PILED
 	b.day = today
+	var notes: int = main.story.morning() if main.story else 0 # a note takes a letter's place in the morning's post
+	most -= notes
 	var l: Array = all().keys().filter(func(w): return said.has(w) and next_letter(w) != "")
 	l.sort_custom(func(x, y): return int(of(x).get("post", of(x).met)) < int(of(y).get("post", of(y).met)))
 	for w in l.slice(0, most):
 		b.box.append({w = w, k = next_letter(w), d = today, read = false, re = -1})
 		of(w).post = today
-	return mini(l.size(), most)
+	return mini(l.size(), most) + notes
 func unread() -> int:
 	return post().box.filter(func(q): return not q.read).size()
 func letter(q: Dictionary) -> Array: # [what it says, what is with it]
+	if str(q.k).begins_with("note"):
+		return [str(Story.NOTES.get(q.w, {}).get(int(str(q.k).trim_prefix("note")), "")), ""]
 	var l: Dictionary = wrote["nasera-hohyeon"] if q.w == "nasera" and main.me.who == "hohyeon" and wrote["nasera-hohyeon"].has(q.k) else wrote[q.w]
 	var o: Array = l.get(q.k, ["", ""])
 	return [str(o[0]).replace("{me}", me()), str(o[1])]
 func inside(q: Dictionary) -> Array:
+	if str(q.k).begins_with("note"):
+		return []
 	return INSIDE.get("%s:%s" % [q.w, q.k], []) if not (q.w == "nasera" and main.me.who == "hohyeon") else []
 ## Takes out what is in the envelope. False when the bag has no room for it.
 func take_out(q: Dictionary) -> bool:
@@ -256,6 +265,8 @@ static func clean(o) -> Dictionary:
 					r[k] = int(q[k])
 			r.n = clampi(r.n, 0, FULL)
 			r.up = clampi(r.up, 0, DAILY)
+			if q.get("story") is Dictionary:
+				r.story = Story.clean(q.story)
 			if is_same(q.get("wrote"), true):
 				r.wrote = true
 			for k in ["said", "reached"]:

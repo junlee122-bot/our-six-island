@@ -9,6 +9,7 @@ const TIMES := {
 var time := "day"
 var weather := "clear"
 var w := {day = 1., dusk = 0., night = 0.}
+var mist := 0. # one morning at the pasture: story.gd
 var rain := 0.
 var snowing := 0.
 var snow := 0.
@@ -363,7 +364,11 @@ func step(dt: float, focus: Vector3, far := 0.) -> void:
 	sky_mat.set_shader_parameter("now", clock)
 	sky_mat.set_shader_parameter("cheap", 1. if quality > 1 else 0.)
 	env.tonemap_exposure = _mix("ex") * (1. - .1 * snow * lit)
-	env.volumetric_fog_density = (_mix("fog") + .005 * rain + .003 * snowing) * (1. - .85 * far)
+	env.volumetric_fog_density = (_mix("fog") + .005 * rain + .003 * snowing) * (1. - .85 * far) + .075 * mist
+	env.fog_enabled = mist > .004 # what lies further off than the soft kind reaches
+	env.fog_light_color = Color(.86, .9, .93) * (.35 + .65 * _mix("lit"))
+	env.fog_density = .055 * mist
+	env.fog_sky_affect = .9 * mist
 	env.volumetric_fog_albedo = Color(.9, .93, 1.)
 	share_t -= dt
 	if share_t <= 0.:

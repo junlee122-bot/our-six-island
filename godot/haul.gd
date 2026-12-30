@@ -12,6 +12,7 @@ const KINDS := {
 	cot = {name = "포근한 침대", w = .55, d = .97, h = .6, heavy = true, seat = .5, lie = true, price = 2400}, bigbed = {name = "넓은 침대", w = .88, d = 1.03, h = .6, heavy = true, seat = .5, lie = true, price = 6500},
 	canopy = {name = "휘장 침대", w = .92, d = 1.05, h = .6, heavy = true, seat = .5, lie = true, price = 14000}, futon = {name = "솜 이부자리", w = .56, d = .97, h = .2, heavy = true, seat = .15, lie = true, price = 1800},
 	chair = {name = "살대 의자", w = .23, d = .24, h = .86, heavy = false, seat = .4, one = true, price = 900}, rocker = {name = "흔들의자", w = .29, d = .42, h = 1., heavy = true, seat = .39, one = true, price = 3000},
+	cloudseat = {name = "양털 구름 방석", w = .33, d = .3, h = .22, heavy = false, seat = .15, gift = true},
 	sofa = {name = "두 사람 소파", w = .9, d = .4, h = .8, heavy = true, seat = .42, spots = [-.345, .345], price = 4200}, desk = {name = "편지 책상", w = .61, d = .31, h = .66, heavy = true, price = 2600},
 	nightstand = {name = "머리맡 협탁", w = .25, d = .22, h = .5, heavy = false, price = 1000}, shelf = {name = "책장", w = .47, d = .16, h = 1.5, heavy = true, price = 2800},
 	wardrobe = {name = "두 짝 옷장", w = .6, d = .31, h = 1.8, heavy = true, price = 3600}, ruground = {name = "동그란 깔개", w = .67, d = .67, h = .03, heavy = true, flat = true, price = 1500},

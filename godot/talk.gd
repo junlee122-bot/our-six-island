@@ -115,5 +115,7 @@ static func topic(name: String) -> String:
 	return name + ("은" if (name.unicode_at(name.length() - 1) - 0xAC00) % 28 else "는")
 static func object(name: String) -> String:
 	return name + ("을" if (name.unicode_at(name.length() - 1) - 0xAC00) % 28 else "를")
+static func is_(name: String) -> String:
+	return name + ("이에요" if (name.unicode_at(name.length() - 1) - 0xAC00) % 28 else "예요")
 static func with(name: String) -> String:
 	return name + ("과" if (name.unicode_at(name.length() - 1) - 0xAC00) % 28 else "와")

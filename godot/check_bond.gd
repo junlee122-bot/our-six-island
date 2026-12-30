@@ -113,7 +113,8 @@ func _init() -> void:
 	ok("no line comes back within the week: %d did" % again, again == 0, true)
 	ok("every step was passed, and all are at the top", steps.size() == 6 and all.all(func(w): return int(b.of(w).n) == 100), true)
 	ok("at most three letters in a morning: %d" % most, most == 3, true)
-	var box: Array = b.post().box
+	ok("one note, for the first of 몽글's chapters", b.post().box.filter(func(q): return str(q.k).begins_with("note")).map(func(q): return q.w + q.k) == ["mongeulnote14"])
+	var box: Array = b.post().box.filter(func(q): return not str(q.k).begins_with("note"))
 	ok("every letter came at last, once: %d" % box.size(), box.size() == 110 and box.all(func(q): return box.filter(func(r): return r.w == q.w and r.k == q.k).size() == 1), true)
 	ok("in order from each", all.all(func(w): return box.filter(func(q): return q.w == w).map(func(q): return q.k) == ["0", "14", "30", "60", "100"]))
 	ok("and never two within two days from one", all.all(func(w):

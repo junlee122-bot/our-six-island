@@ -175,10 +175,14 @@ func become(who: String) -> void:
 			p.who = me.who
 			p.tag.text = NAMES[p.who]
 			p.fig.dress(own(p.who))
+	if story:
+		story.stop()
 	me = own(who)
 	purse.who = who
 	P.fig.dress(own(who))
 	keep()
+	if story:
+		story.marks()
 	if carry.main:
 		carry.lay()
 	if haul.main:
@@ -400,6 +404,8 @@ var net := Net.new()
 var ride := Ride.new()
 var bond: Bond
 var guests: Guests
+var flock := Flock.new()
+var story: Story
 func _extras() -> void:
 	shop.setup(self) # the rooms first: some live in them
 	add_child(shop)
@@ -426,6 +432,9 @@ func _extras() -> void:
 	net.setup(self)
 	bond = Bond.new(self)
 	_flag()
+	add_child(flock)
+	flock.setup(self)
+	story = Story.new(self, flock)
 	guests = Guests.new(self)
 	guests.step(0., true)
 	add_child(ride)
@@ -545,7 +554,7 @@ func neighbour(at := P.p, reach := 2.1) -> Dictionary:
 	var o := {}
 	for q in [{who = "gabung", name = "가붕", p = G.p, fig = G.fig}] + crowd:
 		var d: float = at.distance_to(q.p)
-		if Talk.WORDS.has(q.who) and d < reach:
+		if Talk.WORDS.has(q.who) and d < reach and not q.get("secret", false):
 			reach = d
 			o = q
 	return o
@@ -570,10 +579,15 @@ func nearest() -> Array:
 		return ["put", "내려놓기   R 돌리기"]
 	if P.act == "push":
 		return ["stop", "손 떼기   R 돌리기"]
+	if P.act == "sit" and story.running() and story.offer(): # they pick up the thread where you sit
+		return story.offer()
 	if P.act in ["sit", "lean"]:
 		return ["sip", "한 모금 마시기"] if tea > 0 and nap.step == "" else ["stop", "일어나기" if P.act == "sit" else "그만 기대기"]
 	if P.act in ["pick", "haul"]:
 		return []
+	var tale := story.offer() if not shop.inside() and not play.at_work() else []
+	if tale:
+		return tale
 	if shop.inside():
 		var in_ := shop.offer()
 		return in_ if in_ else ["sip", "한 모금 마시기"] if tea > 0 else []
@@ -595,6 +609,9 @@ func nearest() -> Array:
 		return o
 	if P.p.distance_to(mailbox()) < 1.5:
 		return ["mail", "우체통 열기" + (" · 새 편지 %d통" % bond.unread() if bond.unread() else "")]
+	var woolly := flock.near(P.p)
+	if woolly:
+		return ["pet", woolly.name + " 쓰다듬기"]
 	var it := haul.near(P.p, P.a)
 	if it:
 		var k: Dictionary = Haul.KINDS[it.k]
@@ -781,6 +798,18 @@ func mailbox() -> Vector2:
 	return Vector2(h.x + 2.9 * c_ + 4.4 * s, h.z - 2.9 * s + 4.4 * c_)
 ## Jjajang has been round, once each morning. Looked at again every few seconds, so a night spent awake is not forgotten.
 var round_t := 3.
+## A hand on one of the flock: it looks up, and now and then says so.
+func pet() -> void:
+	var s := flock.near(P.p)
+	if s.is_empty():
+		return
+	stop()
+	face(P, s.p)
+	flock.look_up(s, 4.5)
+	play._work("pat", func():
+		hud.heart_over(s.n, .95 * s.n.scale.y)
+		if s.i % 3 == 0:
+			story.voice("매—", flock.at(s)), 1.5)
 func post_round(dt: float) -> void:
 	round_t -= dt
 	if round_t > 0. or title.visible or not started or nap.step != "":
@@ -948,6 +977,10 @@ func doing(k: String) -> void:
 			haul.put()
 		"mail":
 			open_book("mail")
+		"story":
+			story.pressed()
+		"pet":
+			pet()
 		"tea":
 			P.fig.hold_cup(true)
 			tea = 4
@@ -1086,8 +1119,12 @@ func choices() -> void:
 	kept_face = ""
 	hud.more.visible = false
 	hud.picks.visible = true
+func asks_of(who: String) -> Array:
+	return story.asks(who) + Talk.asks(who)
 func pick(i: int) -> void:
-	var asks := Talk.asks(mate.who)
+	if story.picked(i):
+		return
+	var asks := asks_of(mate.who)
 	var ask: Array = asks[i]
 	if ride.on() and (ask[1] is String or ask.size() > 2): # this takes both hands, or both feet
 		var with := mate
@@ -1098,6 +1135,9 @@ func pick(i: int) -> void:
 			typed = full.length()
 			choices()
 			pick(i))
+		return
+	if ask[1] is String and ask[1] == "story":
+		story.begin(mate.who)
 		return
 	if ask[1] is String: # the counter
 		open_book(ask[1])
@@ -1140,7 +1180,7 @@ func talk_to(n: Dictionary) -> void:
 	if mate.who == "gabung":
 		G.goal = null
 		face(G, P.p)
-	hud.speaker(mate.who, mate.name, Talk.asks(mate.who))
+	hud.speaker(mate.who, mate.name, asks_of(mate.who))
 	hud.hush(mate.who) # what they called out is over
 	hud.box.visible = true
 	for b in hud.bars:
@@ -1634,7 +1674,7 @@ func labels(dt := 0.) -> void:
 	hud.lay_signs(cam, c.wide and c.o > .9)
 	for p in crowd:
 		var at: Vector3 = p.fig.root.position + Vector3(0, 1.82, 0)
-		p.tag.visible = vis and not cam.is_position_behind(at) and at.distance_to(P.fig.root.position) < 16.
+		p.tag.visible = vis and not (p.get("secret", false) and p.act == "sit" and not story.running()) and not cam.is_position_behind(at) and at.distance_to(P.fig.root.position) < 16.
 		p.tag.position = cam.unproject_position(at) - p.tag.size * Vector2(.5, 1.)
 	var map: bool = c.wide and c.o > .9
 	for w in net.mates: # the others by name, and on the map wherever they are
@@ -1657,6 +1697,9 @@ func labels(dt := 0.) -> void:
 		var f: Figure = P.fig if w == me.who else net.mates[w].fig if net.mates.has(w) and net.mates[w].here else null if net.mates.has(w) else body_of(w)
 		var low: bool = f != null and (P.act if w == me.who else str(net.mates[w].is_.act) if net.mates.has(w) else "idle") == "sit"
 		var at: Vector3 = f.root.position + Vector3(0, 1.74 if low else 2.05, 0) if f else Vector3.ZERO
+		if w == "echo":
+			at = story.echo
+			return null if c.o > .25 or cam.is_position_behind(at) else cam.unproject_position(at).clamp(Vector2(90, 120), hud.root.size - Vector2(90, 160))
 		return null if f == null or not f.root.visible or c.o > .25 or title.visible or cam.is_position_behind(at) or at.distance_to(P.fig.root.position) > 26. else cam.unproject_position(at))
 	hud.wide.visible = c.wide and c.o > .5
 	hud.icons.deco.visible = homes.mine()
@@ -1687,6 +1730,8 @@ func tick(dt: float, now := false) -> void:
 	shop.step(dt)
 	post_round(dt)
 	guests.step(dt)
+	flock.step(dt)
+	story.step(dt)
 	var indoors := shop.inside()
 	var glow := 0. if indoors else sky.glow # nobody needs a lantern or a scarf under a roof
 	var cold := sky.snow > .35 and not indoors
@@ -1749,7 +1794,7 @@ func tick(dt: float, now := false) -> void:
 		if d < 3.4 and not p.near:
 			p.hi = 1.8
 		p.near = d < (4.4 if p.near else 3.4)
-		p.fig.update(dt, 0., "sit" if p.act == "sit" else "idle" if p.fig.feel_on else "wave" if p.hi > 0. else "idle" if p.act == "wave" else p.act, 1. if p.fig.parts.umbrella.visible or lit else 0., see, glow)
+		p.fig.update(dt, p.get("v", 0.), "sit" if p.act == "sit" else "idle" if p.fig.feel_on else "wave" if p.hi > 0. else "idle" if p.act == "wave" else p.act, 1. if p.fig.parts.umbrella.visible or lit else 0., see, glow)
 	net.step(dt)
 	_catching(dt)
 	haul.step(dt)

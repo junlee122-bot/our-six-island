@@ -75,6 +75,7 @@ func _go() -> void:
 		ok("buys " + k, H.buy(k))
 		sum += Homes.price(k)
 	ok("paid for", purse.beom == 500000 - sum)
+	ok("몽글's cushion is given, never sold", m.story.seat() and not "cloudseat" in Homes.list() and H.of("hohyeon").box.cloudseat == 1)
 	for step_ in 3:
 		var id := "home%d" % m.FRIENDS.find("hohyeon")
 		into(id)
