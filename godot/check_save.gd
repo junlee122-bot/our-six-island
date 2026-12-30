@@ -43,7 +43,7 @@ func again() -> void: # the same as starting it, without building the island ane
 func start() -> void: # the game, as a friend starts it: it reads and writes
 	if m:
 		m.free()
-	m = (load("res://main.tscn") as PackedScene).instantiate()
+	m = Node3D.new() # dressed as the game below; a whole one would leave its first set of pages lying about
 	var sc := GDScript.new()
 	sc.source_code = "extends \"res://main.gd\"\nfunc kept() -> bool: return true\nfunc book_at() -> String: return \"%s\"\nvar quick := false\nfunc _lay_all() -> void:\n\tif not quick: super()\n" % BOOK
 	sc.reload()

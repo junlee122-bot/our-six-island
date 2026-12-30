@@ -33,7 +33,7 @@ func press(n: Node, t: String) -> void:
 var sc := GDScript.new()
 var main_ := GDScript.new()
 func game() -> Node3D:
-	var m: Node3D = load("res://main.tscn").instantiate()
+	var m := Node3D.new()
 	m.set_script(main_)
 	root.add_child(m)
 	m.set_process(false)

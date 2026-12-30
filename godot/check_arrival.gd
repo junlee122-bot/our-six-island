@@ -81,7 +81,7 @@ func _init() -> void:
 	_go.call_deferred()
 func _go() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
-	m = (load("res://main.tscn") as PackedScene).instantiate()
+	m = Node3D.new() # dressed as the game below; a whole one would leave its first set of pages lying about
 	var sc := GDScript.new()
 	sc.source_code = "extends \"res://main.gd\"\nfunc kept() -> bool: return true\nfunc book_at() -> String: return \"%s/island.json\"\nfunc _lay_all() -> void: pass\n" % DIR
 	sc.reload()

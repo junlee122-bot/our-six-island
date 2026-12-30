@@ -45,7 +45,7 @@ func _go() -> void:
 	orders = OS.get_environment("MOSHI_ORDERS")
 	var dir := "user://net_" + OS.get_environment("MOSHI_AS")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
-	m = (load("res://main.tscn") as PackedScene).instantiate()
+	m = Node3D.new() # dressed as the game below; a whole one would leave its first set of pages lying about
 	var sc := GDScript.new()
 	sc.source_code = "extends \"res://main.gd\"\nfunc kept() -> bool: return true\nfunc book_at() -> String: return \"%s/island.json\"\n" % dir + HANDS
 	sc.reload()
