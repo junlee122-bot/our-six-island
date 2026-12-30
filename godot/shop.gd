@@ -350,6 +350,7 @@ func doing(k: String) -> bool:
 			main.play._work("stir", Callable())
 			main.play.job.after = func():
 				P.act = "eat"
+				P.fig.serve("broth")
 				P.want = main.c.yaw + .5
 				P.lock = 4.
 				P.fig.smile = 3.
@@ -401,6 +402,7 @@ func doing(k: String) -> bool:
 			main.play._work("door", Callable())
 			main.play.job.after = func():
 				P.act = "eat"
+				P.fig.serve("loaf")
 				P.want = main.c.yaw + .5
 				P.lock = 4.
 				main.toast("%s, 아직 따뜻해요" % next("bread", LOAVES))

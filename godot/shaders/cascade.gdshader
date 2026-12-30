@@ -2,7 +2,7 @@ shader_type spatial;
 // The river going over a step: smooth and clear where it bends over the lip, then strands that open and close, white where it lands.
 render_mode cull_disabled, depth_draw_always, specular_disabled;
 #include "noise.gdshaderinc"
-uniform sampler2D waves : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D waves : repeat_enable, filter_linear_mipmap;
 void fragment() {
 	float down = UV.y, t = g_time;
 	float broad = texture(waves, vec2(UV.x * .75, down * .10 - t * .10)).b, strand = texture(waves, vec2(UV.x * 2.1 + .3, down * .17 - t * .22)).b, fine = texture(waves, vec2(UV.x * 5.3 + .7, down * .42 - t * .52)).b;

@@ -201,7 +201,7 @@ static func _ok(p: Vector2, q: Vector2, y: float, r: float) -> bool:
 		if water(q.x, q.y) - ny > .22 or ny < -.25:
 			return false
 		var g := maxf(p.distance_to(q), .02)
-		if (ny - y) / g > 1.5 and ny - y > .08 and not (ny - y < .34 and stair(q.x, q.y)):
+		if (ny - y) / g > 1.5 and ny - y > .08 and not (ny - y < .34 and (stair(q.x, q.y) or span(p.x, p.y))): # a stair, or off the end of a deck
 			return false
 	return not solid(q, r)
 ## Something that cannot be walked through, wherever the ground may be.
@@ -236,7 +236,7 @@ static func ledge(p: Vector2, way: Vector2, y: float, r := .3) -> Variant:
 	for k in [.7, .9, 1.1, 1.3, 1.5]:
 		var q: Vector2 = p + way * k
 		var ny := walk_y(q.x, q.y)
-		if absf(ny - y) < .3 or absf(ny - y) > HOP or not stand(q, r):
+		if absf(ny - y) < .2 or absf(ny - y) > HOP or not stand(q, r):
 			continue
 		# there must be room to stand, not only to touch
 		var flat := true

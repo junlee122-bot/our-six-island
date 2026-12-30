@@ -114,5 +114,30 @@ func _go() -> void:
 		went += int(walk(m, to, 4.) or m.P.p.distance_to(to) < 1.)
 	ok("walked at a ledge and got over %d of %d" % [went, asked], went > asked * .8)
 	print("over at a walk ", went, "/", asked)
+	# off both ends of every bridge and pier, in three lanes, by your own legs: the edge of a deck is lower than the bank in places
+	var lanes := 0
+	var off := 0
+	for s in Place.d.spans:
+		var a := Vector2(s.a[0], s.a[1])
+		var b := Vector2(s.b[0], s.b[1])
+		var along := (b - a).normalized()
+		for q in [[b, along], [a, -along]]:
+			for o in [0., .45, -.45]:
+				var side := Vector2(-along.y, along.x) * float(o)
+				var to := Vector2.INF
+				for k in [2.2, 1.6, 1.1]:
+					if to == Vector2.INF and Place.stand(q[0] + q[1] * k + side, .3):
+						to = q[0] + q[1] * k + side
+				if to == Vector2.INF:
+					continue
+				lanes += 1
+				m.P.p = q[0] - q[1] * 2. + side
+				m.P.hop = {}
+				m.P.push = 0.
+				m.P.goal = null
+				m.tick(.05, true)
+				off += int(walk(m, to, 4.) or m.P.p.distance_to(to) < .7)
+	ok("off the end of every deck: %d of %d" % [off, lanes], off >= lanes - 1)
+	print("decks ", off, "/", lanes)
 	print("flights ", runs.size(), " ledges ", tried, " problems ", bad)
 	quit()

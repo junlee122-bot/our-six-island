@@ -542,6 +542,13 @@ func wake() -> void:
 	step = ""
 	sheet.color.a = 0.
 	main.begin()
+	if main.story.arrival.due() and main.kept():
+		main.story.arrival.begin()
+		main.shop.going = {t = Shop.DARK + .12, to = Arrival.DOCK, a = PI, went = true}
+	else:
+		home()
+## In your own bed, as every day but the first.
+func home() -> void:
 	main.stop()
 	main.P.act = "idle"
 	main.P.fig.bed = 0.

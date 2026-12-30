@@ -27,7 +27,7 @@ export type Heard = { t: 'how'; how: How } | { t: 'at'; at: At } | { t: 'as'; as
 const num = (v: unknown, most: number): number | null => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= most ? Math.round(v * 1000) / 1000 : null);
 const word = (v: unknown): string | null => (typeof v === 'string' && /^[a-z0-9_:-]{0,24}$/i.test(v) ? v : null);
 
-const WORDS = ['act', 'pose', 'clip', 'feel', 'tool', 'carry'];
+const WORDS = ['act', 'pose', 'clip', 'feel', 'tool', 'carry', 'food'];
 const NUMBERS: Record<string, number> = { seat: 4, bed: 4, n: 1e9, wet: 2 };
 const FLAGS = ['cup', 'soot', 'hop', 'low', 'sneak', 'off'];
 const SLOTS = ['top', 'bottom', 'shoes', 'hair', 'dye', 'tips'];

@@ -12,7 +12,7 @@ var cards := {n = 0, season = "", l = {}, f = {}}
 var last := [] # the last thing sold, until you leave the shop: [pocket, 범]
 
 static func fresh() -> Dictionary:
-	return {beom = START, bag = [], own = [], best = {}, known = [], found = [0, []], yard = [], crops = [], dug = [0, []], bond = {}, post = {day = -1, box = []}, home = Homes.new_home()}
+	return {beom = START, bag = [], own = [], best = {}, known = [], found = [0, []], yard = [], crops = [], dug = [0, []], bond = {}, post = {day = -1, box = []}, home = Homes.new_home(), arrive = 0}
 func mine() -> Dictionary:
 	if not all.has(who):
 		all[who] = fresh()
@@ -240,6 +240,7 @@ func open(path: String) -> String:
 		for q in o.get("crops", []):
 			if q is Array and q.size() == 5 and Play.CROPS.has(str(q[0])) and m.crops.size() < Play.PLOTS and (q[1] is float or q[1] is int) and (q[2] is float or q[2] is int):
 				m.crops.append([str(q[0]), float(q[1]), float(q[2]), int(q[3]), bool(q[4])])
+		m.arrive = clampi(int(o.arrive), 0, 4) if o.get("arrive") is float or o.get("arrive") is int else 3 if been else 0 # who was here before there was a boat has long arrived
 		m.bond = Bond.clean(o.get("bond"))
 		m.post = Bond.clean_post(o.get("post"))
 		if o.get("yodongi") is Dictionary: # 민재's: that they have met, and who has said what about it

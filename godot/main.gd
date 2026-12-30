@@ -305,6 +305,8 @@ func start_over() -> void: # a new book; what could not be read is laid aside. Y
 	Shelf.aside(book_at() + ".bak")
 	purse.clear()
 	purse.been = known
+	if known: # you do not arrive twice
+		purse.mine().arrive = 3
 	purse.shut = ""
 	keep()
 	_lay_all()
@@ -985,6 +987,7 @@ func doing(k: String) -> void:
 			stop()
 			face(P, P.p * 2. - cart)
 			P.act = "eat"
+			P.fig.serve("bun")
 			P.lock = 4.
 			toast("팥이 꽉 찼어요")
 		"lift", "push":
@@ -1246,6 +1249,8 @@ func ground_at(at: Vector2):
 	return null
 
 func _unhandled_input(e: InputEvent) -> void:
+	if story and story.arrival.pressed(e):
+		return
 	if title.visible:
 		title.input(e)
 		return
@@ -1679,13 +1684,15 @@ func move_cam(dt: float, now: bool) -> void:
 	if room and shop.id != "lens": # up in the glass room it is the island's own camera
 		return
 	var a := sky.cam_attr
-	a.dof_blur_amount = lerpf(.07, .045, o) * (1. - minf(1., sky_ * 2.6))
+	c.going = lerpf(c.get("going", 0.), 1. if P.v > .8 and not talking else 0., k.call(2.2)) # on the way you see where you are going; when you stop, whoever is before you stands out
+	a.dof_blur_amount = lerpf(lerpf(.07, .022, c.going), .045, o) * (1. - minf(1., sky_ * 2.6))
 	a.dof_blur_far_enabled = sky.quality < 2 and o < .5 and sky_ < .35
 	a.dof_blur_near_enabled = a.dof_blur_far_enabled
 	a.dof_blur_far_distance = d + 5. # whoever is near you stays clear; only the scenery behind goes soft
 	a.dof_blur_far_transition = d * .9 + 2.
 	a.dof_blur_near_distance = d * .42
 	a.dof_blur_near_transition = d * .3
+	story.arrival.look(cam)
 	if not room:
 		sky.sun.directional_shadow_max_distance = d + 34. + 60. * o
 
@@ -1695,13 +1702,13 @@ func labels(dt := 0.) -> void:
 	for o in [P, G]:
 		var l: Label = hud.tags[i]
 		var at: Vector3 = o.fig.root.position + Vector3(0, [2.2, 2.2][i] if o == P and P.fig.parts.umbrella.visible else [1.82, 2.05][i], 0)
-		l.visible = vis and not cam.is_position_behind(at) and not (o == P and nap.step != "") and not cards.on
+		l.visible = vis and story.arrival.eye < .3 and not cam.is_position_behind(at) and not (o == P and nap.step != "") and not cards.on
 		l.position = cam.unproject_position(at) - l.size * Vector2(.5, 1.)
 		i += 1
 	hud.lay_signs(cam, c.wide and c.o > .9)
 	for p in crowd:
 		var at: Vector3 = p.fig.root.position + Vector3(0, 1.82, 0)
-		p.tag.visible = vis and not (p.get("secret", false) and p.act == "sit" and not story.running()) and not cam.is_position_behind(at) and at.distance_to(P.fig.root.position) < 16.
+		p.tag.visible = vis and not story.arrival.eye > .3 and not (p.get("secret", false) and p.act == "sit" and not story.running()) and not cam.is_position_behind(at) and at.distance_to(P.fig.root.position) < 16.
 		p.tag.position = cam.unproject_position(at) - p.tag.size * Vector2(.5, 1.)
 	var map: bool = c.wide and c.o > .9
 	for w in net.mates: # the others by name, and on the map wherever they are
@@ -1735,7 +1742,7 @@ func labels(dt := 0.) -> void:
 	hud.icons.deco.button_pressed = homes.deco
 	hud.icons.map.visible = not shop.inside()
 	hud.tell(sky.time, sky.weather, purse.mine().beom)
-	var n := nearest() if started and not title.visible and not nap.after.is_valid() and not cards.on and not talking and not c.wide and not book.visible else []
+	var n := nearest() if started and story.arrival.eye < .05 and not title.visible and not nap.after.is_valid() and not cards.on and not talking and not c.wide and not book.visible else []
 	hud.act.visible = not n.is_empty() and not hud.moods.visible and c.get("sky", 0.) < .5
 	if n:
 		hud.act.text = "E   " + n[1]
@@ -1749,7 +1756,7 @@ func _name(l: Label, yes: bool, at: Vector3, pin: bool) -> void:
 	l.modulate = Color(1.35, .95, .7) if pin else Color.WHITE
 func tick(dt: float, now := false) -> void:
 	sky.step(dt, Vector3(c.x, 0. if shop.inside() else maxf(0., c.y - 1.55 - SHORE), c.z), c.o) # rain begins above your head on the mountain too
-	if shop.going.is_empty():
+	if shop.going.is_empty() and not story.arrival.stage in ["boat", "land"]:
 		move_player(dt)
 	else:
 		P.v = 0.
@@ -1773,7 +1780,7 @@ func tick(dt: float, now := false) -> void:
 	if book.mirror():
 		P.want = c.yaw + [0., 1.25, PI, -1.25][turned]
 	P.fig.cast = sea.pose
-	pt.bun.visible = P.act == "eat"
+	pt.bun.visible = P.act == "eat" and P.fig.food == "bun"
 	if not mate.is_empty():
 		mate.fig.say = how if talking and hud.box.visible and typed < full.length() and not book.visible else 0
 	for o in [P, G]:
@@ -1865,6 +1872,7 @@ func tick(dt: float, now := false) -> void:
 			hud.enter(area)
 	hud.where_t = maxf(0., hud.where_t - dt)
 	hud.where.modulate.a = clampf(minf(hud.where_t, 3.2 - hud.where_t) * 2.5, 0., 1.) if not talking and not book.visible and not title.visible else 0.
+	story.arrival.settle()
 	RenderingServer.global_shader_parameter_set("g_player", P.fig.root.position + Vector3(0, .8, 0))
 	RenderingServer.global_shader_parameter_set("g_cut", 1. if c.o < .15 and not indoors else 0.)
 	hud.note_step(dt, talking or book.visible)

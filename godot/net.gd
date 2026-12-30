@@ -327,6 +327,8 @@ func seen() -> Dictionary:
 		o.n = last.n
 	if f.tool_k:
 		o.tool = f.tool_k
+	if P.act == "eat" and f.food != "bun":
+		o.food = f.food
 	if main.haul.carrying():
 		o.carry = main.haul.hold.it.k
 	if main.play.wet:

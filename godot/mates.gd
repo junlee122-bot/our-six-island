@@ -141,6 +141,8 @@ func _do(o: Dictionary) -> void:
 			fig.show_feel(o.feel)
 	if not o.has("feel"):
 		fig.feel_on = false
+	if is_.act == "eat" and str(o.get("food", "bun")) != fig.food and o.get("food", "bun") in ["bun", "loaf", "broth"]:
+		fig.serve(o.get("food", "bun"))
 	var tool := str(o.get("tool", ""))
 	if tool != fig.tool_k and (tool == "" or ResourceLoader.exists("res://goods/%s.scn" % tool)):
 		fig.take(tool)
@@ -178,7 +180,7 @@ func step(dt: float) -> void:
 	pt.scarf.visible = main.sky.snow > .35 and not inside
 	pt.umbrella.visible = main.sky.rain > .3 and not inside and act in ["idle", "wave"] and not fig.cup and fig.tool_k == "" and not arms
 	pt.rod.visible = false
-	pt.bun.visible = act == "eat"
+	pt.bun.visible = act == "eat" and fig.food == "bun"
 	if act == "fish":
 		fig.cast = Fishing.STANCE.get({cast = "throw", bite = "watch", strike = "strike", fight = "fight", land = "haul", show = "offer", stow = "stow"}.get(is_.get("pose", ""), "hold"), Fishing.STANCE.hold)
 	if act == "swim":

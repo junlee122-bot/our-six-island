@@ -25,9 +25,10 @@ void fragment() {
 	// What stands between the camera and you turns to a fine screen.
 	if (g_cut > .5 && k_thin < .5 && !IN_SHADOW_PASS) {
 		vec3 p = (VIEW_MATRIX * vec4(g_player, 1.)).xyz;
-		if (VERTEX.z > p.z + 1.1 && wp.y > g_player.y - .35) {
+		float by = leaf > 0. ? .1 : 1.1; // a branch may hang right before your face; a wall beside you stays whole
+		if (VERTEX.z > p.z + by && wp.y > g_player.y - .35) {
 			vec2 at = VERTEX.xy * (p.z / VERTEX.z) - p.xy;
-			float d = length(at * vec2(1., .8)), keep = smoothstep(2., 4.2, d);
+			float d = length(at * vec2(1., .8)), close = smoothstep(1.4, .4, VERTEX.z - p.z), keep = smoothstep(mix(2., .75, close), mix(4.2, 1.5, close), d);
 			vec2 q = floor(mod(FRAGCOORD.xy, 4.)); float b = fract(dot(q, vec2(.5, .25)) + dot(floor(q * .5), vec2(.125, .3125)));
 			if (keep < .14 + .86 * b && keep < .999) discard;
 		}

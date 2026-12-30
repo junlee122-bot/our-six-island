@@ -1,0 +1,197 @@
+extends SceneTree
+## The first day: by boat, along with it, by way of the sea, straight in, broken off half way; by night and in rain; and nobody arrives twice.
+##   godot --headless --path godot --script check_arrival.gd      It plays in a folder of its own and never touches the real book.
+const DIR := "user://check_arrival"
+var bad := 0
+var asked := 0
+var m: Node3D
+var st: Story
+var ar: Arrival
+var way: Array = []
+var homes := []
+func ok(what: String, yes: bool, show := false) -> void:
+	asked += 1
+	if not yes:
+		bad += 1
+	if not yes or show:
+		print("  ok   " if yes else "PROBLEM ", what)
+func secs(t: float) -> void:
+	for i in int(t / .05):
+		m.tick(.05)
+func where(w: String) -> Vector2:
+	return ar.one(w).p
+func key(k: int) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.pressed = true
+	m._unhandled_input(e)
+## As a friend who starts the game: a new book or the one that is there.
+func start(new_: bool, hour := "day", weather := "clear", who := "gangjae") -> void:
+	if new_:
+		for f in DirAccess.get_files_at(DIR):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(DIR + "/" + f))
+		m.purse.clear()
+	st.stop()
+	m.reread()
+	m.title.open()
+	if new_:
+		m.become(who)
+	m.choose(hour, weather, true)
+	m.title.enter()
+	m.title.wake()
+	m.choose(hour, weather, true)
+## Reads and answers until it is over; `picks` in turn. `walks`: you go along; otherwise you stand still.
+func play(picks: Array, walks := true, until := "") -> Array:
+	var read := []
+	var n := 0
+	way = []
+	for i in 6000:
+		if not st.running() or until and ar.stage == until:
+			return read
+		m.tick(.05)
+		match st.mode:
+			"talk":
+				if not m.full in read:
+					read.append(m.full)
+				m.next_line()
+				if st.mode == "talk":
+					m.next_line()
+			"ask":
+				m.pick(picks[mini(n, picks.size() - 1)])
+				n += 1
+			_:
+				if walks and ar.stage == "pier": # in his footsteps
+					if way.is_empty() or way[-1].distance_to(where("jjajang")) > .4:
+						way.append(where("jjajang"))
+					if not m.talking and way.size() > 4:
+						m.P.p = Place.slide(m.P.p, m.P.p + (way[0] - m.P.p).normalized() * minf(.16, m.P.p.distance_to(way[0])), Place.walk_y(m.P.p.x, m.P.p.y), .22)
+						if m.P.p.distance_to(way[0]) < .25:
+							way.pop_front()
+	if until != "square": # that one is meant to wait
+		ok("it goes on: %s %s %s, you %s, he %s to %s" % [ar.stage, st.mode, st.who, m.P.p, where("jjajang"), st.walk], false)
+	return read
+func at_home() -> bool:
+	return m.shop.id == m.homes.my_home()
+func settled(what: String) -> void: # everybody where they belong, everything of yours again
+	secs(26. if ar.boat else .2)
+	ok(what + ": nobody is left over, %s %s %s %s %s" % [ar.old, ar.boat, ar.card, ar.one("jjajang").p, ar.one("hyungman").p], ar.old.is_empty() and ar.boat == null and ar.card == null and ar.one("jjajang").p.distance_to(homes[0]) < .1 and ar.one("hyungman").p.distance_to(homes[1]) < .1 and ar.one("jjajang").fig.brace.is_empty())
+	ok(what + ": the island is yours", not st.running() and not m.talking and ar.stage == "" and ar.eye < .01 and m.hud.bars.all(func(b): return b.visible))
+func _init() -> void:
+	_go.call_deferred()
+func _go() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
+	m = (load("res://main.tscn") as PackedScene).instantiate()
+	var sc := GDScript.new()
+	sc.source_code = "extends \"res://main.gd\"\nfunc kept() -> bool: return true\nfunc book_at() -> String: return \"%s/island.json\"\nfunc _lay_all() -> void: pass\n" % DIR
+	sc.reload()
+	m.set_script(sc)
+	root.add_child(m)
+	await process_frame
+	await process_frame
+	m.G.wait = 1e6
+	st = m.story
+	ar = st.arrival
+	homes = [where("jjajang"), where("hyungman")]
+	# ---- along with it
+	start(true)
+	ok("a new friend comes by boat", ar.stage == "boat" and not at_home() and st.running())
+	secs(3.)
+	ok("on the deck, not in the water", m.P.fig.root.position.y > .3 and m.P.fig.root.position.distance_to(ar.boat.position) < 1.6)
+	ok("the sign is the wrong way round", absf(ar.flip - PI) < .01 and ar.card != null)
+	key(KEY_W)
+	secs(1.)
+	var said := play([0, 0, 0])
+	ok("eleven lines or so: %d" % said.size(), said.size() >= 11, true)
+	ok("by name, and never a bare mark", said[2].contains("강재 님") and not said.any(func(l): return l.contains("{")))
+	ok("you walked there", m.P.p.distance_to(Arrival.SQUARE) < 6.)
+	ok("the sign was turned", absf(ar.flip) < .01)
+	ok("your own house on the map", m.c.wide and ar.at() == 3)
+	ok("they have told you their names", ["fortune", "jjajang", "hyungman"].all(func(w): return m.bond.met(w) and int(m.bond.of(w).n) == 0))
+	ok("nothing else was given", m.purse.mine().beom == Purse.START and m.purse.mine().bag.is_empty() and m.purse.mine().post.box.is_empty())
+	m.c.wide = false
+	secs(14.)
+	ok("신짜장 goes back in at the post office, on his feet", not ar.old.has("jjajang") and where("jjajang") == homes[0])
+	m.go(Vector2(-100., 50.))
+	m.P.p = Vector2(-100., 50.)
+	settled("after it")
+	# ---- not twice
+	start(false)
+	ok("the next day you wake at home", at_home() and ar.stage == "" and not st.running())
+	secs(1.)
+	# ---- by way of the sea
+	start(true)
+	said = play([1, 1], false)
+	ok("he waves back and goes ahead", ar.at() == 2 and said.any(func(l): return l.contains("제 인사")) and said[-1].contains("분수 옆"))
+	ok("the island is yours meanwhile", not st.running() and not m.talking and m.P.p.distance_to(Arrival.DOCK) < 1.)
+	secs(2.)
+	m.go(Vector2(1., 7.))
+	m.P.p = Vector2(1., 7.)
+	secs(.3)
+	ok("by the fountain it goes on", st.running() and ar.stage == "square")
+	said = play([1])
+	ok("he saw where you went first", said[0].contains("바다 먼저") and ar.at() == 3 and not m.c.wide)
+	# ---- broken off while they wait, and another day
+	start(true)
+	play([0, 1])
+	start(false)
+	ok("you wake at home; they still wait", at_home() and ar.at() == 2)
+	secs(.5)
+	ok("by the fountain, out of your sight", ar.old.has("hyungman"))
+	m.go(Vector2(1., 7.))
+	m.P.p = Vector2(1., 7.)
+	secs(.3)
+	play([1])
+	ok("and then it is done", ar.at() == 3)
+	# ---- broken off on the pier: from the boat again
+	start(true)
+	play([0], true, "pier")
+	secs(1.)
+	ok("on the pier", ar.at() == 1)
+	start(false)
+	ok("he meets you once more", ar.stage == "boat")
+	# ---- straight in, from each place where you may
+	key(KEY_ESCAPE)
+	ok("Esc on the boat: home, for good", at_home() and ar.at() == 4)
+	settled("after Esc")
+	start(false)
+	ok("and no boat again", at_home())
+	for picks in [[2], [0, 2]]:
+		start(true)
+		play(picks)
+		ok("straight in at %d" % picks.size(), ar.at() == 4 and not m.talking and m.P.p.distance_to(Arrival.DOCK) < 3.)
+		m.go(Vector2(-100., 50.))
+		m.P.p = Vector2(-100., 50.)
+		settled("after going straight in")
+	# ---- you do not follow
+	start(true)
+	said = play([0, 0], false, "square")
+	ok("he waits, and in the end goes ahead", where("jjajang").distance_to(Arrival.WAY[-1]) < .5 and st.running())
+	m.go(Vector2(1., 7.))
+	m.P.p = Vector2(1., 7.)
+	play([1])
+	ok("late is not lost", ar.at() == 3)
+	# ---- the weather and the hour
+	start(true, "night")
+	said = play([0, 0, 1])
+	ok("at night he keeps his voice down", said[2].contains("환영합… 아") and said.any(func(l): return l.contains("안 자고")) and said.size() < 12)
+	start(true, "day", "rain")
+	said = play([0, 0, 1])
+	ok("rain on the sign", said.any(func(l): return l.contains("빗물")) and said.any(func(l): return l.contains("오래 산대요")))
+	# ---- bed in the middle of it
+	start(true)
+	play([0], true, "pier")
+	st.stop()
+	settled("broken off")
+	# ---- who was here before there was a boat
+	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "/island.json"))
+	for w in j.all:
+		j.all[w].erase("arrive")
+	j.been = true
+	var f := FileAccess.open(DIR + "/island.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(j))
+	f.close()
+	start(false)
+	ok("an old friend wakes at home", at_home() and ar.at() == 3)
+	st.stop()
+	print("asked %d, problems %d" % [asked, bad])
+	quit(1 if bad else 0)

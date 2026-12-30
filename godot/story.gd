@@ -45,6 +45,7 @@ var mist := 0.
 var said_gone := false
 var lamb_with := false
 var visit: Visit # an outing of its own: visit.gd
+var arrival: Arrival # the first day: arrival.gd
 var hung: Node3D # her hat on the fence, one morning
 var evening := -1 # the day whose gate has been shut before your eyes
 var calls_t := -1.
@@ -54,6 +55,7 @@ func _init(m: Node3D, f: Flock) -> void:
 	main = m
 	flock = f
 	visit = Visit.new(self)
+	arrival = Arrival.new(self)
 	marks()
 
 # ---- the record: r.story = {done, day, picks: {"14": 0 or 1}, note, seat}
@@ -158,6 +160,7 @@ func stop() -> void:
 	if who and main.talking and main.mate == her():
 		main.end_talk()
 	visit.stop()
+	arrival.stop()
 	var q := mongeul()
 	if q.get("secret", false): # curled up in the field, or out without her hat: only for the one who was here
 		_stand(q, HOME, .7)
@@ -829,6 +832,7 @@ func picked(i: int) -> bool:
 	return true
 func step(dt: float) -> void:
 	visit.step(dt)
+	arrival.step(dt)
 	main.sky.mist = move_toward(main.sky.mist, mist, dt * .45)
 	for g in glints:
 		g.n.rotation.z += dt * 1.6

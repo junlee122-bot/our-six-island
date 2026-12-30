@@ -383,6 +383,30 @@ var lean_t := 0.
 var cup: Node3D
 var steam: Array = []
 ## A cup of tea in the right hand, or none.
+## What they are eating: "bun" the fish-shaped one from the cart, held by the tail in one hand; "loaf" in both; "broth", a bowl that is blown on and tipped.
+var food := "bun"
+var dish: Node3D
+func serve(k: String) -> void:
+	if dish:
+		dish.queue_free()
+	dish = null
+	food = k
+	if k != "bun":
+		dish = Goods.make(k)
+		root.add_child(dish)
+func _dish(act: String) -> void:
+	if dish == null:
+		return
+	if act != "eat" and w.eat < .05:
+		serve("bun")
+		return
+	var r: Vector3 = sk.get_bone_global_pose(bone.handR) * Vector3(.02, -.05, .03)
+	var l: Vector3 = sk.get_bone_global_pose(bone.handL) * Vector3(-.02, -.05, .03)
+	dish.visible = w.eat > .3
+	dish.scale = Vector3.ONE * smoothstep(.3, .6, w.eat) * (1. if food == "broth" else 1.3)
+	dish.transform = Transform3D((sk.transform.basis * Basis(Vector3.RIGHT, -.7 * _sip() if food == "broth" else .25)).scaled(dish.scale), sk.transform * ((l + r) * .5 + (Vector3(0, -.05, .01) if food == "broth" else Vector3(0, .02, .075))))
+func _sip() -> float: # out of every three seconds a breath over the bowl, and then a sip
+	return _in(fposmod(t, 3.), 1.1, 1.4, 2.1, 2.5)
 func hold_cup(yes: bool) -> void:
 	if cup:
 		cup.queue_free()
@@ -1326,6 +1350,9 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 				var o := .5 + .5 * cos(Feel.clock / Feel.BEAT * TAU)
 				l1 = H.open.lerp(H.shut, pow(o, 1.6))
 				r1 = l1
+				if w.hold > .3 and not hold_right: # under an umbrella: the free hand pats the one that holds it, and the head nods along
+					r1 = l1.lerp(H.clasp.lerp(H.heart, .4 * (1. - o)), w.hold)
+					hx += .1 * o * g * w.hold
 				hy += .014 * o * g * st
 				hz += .07 * sin(Feel.clock / Feel.BEAT * PI) * g
 				hx += .05 * o * g
@@ -1393,14 +1420,29 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		L = L.lerp(q.L, w.fish)
 		K = K.lerp(q.K, w.fish)
 	if w.eat > .01:
-		var m := sin(t * 6.) * .05
-		aR = aR.lerp(Vector3(-1.35 + m, 0, .42), w.eat)
-		fR = lerpf(fR, -1.55, w.eat)
-		aL = aL.lerp(Vector3(-1.35 + m, 0, -.42), w.eat)
-		fL = lerpf(fL, -1.55, w.eat)
-		hx += .1 * w.eat + m
+		var o := fposmod(t, 3.)
+		if food == "broth": # blown on low before the chest, then both hands lift it
+			var h: Vector4 = Feel.HAND.cup.lerp(Feel.HAND.sip, _sip())
+			var hw := .012 * sin(t * 9.) * _in(o, .2, .35, .85, 1.)
+			aR = aR.lerp(Vector3(h.x + hw, -h.y, -h.z), w.eat)
+			fR = lerpf(fR, h.w, w.eat)
+			aL = aL.lerp(Vector3(h.x + hw, h.y, h.z), w.eat)
+			fL = lerpf(fL, h.w, w.eat)
+			hx += (.16 * _in(o, .1, .3, .9, 1.1) - .04 * _sip()) * w.eat
+		else:
+			var one := food == "bun" # the other hand waits under the chin for crumbs
+			var bite := _in(fposmod(t, 1.5), .0, .16, .3, .55) # to the mouth, a tug, and then only chewing
+			var m := sin(t * 11.) * .025 * (1. - bite)
+			var near := lerpf(-.80, -1.42, bite)
+			aR = aR.lerp(Vector3(near, 0, .42), w.eat)
+			fR = lerpf(fR, -1.55, w.eat)
+			aL = aL.lerp(Vector3(-.62 if one else near, 0, -.42 if not one else -.34), w.eat)
+			fL = lerpf(fL, -1.5 if one else -1.55, w.eat)
+			hx += (.05 + .1 * bite + m) * w.eat
+			hz += .05 * sin(t * 2.1) * w.eat * (1. - bite)
 	if sk:
 		_cup(act)
+		_dish(act)
 	if w.cup > .01:
 		var g: float = w.cup
 		var h: Vector4 = Feel.HAND.cup

@@ -59,7 +59,7 @@ func _go() -> void:
 				over = over + .05 if hid and k != "rub" else 0. # to rub them is the point
 				longest = maxf(longest, over)
 			ok("%s stays whole" % k, whole(f))
-			if Figure.clips()[k].loop:
+			if Figure.clips()[k].loop or Figure.clips()[k].t > 5.: # held until something else happens
 				f.clip = ""
 			ok("%s ends" % k, f.clip == "")
 			f.take("")
