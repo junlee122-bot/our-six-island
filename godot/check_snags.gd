@@ -81,7 +81,7 @@ func doors() -> void:
 			m.carry.lying = {}
 			pass_(.1)
 			var n: Array = m.nearest()
-			ok("%s, %.1f beside the door: %s" % [d.id, u, n], n and n[0] == "enter" and m.shop.door_near(m.P.p).id == d.id)
+			ok("%s, %.1f beside the door: %s" % [d.id, u, n], n and (n[0] == "enter" or n[0] == "talk" and Nests.room_of(m.neighbour().who) == d.id) and m.shop.door_near(m.P.p).id == d.id) # whoever lives there and stands beside it is spoken to, not knocked for
 		ok("%s: its door is on its front" % d.id, absf((d.p - Vector2(b.x, b.z)).dot(out) - b.d / 2.) < 3.)
 		if d.id == "antique":
 			m.choose("day", "clear", true)

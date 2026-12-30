@@ -627,7 +627,7 @@ func nearest() -> Array:
 		return ["wash", "분수에서 세수하기"]
 	var n := neighbour()
 	var way_in := shop.door_near(P.p)
-	if way_in and n and way_in.p.distance_to(P.p) < n.p.distance_to(P.p): # right at the door, whoever stands beside it
+	if way_in and n and way_in.p.distance_to(P.p) < n.p.distance_to(P.p) and Nests.room_of(n.who) != way_in.id: # no knocking while they stand beside you # right at the door, whoever stands beside it
 		n = {}
 	var i: int = carry.near(P.p, .8 if n else 1.1)
 	if i >= 0:

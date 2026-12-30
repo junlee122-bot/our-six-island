@@ -89,6 +89,7 @@
 다음 날부터 만나면 그 이야기를 한 번 꺼낸다. 초대, 방문, 기억은 따로 적는다(`r.nest = {in, done, pick}`). 공책의 "함께한 이야기"에도 이름이 남는다.
 
 ![반 잔씩](../img/island-3d/nest-tea.webp)
+![그림자 걸기, 양말 짝 맞추기, 박하차, 구슬 닦기](../img/island-3d/nests-together.webp)
 
 ## 함께 고친 것
 

@@ -281,7 +281,7 @@ func _dark(k: String) -> void:
 		return
 	told[k] = Purse.day()
 	var in_: bool = INNER.values().any(func(q): return q[0] == k)
-	main.hud.note(Shop.about(k).name, "안쪽 문에 불이 켜져 있어요. " + ("고를 것은 그대로 골라도 돼요." if in_ else ""))
+	main.hud.note(Shop.about(k).name, ("안쪽 문에 불이 켜져 있어요. " if in_ else "") + "볼일은 그대로 봐도 돼요.")
 
 # ---- the thing you do together
 func begin(who: String) -> void:
