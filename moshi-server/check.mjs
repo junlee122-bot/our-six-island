@@ -37,6 +37,8 @@ ok('no code from nonsense', [null, 7, '', 'AAAA', '0000-0000-0000', 'A'.repeat(5
   b.at(t); await keep(b, name(t), isle(8)); ok('fewer friends than the night before', (await health(b, t)).wrong === 'fewer');
   const fails = async (o, s) => { try { await keep(box(o), 'nightly/2026-01-01', s); return false; } catch { return true; } };
   ok('a full box, a spoilt copy and half an island are no copies', await fails({ full: true }, isle(1)) && await fails({ spoils: true }, isle(1)) && await fails({}, '{"moshi":1}'));
+  { const good = box({}), o = { spoils: false }; let sick = box(o); sick.at(t0); await keep(sick, 'nightly/2026-01-01', isle(9)); o.spoils = true; let threw = false; try { await keep(sick, 'nightly/2026-01-01', isle(9)); } catch { threw = true; } try { await keep(sick, 'nightly/2026-01-02', isle(9)); } catch { /* as it should */ } void good;
+    ok('a copy that went wrong is not counted, and does not lie over the good one', threw && sick.m.size === 1 && JSON.parse(sick.m.get('nightly/2026-01-01.json').v).books.length === 9 && (await health(sick, t0 + 25 * 3600_000 + DAY)).wrong === 'late'); }
   ok('without a box the owner is told', (await health(undefined, 0)).wrong === 'no bucket');
 }
 
@@ -86,6 +88,7 @@ try {
   await nap(100); ok('the first hears of the second', a.of('came').length === 1 && a.of('came')[0].who === 'minjae');
   a.send({ t: 'wear', wear: { top: 'jaemin', hair: 'h_cloud' } }); a.send({ t: 'as', as: { act: 'sit', pose: 'chair', seat: 0.48 } }); a.send({ t: 'at', p: [1, 2.4, 5.4, 0.3, 0], s: 12345 }); a.send({ t: 'say', text: '안녕!\n나 왔어' });
   a.send('nonsense'); a.send({ t: 'gone', who: 'minjae' }); a.send({ t: 'say', text: 'x', who: 'hohyeon' });
+  a.send({ t: 'call', who: 'dowon', text: 'x' }); await until(() => b.of('call').length); ok('the bell of the hall is heard, and who rang it', JSON.stringify(b.of('call')) === '[{"t":"call","who":"jaemin"}]' && a.of('call').length === 0);
   await nap(200);
   ok('seen, dressed, placed and heard', b.of('wear')[0]?.wear.hair === 'h_cloud' && b.of('as')[0]?.as.act === 'sit' && b.of('at')[0]?.at.p[2] === 5.4 && b.of('say')[0]?.text === '안녕! 나 왔어');
   ok('nobody speaks as another', b.got.slice(1).every((m) => m.who === 'jaemin') && b.of('gone').length === 0);
@@ -151,7 +154,8 @@ try {
   await up(at2); const there = (path, o) => call(path, o, at2);
   ok('a new island knows nobody', (await there('/hello', { key: other.key })).status === 401);
   ok('nothing is put back from nonsense', (await there('/owner/import', { key: OWNER, body: { copy: { ...copy, books: [{ ...copy.books[0], who: 'nobody' }] } } })).status === 400 && (await there('/owner/import', { key: OWNER, body: { copy: { ...copy, olds: undefined } } })).status === 400 && (await there('/hello', { key: other.key })).status === 401);
-  ok('put back', (await there('/owner/import', { key: OWNER, body: { copy } })).books === 1);
+  await there('/owner/invite', { key: OWNER, body: { who: 'minseo' } }); ok('somebody has been asked here: not empty any more', (await there('/owner/import', { key: OWNER, body: { copy } })).status === 409 && (await there('/owner/export', { key: OWNER })).invites.length === 1);
+  ok('put back', (await there('/owner/import', { key: OWNER, body: { copy, over: true } })).books === 1);
   const again = await there('/book', { key: other.key }); ok('the same key opens it, and the page is the same', (await there('/hello', { key: other.key })).who === 'jaemin' && again.rev === 5 && JSON.stringify(again.page) === JSON.stringify(now5.page) && (await there('/owner/olds?who=jaemin', { key: OWNER })).olds.length === (await call('/owner/olds?who=jaemin', { key: OWNER })).olds.length);
   ok('and not over pages without a word', (await there('/owner/import', { key: OWNER, body: { copy } })).status === 409 && (await there('/owner/import', { key: OWNER, body: { copy, over: true } })).status === 200);
   back.key = other.key;

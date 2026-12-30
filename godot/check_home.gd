@@ -213,4 +213,4 @@ func _go() -> void:
 	ok("comes back from a save", int(p.all.hohyeon.home.size) == 2 and p.all.hohyeon.home.up and p.all.hohyeon.home.put.size() == was.put.size() and p.all.hohyeon.home.put.any(func(q): return q[1] == 1))
 	ok("and its paper", p.all.hohyeon.home.look == was.look and p.all.hohyeon.home.own.wall.size() == Homes.LOOKS.wall.size())
 	print("homes ", m.FRIENDS.size(), " furniture ", Homes.list().size(), " problems ", bad)
-	quit()
+	quit(int(bad > 0))

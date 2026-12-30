@@ -257,7 +257,9 @@ func input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.physical_keycode == KEY_ESCAPE and step in ["who", "set", "sure", "code", "far", "two", "past"]:
 		go("who" if step == "sure" else "list")
 	elif e is InputEventKey and e.physical_keycode in [KEY_ENTER, KEY_SPACE, KEY_E] and step == "list":
-		if main.net.url:
+		if main.net.astray: # made for an island whose address is missing: the keys open nothing the buttons do not
+			pass
+		elif main.net.url:
 			if main.net.key:
 				_knock()
 			else:
@@ -311,7 +313,7 @@ func _door(s: String) -> void:
 		"asking":
 			_line(v, "섬에 묻고 있어요…", 34, Hud.INK_, main.hud.sign_font)
 		"far":
-			_line(v, {elsewhere = "다른 컴퓨터에서 들어왔어요", turned = "기록을 지난 날로 되돌렸어요"}.get(cause, "섬에 닿지 못했어요"), 34, Hud.INK_, main.hud.sign_font)
+			_line(v, {elsewhere = "다른 컴퓨터에서 들어왔어요", stuck = "기록을 옮겨 적지 못했어요", turned = "기록을 지난 날로 되돌렸어요"}.get(cause, "섬에 닿지 못했어요"), 34, Hud.INK_, main.hud.sign_font)
 			cause = ""
 			_line(v, why if why else "인터넷을 확인하고 다시 해 주세요. 혼자 걷는 동안에는 친구들이 보이지 않아요.", 20, Color("#7d7164"))
 			why = ""
@@ -319,7 +321,8 @@ func _door(s: String) -> void:
 			v.add_child(_row(([_button("혼자 걷기", enter, false, 200.)] if main.known or main.purse.been else []) + [_button("돌아가기", func(): go("list"), false, 200.)]))
 		"two":
 			_line(v, "기록이 두 개 있어요", 34, Hud.INK_, main.hud.sign_font)
-			_line(v, "다른 컴퓨터에서도 놀았나 봐요. 어느 기록으로 이어 갈까요? 고르지 않은 것도 지우지 않고 따로 남겨 둬요.", 20, Color("#7d7164"))
+			_line(v, why if why else "다른 컴퓨터에서도 놀았나 봐요. 어느 기록으로 이어 갈까요? 고르지 않은 것도 지우지 않고 따로 남겨 둬요.", 20, Color("#b8502a") if why else Color("#7d7164"))
+			why = ""
 			var there: Dictionary = main.net.page.theirs
 			v.add_child(_button("섬에 있는 기록   %s" % _tell(there.page.mine, there.at / 1000.), func(): _choose(true), true, 640.))
 			v.add_child(_button("이 컴퓨터 기록   %s" % _tell(main.purse.mine(), FileAccess.get_modified_time(main.book_at())), func(): _choose(false), false, 640.))
@@ -348,8 +351,12 @@ func _tell(m: Dictionary, at: float) -> String:
 		s += " · %d월 %d일 %d시 %02d분" % [d.month, d.day, d.hour, d.minute]
 	return s
 func _choose(island: bool) -> void:
-	main.net.page.choose(island)
+	if not main.net.page.choose(island):
+		why = STUCK
+		go("two")
+		return
 	enter()
+const STUCK := "이 컴퓨터에 옮겨 적지 못했어요. 두 기록 모두 그대로예요. 저장 공간을 확인하고 다시 골라 주세요."
 func _enter_code() -> void:
 	var s := code.text
 	if s.strip_edges() == "" or step != "code":
@@ -379,6 +386,11 @@ func _welcome() -> void:
 	main.become(main.net.who)
 	main.net.page.meet(func(r):
 		if step != "asking":
+			return
+		if r == "stuck":
+			cause = r
+			why = "이 컴퓨터의 저장 공간을 확인하고 다시 해 주세요. 섬의 기록도, 여기 기록도 그대로 있어요."
+			go("far")
 			return
 		if r != "ok":
 			go(r)
@@ -518,7 +530,7 @@ func _who() -> void:
 
 ## Home, in bed; and up.
 func enter() -> void:
-	if step == "out":
+	if step == "out" or main.net.astray:
 		return
 	go("out")
 	main.purse.been = true

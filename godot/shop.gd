@@ -31,10 +31,24 @@ const ROOMS := {
 	light = {door = "lighthouse", name = "소라 등대", mat = [.6, 2.75], folk = {}, touch = [
 		["climb", 1.25, -1.1, .85, "꼭대기로 올라가기"], ["log", 2.75, -.95, .9, "등대 일지 읽기"], ["stove", -1.15, -2.5, .9, "국 냄새 맡으며 손 녹이기"], ["chart", .95, -3.1, .8, "바다 지도 보기"], ["lanterns", -2.05, -2.55, .8, "등불 구경하기"]]},
 	lens = {door = "", name = "등대 꼭대기", mat = [1.55, 2.75], folk = {}, touch = [
-		["scope", -1.95, -1.0, .9, "망원경 들여다보기"], ["signal", 1.55, -1.05, .85, "세 번 깜빡이기"], ["shine", 2.45, .9, .75, "유리 닦기"], ["bulb", 0., .75, .8, "큰 등 올려다보기"]]}}
+		["scope", -1.95, -1.0, .9, "망원경 들여다보기"], ["signal", 1.55, -1.05, .85, "세 번 깜빡이기"], ["shine", 2.45, .9, .75, "유리 닦기"], ["bulb", 0., .75, .8, "큰 등 올려다보기"]]},
+	hall = {door = "hall", name = "모시모시 회관", mat = [0., 2.95], folk = {}, touch = [
+		["hearth", 0., 1.35, .75, "화덕에 손 녹이기"], ["bell", -2.75, -2.45, .85, "종 줄 당기기"], ["days", -4.3, -2.35, .85, "달력 보기"], ["sacks", -4.55, .5, 1.2, "보따리 들여다보기"], ["photos", 4.35, -1.05, .95, "액자 구경하기"],
+		["mugs", 4.25, -2.3, .8, "찻잔 하나 고르기"], ["song", -.75, -3.05, .8, "악보 들여다보기"], ["stage", .55, -3.2, .75, "무대에서 연주하기"]]},
+	playhouse = {door = "playhouse", name = "놀이집", mat = [0., 2.95], folk = {jeong = [2.35, .4, -.7]}, touch = [
+		["yut", -.85, 1.65, 1.05, "윷놀이 앉기"], ["drum", 3.7, 1.95, .85, "북 두드려 보기"], ["boxes", -4.2, 2.2, .9, "놀이 상자 구경하기"]]}}
+## Built after there were homes: they stand behind them all, so that a friend whose game is a little older is still seen in the right room.
+const LATER := ["hall", "playhouse"]
+## Who is at work only from the evening on: their room, and where they stand by day.
+const EVENINGS := {muzan = ["antique", Vector2(61.95, 2.2), -.42], jeong = ["playhouse", Vector2(2.1, -10.5), -.2]}
 const LENS := Vector3(60.6, 9.95, 90.) # where the glass room stands on the island, over the foot of the tower
 ## Things that have something to tell: what it is called, the movement, when the words come, where to look, and the lines. They come in turn, another first one every day.
 const TELL := {
+	sacks = ["다 함께 채울 보따리", "drawer", .95, [-5.4, .6], ["보따리 셋이 나란히 걸려 있어요. 아직 셋 다 비어 있어요.", "풀빛 보따리예요. 첫 공사가 정해지면 여기에 하나씩 담는대요.", "꼬리표에 이름 적는 칸이 아홉 개예요. 얼마나 넣었는지 적는 칸은 없어요."]],
+	photos = ["액자", "peep", .6, [5.4, .6], ["가운데 큰 액자는 비어 있어요. 아홉이 모이는 날 걸 거래요.", "작은 액자에는 바다와 달과 들판이 있어요. 다 창밖에서 본 그대로예요.", "빈 액자 모서리에 종이 삼각이 벌써 붙어 있어요. 사진만 오면 돼요."]],
+	song = ["악보", "read", .7, [-.55, -3.75], ["'섬 노래'라고 적혀 있어요. 음표가 일곱 개뿐이에요.", "여덟째 음 자리에 물음표가 있어요. 다 같이 정하재요.", "위쪽 벽에 같은 노래가 놋쇠 줄로 걸려 있어요. 바람이 불면 떨릴 것 같아요."]],
+	boxes = ["놀이 상자", "drawer", .95, [-4.9, 2.2], ["제기, 주사위, 나무 말이 가지런해요. 쓰고 나면 제자리래요.", "맨 아래 상자는 텅 비었어요. '다음 놀이'라고 적혀 있어요.", "상자마다 닳은 모서리가 달라요. 분홍 상자를 제일 많이 열었나 봐요."]],
+	drum = ["북", "hammer", 1.1, [4.35, 2.25], ["둥. 멍석 위 윷가락이 조금 떨렸어요.", "두둥. 지고 있는 쪽이 던질 때 치는 북이래요.", "둥, 둥. 가죽이 따뜻해요. 방금까지 누가 기대고 있었나 봐요."]],
 	log = ["등대 일지", "read", .7, [3.6, -1.3], ["'맑음. 배 네 척. 전부 무사하다!' 글씨가 종이를 뚫을 것 같아요.", "'안개. 등을 두 배로 밝혔다. 두 배는 안 되는 등이었다. 그래도 밝혔다!'", "'럭스가 도시락을 남겼다. 콩만 남겼다. 콩을 더 넣겠다!'", "'오늘은 아무 일도 없었다. 등대지기에게 가장 좋은 날이다!'", "'계단을 다시 세었다. 백서른두 칸이다. 줄지 않았다!'"]],
 	stove = ["난로", "warm", 1.6, [-1.35, -3.35], ["감자와 조개 냄새예요. 큰 국자가 하나 더 걸려 있어요. 손님 것이래요.", "솥뚜껑이 달그락. 다 끓었다는 뜻이래요.", "난로 옆에 장갑이 두 켤레 말라 가요. 하나는 아주 작아요."]],
 	chart = ["바다 지도", "drawer", .95, [1.6, -4.1], ["우리 섬이 초승달처럼 누워 있어요. 빨간 핀은 여기, 등대예요.", "물이 깊은 곳마다 '조심!' 하고 적혀 있어요. 느낌표가 세 개씩이에요.", "섬 바깥쪽은 빈 종이예요. '언젠가!'라고 적혀 있어요."]],
@@ -89,10 +103,11 @@ var wink := 0. # the light says: all is well
 
 static func order_() -> Array:
 	if order.is_empty():
-		order = ROOMS.keys()
+		order = ROOMS.keys().filter(func(k): return not k in LATER)
 		for up in ["home", "up"]:
 			for i in 9:
 				order.append("%s%d" % [up, i])
+		order += LATER
 	return order
 static func base(k: String) -> Vector2:
 	return Vector2(FAR + order_().find(k) * GAP, 0.)
@@ -269,16 +284,47 @@ func watchman(now := false) -> void:
 ## In from the evening on, under his awning by day: he minds the light. Never while you are looking.
 func hours(now := false) -> void:
 	watchman(now)
+	if now:
+		coming = {}
 	for q in main.crowd:
-		if q.who == "muzan":
+		if EVENINGS.has(q.who) and not is_same(coming.get("q"), q) and not (main.yut.on and q.who == YutTable.HOST) and not (main.talking and main.mate.get("who") == q.who):
+			var e: Array = EVENINGS[q.who]
+			var spot: Array = ROOMS[e[0]].folk[q.who]
 			var in_: bool = main.sky.time != "day"
-			var to := base("antique") + Vector2(ROOMS.antique.folk.muzan[0], ROOMS.antique.folk.muzan[1]) if in_ else Vector2(61.95, 2.2)
+			var to: Vector2 = base(e[0]) + Vector2(spot[0], spot[1]) if in_ else e[1]
 			if q.p.distance_to(to) > 1. and (now or main.P.p.distance_to(q.p) > 40. and main.P.p.distance_to(to) > 40.):
 				q.p = to
-				q.home = ROOMS.antique.folk.muzan[2] if in_ else -.42
-				q.fig.root.position = Vector3(to.x, Place.walk_y(to.x, to.y) + (RUNG.muzan if in_ else 0.), to.y)
+				q.home = spot[2] if in_ else e[2]
+				q.fig.root.position = Vector3(to.x, Place.walk_y(to.x, to.y) + (RUNG.get(q.who, 0.) if in_ else 0.), to.y)
 				q.fig.root.rotation.y = q.home
-				Place.put_solid("muzan", [to.x, to.y, .3, 0., 0.])
+				Place.put_solid(q.who, [to.x, to.y, .3, 0., 0.])
+## You were in the 놀이집 already when it grew dark: 예림이 comes in at the door and walks to her place.
+var coming := {}
+func _come(dt: float) -> void:
+	if coming.is_empty():
+		if id != "playhouse" or main.sky.time == "day" or main.yut.on or not going.is_empty():
+			return
+		for q in main.crowd:
+			if q.who == YutTable.HOST and inside_at(q.p) != id:
+				coming = {q = q, way = [Vector2(1.95, 2.75), Vector2(2.3, 1.3), YutTable.STAND]}
+				Place.drop_solid(q.who)
+				q.p = mats[id] + Vector2(.35, .1)
+				main.toast("예림이가 등을 켜러 왔어요")
+		return
+	var q: Dictionary = coming.q
+	var to: Vector2 = base("playhouse") + coming.way[0]
+	var d: Vector2 = to - q.p
+	q.v = 1.35
+	q.p += d.limit_length(q.v * dt)
+	q.home = lerp_angle(q.home, atan2(d.x, d.y), 1. - exp(-dt * 8.)) if d.length() > .05 else q.home
+	if d.length() < .06:
+		coming.way.pop_front()
+		if coming.way.is_empty():
+			q.v = 0.
+			q.home = ROOMS.playhouse.folk.jeong[2]
+			Place.put_solid(q.who, [q.p.x, q.p.y, .3, 0., 0.])
+			coming = {}
+	q.fig.root.position = Vector3(q.p.x, Place.walk_y(q.p.x, q.p.y), q.p.y)
 func open_now(k: String) -> bool:
 	return k != "antique" or main.sky.time != "day"
 
@@ -355,8 +401,30 @@ func doing(k: String) -> bool:
 				P.lock = 4.
 				P.fig.smile = 3.
 				main.toast("뜨끈한 감자 국물이에요. 샹크스가 \"고래도 반한 맛\"이래요")
+		"yut":
+			main.yut.sit()
+		"bell":
+			look(Vector2(-2.72, -3.2))
+			main.play._work("drawer", func():
+				ring_bell()
+				main.net.call_()
+				say("댕, 댕", next(k, ["지붕 위 종이 울렸어요. 광장까지 들릴 거예요.", "줄이 손안에서 살짝 끌려 올라갔어요.", "멀리서 가붕이 '이상 무!' 하고 대답한 것 같아요."])), .95)
+		"days":
+			look(Vector2(-4.85, -2.95))
+			var d := Time.get_datetime_dict_from_system()
+			var left: int = [31, 29 if d.year % 4 == 0 else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][d.month - 1] - d.day
+			main.play._work("drawer", func(): say("%d월 %d일 %s요일" % [d.month, d.day, ["일", "월", "화", "수", "목", "금", "토"][d.weekday]], "놀이집 등불은 오늘 윷이에요. " + ("이번 달은 오늘이 마지막이에요." if left == 0 else "이번 달은 %d일 남았어요." % left)), .95)
+		"mugs":
+			look(Vector2(4.85, -3.1))
+			main.play._work("drawer", func():
+				P.fig.hold_cup(true)
+				main.tea = 4
+				main.toast("보리차예요. 아홉 잔이 저마다 색이 달라요"), .9)
+		"hearth":
+			look(Vector2(0., .05))
+			main.play._work("warm", func(): P.fig.smile = 3., 1.6)
 		"stage":
-			main.glide(base(id) + Vector2(2.3, -1.75))
+			main.glide(base(id) + (Vector2(.35, -3.55) if id == "hall" else Vector2(2.3, -1.75)))
 			main.play.pick_n = 0
 			main.play.doing("take_tune")
 		"record":
@@ -419,6 +487,45 @@ func next(k: String, l: Array) -> String:
 	else:
 		lines[k] += 1
 	return l[lines[k] % l.size()]
+
+## The bell on the roof of the hall, and the lantern of what is played tonight. Both hang outside.
+var bell: Node3D
+var bell_t := 9.
+var tonight: Node3D
+func ring_bell() -> void:
+	bell_t = 0.
+func _outside(dt: float) -> void:
+	var marks: Dictionary = main.isle.info.marks
+	if tonight == null and marks.get("lanterns"):
+		var at: Array = marks.lanterns[4]
+		tonight = Node3D.new()
+		tonight.position = Vector3(at[0], at[1], at[2])
+		main.isle.root.add_child(tonight)
+		var l := OmniLight3D.new()
+		l.light_color = Color("#ffc878")
+		l.omni_range = 5.5
+		l.light_energy = 2.4
+		tonight.add_child(l)
+		var m := MeshInstance3D.new()
+		var s := SphereMesh.new()
+		s.radius = .37
+		s.height = .74
+		m.mesh = s
+		var q := ShaderMaterial.new()
+		q.shader = Shader.new()
+		q.shader.code = "shader_type spatial; render_mode unshaded, blend_add, depth_draw_never, shadows_disabled; void fragment() { float f = pow(clamp(dot(NORMAL, VIEW), 0., 1.), 1.6); ALBEDO = vec3(1., .72, .34) * f * .55; }"
+		m.material_override = q
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tonight.add_child(m)
+		bell = main.isle.root.find_child("hall", true, false)
+		bell = bell.get_children().filter(func(n): return n.get_meta("k", "") == "bell")[0] if bell else null
+	if tonight:
+		tonight.visible = main.sky.time != "day"
+	if bell and bell_t < 7.:
+		bell_t += dt
+		var up: Vector3 = Vector3(marks.bell[0], marks.bell[1], marks.bell[2]) - bell.get_parent().position
+		var b := Basis(Vector3.RIGHT, .55 * exp(-bell_t * .6) * sin(bell_t * 5.2))
+		bell.transform = Transform3D(b, up - b * up) if bell_t < 7. else Transform3D.IDENTITY
 
 # ---- the door
 ## A hand to the door, the picture fills with cream, and you are on the other side.
@@ -486,6 +593,8 @@ func step(dt: float) -> void:
 		shut = 0.
 	veil.color.a = smoothstep(0., 1., shut)
 	hours()
+	_outside(dt)
+	_come(dt)
 	var now := inside_at(main.P.p)
 	if now != id:
 		_move(now)
@@ -499,7 +608,8 @@ func step(dt: float) -> void:
 static func inside_at(p: Vector2) -> String:
 	if p.x < FAR - GAP * .5:
 		return ""
-	return order_()[clampi(roundi((p.x - FAR) / GAP), 0, order_().size() - 1)]
+	var i := maxi(0, roundi((p.x - FAR) / GAP))
+	return order_()[i] if i < order_().size() else "" # a room only a newer game has
 
 var beam_off := Vector3.ZERO
 var tower: Node3D

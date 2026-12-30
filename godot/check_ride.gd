@@ -368,7 +368,7 @@ func indoors() -> void:
 			if not Shop.ROOMS.has(id) or id == "lens":
 				continue
 			var folk: Array = Shop.ROOMS[id].folk.keys() if id != "light" else ["gabung"]
-			if turn == 1 and folk.size() < 2:
+			if turn == 1 and folk.size() < 2 or folk.is_empty() or id == "playhouse": # nobody keeps the hall, or the playhouse before the lamps are lit
 				continue
 			m.choose({antique = "night", light = "dusk"}.get(id, "day"), "clear", true)
 			var out: Vector2 = (d.out - d.p).normalized()
@@ -508,6 +508,8 @@ func bridges() -> void:
 func stairs() -> void:
 	var runs := {}
 	for s in Place.d.steps:
+		if int(s[7]) > 900: # a ledge to sit on, before the hall
+			continue
 		if not runs.has(s[7]):
 			runs[s[7]] = []
 		runs[s[7]].append(s)
@@ -517,7 +519,7 @@ func stairs() -> void:
 		l.sort_custom(func(a, b): return a[8] < b[8])
 		var up_ := Vector2(l[0][2], l[0][3])
 		var low := Vector2(l[0][0], l[0][1]) - up_ * 1.6
-		var high := Vector2(l[-1][0], l[-1][1]) + up_ * 1.6
+		var high := Vector2(l[-1][0], l[-1][1]) + up_ * (1.6 if int(k) < 900 else -.2) # the hall's end at its door
 		for way in [[low, high], [high, low]]:
 			at(way[0], 0.)
 			if r.y == null:

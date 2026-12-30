@@ -257,8 +257,10 @@ func _home() -> void:
 			if main.homes.buy(k):
 				done = true
 				main.toast(Haul.KINDS[k].name + ", 우리 집 창고로 보냈어요")
-			draw_all(), true, m.beom >= Homes.price(k))
-		if m.beom < Homes.price(k):
+			draw_all(), true, m.beom >= Homes.price(k) and have < Homes.MOST)
+		if have >= Homes.MOST:
+			_words(p, "창고에 %d개나 있어요. 방에 꺼낸 다음에 더 들일게요" % have, Rect2(866, 670, 424, 30), 20, SOFT, true)
+		elif m.beom < Homes.price(k):
 			_words(p, "%s범이 더 있으면 돼요" % Purse.num(Homes.price(k) - m.beom), Rect2(866, 670, 424, 30), 20, SOFT, true)
 ## Quilts, papers and floors: bought once, changed whenever you like.
 func _looks(p: Control, m: Dictionary, h: Dictionary) -> void:

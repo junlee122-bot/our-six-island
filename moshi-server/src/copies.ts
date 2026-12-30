@@ -10,10 +10,16 @@ const sum = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('
 export async function keep(box: R2Bucket, name: string, text: string): Promise<Copy> {
   const island = JSON.parse(text) as { books: unknown[]; olds: unknown[] }, why = whole(island);
   if (why) throw new Error(`the copy is not whole: ${why}`);
-  const mark = await sum(text), file = `${name}.json`;
-  await box.put(file, text, { httpMetadata: { contentType: 'application/json' }, customMetadata: { books: String(island.books.length), olds: String(island.olds.length), sha: mark } });
-  const back = await box.get(file), read = back && (await back.text());
-  if (!back || read === null || (await sum(read)) !== mark) throw new Error('what was read back is not what was written');
+  const mark = await sum(text), file = `${name}.json`, trial = `trying/${file}`;
+  const lay = async (at: string) => { // written, read back, and out again at once when it is not the same: nothing unproved keeps a copy's name
+    await box.put(at, text, { httpMetadata: { contentType: 'application/json' }, customMetadata: { books: String(island.books.length), olds: String(island.olds.length), sha: mark } });
+    const back = await box.get(at), read = back && (await back.text());
+    if (!back || read === null || (await sum(read)) !== mark) { await box.delete(at).catch(() => {}); throw new Error('what was read back is not what was written'); }
+    return back;
+  };
+  await lay(trial); // under another name first, so that a night that goes wrong never lies over a good one
+  const back = await lay(file);
+  await box.delete(trial).catch(() => {});
   return { name: file, at: back.uploaded.getTime(), size: back.size, books: island.books.length };
 }
 /** Only copies made by night are ever thrown out, and only those that are both old and not among the newest. */

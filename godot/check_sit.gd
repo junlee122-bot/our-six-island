@@ -59,4 +59,4 @@ func _go() -> void:
 			m.tick(.05, false)
 		ok(who + " stands", m.P.fig.w.sit < .01)
 	print("sits ", tried, " problems ", bad)
-	quit()
+	quit(int(bad > 0))

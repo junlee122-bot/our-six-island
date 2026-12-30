@@ -36,7 +36,7 @@ func _go() -> void:
 	for r in runs:
 		var l: Array = runs[r]
 		var a := Vector2(l[0][0], l[0][1]) - Vector2(l[0][2], l[0][3]) * .9
-		var b := Vector2(l[-1][0], l[-1][1]) + Vector2(l[-1][2], l[-1][3]) * .9
+		var b := Vector2(l[-1][0], l[-1][1]) + Vector2(l[-1][2], l[-1][3]) * (.9 if int(r) != 900 else -.2) # the hall's end at its door
 		for way in 2:
 			var from := a if way == 0 else b
 			m.P.p = from
@@ -140,4 +140,4 @@ func _go() -> void:
 	ok("off the end of every deck: %d of %d" % [off, lanes], off >= lanes - 1)
 	print("decks ", off, "/", lanes)
 	print("flights ", runs.size(), " ledges ", tried, " problems ", bad)
-	quit()
+	quit(int(bad > 0))

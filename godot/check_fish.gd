@@ -1,6 +1,7 @@
 extends SceneTree
 ## Fishes from beginning to end, many times, with nobody at the keys: lake, then sea.
 ##   godot --headless --path godot --script check_fish.gd
+var bad := 0
 func _init() -> void:
 	seed(7)
 	var m: Node3D = load("res://main.tscn").instantiate()
@@ -32,13 +33,16 @@ func _init() -> void:
 			if m.sea.phase == "show" and m.sea.t > 1.5:
 				var b: Array = m.nearest()
 				if b != ["hook", "가방에 넣기"]:
+					bad += 1
 					print("PROBLEM button ", b)
 				m.doing("act")
 			if m.P.act == "idle":
 				m.doing("fish")
+		bad += int(n < 12) # it got stuck somewhere
 		print(Place.region(place), ": ", n, " casts in ", int(took), "s, phases ", seen, ", moved ", m.P.p.distance_to(place))
 		m.stop()
 		if m.sea.on or m.sea.fish or m.hud.card.visible or m.sea.reel.visible:
+			bad += 1
 			print("PROBLEM left over after stopping")
 	# Nobody holds the button: it gets away, and you are free to walk again.
 	m.doing("fish")
@@ -47,7 +51,9 @@ func _init() -> void:
 		m.sea.bot = not m.sea.phase in ["fight", "miss"]
 		m.tick(.033)
 		w += .033
+	bad += int(m.P.act != "idle" or m.sea.on)
 	print("let go: ", "back on your feet" if m.P.act == "idle" and not m.sea.on else "PROBLEM still fishing", " after ", int(w), "s")
 	print(out)
 	print("in the bag: ", m.purse.mine().bag)
-	quit()
+	print("problems ", bad)
+	quit(int(bad > 0))

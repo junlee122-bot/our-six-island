@@ -1,7 +1,7 @@
 // The island itself: who may come in, who is here, and passing on where they
 // walk and what they say, and keeping each friend's page. What is said is passed on and forgotten.
 import { DurableObject } from 'cloudflare:workers';
-import { Books, LONGEST, dump, putBack, sound, whole } from './books.ts';
+import { Books, LONGEST, bare, dump, putBack, sound, whole } from './books.ts';
 import { health, keep } from './copies.ts';
 import { bearer, newCode, newKey, print, readCode, same, spoken } from './keys.ts';
 import { FRIENDS, NAMES, OLDEST, VERSION, hear, isFriend, type As, type At, type How, type Wear, type Who } from './words.ts';
@@ -141,7 +141,7 @@ export class Island extends DurableObject<Env> {
     if (path === '/owner/import') {
       const why = whole(body.copy);
       if (why) return no(400, why);
-      if (body.over !== true && this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM books').one().n) return no(409, 'there are pages here already');
+      if (body.over !== true && !bare(this.sql)) return no(409, 'there is something here already'); // a key or a letter is something too: somebody has been let in
       for (const ws of this.lines()) this.close(ws, 1012, 'the island was put back', false); // they come in again by themselves
       this.ctx.storage.transactionSync(() => putBack(this.sql, body.copy as Parameters<typeof putBack>[1]));
       return Response.json({ books: (body.copy as { books: [] }).books.length });

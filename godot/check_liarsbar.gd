@@ -52,4 +52,4 @@ func _initialize() -> void:
 				bad += 1
 				print("BAD promise ", m)
 	print("matches ", l.size(), " steps ", steps, " problems ", bad)
-	quit()
+	quit(int(bad > 0))

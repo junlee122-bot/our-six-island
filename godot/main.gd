@@ -421,6 +421,7 @@ var shop := Shop.new()
 var homes := Homes.new()
 var nap := Nap.new()
 var cards := CardTable.new()
+var yut := YutTable.new()
 var title := Title.new()
 var net := Net.new()
 var ride := Ride.new()
@@ -440,6 +441,8 @@ func _extras() -> void:
 	homes.setup(self)
 	add_child(cards)
 	cards.setup(self)
+	add_child(yut)
+	yut.setup(self)
 	add_child(nap)
 	nap.setup(self)
 	add_child(homes)
@@ -569,7 +572,14 @@ func near_bench() -> Array:
 	for b in isle.info.marks.bench:
 		if P.p.distance_to(Vector2(b[0], b[2])) < 1.5:
 			return b
-	return []
+	var best := []
+	var reach := .95
+	for b in isle.info.marks.get("perch", []): # the broad steps of the hall: [x, y, z, which way, how high]
+		var d: float = P.p.distance_to(Vector2(b[0], b[2]))
+		if d < reach:
+			reach = d
+			best = [b[0], b[1], b[2], b[3], 1., "", b[4]]
+	return best
 
 ## Whoever stands close enough to talk to, 가붕 on his rounds or a villager at their door.
 func neighbour(at := P.p, reach := 2.1) -> Dictionary:
@@ -646,7 +656,7 @@ func nearest() -> Array:
 		return ["sip", "한 모금 마시기"]
 	bench = near_bench()
 	if bench:
-		return ["sit", "벤치에 앉기"]
+		return ["sit", "계단에 걸터앉기" if bench.size() > 6 else "벤치에 앉기"]
 	if o: # the net
 		return o
 	if Place.shore(P.p, P.a) != null:
@@ -927,7 +937,9 @@ func doing(k: String) -> void:
 	if k == "away":
 		if homes.deco and not haul.busy():
 			var gone := haul.near(P.p, P.a, 1.1)
-			if gone:
+			if gone and P.act == "sit": # not from under you
+				toast("일어나서 넣을게요")
+			elif gone:
 				toast(Haul.KINDS[gone.k].name + ", 창고에 넣었어요")
 				homes.put_away(gone)
 		return
@@ -945,7 +957,7 @@ func doing(k: String) -> void:
 		if bed:
 			homes.lie_down(bed)
 		return
-	if shop.inside() and not homes.here and (k in ["sell", "clothes", "today", "warm", "bread", "seat", "box", "soup", "stage", "record", "pour", "craft", "donate", "case", "signal", "cards"] or Shop.TELL.has(k) or k.begins_with("seed_")) or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
+	if shop.inside() and not homes.here and (k in ["sell", "clothes", "today", "warm", "bread", "seat", "box", "soup", "stage", "record", "pour", "craft", "donate", "case", "signal", "cards", "yut", "bell", "days", "mugs", "hearth"] or Shop.TELL.has(k) or k.begins_with("seed_")) or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
 		if play.job.is_empty() and not haul.busy():
 			play.empty()
 			stop()
@@ -1037,13 +1049,13 @@ func doing(k: String) -> void:
 			stop()
 			P.act = "sit"
 			P.fig.pose = "chair"
-			P.fig.seat = .48
+			P.fig.seat = bench[6] if bench.size() > 6 else .48
 			P.want = bench[3]
 			P.goal = null
 			var fwd := Vector2(sin(P.want), cos(P.want))
 			var side := Vector2(fwd.y, -fwd.x)
 			var o := Vector2(bench[0], bench[2])
-			glide(o + side * clampf((P.p - o).dot(side), -.5, .5) + fwd * .06)
+			glide(o + side * clampf((P.p - o).dot(side), -.5, .5) + fwd * .06 if bench.size() < 7 else o)
 		"rest": # on the ground wherever you are; again for another way to sit
 			var ways := ["cross", "hug", "out", "lie"]
 			if P.act == "lean":
@@ -1254,6 +1266,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if title.visible:
 		title.input(e)
 		return
+	if yut.on:
+		yut.input(e)
+		return
 	if cards.on:
 		cards.input(e)
 		return
@@ -1389,7 +1404,7 @@ func _steps(dt: float) -> void:
 	if hopping(P, dt):
 		return
 	var d := Vector2.ZERO
-	if not talking and not hud.typing() and hud.root.is_inside_tree() and not book.mirror() and not title.visible and not hud.menu.visible and not cards.on:
+	if not talking and not hud.typing() and hud.root.is_inside_tree() and not book.mirror() and not title.visible and not hud.menu.visible and not cards.on and not yut.on:
 		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
 			d.x -= 1.
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
@@ -1674,6 +1689,8 @@ func move_cam(dt: float, now: bool) -> void:
 	cam.look_at(at if not eye else at - out)
 	if cards.near > .002:
 		cards.look(cam, dt)
+	if yut.near > .002:
+		yut.look(cam, dt)
 	story.visit.look(cam)
 	if eye:
 		cam.rotation.x = -c.pitch
@@ -1702,18 +1719,18 @@ func labels(dt := 0.) -> void:
 	for o in [P, G]:
 		var l: Label = hud.tags[i]
 		var at: Vector3 = o.fig.root.position + Vector3(0, [2.2, 2.2][i] if o == P and P.fig.parts.umbrella.visible else [1.82, 2.05][i], 0)
-		l.visible = vis and story.arrival.eye < .3 and not cam.is_position_behind(at) and not (o == P and nap.step != "") and not cards.on
+		l.visible = vis and story.arrival.eye < .3 and not cam.is_position_behind(at) and not (o == P and nap.step != "") and not cards.on and not yut.on
 		l.position = cam.unproject_position(at) - l.size * Vector2(.5, 1.)
 		i += 1
 	hud.lay_signs(cam, c.wide and c.o > .9)
 	for p in crowd:
 		var at: Vector3 = p.fig.root.position + Vector3(0, 1.82, 0)
-		p.tag.visible = vis and not story.arrival.eye > .3 and not (p.get("secret", false) and p.act == "sit" and not story.running()) and not cam.is_position_behind(at) and at.distance_to(P.fig.root.position) < 16.
+		p.tag.visible = vis and not yut.on and not story.arrival.eye > .3 and not (p.get("secret", false) and p.act == "sit" and not story.running()) and not cam.is_position_behind(at) and at.distance_to(P.fig.root.position) < 16.
 		p.tag.position = cam.unproject_position(at) - p.tag.size * Vector2(.5, 1.)
 	var map: bool = c.wide and c.o > .9
 	for w in net.mates: # the others by name, and on the map wherever they are
 		var q: Mate = net.mates[w]
-		_name(q.tag, q.here and (vis and q.fig.root.visible and q.p.distance_to(P.p) < 40. or map), q.fig.root.position + Vector3(0, 2.2 if q.fig.parts.umbrella.visible else 1.5 if q.is_.act == "sit" else 1.82, 0) if not map else shop.on_map(q.p), map)
+		_name(q.tag, q.here and (vis and q.fig.root.visible and q.p.distance_to(P.p) < 40. or map and (q.p.x < Place.ROOMS_AT or Shop.inside_at(q.p) != "")), q.fig.root.position + Vector3(0, 2.2 if q.fig.parts.umbrella.visible else 1.5 if q.is_.act == "sit" else 1.82, 0) if not map else shop.on_map(q.p), map)
 	if net.on():
 		_name(hud.tags[0], hud.tags[0].visible or map, P.fig.root.position + Vector3(0, 1.82, 0) if not map else shop.on_map(P.p), map)
 		if map: # friends who stand together are listed, not piled
@@ -1742,7 +1759,7 @@ func labels(dt := 0.) -> void:
 	hud.icons.deco.button_pressed = homes.deco
 	hud.icons.map.visible = not shop.inside()
 	hud.tell(sky.time, sky.weather, purse.mine().beom)
-	var n := nearest() if started and story.arrival.eye < .05 and not title.visible and not nap.after.is_valid() and not cards.on and not talking and not c.wide and not book.visible else []
+	var n := nearest() if started and story.arrival.eye < .05 and not title.visible and not nap.after.is_valid() and not cards.on and not yut.on and not talking and not c.wide and not book.visible else []
 	hud.act.visible = not n.is_empty() and not hud.moods.visible and c.get("sky", 0.) < .5
 	if n:
 		hud.act.text = "E   " + n[1]
@@ -1835,6 +1852,7 @@ func tick(dt: float, now := false) -> void:
 	homes.step(dt)
 	nap.run(dt)
 	cards.run(dt)
+	yut.run(dt)
 	play.step(dt)
 	if P.fig.clip == "sip" and not sipped and P.fig.clip_t > 1.3: # now it is at the lips
 		sipped = true
@@ -1882,7 +1900,7 @@ func tick(dt: float, now := false) -> void:
 		hud.toast.visible = toast_t > 0.
 	if hint_t > 0.:
 		hint_t -= dt
-		hud.hint.visible = hint_t > 0. and not talking and not hud.typing()
+		hud.hint.visible = hint_t > 0. and not talking and not hud.typing() and not yut.on and not cards.on
 	if talking and typed < full.length():
 		var from := int(typed)
 		typed = minf(full.length(), typed + dt * 34.)

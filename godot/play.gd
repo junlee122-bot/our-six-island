@@ -78,7 +78,7 @@ func offer() -> Array:
 	if wet:
 		return ["up", "올라가기"] if deep else ["dive", "잠수하기   Z 뛰어든 자리로"] if deep_here() else ["shallow", "더 깊은 곳에서 잠수해요   Z 뛰어든 자리로"]
 	if tune:
-		return ["drop_tune", "내려놓기   1~8 치기"]
+		return ["drop_tune", ("그만 치기" if tune == "piano" else "내려놓기") + "   1~8 치기"]
 	if armed:
 		return ["throw", "눈 던지기"]
 	if P.fig.tool_k == "net":
@@ -229,8 +229,18 @@ func leave() -> void:
 		if f.tool_k not in ["net", "snowball"]:
 			f.take("")
 	f.give_prop(null)
+## At the keys of the piano at home. It is not picked up: you stand at it.
+func sit_at(k: String, it: Dictionary) -> void:
+	main.stop_quiet()
+	tune = k
+	main.P.act = "tune"
+	main.P.fig.clip = k
+	main.glide(it.p + Vector2(clampf((main.P.p - it.p as Vector2).rotated(it.a).x, -.3, .3), Haul.KINDS[it.k].d + .24).rotated(-it.a))
+	main.P.want = it.a + PI
+	notes = 0
+	main.toast("숫자 1부터 8까지 여덟 음이에요")
 func put_away() -> void:
-	if tune:
+	if tune and spots.has(tune):
 		spots[tune].visible = true
 	tune = ""
 	main.P.fig.clip = ""
@@ -304,8 +314,7 @@ func age(q: Array) -> int:
 func ripe(q: Array) -> bool:
 	return age(q) >= CROPS[q[0]].days
 func plot(p: Vector2) -> bool:
-	var h: Dictionary = main.haul.home(main.me.who)
-	return p.distance_to(Vector2(h.x, h.z)) < Haul.REACH and p.distance_to(Vector2(h.door[0], h.door[1])) > 1.2 and Place.stand(p, .22) and crop_at(p, .55) < 0 and not Haul.clash(p, .16, .16, 0.) and not Haul.on_road(p, .1) and main.purse.mine().crops.size() < PLOTS
+	return main.haul.in_yard(main.me.who, p) and Place.stand(p, .22) and crop_at(p, .55) < 0 and not Haul.clash(p, .16, .16, 0.) and not Haul.on_road(p, .1) and main.purse.mine().crops.size() < PLOTS
 func sow() -> void:
 	var s := seeds()
 	var at := _ahead(.5)
@@ -324,13 +333,16 @@ func harvest(i: int) -> void:
 	var k: String = q[0]
 	var n: int = CROPS[k].n + int(q[4])
 	var at := Vector2(q[1], q[2])
+	if not main.purse.fits(k, n):
+		main.toast("가방에 %d개가 들어갈 자리가 없어요. 그대로 두고 갈게요" % n)
+		return
 	main.face(P, at)
 	var gap: float = P.p.distance_to(at)
 	if gap > .05 and Place.stand(at + (P.p - at) / gap * .42):
 		main.glide(at + (P.p - at) / gap * .42)
 	_work("pull", func():
-		if not main.purse.fits(k):
-			main.toast("가방이 꽉 찼어요")
+		if not main.purse.fits(k, n):
+			main.toast("가방에 %d개가 들어갈 자리가 없어요. 그대로 두고 갈게요" % n)
 			return
 		for j in n:
 			main.purse.add(k, 0.)
@@ -391,19 +403,22 @@ func lay() -> void:
 	r.seed = hash("crack " + tag)
 	var i := 0
 	var tries := 0
+	var gone := []
 	while i < 6 and tries < 600:
 		tries += 1
 		var road: Dictionary = Place.d.roads[r.randi() % Place.d.roads.size()]
 		var c_: Array = road.c[r.randi_range(1, road.c.size() - 2)]
 		var p := Vector2(c_[0], c_[1]) + Vector2.from_angle(r.randf() * TAU) * r.randf_range(road.w + .9, 6.)
-		if not Place.stand(p, .5) or Haul.on_road(p, .3) or cracks.any(func(q): return p.distance_to(q.p) < 12.):
+		if not Place.stand(p, .5) or Haul.on_road(p, .3) or (cracks + gone).any(func(q): return p.distance_to(q.p) < 12.):
 			continue
 		i += 1
-		if i in main.purse.dug():
+		var turn := r.randf() * TAU
+		if i in main.purse.dug(): # its place is still taken, or the others would move when you come back
+			gone.append({p = p})
 			continue
 		var n := Goods.make("crack")
 		n.position = Vector3(p.x, Place.walk_y(p.x, p.y), p.y)
-		n.rotation.y = r.randf() * TAU
+		n.rotation.y = turn
 		n.scale = Vector3.ONE * 1.4
 		add_child(n)
 		cracks.append({i = i, p = p, n = n, dug = false})
@@ -428,7 +443,8 @@ func dig() -> void:
 		if not main.purse.fits(k):
 			main.toast("가방이 꽉 찼어요")
 			return
-		main.purse.dug().append(q.i)
+		if crack_of == "%s %d" % [main.me.who, Purse.day()]: # begun before five in the morning it was still yesterday's
+			main.purse.dug().append(q.i)
 		q.n.queue_free()
 		cracks.erase(q)
 		gain(k)
@@ -450,7 +466,7 @@ func make_(of: Dictionary, where: String, clips_: Array) -> void:
 		if have(q) < of[k][q]:
 			main.toast("%s %d개가 있어야 해요" % ["물고기" if q == "fish" else Goods.about(q).name, of[k][q]])
 			return
-	if not main.purse.fits(k):
+	if not main.purse.fits(k, 1, of[k]): # what goes in makes room for what comes out
 		main.toast("가방이 꽉 찼어요")
 		return
 	var s: Dictionary = spots[where]
@@ -467,6 +483,8 @@ func make_(of: Dictionary, where: String, clips_: Array) -> void:
 			for q in of[k]:
 				if have(q) < of[k][q]:
 					return
+			if not main.purse.fits(k, 1, of[k]):
+				return
 			for q in of[k]:
 				main.purse.use(q, of[k][q])
 			gain(k)
@@ -519,12 +537,12 @@ func hit_note(i: int) -> void:
 	if tune == "":
 		return
 	var f: Figure = main.P.fig
-	f.hits[(i if tune == "janggu" else notes) % 2] = 1.
+	f.hits[int(i > 3) if tune == "piano" else (i if tune == "janggu" else notes) % 2] = 1. # low notes for the left hand
 	notes = notes + 1 if main.sky.clock - last_note < 1.6 else 1
 	last_note = main.sky.clock
 	var n := Feel.ball(.03, ["#d9645a", "#e2914a", "#f2c14e", "#9cc46a", "#5fae9a", "#6f9fd0", "#9a86c8", "#e29ab8"][i])
 	add_child(n)
-	n.global_position = f.palm() + Vector3(0, .12, 0)
+	n.global_position = f.palm("L" if tune == "piano" and i < 4 else "R") + Vector3(0, .12, 0)
 	bits.append({n = n, v = Vector3(randf_range(-.25, .25), .85 + i * .07, randf_range(-.25, .25)), t = 1.3, g = -.1, spin = 0.})
 	if notes % 12 == 0: # they clap along
 		main.caught = {}

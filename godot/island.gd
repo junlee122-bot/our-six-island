@@ -3,7 +3,7 @@ class_name Island extends RefCounted
 const CLAY := preload("res://shaders/clay.gdshader")
 const CLAY2 := preload("res://shaders/clay2.gdshader")
 const SPEC := {
-	clay = {k_puff = .02}, stone = {k_puff = .03, k_ground = 1., k_grain = 1.3, rough = .8}, gloss = {rough = .22, k_grain = .5}, metal = {rough = .34, metal = .55, k_grain = .5},
+	clay = {k_puff = .02}, stone = {k_puff = .03, k_ground = 1., k_grain = 1.3, rough = .8}, gloss = {rough = .22, k_grain = .5}, metal = {rough = .34, metal = .55, k_grain = .5}, bell = {rough = .3, metal = .55, k_grain = .3},
 	step = {k_puff = .03, k_ground = 1., k_grain = 1.2, rough = .8, k_thin = 1.}, # steps are ground: never seen through
 	paper = {k_glow = 1.35, k_snow = .3}, lamp = {k_glow = 4., k_snow = .4}, sign = {k_snow = .15, k_wet = .2, k_grain = .3, rough = .7},
 	tree = {two = 1, k_sway = .012, rough = .75, leaf = .3}, tuft = {two = 1, k_sway = .3, k_bury = .6, leaf = .3, k_thin = 1.},

@@ -58,11 +58,14 @@ static func _move(a: String, b: String) -> bool:
 static func _abs(p: String) -> String:
 	return ProjectSettings.globalize_path(p)
 
-## A copy under another name, the last five of each kind.
-static func lay_by(path: String, why: String) -> void:
+## A copy under another name, the last five of each kind. False: there is no copy.
+static func lay_by(path: String, why: String) -> bool:
 	if FileAccess.file_exists(path):
-		DirAccess.copy_absolute(_abs(path), _abs("%s.%s-%s" % [path, why, Time.get_datetime_string_from_system().replace(":", "").replace("-", "")]))
+		var to := "%s.%s-%s" % [path, why, Time.get_datetime_string_from_system().replace(":", "").replace("-", "")]
+		if DirAccess.copy_absolute(_abs(path), _abs(to)) != OK or FileAccess.get_file_as_string(to) != FileAccess.get_file_as_string(path):
+			return false
 		_few(path.get_base_dir(), path.get_file() + "." + why + "-", 5)
+	return true
 static func _few(dir: String, begins: String, most: int) -> void:
 	var l := Array(DirAccess.get_files_at(dir)).filter(func(f): return f.begins_with(begins))
 	l.sort()
@@ -88,6 +91,6 @@ static func days(path: String, sound: Callable) -> Array:
 	return l
 ## That day's page becomes the newest; what was there is laid by.
 static func from_day(path: String, day: String) -> bool:
-	if FileAccess.file_exists(path):
-		lay_by(path, "before-day")
+	if not lay_by(path, "before-day"):
+		return false
 	return DirAccess.copy_absolute(_abs(day), _abs(path)) == OK

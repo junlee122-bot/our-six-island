@@ -1,7 +1,7 @@
 // Dumps every room: shapes by material, signs, lights, and where people stand.
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FIRST } from './rooms.js'; import { MORE } from './more.js'; import { HOMES } from './homes.js'; import { LIGHT } from './light.js';
-const ROOMS = { ...FIRST, ...MORE, ...LIGHT, ...HOMES };
+import { FIRST } from './rooms.js'; import { MORE } from './more.js'; import { HOMES } from './homes.js'; import { LIGHT } from './light.js'; import { HALLS } from './halls.js';
+const ROOMS = { ...FIRST, ...MORE, ...LIGHT, ...HALLS, ...HOMES };
 const chunks = [], meshes = [], images = []; let size = 0;
 const put = (a) => { const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), at = size; chunks.push(b); size += b.length; return [at, b.length]; };
 const srgb = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055);

@@ -263,7 +263,7 @@ func take_out(q: Dictionary) -> bool:
 	var i := inside(q)
 	if i.is_empty() or q.get("out", false):
 		return true
-	if not main.purse.fits(i[0]):
+	if not main.purse.fits(i[0], int(i[1])):
 		return false
 	for n in int(i[1]):
 		main.purse.add(i[0], 0.)

@@ -62,6 +62,8 @@ const KEEP: Record<string, string[]> = { invites: ['code', 'who', 'until'], keys
 export function dump(sql: SqlStorage, now = Date.now()): string {
   return JSON.stringify({ moshi: 1, at: now, ...Object.fromEntries(Object.entries(KEEP).map(([t, c]) => [t, sql.exec(`SELECT ${c.join(', ')} FROM ${t}`).toArray()])) });
 }
+/** Whether nobody has ever come here or been asked to. */
+export const bare = (sql: SqlStorage): boolean => ['books', 'olds', 'keys', 'invites'].every((t) => !sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`).one().n);
 /** Why it cannot be put back, or "". Nothing is touched before the whole of it has been looked through. */
 export function whole(d: unknown): string {
   const o = d as Record<string, unknown> | null;

@@ -12,6 +12,7 @@ const WALL := ["#dfeaf0", "#f6ddd2", "#dfe0e6", "#f5dfe3", "#e2eddd", "#f8e4cc",
 ## Things that do something when you reach for them: the movement, how long, and what comes of it.
 const TOUCH := {
 	shelf = ["책 꺼내 보기", "read", .7, ["'천천히 사는 법'. 책갈피가 첫 장에 꽂혀 있어요.", "'우리 섬 물고기'. 여백에 내가 그린 그림이 있어요.", "'바람의 이름 백 가지'. 오늘 바람은 서른두 번째쯤이에요.", "빈 공책이에요. 첫 줄은 언제 써도 좋아요."]],
+	floorlamp = ["등 켜고 끄기", "drawer", .95, ["딸깍. 방이 조금 포근해졌어요."]],
 	phonograph = ["축음기 틀기", "drawer", .95, ["판을 올리니 방이 조금 넓어진 것 같아요.", "지직, 하고 웃는 소리 같은 게 먼저 나요.", "같은 노래인데 저녁에는 다르게 들려요."]],
 	fireplace = ["불 쬐기", "warm", 1.6, ["손끝부터 천천히 따뜻해져요.", "장작이 탁, 하고 대답했어요."]],
 	fishbowl = ["어항 들여다보기", "peep", .6, ["물이 맑아요. 햇빛이 바닥에 그물을 그려요."]],
@@ -206,16 +207,17 @@ func note() -> void:
 func step(_dt: float) -> void:
 	for l in lights:
 		if is_instance_valid(l):
-			l.light_energy = l.get_meta("e") * (.45 + .75 * main.shop.night) * (1. + (.09 * sin(main.sky.clock * 9.) * sin(main.sky.clock * 5.3) if l.omni_range > 3.5 else 0.))
+			l.light_energy = 0. if l.get_meta("dark", false) else l.get_meta("e") * (.45 + .75 * main.shop.night) * (1. + (.09 * sin(main.sky.clock * 9.) * sin(main.sky.clock * 5.3) if l.omni_range > 3.5 else 0.))
 
 # ---- buying
 static func price(k: String) -> int:
 	return int(Haul.KINDS[k].get("price", 0))
 static func list() -> Array:
 	return Haul.KINDS.keys().filter(func(k): return Haul.KINDS[k].has("price"))
+const MOST := 99 # of one kind in the store room; what is put away there goes in all the same
 func buy(k: String) -> bool:
 	var m: Dictionary = main.purse.mine()
-	if m.beom < price(k):
+	if m.beom < price(k) or int(of(main.me.who).box.get(k, 0)) >= MOST:
 		return false
 	m.beom -= price(k)
 	var h := of(main.me.who)
@@ -297,6 +299,8 @@ func take_out(k: String) -> bool:
 	note()
 	return true
 func put_away(it: Dictionary) -> void:
+	if it.get("room", "") != here or it.who != main.me.who:
+		return
 	var h := of(main.me.who)
 	h.box[it.k] = int(h.box.get(it.k, 0)) + 1
 	Place.drop_solid(it.n)
@@ -351,8 +355,14 @@ func use() -> void:
 	if it.k == "wardrobe":
 		main.open_book("wardrobe")
 	elif it.k == "piano":
-		main.play.pick_n = 0
-		main.play.doing("take_tune")
+		main.play.sit_at("piano", it)
+	elif it.k in ["nightstand", "floorlamp"]:
+		main.play._work("drawer", func():
+			var l: Array = lights.filter(func(q): return is_instance_valid(q) and q.get_parent() == it.n)
+			if l:
+				var dark: bool = not l[0].get_meta("dark", false)
+				l[0].set_meta("dark", dark)
+				main.shop.say(Haul.KINDS[it.k].name, "딸깍. 창밖이 조금 더 잘 보여요." if dark else "딸깍. 방이 조금 포근해졌어요."), .95)
 	else:
 		var o: Array = TOUCH[it.k]
 		main.play._work(o[1], func(): main.shop.say(Haul.KINDS[it.k].name, main.shop.next("own_" + it.k, o[3])), o[2])

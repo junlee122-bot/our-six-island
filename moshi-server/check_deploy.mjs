@@ -17,7 +17,7 @@ const srv = createServer(async (q, r) => {
   if (q.url === '/__wrangler') { const { x, input } = JSON.parse(text), vars = Object.fromEntries(x.flatMap((v, i) => (x[i - 1] === '--var' ? [v.split(/:(.*)/s).slice(0, 2)] : []))); isle.calls.push(x.slice(0, x[0] === 'secret' ? 3 : 1).join(' ') + (x.includes('--dry-run') ? ' dry' : '')); isle.args = x;
     if (x[0] === 'deploy' && !x.includes('--dry-run')) { if (ill.noUp) return send(500, {}); isle.before = { commit: isle.commit, build: isle.build, books: isle.books }; isle.up = true; isle.commit = ill.stuck ? isle.commit : vars.COMMIT; isle.build = vars.BUILD ?? ''; if (ill.loses) isle.books = [{ who: 'jaemin', rev: 1 }]; }
     if (x[0] === 'secret') isle.key = input; if (x[0] === 'rollback') Object.assign(isle, isle.before); return send(200, {}); }
-  if (isle.down && !isle.up) return send(404, {});
+  if (isle.down && !isle.up) return send(isle.down === true ? 404 : isle.down, {});
   if (q.url === '/health') return send(200, { ok: true, v: 1, stage: isle.stage, commit: isle.commit });
   if (q.headers.authorization !== `Bearer ${isle.key}`) return send(401, { error: 'not the owner' });
   if (q.url === '/owner/friends') return send(200, { friends: Array(9).fill({}), build: isle.build, bucket: true });
@@ -49,6 +49,8 @@ try {
   set({ commit: 'old' }, { loses: true }); r = await run(['test', '--go']); ok('pages went missing: taken back', r.code === 1 && isle.calls.at(-1) === 'rollback' && isle.commit === 'old' && isle.books.length === 2, r.out);
   set(); r = await run(['test', '--go', '--first']); ok('first is only for the first time', r.code === 1 && !isle.calls.length, r.out);
   set({ key: '', books: [], keys: [] }); isle.down = true; r = await run(['test', '--go', '--first']); ok('the very first time', r.code === 0 && isle.key === KEY && isle.calls.includes('secret put OWNER_KEY'), r.out + isle.calls);
+  for (const code of [500, 503]) { set({ key: OTHER }); isle.down = code; r = await run(['test', '--go', '--first']); ok(`an island that is ill (${code}) is not a new one`, r.code === 1 && !isle.calls.length && isle.key === OTHER, r.out); }
+  set({ key: OTHER }); r = await run(['test', '--go', '--first'], { MOSHI_URL_TEST: 'http://127.0.0.1:9' }); ok('nor one that cannot be reached', r.code === 1 && !isle.calls.length && isle.key === OTHER, r.out);
   r = await run(['somewhere']); ok('no such island', r.code === 1);
 } finally { srv.close(); rmSync(dir, { recursive: true, force: true }); }
 console.log('asked', asked, 'problems', bad); process.exit(bad ? 1 : 0);

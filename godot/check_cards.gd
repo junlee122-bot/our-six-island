@@ -169,4 +169,4 @@ func _go() -> void:
 	for w in m.purse.cards.l:
 		ok("the standings are kept: %s %s" % [p.cards.l.get(w), m.purse.cards.l[w]], str(p.cards.l.get(w)) == str(m.purse.cards.l[w]))
 	print("matches 9 rounds ", rounds, " plays ", plays, " problems ", bad)
-	quit()
+	quit(int(bad > 0))

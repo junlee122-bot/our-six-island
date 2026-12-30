@@ -55,8 +55,23 @@ func _leaf() -> String:
 	return main.book_at().get_base_dir().path_join("key.json")
 static func _sound(d) -> String:
 	return "ok" if d is Dictionary and d.get("key") is String and d.get("who") is String and d.get("url") is String else "broken"
+## The letter opens the door only once: if the key could not be written down, it is tried again until it is.
+var loose := false
+var loose_t := 0.
+func _keep_key() -> bool:
+	return Shelf.write(_leaf(), {url = url, who = who, key = key}, _sound)
+func _hold(dt: float) -> void:
+	loose_t += dt
+	if loose_t > 10. and key:
+		loose_t = 0.
+		loose = not _keep_key()
+		if not loose:
+			main.toast("초대 열쇠를 이 컴퓨터에 잘 적어 두었어요")
+		elif not main.title.visible:
+			main.toast("초대 열쇠를 적어 두지 못했어요. 저장 공간을 확인하고, 그동안 게임을 끄지 말아 주세요")
 func _forget() -> void: # the key opens nothing any more
 	key = ""
+	loose = false
 	for p in ["", ".bak", ".new"]:
 		if FileAccess.file_exists(_leaf() + p):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(_leaf() + p))
@@ -83,7 +98,7 @@ func join(code: String, then: Callable) -> void:
 		if st == 200 and o.get("who") in main.FRIENDS and o.get("key") is String:
 			key = o.key
 			who = o.who
-			Shelf.write(_leaf(), {url = url, who = who, key = key}, _sound)
+			loose = not _keep_key()
 			then.call("ok", 0)
 		else:
 			then.call("no" if st == 404 else "wait" if st == 429 else "far", ceili(float(o.get("wait", 0)) / 60.)))
@@ -161,6 +176,8 @@ func _exit_tree() -> void:
 func now() -> float: # the island's time, in seconds
 	return Time.get_unix_time_from_system() + ahead / 1000.
 func step(dt: float) -> void:
+	if loose:
+		_hold(dt)
 	if url and main.shop.going.is_empty() and (state == "on" or main.title.visible):
 		var s := sky(now())
 		if s[0] != main.sky.time or s[1] != main.sky.weather:
@@ -210,6 +227,11 @@ func say(s: String) -> void:
 		_say({t = "say", text = s})
 		main.hud.said(main.NAMES[main.me.who], s, true)
 		main.hud.bubble(main.me.who, s)
+var called := -99999
+func call_() -> void: # the bell of the hall: everybody on the island hears it, once in a while
+	if on() and Time.get_ticks_msec() - called > 20000:
+		called = Time.get_ticks_msec()
+		_say({t = "call"})
 func _hear(raw: String) -> void:
 	var j := JSON.new()
 	if raw == "pong":
@@ -257,6 +279,10 @@ func _hear(raw: String) -> void:
 		"at", "as", "wear":
 			if mates.has(w):
 				mates[w].see(m)
+		"call":
+			if mates.has(w):
+				main.shop.ring_bell()
+				main.toast("댕, 댕. %s%s 회관에서 종을 울렸어요" % [main.NAMES[w], "이" if (main.NAMES[w].unicode_at(main.NAMES[w].length() - 1) - 0xAC00) % 28 else "가"])
 		"say":
 			if mates.has(w) and m.get("text") is String:
 				main.hud.said(main.NAMES[w], m.text, false)

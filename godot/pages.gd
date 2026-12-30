@@ -109,14 +109,15 @@ func meet(then: Callable) -> void:
 			owed = true
 			then.call("ok")
 		elif here == mark or not main.purse.touched(main.me.who) or got.get("turned", false): # only that one has; or nothing ever happened here
-			then.call("ok" if take(p, there) else "far")
+			then.call("ok" if take(p, there) else "stuck")
 		else:
 			theirs = {rev = there, page = p, at = float(got.get("at", 0.))}
 			then.call("two"))
 ## The island's page becomes the one here. What was here is laid by first.
 func take(p: Dictionary, r: int) -> bool:
 	var path: String = main.book_at()
-	Shelf.lay_by(path, "before-island")
+	if not Shelf.lay_by(path, "before-island"): # nothing is put in its place before it is safe
+		return false
 	var book: Dictionary = {v = Purse.V, been = true, me = p.get("me", {}), all = main.purse.all.duplicate(true), museum = p.get("museum", {}), cards = p.get("cards", {})}
 	book.all[main.me.who] = p.mine
 	for k in p: # and what a newer game added to it, "later" too
@@ -128,14 +129,17 @@ func take(p: Dictionary, r: int) -> bool:
 	_agreed(r, fingerprint(now()))
 	owed = fingerprint(p) != mark # things that are no longer made were left out
 	return true
-func choose(island: bool) -> void:
+## False: this computer could not write it down. Both pages are still there, and so is the question.
+func choose(island: bool) -> bool:
 	if island:
-		take(theirs.page, theirs.rev)
+		if not take(theirs.page, theirs.rev):
+			return false
 	else:
 		_agreed(theirs.rev, "")
 		owed = true
 		over = true
 	theirs = {}
+	return true
 var over := false # you chose this page over the island's: that one must be laid by there
 
 # ---- while you walk
@@ -173,6 +177,8 @@ func write(then := Callable()) -> void:
 			_agreed(int(o.rev), under.mark)
 			under = {}
 			over = false
+			if fingerprint(now()) != mark: # asked again word for word, it was the page of a while ago: what came since is still owed
+				owed = true
 			if owed and net.state == "": # you left while this one was on its way
 				write.call_deferred()
 		elif st == 409:

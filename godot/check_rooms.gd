@@ -33,6 +33,9 @@ func _go() -> void:
 	for d in sh.doors:
 		if only and not d.id in only:
 			continue
+		m.tea = 0 # a cup from the room before would be drunk first
+		if d.id == "playhouse": # she comes when the lanterns are lit
+			m.choose("night", "clear", true)
 		if d.id == "antique": # shut by day
 			m.go(d.out)
 			run(m, .1)
@@ -110,7 +113,7 @@ func _go() -> void:
 			ok("%s seat %d sat on: %s %.2f %s" % [d.id, i, m.P.act, up, m.P.p - at], m.P.act == "sit" and m.P.p.distance_to(at) < .05 and absf(up) < .04)
 			m.doing("act")
 			run(m, 1.)
-			ok("%s seat %d left" % [d.id, i], m.P.act == "idle" and Place.stand(m.P.p, .3))
+			ok("%s seat %d left: %s %s %s" % [d.id, i, m.P.act, m.P.p - at, Place.walk_y(m.P.p.x, m.P.p.y)], m.P.act == "idle" and Place.stand(m.P.p, .3))
 			var free := 0
 			for a in 8:
 				free += int(Place.slide(m.P.p, m.P.p + Vector2.from_angle(a * PI / 4) * .15, m.P.fig.root.position.y) != m.P.p)
@@ -137,7 +140,7 @@ func _go() -> void:
 				for z in ["shell", "carp", "tiger", "apple", "soup"]:
 					m.purse.add(z, 0.)
 				ok("counts what is new: %s" % [sh.fresh_ones()], sh.fresh_ones().size() == 4)
-			if q[0] == "cards": # check_cards.gd
+			if q[0] in ["cards", "yut"]: # check_cards.gd, check_yut.gd
 				continue
 			if q[0] == "climb": # up to the glass room, with the island itself below, and 가붕 at his light by night
 				for hour in ["day", "night"]:
@@ -243,7 +246,7 @@ func _go() -> void:
 		m.choose("night", "rain", true)
 		run(m, 2.)
 		ok("no umbrella under a roof", not m.P.fig.parts.umbrella.visible and not m.P.fig.parts.scarf.visible)
-		m.choose("night" if d.id == "antique" else "day", "clear", true)
+		m.choose("night" if d.id in ["antique", "playhouse"] else "day", "clear", true)
 		m.go(sh.mats[d.id])
 		run(m, .2)
 		m.doing("leave")

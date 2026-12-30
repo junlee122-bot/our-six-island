@@ -37,7 +37,7 @@ async function run() {
   if (!process.env.MOSHI_WRANGLER && git('status', '--porcelain', '--', 'moshi-server')) stop('moshi-server에 아직 커밋하지 않은 것이 있어요. 올린 것이 무엇인지 알 수 있게 먼저 커밋해 주세요.');
 
   const was = await ask('/health');
-  if (first) { if (was.ok) stop('이 주소에서 이미 섬이 대답해요. --first는 아직 한 번도 올리지 않은 섬에만 써요.'); }
+  if (first) { if (was.ok) stop('이 주소에서 이미 섬이 대답해요. --first는 아직 한 번도 올리지 않은 섬에만 써요.'); if (was.status !== 404) stop(`이 주소가 빈 자리인지 알 수 없어요 (${was.status || '닿지 않음'}). 인터넷과 주소를 확인하고 다시 해 주세요. 닿지 않는 것을 새 섬으로 여기지 않아요.`); }
   else {
     if (was.status !== 200 || was.ok !== true) stop(`지금 섬이 대답하지 않아요 (${was.status}). 주소를 확인해 주세요.`);
     if (was.stage !== isle) stop(`이 주소는 ${isle} 섬이 아니라 ${was.stage || '모르는'} 섬이에요.`);

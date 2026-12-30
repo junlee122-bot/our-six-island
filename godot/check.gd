@@ -60,4 +60,4 @@ func _init() -> void:
 			print("DOOR ", b.id, " cannot be reached from ", at, " door ", b.door)
 			bad += 1
 	print("roads ", Place.d.roads.size(), " places ", Place.d.places.size(), " problems ", bad)
-	quit()
+	quit(int(bad > 0))

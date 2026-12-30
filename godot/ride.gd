@@ -56,7 +56,7 @@ func why() -> String:
 	var P = main.P
 	if main.shop.inside() or not main.shop.going.is_empty():
 		return "요동이는 집 밖에서 만나요"
-	if main.talking or main.book.visible or main.c.wide or main.cards.on or main.title.visible or main.hud.menu.visible or main.nap.step != "":
+	if main.talking or main.book.visible or main.c.wide or main.cards.on or main.yut.on or main.title.visible or main.hud.menu.visible or main.nap.step != "":
 		return " "
 	if main.play.wet or not main.play.dip.is_empty() or not P.hop.is_empty():
 		return "물 밖 평평한 땅에서 불러요"

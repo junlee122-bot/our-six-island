@@ -36,9 +36,19 @@ func add(k: String, cm: float) -> bool: # true when it is the biggest yet
 static func worth(k: String) -> int:
 	return int(Goods.about(k).sell)
 
-## Room for one more of these, on a pile or in a pocket of its own.
-func fits(k: String) -> bool:
-	return room() or mine().bag.any(func(q): return q.k == k and q.n < PILE)
+## Room for n more of these, on their piles and in pockets of their own: all of them or none. `uses` is what goes in for them first, {kind: how many}.
+func fits(k: String, n := 1, uses := {}) -> bool:
+	var bag: Array = mine().bag
+	if uses:
+		bag = bag.duplicate(true)
+		for u in uses:
+			if not _use(bag, u, uses[u]):
+				return false
+	var left := maxi(0, POCKETS - bag.size()) * PILE
+	for q in bag:
+		if q.k == k:
+			left += maxi(0, PILE - int(q.n))
+	return left >= n
 func take(i: int) -> String: # one out of a pocket, to give away
 	var m := mine()
 	if i < 0 or i >= m.bag.size():
@@ -50,8 +60,9 @@ func take(i: int) -> String: # one out of a pocket, to give away
 	return k
 ## Uses up n of a kind; "fish" is any fish, the cheapest first. All or nothing.
 func use(k: String, n: int) -> bool:
-	var m := mine()
-	var l: Array = m.bag.filter(func(q): return q.k == k or k == "fish" and Fish.KINDS.has(q.k))
+	return _use(mine().bag, k, n)
+static func _use(bag: Array, k: String, n: int) -> bool:
+	var l: Array = bag.filter(func(q): return q.k == k or k == "fish" and Fish.KINDS.has(q.k))
 	if l.reduce(func(s, q): return s + q.n, 0) < n:
 		return false
 	l.sort_custom(func(a, b): return worth(a.k) < worth(b.k))
@@ -60,7 +71,7 @@ func use(k: String, n: int) -> bool:
 		q.n -= t
 		n -= t
 		if q.n <= 0:
-			m.bag.erase(q)
+			bag.remove_at(bag.find_custom(func(o): return is_same(o, q)))
 	return true
 func dug(d := day()) -> Array:
 	var m := mine()
@@ -312,7 +323,7 @@ func open(path: String) -> String:
 			if y.get("box") is Dictionary:
 				for k in y.box:
 					if Haul.KINDS.has(str(k)) and int(y.box[k]) > 0:
-						m.home.box[str(k)] = mini(99, int(y.box[k]))
+						m.home.box[str(k)] = int(y.box[k]) # however many: nothing that was bought is thrown away here
 			if y.get("put") is Array:
 				m.home.put = []
 				for q in y.put:

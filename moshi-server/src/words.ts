@@ -22,7 +22,7 @@ export type As = Record<string, string | number | boolean>;
 export type Wear = Record<string, string>;
 /** How good their line is: ms there and back, the worst of late, times it was laid anew, pictures a second. Only the owner sees it. */
 export type How = { ms: number; worst: number; again: number; fps: number };
-export type Heard = { t: 'how'; how: How } | { t: 'at'; at: At } | { t: 'as'; as: As } | { t: 'wear'; wear: Wear } | { t: 'say'; text: string };
+export type Heard = { t: 'how'; how: How } | { t: 'at'; at: At } | { t: 'as'; as: As } | { t: 'wear'; wear: Wear } | { t: 'say'; text: string } | { t: 'call' };
 
 const num = (v: unknown, most: number): number | null => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= most ? Math.round(v * 1000) / 1000 : null);
 const word = (v: unknown): string | null => (typeof v === 'string' && /^[a-z0-9_:-]{0,24}$/i.test(v) ? v : null);
@@ -63,6 +63,7 @@ export function hear(raw: string): Heard | null {
     case 'as': { const as = as_(m.as); return as && { t: 'as', as }; }
     case 'wear': { const wear = wear_(m.wear); return wear && { t: 'wear', wear }; }
     case 'how': { const [ms, worst, again, fps] = [m.ms, m.worst, m.again, m.fps].map((v) => num(v, 1e6)); return ms === null || worst === null || again === null || fps === null ? null : { t: 'how', how: { ms, worst, again, fps } }; }
+    case 'call': return { t: 'call' }; // the bell of the hall
     case 'say': { const text = typeof m.text === 'string' ? tidy(m.text) : ''; return text ? { t: 'say', text } : null; }
   }
   return null;

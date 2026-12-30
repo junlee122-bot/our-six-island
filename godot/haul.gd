@@ -110,20 +110,26 @@ func note() -> void:
 	main.purse.mine().yard = all.filter(func(it): return it.who == main.me.who and not it.has("room")).map(func(it): return [it.k, snappedf(it.p.x, .001), snappedf(it.p.y, .001), snappedf(it.a, .001)])
 	main.keep()
 
-## In your own yard, on level dry ground, clear of doors, roads and everything else.
-func fits(it: Dictionary, p: Vector2, a: float, ease_ := 0.) -> bool: # ease_: a hair of grace for what was already standing there
-	if it.has("room"):
-		return _fits_in(it, p, a, ease_)
-	var h := home(it.who)
-	if p.distance_to(Vector2(h.x, h.z)) > REACH + ease_:
+## Whose ground it is: what stands there and what grows there keep to the same line, nearer to this home than to any other and off every doorstep.
+func in_yard(who: String, p: Vector2, ease_ := 0.) -> bool:
+	var h := home(who)
+	var far := p.distance_to(Vector2(h.x, h.z))
+	if far > REACH + ease_:
 		return false
-	for who in main.FRIENDS:
-		var o := home(who)
-		if p.distance_to(Vector2(o.x, o.z)) < p.distance_to(Vector2(h.x, h.z)) - .01 - ease_:
+	for w in main.FRIENDS:
+		var o := home(w)
+		if p.distance_to(Vector2(o.x, o.z)) < far - .01 - ease_:
 			return false
 	for b in Place.d.places:
 		if b.has("door") and p.distance_to(Vector2(b.door[0], b.door[1])) < 1.3 - ease_:
 			return false
+	return true
+## In your own yard, on level dry ground, clear of doors, roads and everything else.
+func fits(it: Dictionary, p: Vector2, a: float, ease_ := 0.) -> bool: # ease_: a hair of grace for what was already standing there
+	if it.has("room"):
+		return _fits_in(it, p, a, ease_)
+	if not in_yard(it.who, p, ease_):
+		return false
 	var k: Dictionary = KINDS[it.k]
 	if on_road(p, k.d - ease_):
 		return false

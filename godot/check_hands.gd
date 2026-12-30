@@ -134,4 +134,4 @@ func _go() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://hands_test.json"))
 	ok("kept", again.mine().bag == m.purse.mine().bag and again.found() == m.purse.found())
 	print("picked ", all, " given ", given, " ", moods, " problems ", bad)
-	quit()
+	quit(int(bad > 0))

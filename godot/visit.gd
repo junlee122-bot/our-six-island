@@ -205,9 +205,9 @@ func _outside(r: int) -> void:
 		_inside(r, false)
 	else:
 		await _not_in(r, a)
-func _not_in(r: int, a: int) -> void:
+func _not_in(r: int, a: int, at_mat := false) -> void: # she stands on the mat, or outside under the whole sky
 	if a == 1:
-		await s.say(["아, 여기까지구나. 여기서도 하늘은 다 보이네."])
+		await s.say(["아, 여기까지구나. 문틈으로도 하늘이 한 줄 보이네." if at_mat else "아, 여기까지구나. 여기서도 하늘은 다 보이네."])
 		s.quiet()
 		await s.wait(2.2)
 		await s.say(["응. 좋다. 다음엔 창가에서도 보자."])
@@ -238,9 +238,9 @@ func _inside(r: int, knocked := true) -> void:
 	await s.wait(1.)
 	if knocked:
 		await s.say(["나야. 구름 보러 왔어. 들어가도 돼?"])
-		var a: int = await s.ask("들어와.", "마당에서 볼까?", "미안, 다른 날 보자.")
+		var a: int = await s.ask("들어와.", "오늘은 문간에서만 볼까?", "미안, 다른 날 보자.")
 		if a:
-			await _not_in(r, a)
+			await _not_in(r, a, true)
 			return
 	await s.say(["들어갈게. 발밑 볼게. …여긴 양 없지?"])
 	if not _choose():

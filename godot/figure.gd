@@ -1101,6 +1101,11 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 				aR.z -= .5 * (1. - hits[1]) * .4
 				hy += .02 * maxf(hits[0], hits[1])
 				bz += .07 * (hits[0] - hits[1])
+			elif clip == "piano": # a hand goes down on the keys
+				fL -= .28 * hits[0]
+				fR -= .28 * hits[1]
+				hy += .012 * maxf(hits[0], hits[1])
+				bz += .05 * (hits[0] - hits[1]) + .03 * sin(t * 1.4)
 			elif clip == "flute":
 				bz += .05 * sin(t * 1.9)
 				hy += .02 * maxf(hits[0], hits[1])

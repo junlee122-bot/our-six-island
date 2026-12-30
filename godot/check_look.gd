@@ -48,4 +48,4 @@ func _go() -> void:
 	m.look_about(Vector2(0, 9999))
 	ok("no further than straight down", m.c.pitch <= 1.45)
 	print("looks ", looks, " problems ", bad)
-	quit()
+	quit(int(bad > 0))
