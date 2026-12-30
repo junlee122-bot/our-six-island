@@ -452,6 +452,7 @@ static func clips() -> Dictionary:
 		CLIPS = JSON.parse_string(FileAccess.get_file_as_string("res://people/clips.json"))
 	return CLIPS
 var tool: Node3D
+var grip := false # more than one stroke is coming: it is not put away between them
 var tool_k := ""
 var tool_q := Vector3.ZERO
 var tool_at := "R"
@@ -1066,7 +1067,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		tool_at = cl.hand if cl.tool else tool_at
 		if not cl.loop and clip_t >= cl.t:
 			clip = ""
-			if cl.tool and cl.tool != "net": # the net stays in hand
+			if cl.tool and cl.tool != "net" and not (grip and cl.tool == "hammer"): # the net stays in hand
 				take("")
 		else:
 			var o := _written(cl, fposmod(clip_t, cl.t) if cl.loop else clip_t)
@@ -1109,7 +1110,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 			elif clip == "flute":
 				bz += .05 * sin(t * 1.9)
 				hy += .02 * maxf(hits[0], hits[1])
-	elif tool_k and clip == "" and tool_k != "net" and tool_k != "snowball":
+	elif tool_k and clip == "" and tool_k != "net" and tool_k != "snowball" and not (grip and tool_k == "hammer"):
 		take("")
 	for i in 2:
 		hits[i] = maxf(0., hits[i] - dt / .22)

@@ -263,6 +263,7 @@ func say(l: Array) -> void:
 			return
 		await press("이어서 듣기")
 var offered := 2
+var eyes := false # turned to something that is not you
 func ask(a: String, b: String, c := "") -> int:
 	while true:
 		_box()
@@ -278,6 +279,7 @@ func ask(a: String, b: String, c := "") -> int:
 		await press("이어서 듣기")
 	return 0
 func _box() -> void:
+	eyes = false
 	var q := her()
 	var h: Hud = main.hud
 	main.mate = q
@@ -292,6 +294,9 @@ func _box() -> void:
 		b.visible = false
 func shut() -> void:
 	main.end_talk()
+## Looking at what is in their hands, and not at you: only while nothing is being said, and only if they were turned to it.
+func busy_with(w: String) -> bool:
+	return eyes and running() and who == w and not main.hud.box.visible
 ## Only looking, nothing to press.
 func quiet() -> void:
 	main.mate = her()
@@ -332,6 +337,7 @@ func theirs(clip: String) -> void:
 func with_you() -> void:
 	await until(func(): return main.P.p.distance_to(her().p) < 3.4 and main.P.act != "work")
 func turn_to(p: Vector2) -> void:
+	eyes = p.distance_to(main.P.p) > .05
 	her().home = atan2(p.x - her().p.x, p.y - her().p.y)
 func call_out(s: String) -> void:
 	main.hud.bubble(who, s)
@@ -780,6 +786,9 @@ func marks() -> void:
 	kept = []
 	if tales:
 		tales.marks()
+	if main.bond.pair("nasera") and main.bond.met("nasera"): # one for her, and one she has not thought about
+		for q in [[4.05, -.29, .5], [4.24, -.14, -2.2]]:
+			_leave("guestcup", Shop.base("seed") + Vector2(q[0], q[1]), .885, q[2])
 	if not main.bond.all().has("mongeul") or not has("mongeul"):
 		return
 	match pick_of("mongeul", 14):

@@ -49,6 +49,22 @@ export const YARD = {
   smallhammer(b) { // a light one, stood on its head; a blue thread round the handle
     b.add(box(0.11, 0.052, 0.052, 0.012, 2), '#7d868f', { p: [0, 0.027, 0] }, 'metal'); b.add(cyl(0.011, 0.014, 0.27, 12), '#c69663', { p: [0, 0.18, 0] }); for (const y of [0.2, 0.213, 0.226]) b.add(new T.TorusGeometry(0.0135, 0.0042, 6, 16).rotateX(PI / 2), '#44699c', { p: [0, y, 0] });
   },
+  bluethread(b) { // what somebody dropped on your doorstep who was never there: an end of blue thread and one copper nail
+    b.add(sweep(Array.from({ length: 34 }, (_, i) => { const a = i * 0.42, r = 0.05 + i * 0.0016; return [Math.cos(a) * r, 0.012 + (i % 7) * 0.0012, Math.sin(a) * r * 0.8]; }).concat([[0.13, 0.012, 0.03], [0.17, 0.012, 0.05], [0.21, 0.012, 0.03]]), 0.0062, { n: 6 }), '#4f86c6'); b.add(cyl(0.007, 0.003, 0.085, 10), '#c98a55', { p: [-0.09, 0.012, 0.09], r: [0, 0.5, PI / 2] }, 'metal'); b.add(cyl(0.018, 0.018, 0.007, 14), '#d79a63', { p: [-0.053, 0.013, 0.07], r: [0, 0.5, PI / 2] }, 'metal');
+  },
+  oilcan(b) { // set down by the door that somebody mended for her at last
+    b.add(lathe([[0, 0], [0.085, 0], [0.095, 0.012], [0.092, 0.1], [0.05, 0.155], [0.02, 0.175], [0.017, 0.2], [0, 0.2]], 28), '#c98a55', {}, 'metal'); b.add(sweep([[0, 0.19, 0], [0.05, 0.24, 0], [0.12, 0.31, 0], [0.165, 0.335, 0]], (t) => 0.014 - t * 0.008, { n: 9 }), '#c98a55', {}, 'metal'); b.add(new T.TorusGeometry(0.055, 0.01, 8, 24, PI), '#a86f40', { p: [-0.085, 0.1, 0], r: [0, 0, PI / 2] }, 'metal'); for (const y of [0.172, 0.18, 0.188]) b.add(new T.TorusGeometry(0.0215, 0.0045, 6, 18).rotateX(PI / 2), '#4f86c6', { p: [0, y, 0] });
+  },
+  leavebe(b) { // a board leaning by the same door: this one is not to be mended
+    b.add(box(0.34, 0.2, 0.026, 0.02, 3), '#d8ad78', { p: [0, 0.27, 0] }); b.add(box(0.035, 0.34, 0.024, 0.01, 2), '#a5764a', { p: [0, 0.14, -0.02] }); const k = 0.018; b.add(box(0.085, 0.036, 0.012, 0.008, 2), '#5a5f67', { p: [-0.035, 0.305, k], r: [0, 0, 0.6] }); b.add(box(0.018, 0.12, 0.01, 0.006, 2), '#8a6448', { p: [-0.005, 0.262, k], r: [0, 0, 0.6] }); for (const a of [0.62, -0.62]) b.add(sweep([[-0.095 * Math.cos(a), 0.27 - 0.095 * Math.sin(a), k + 0.012], [0, 0.27, k + 0.016], [0.095 * Math.cos(a), 0.27 + 0.095 * Math.sin(a), k + 0.012]], 0.0085, { n: 7 }), '#4f86c6');
+  },
+  // ---- on the cupboard of the tea house, beside yours: what 차롱 drinks since you chose it for her
+  tinhoney(b) {
+    b.add(lathe([[0, 0], [0.058, 0], [0.062, 0.008], [0.062, 0.1], [0.056, 0.106], [0, 0.106]], 34), '#f0c463', {}, 'gloss'); b.add(lathe([[0, 0.1], [0.066, 0.1], [0.066, 0.126], [0.058, 0.136], [0, 0.138]], 34), '#e0a94a', {}, 'gloss'); b.add(ball(0.011, 12, 8), '#fff3d2', { p: [0, 0.145, 0] }, 'gloss'); for (let i = 0; i < 6; i++) b.add(cyl(0.013, 0.013, 0.004, 6), '#fff3d2', { p: [0.062 * Math.sin(-0.5 + (i % 3) * 0.42 + (i > 2 ? 0.21 : 0)), 0.064 - (i > 2 ? 0.021 : 0), 0.062 * Math.cos(-0.5 + (i % 3) * 0.42 + (i > 2 ? 0.21 : 0))], r: [PI / 2, 0, -0.5 + (i % 3) * 0.42 + (i > 2 ? 0.21 : 0)] });
+  },
+  tingreen(b) {
+    b.add(lathe([[0, 0], [0.058, 0], [0.062, 0.008], [0.062, 0.1], [0.056, 0.106], [0, 0.106]], 34), '#7fa57e', {}, 'gloss'); b.add(lathe([[0, 0.1], [0.066, 0.1], [0.066, 0.126], [0.058, 0.136], [0, 0.138]], 34), '#5f8767', {}, 'gloss'); b.add(ball(0.011, 12, 8), '#f1ead6', { p: [0, 0.145, 0] }, 'gloss'); for (const [x, r, s] of [[-0.012, 0.5, 1], [0.014, -0.45, 0.85]]) b.add(ball(1, 14, 10), '#f1ead6', { p: [x, 0.058, 0.0605], s: [0.0085 * s, 0.024 * s, 0.003], r: [0, 0, r] }); b.add(cyl(0.0018, 0.0018, 0.04, 6), '#f1ead6', { p: [0, 0.04, 0.0625] });
+  },
   // ---- on the cupboard of the tea house: the cup nobody had yet, and the same with a leaf laid by it
   guestcup(b) {
     b.add(lathe([[0, 0], [0.075, 0.002], [0.09, 0.014], [0.087, 0.019], [0.05, 0.01], [0, 0.01]], 40), '#f3ecdc', {}, 'gloss'); b.add(new T.TorusGeometry(0.0885, 0.0024, 6, 44).rotateX(PI / 2), '#d9a08a', { p: [0, 0.0165, 0] }, 'gloss');

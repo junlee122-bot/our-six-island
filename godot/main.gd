@@ -1870,7 +1870,7 @@ func tick(dt: float, now := false) -> void:
 		p.fig.parts.scarf.visible = cold
 		var lit: bool = Figure.LANTERNS.has(p.who) and glow > .25
 		p.fig.parts.umbrella.visible = pours and p.act != "dance" and not Figure.LANTERNS.has(p.who)
-		var home: float = p.home if p.act == "sit" else atan2(P.p.x - p.p.x, P.p.y - p.p.y) if talking and mate.who == p.who and not story.visit.view else p.home
+		var home: float = p.home if p.act == "sit" else atan2(P.p.x - p.p.x, P.p.y - p.p.y) if talking and mate.who == p.who and not story.visit.view and not story.busy_with(p.who) else p.home
 		if care.has(p.who) and p.act != "sit":
 			home = atan2(P.p.x - p.p.x, P.p.y - p.p.y)
 		p.fig.root.rotation.y = lerp_angle(p.fig.root.rotation.y, home, 1. - exp(-dt * 6.))
@@ -1922,7 +1922,7 @@ func tick(dt: float, now := false) -> void:
 		if started and not c.wide:
 			hud.enter(area)
 	hud.where_t = maxf(0., hud.where_t - dt)
-	hud.where.modulate.a = clampf(minf(hud.where_t, 3.2 - hud.where_t) * 2.5, 0., 1.) if not talking and not book.visible and not title.visible else 0.
+	hud.where.modulate.a = clampf(minf(hud.where_t, 3.2 - hud.where_t) * 2.5, 0., 1.) if not talking and not book.visible and not title.visible and story.arrival.eye < .3 else 0.
 	story.arrival.settle()
 	RenderingServer.global_shader_parameter_set("g_player", P.fig.root.position + Vector3(0, .8, 0))
 	RenderingServer.global_shader_parameter_set("g_cut", 1. if c.o < .15 and not indoors else 0.)
