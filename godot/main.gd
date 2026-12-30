@@ -585,7 +585,7 @@ func nearest() -> Array:
 		return ["sip", "한 모금 마시기"] if tea > 0 and nap.step == "" else ["stop", "일어나기" if P.act == "sit" else "그만 기대기"]
 	if P.act in ["pick", "haul"]:
 		return []
-	var tale := story.offer() if not shop.inside() and not play.at_work() else []
+	var tale := story.offer() if (not shop.inside() or story.running() or story.visit.stage) and not play.at_work() else []
 	if tale:
 		return tale
 	if shop.inside():
@@ -1139,6 +1139,9 @@ func pick(i: int) -> void:
 	if ask[1] is String and ask[1] == "story":
 		story.begin(mate.who)
 		return
+	if ask[1] is String and str(ask[1]).begins_with("visit_"):
+		story.visit.answer(ask[1] == "visit_yes")
+		return
 	if ask[1] is String: # the counter
 		open_book(ask[1])
 		return
@@ -1180,16 +1183,19 @@ func talk_to(n: Dictionary) -> void:
 	if mate.who == "gabung":
 		G.goal = null
 		face(G, P.p)
+	story.visit.shown = false
+	var o := bond.opening(mate.who) # may put something new among what you can answer
 	hud.speaker(mate.who, mate.name, asks_of(mate.who))
 	hud.hush(mate.who) # what they called out is over
 	hud.box.visible = true
 	for b in hud.bars:
 		b.visible = false
-	var o := bond.opening(mate.who)
 	var seen: String = "" if o.key in ["known", "hello"] or cards.soot > 0. and not mate.who in cards.told else ride.word(mate.who)
 	var first: Array = [seen] if seen else o.l
 	if seen:
 		bond.instead()
+		story.visit.shown = false # that can wait
+		hud.speaker(mate.who, mate.name, asks_of(mate.who))
 	if cards.soot > 0. and not mate.who in cards.told: # one word about your face, once from each
 		cards.told.append(mate.who)
 		first = [CardTable.SEEN.get(mate.who, "…얼굴에 뭐 묻었어요. 이마랑, 볼이랑, 음, 전부요.")] + first
@@ -1643,6 +1649,7 @@ func move_cam(dt: float, now: bool) -> void:
 	cam.look_at(at if not eye else at - out)
 	if cards.near > .002:
 		cards.look(cam, dt)
+	story.visit.look(cam)
 	if eye:
 		cam.rotation.x = -c.pitch
 	elif sky_ > .001 and c.sky < .5:
@@ -1786,7 +1793,7 @@ func tick(dt: float, now := false) -> void:
 		p.fig.parts.scarf.visible = cold
 		var lit: bool = Figure.LANTERNS.has(p.who) and glow > .25
 		p.fig.parts.umbrella.visible = pours and p.act != "dance" and not Figure.LANTERNS.has(p.who)
-		var home: float = p.home if p.act == "sit" else atan2(P.p.x - p.p.x, P.p.y - p.p.y) if talking and mate.who == p.who else p.home
+		var home: float = p.home if p.act == "sit" else atan2(P.p.x - p.p.x, P.p.y - p.p.y) if talking and mate.who == p.who and not story.visit.view else p.home
 		if care.has(p.who) and p.act != "sit":
 			home = atan2(P.p.x - p.p.x, P.p.y - p.p.y)
 		p.fig.root.rotation.y = lerp_angle(p.fig.root.rotation.y, home, 1. - exp(-dt * 6.))

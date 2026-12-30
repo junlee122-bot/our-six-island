@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { box, cyl, ball, lathe, sweep, place } from '../kit.js';
 const PI = Math.PI, V = (x, y, z) => new T.Vector3(x, y, z);
-const MILK = { wool: '#fffdf8', fold: '#fbeedd', face: '#f3d5bb', ear: '#ecc4a8' }, COCOA = { wool: '#b09080', fold: '#9a7b6d', face: '#f6dcc6', ear: '#c79d88' }, PINK = '#f2a49a', LASH = '#44302a';
+const MILK = { wool: '#fffdf8', fold: '#fbeedd', face: '#f3d5bb', ear: '#ecc4a8' }, COCOA = { wool: '#b09080', fold: '#9a7b6d', face: '#f6dcc6', ear: '#c79d88' }, SKY = { wool: '#ffffff', fold: '#c3d8e6' }, PINK = '#f2a49a', LASH = '#44302a';
 /** A cloud of wool in one piece: big soft puffs that run into one another, with warm folds instead of dark cracks. */
 const wool = (b, c, r, n, col, { amp = 0.25, wide = 0.8, turn = 0.4, fine = 14 } = {}) => {
   const g = new T.IcosahedronGeometry(1, fine), P = g.attributes.position, tops = Array.from({ length: n }, (_, i) => { const y = 1 - (2 * (i + 0.5)) / n, q = Math.sqrt(1 - y * y), a = i * 2.39996 + turn; return [V(Math.cos(a) * q, y, Math.sin(a) * q), 0.86 + 0.28 * ((i * 0.618) % 1)]; });
@@ -47,6 +47,10 @@ export const FLOCK = {
   prints(b) { for (let i = 0; i < 9; i++) for (const s of [-1, 1]) for (const e of [-1, 1]) b.add(ball(1, 9, 6), '#8a6f4e', { p: [s * 0.075 + e * 0.013 + Math.sin(i * 0.7) * 0.08, 0.003, i * 0.3 + (s > 0 ? 0.15 : 0)], s: [0.012, 0.0035, 0.026], r: [0, e * 0.18, 0] }); },
   // two shoes stood here, toes to +z
   soles(b) { for (const s of [-1, 1]) for (const [z, w, l] of [[0.03, 0.036, 0.05], [-0.055, 0.028, 0.028]]) b.add(ball(1, 14, 8), '#8a6f4e', { p: [s * 0.062, 0.003, z], s: [w, 0.0035, l], r: [0, s * 0.12, 0] }); },
+  // clouds that look like it: noses at +z
+  cloudsheep(b) { wool(b, [0, 0.42, -0.02], [0.33, 0.28, 0.46], 24, SKY, { amp: 0.42 }); wool(b, [0, 0.62, 0.42], [0.2, 0.18, 0.2], 11, SKY, { amp: 0.34, fine: 9 }); for (const s of [-1, 1]) { wool(b, [s * 0.2, 0.62, 0.38], [0.1, 0.05, 0.06], 5, SKY, { amp: 0.2, fine: 6 }); for (const z of [0.2, -0.24]) wool(b, [s * 0.15, 0.13, z], [0.075, 0.13, 0.075], 6, SKY, { amp: 0.24, fine: 6 }); } wool(b, [0, 0.5, -0.48], [0.1, 0.09, 0.1], 7, SKY, { amp: 0.3, fine: 6 }); },
+  cloudtuft(b) { wool(b, [0, 0.4, 0], [0.24, 0.17, 0.34], 13, SKY, { amp: 0.44, fine: 10 }); },
+  cloudlamb(b) { wool(b, [0, 0.4, 0], [0.24, 0.19, 0.3], 16, SKY, { amp: 0.4, fine: 10 }); wool(b, [0, 0.58, 0.32], [0.17, 0.16, 0.17], 9, SKY, { amp: 0.32, fine: 8 }); for (const s of [-1, 1]) { wool(b, [s * 0.17, 0.57, 0.29], [0.085, 0.042, 0.05], 5, SKY, { amp: 0.2, fine: 5 }); for (const z of [0.17, -0.17]) wool(b, [s * 0.12, 0.13, z], [0.06, 0.14, 0.06], 6, SKY, { amp: 0.22, fine: 6 }); } },
   // the night pen: rails like the pasture's own, and a gate hung at x 0
   penrail(b) { for (const x of [-0.72, 0.72]) b.add(cyl(0.05, 0.06, 1.0, 9), '#8f6440', { p: [x, 0.45, 0] }, 'clay', 0.03); for (const y of [0.38, 0.72]) b.add(box(1.52, 0.09, 0.05, 0.02), '#a8743f', { p: [0, y, 0.05] }, 'clay', 0.03); },
   pengate(b) { for (const y of [0.26, 0.5, 0.76]) b.add(box(1.36, 0.085, 0.045, 0.02), '#b9834a', { p: [0.74, y, 0] }, 'clay', 0.02); for (const x of [0.12, 1.36]) b.add(box(0.09, 0.66, 0.06, 0.02), '#a8743f', { p: [x, 0.51, 0.012] }); const l = Math.hypot(1.2, 0.46); b.add(box(l, 0.07, 0.035, 0.015), '#a8743f', { p: [0.74, 0.51, -0.03], r: [0, 0, 0.366] }); for (const y of [0.3, 0.72]) b.add(cyl(0.022, 0.022, 0.1, 10), '#5d5149', { p: [0.04, y, 0] }, 'metal'); b.add(cyl(0.02, 0.02, 0.17, 12), '#7a5636', { p: [1.28, 0.76, 0.09] }); for (const y of [0.69, 0.83]) b.add(cyl(0.012, 0.012, 0.07, 8).rotateX(PI / 2), '#5d5149', { p: [1.28, y, 0.055] }, 'metal'); },

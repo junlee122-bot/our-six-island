@@ -139,8 +139,11 @@ static func folk(b: Book) -> void:
 			b._pic(c, ("fish:" if Goods.is_fish(k) else "good:") + k, Rect2(9, 2, 70, 70))
 			b._words(c, {love = "정말 좋아해요", like = "좋아해요", hate = "별로래요"}[t[k]], Rect2(0, 78, 88, 24), 13, CORAL if t[k] == "love" else Book.INK if t[k] == "like" else Book.SOFT, true)
 	var story: Story = b.main.story
-	if story.has(who) and int(story.rec(who).done):
-		b._words(p, "함께한 이야기   " + " · ".join(Bond.STEPS.slice(0, int(story.rec(who).done)).map(func(k): return Story.TITLES[who][k])), Rect2(714, 700, 590, 32), 20, Book.BLUE)
+	var told: Array = Bond.STEPS.slice(0, int(story.rec(who).done)).map(func(k): return Story.TITLES[who][k]) if story.has(who) else []
+	if who == "mongeul" and story.visit.has() and int(story.visit.rec().done) >= 0:
+		told.append(Visit.TITLE)
+	if told:
+		b._words(p, "함께한 이야기   " + " · ".join(told), Rect2(714, 700, 590, 32), 20, Book.BLUE)
 	b._press(p, "×", Rect2(1262, 24, 52, 52), b.close)
 static func tick(b: Book, p: Control, r: Rect2, on: bool, s: String) -> void:
 	var c := Control.new()

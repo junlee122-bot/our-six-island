@@ -124,6 +124,10 @@ func opening(who: String) -> Dictionary:
 		var after: Array = main.story.after(who) if main.story else []
 		if o.is_empty() and after:
 			o = {key = after[0], l = [after[1]]}
+		if o.is_empty() and who == "mongeul" and main.story:
+			var v: Array = main.story.visit.opening()
+			if v:
+				o = {key = v[0], l = v[1]}
 		if o.is_empty() and int(r.last) >= 0 and Purse.day() - int(r.last) >= AGAIN:
 			o = {key = "long", l = [_line(who, "long")]}
 		if o.is_empty() and r.get("wrote", false):
@@ -293,6 +297,8 @@ static func clean(o) -> Dictionary:
 			r.up = clampi(r.up, 0, DAILY)
 			if q.get("story") is Dictionary:
 				r.story = Story.clean(q.story)
+			if q.get("visit") is Dictionary:
+				r.visit = Visit.clean(q.visit)
 			if is_same(q.get("wrote"), true):
 				r.wrote = true
 			for k in ["said", "reached"]:

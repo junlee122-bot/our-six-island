@@ -44,6 +44,7 @@ var looked := {}
 var mist := 0.
 var said_gone := false
 var lamb_with := false
+var visit: Visit # an outing of its own: visit.gd
 var hung: Node3D # her hat on the fence, one morning
 var evening := -1 # the day whose gate has been shut before your eyes
 var calls_t := -1.
@@ -52,6 +53,7 @@ var gate_was := 0.
 func _init(m: Node3D, f: Flock) -> void:
 	main = m
 	flock = f
+	visit = Visit.new(self)
 	marks()
 
 # ---- the record: r.story = {done, day, picks: {"14": 0 or 1}, note, seat}
@@ -130,7 +132,7 @@ func coda(w: String) -> bool:
 	return int(r.story.done) >= Bond.STEPS.size() and not r.story.get("coda", false) and r.said.has("story100") and Purse.day() > int(r.said.story100)
 ## An extra thing to say when a chapter is open.
 func asks(w: String) -> Array:
-	return [["쪽지 보고 왔어", "story"]] if not running() and ready(w) > 14 else []
+	return visit.asks() if w == "mongeul" and visit.shown else [["쪽지 보고 왔어", "story"]] if not running() and ready(w) > 14 else []
 func begin(w: String) -> void:
 	if running() or not ready(w):
 		return
@@ -155,6 +157,7 @@ func stop() -> void:
 	calls_t = -1.
 	if who and main.talking and main.mate == her():
 		main.end_talk()
+	visit.stop()
 	var q := mongeul()
 	if q.get("secret", false): # curled up in the field, or out without her hat: only for the one who was here
 		_stand(q, HOME, .7)
@@ -217,10 +220,12 @@ func say(l: Array) -> void:
 		if await page.go:
 			return
 		await press("이어서 듣기")
-func ask(a: String, b: String) -> int:
+var offered := 2
+func ask(a: String, b: String, c := "") -> int:
 	while true:
 		_box()
-		main.hud.speaker(who, her().name, [[a], [b]])
+		offered = 3 if c else 2
+		main.hud.speaker(who, her().name, [[a], [b], [c]].slice(0, offered))
 		main.hud.more.visible = false
 		main.hud.picks.visible = true
 		mode = "ask"
@@ -775,6 +780,8 @@ func marks() -> void:
 func offer() -> Array:
 	if running():
 		return ["story", prompt] if mode == "press" and press_at.call() else []
+	if visit.offer():
+		return visit.offer()
 	if hung and main.P.p.distance_to(mongeul().p) < 9.:
 		return ["story", "“몽글아.”"]
 	if hiding():
@@ -789,6 +796,8 @@ func pressed() -> void:
 	if running():
 		if mode == "press" and press_at.call():
 			_done(true)
+		return
+	if visit.pressed():
 		return
 	if hung:
 		main.stop()
@@ -815,10 +824,11 @@ func pressed() -> void:
 func picked(i: int) -> bool:
 	if mode != "ask":
 		return false
-	if i < 2:
+	if i < offered:
 		_done(i)
 	return true
 func step(dt: float) -> void:
+	visit.step(dt)
 	main.sky.mist = move_toward(main.sky.mist, mist, dt * .45)
 	for g in glints:
 		g.n.rotation.z += dt * 1.6
@@ -891,7 +901,7 @@ func _walk(dt: float) -> void:
 		way = []
 	if not way and not _clear(q.p, walk):
 		way = _round(q.p, walk)
-	while way.size() > 1 and q.p.distance_to(way[0]) < .3:
+	while way.size() > 1 and (q.p.distance_to(way[0]) < .08 or q.p.distance_to(way[0]) < .4 and _clear(q.p, way[1])):
 		way.pop_front()
 	var e: Vector2 = (way[0] if way else walk) - q.p
 	q.v = move_toward(q.get("v", 0.), minf(pace, walk.distance_to(q.p) * 3. + .3), dt * 6.)
