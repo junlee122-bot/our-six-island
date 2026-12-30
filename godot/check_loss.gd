@@ -101,6 +101,18 @@ func garden() -> void:
 			var yes: bool = m.haul.in_yard(w, p)
 			both += int(m.play.plot(p) and not yes or m.haul.fits(stool, p, 0.) and not yes)
 		stool.n.free()
+	for i in m.FRIENDS.size(): # along the line half way between two homes it is one's or the other's, never both
+		for j in i:
+			var a: Dictionary = m.haul.home(m.FRIENDS[i])
+			var b: Dictionary = m.haul.home(m.FRIENDS[j])
+			var mid := Vector2(a.x + b.x, a.z + b.z) * .5
+			var to_ := Vector2(b.x - a.x, b.z - a.z)
+			for u in range(-60, 61):
+				for v in range(-4, 5):
+					var p: Vector2 = mid + to_.orthogonal().normalized() * u * .1 + to_.normalized() * v * .003
+					both += int(m.FRIENDS.filter(func(w): return m.haul.in_yard(w, p)).size() > 1)
+	for p in [Vector2(85., 36.8), Vector2(85.8, 36.84)]: # measured on Windows: 유하 and 호현 both had it
+		ok("one owner at %s" % p, m.FRIENDS.filter(func(w): return m.haul.in_yard(w, p)).size() == 1)
 	m.me.who = "hohyeon"
 	ok("nothing is sown or set down on a neighbour's ground: %d" % both, both == 0)
 	for k in Play.CROPS:
@@ -338,7 +350,7 @@ func pages() -> void:
 	net.answer(200, {who = "hohyeon", key = "the-key"})
 	ok("the key could not be written down, and it is known", net.key == "the-key" and net.loose and not FileAccess.file_exists(leaf))
 	net._hold(11.)
-	ok("still not, and you are told: %s" % m.hud.toast.text, net.loose and m.hud.toast.text.contains("끄지 말아"))
+	ok("still not, and you are told: %s" % m.hud.toast.text, net.loose and m.hud.toast.text.contains("아직 저장하지 못했어요"))
 	DirAccess.remove_absolute(abs_(leaf + ".new"))
 	net._hold(11.)
 	ok("written down after all", not net.loose and JSON.parse_string(FileAccess.get_file_as_string(leaf)).key == "the-key")

@@ -85,6 +85,8 @@ godot --headless --path godot --script check_save.gd  # 저장이 깨졌을 때 
 godot --headless --path godot --script check_safe.gd  # 성급하게 눌러도 잃지 않기: 잠자리, 낚시와 곤충, 차, 지도, 증축, 선물
 godot --headless --path godot --script check_loss.gd  # 가방, 창고, 기록이 새지 않는지. 옛 방 서른두 칸의 자리
 godot --headless --path godot --script check_share.gd  # 친구 집과 마당: 들은 그대로, 안에 있는 동안 바뀌기, 자는 친구
+godot --headless --path godot --script check_talk.gd  # 모두의 모든 대답 단추, 날씨가 바뀐 뒤 누르기, 화면 크기 셋
+godot --headless --path godot --script check_invite.gd  # 초대 정보를 못 적었을 때
 godot --headless --path godot --script check_nests.gd  # 주민 집: 때마다 어디 있는지, 문 두드리기, 함께 하는 일, 다음 날 (-- hours, 또는 방 이름 몇 개씩)
 godot --headless --path godot --script check_snags.gd  # 문, 부두, 개울, 지도, 미용실, 뛰는 중, 벽 앞, 비와 눈, 화질
 godot --headless --path godot --script check_mates.gd  # 거친 줄에서 친구가 튀지 않고 걷는지
@@ -99,6 +101,7 @@ node moshi-server/check_deploy.mjs                  # 서버를 올리는 길 (�
 godot --headless --path godot --script check_exit.gd  # 이것저것 하고 끄기: 남은 조각 0
 node godot-forge/release/build.mjs <고도> --for solo|test|main   # 나눠 줄 판. 주소는 환경 변수로만
 node godot-forge/release/exit.mjs <만든 게임>        # 켜고, 놀고, 끄기 (릴리스 판)
+node godot-forge/release/check_build.mjs             # 만드는 도구가 실패하면 멈추는지 (가짜 고도로)
 godot --path godot                                 # 실행
 npm run check                                      # 웹 게임 검사 (예전 게임을 고쳤을 때)
 ```
@@ -108,7 +111,7 @@ npm run check                                      # 웹 게임 검사 (예전 �
 ## 지금 어디까지
 
 - 끝남: 설계 34장, 대사 1,285줄, 주민 이야기 145장, 편지 169통, 화면 시안, **새 마을 3D**(구역마다 나무, 길, 집 모양이 다르다), 새 모습의 친구 아홉 명(채린만 코드로 지었다), **주민 스물두 명**(첫날에 만나는 여덟 명, 가게 주인 다섯 명, 그리고 미쿠, 예림이, 봉미선, 볼리바스, 힘멜, 마키마, 새로 지은 차롱, 뚜깡, 몽글. 모두 말을 걸 수 있다), 옷집 옷 35벌(여름 13, 겨울 14, 사계절 8), **낚시**(예전 손맛 미니게임 그대로, 새 동작, 물고기 다섯 가지), **가방과 두 가게**(쓰레쉬에게 팔고, 마키마에게서 입어 보고 산다. 옷은 그웬이 짓는다. 저장은 내 컴퓨터에만). **미용실**(그웬. 새 머리 42가지는 달마다 예닐곱~아홉 가지만 걸리고 한 번 한 머리는 언제든 공짜, 색 18가지, 끝 물들이기). **앉기**(벤치, 바닥 세 자세, X)와 가만히 있을 때 버릇 네 가지. 동작 1번 묶음(턱 넘기, 뒤돌아보기, 계단, 머리카락과 옷 따라오기)과 섬의 계단 열세 곳. 2번 묶음(줍기, 담기, 건네기, 받기, 말하기 셋, 듣기)과 줍는 것 아홉 가지, 선물 반응. 3번 묶음(마음 열 가지, F. 눈 감기와 입 열기를 얼굴 위에 덧그린다. 주민도 성격대로 한다. `godot/feel.gd`). 4번 묶음(눕기, 기대기, 마시기, 들기, 놓기, 밀기). 친구마다 마당에 옮기는 물건 여섯 가지(`godot/haul.gd`), 찻상 두 곳. 5번 묶음(곤충, 물속, 흙, 만들기, 놀이와 음악)과 작은 시험용 놀이(`godot/play.gd`, `bug.gd`; 철은 아직 안 따진다, 악기 소리 없음). 새 동작은 `godot-forge/moves/clips.mjs`에 손 자리만 적는다. 동작 85개 설계(`24-motion-sheet.md`), **가게 열두 곳에 들어가기**(주인들은 안에 있다. 밤 골동품은 해가 져야 연다. 박물관은 스물네 가지 기증. `godot/shop.gd`, `25-shop-rooms.md`). **친구 집**(침대 하나로 시작, 가구 23가지, 이불 9, 벽지 10, 바닥 8(가게에서 사면 열리고 집에서는 산 것만 고른다), 넓히기 두 번과 2층. 값은 임시. `godot/homes.gd`), **소라 등대**와 안 두 방, **모시모시 회관**(계단에 걸터앉기, 종), **놀이집과 윷놀이**(저녁에 예림이와. 거는 돈도 순위도 없다. `godot/yut.gd`, `yut_table.gd`)(`28-places.md`), **허풍 카드**(주점. 친구가 앉고 모두 준비하면 시작하는 탁자, 주민은 연습 상대. 뻥을 맞으면 검댕 얼굴로 섬을 다니고 분수에서 씻는다. `godot/cards.gd`), 등대가 비추는 바다, 설정(`godot/prefs.gd`), **첫 화면**(`godot/title.gd`), 정리한 단추 한 줄과 메뉴(`godot/hud.gd`). **저장 지키기**(`godot/shelf.gd`: 못 읽는 기록은 덮어쓰지 않고 첫 화면이 묻는다. 바로 전 기록을 하나 남긴다. 누구인지도 `island.json` 한곳에 적는다). **같이 걷기**(`moshi-server/`, `godot/net.gd`, `mates.gd`. 초대 코드, 서로 보이기, Enter로 말하기, 같은 하늘. 시험 서버는 실제 Cloudflare에 배포됐으며 서버 상태 확인, 관리자 인증, 백업 저장 및 게임의 HTTPS 연결까지 확인했다. 실제 친구들과의 인터넷 멀티플레이와 정식 운영 배포는 아직 남아 있다. 저장소의 `godot/server.json`은 비어 있고, 나눠 주는 판은 `godot-forge/release/build.mjs`가 만든다. **친구 집과 마당은 그 친구가 꾸민 그대로 보인다**(보기만. `homes.gd`의 `seen`, 서버 `homes.ts`. 새 서버가 올라가야 산다). 카드와 함께 꾸미기는 아직이다). **기록 맞추기**(`godot/pages.gd`, `moshi-server/src/books.ts`: 내 컴퓨터가 먼저, 서버에 사본. 갈라지면 묻는다. 서버는 아직 심판이 아니라 금고다, `5-patch-server.md`). **물**(`shaders/water.gdshader`, 물결 그림은 `godot-forge/moshi/water.mjs`와 `bake.gd -- water`. 닫힌 고리나 흰 얼룩을 다시 넣지 않는다). **첫 입도**(`arrival.gd`). **요동이**(민재만 타는 이구아나, H. `godot/ride.gd`, `yodongi.gd`, `30-yodongi.md`. 주민 22명이 본 만큼만 이야기한다, `ride_words.gd`). **정과 편지**(`godot/bond.gd`, `folk.gd`. 하루는 오전 5시에 바뀐다. 대사 567줄, 편지 133통, 공책의 이웃과 편지, 집 앞 우체통. **몽글의 이야기 다섯 장과 후일담**, 바뀌는 저녁 버릇, **몽글이 우리 집에 와서 구름 세기**(`visit.gd`), 이름 있는 양 스무 마리(`godot/story.gd`, `flock.gd`, `18-stories.md`). 나머지 주민의 장은 줄거리뿐이고, 연인 말과 여름, 가을 말은 안 이었다). **손님 나루와 단추**(`godot/guests.gd`. 편지와 정착은 아직). **주민 스물두 명의 집**(가게 안쪽 방과 제 집. 방마다 생각 하나. 정 30부터 들어가고 그 전에는 주인이 문 앞으로 나온다. 밤에는 주인이 방에 있고 가게는 열려 있다. `godot/nests.gd`, `nest_rooms.gd`, `34-neighbour-homes.md`).
-- 다음: **새 시험판과 시험 서버 한 번(허락을 받고)** → 뚜깡과 차롱의 이야기. **차례는 `33-review-and-plan.md` 끝 한곳에만 적는다.** 차롱, 뚜깡, 몽글의 여섯 표정(`feels.prompt.txt`), 낮과 밤 음악 두 곡(일레븐랩스, `21-music.md`)은 하루 한도가 풀리면.
+- 다음: **진짜 컴퓨터 두 대와 시험 서버 한 번(날은 운영자가 정한다)** → 뚜깡과 차롱의 이야기 → 주민의 하루 → 당근 수프. **차례는 `33-review-and-plan.md` 끝 한곳에만 적는다.** 차롱, 뚜깡, 몽글의 여섯 표정(`feels.prompt.txt`), 낮과 밤 음악 두 곡(일레븐랩스, `21-music.md`)은 하루 한도가 풀리면.
 - **보류**(뺀 것이 아니다): 공용 탈것(지금 시안이 마음에 안 들어서. 요동이는 그대로 민재만), 이사와 아랫섬(돌담포구), 갈대섬, 귤섬(이름과 집 여섯 채의 자리만 33장에. 지금은 갈 수 없다).
 - 정하지 않은 게임 고민거리는 `22-open-questions.md`, 범의 크기 제안은 `23-money-and-streets.md`(아직 정하지 않음).
 

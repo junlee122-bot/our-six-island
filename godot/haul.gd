@@ -128,7 +128,8 @@ func in_yard(who: String, p: Vector2, ease_ := 0.) -> bool:
 		return false
 	for w in main.FRIENDS:
 		var o := home(w)
-		if p.distance_to(Vector2(o.x, o.z)) < far - .01 - ease_:
+		var d := p.distance_to(Vector2(o.x, o.z)) - far
+		if d < -.01 - ease_ or ease_ == 0. and w != who and absf(d) <= .01 and main.FRIENDS.find(w) < main.FRIENDS.find(who): # just between two homes it is one's and not the other's
 			return false
 	for b in Place.d.places:
 		if b.has("door") and p.distance_to(Vector2(b.door[0], b.door[1])) < 1.3 - ease_:

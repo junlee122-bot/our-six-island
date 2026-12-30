@@ -64,12 +64,16 @@ func _keep_key() -> bool:
 func _hold(dt: float) -> void:
 	loose_t += dt
 	if loose_t > 10. and key:
-		loose_t = 0.
-		loose = not _keep_key()
-		if not loose:
-			main.toast("초대 열쇠를 이 컴퓨터에 잘 적어 두었어요")
+		if again():
+			main.toast("초대 정보를 이 기기에 잘 적어 두었어요")
 		elif not main.title.visible:
-			main.toast("초대 열쇠를 적어 두지 못했어요. 저장 공간을 확인하고, 그동안 게임을 끄지 말아 주세요")
+			main.toast("초대 정보를 아직 저장하지 못했어요. 저장 공간을 확인해 주세요")
+## True: it is written down now, or there is nothing to write.
+func again() -> bool:
+	loose_t = 0.
+	if loose and key:
+		loose = not _keep_key()
+	return not loose
 func _forget() -> void: # the key opens nothing any more
 	key = ""
 	loose = false
@@ -100,6 +104,7 @@ func join(code: String, then: Callable) -> void:
 			key = o.key
 			who = o.who
 			loose = not _keep_key()
+			again() # at once a second time: often something else only had its hand on the folder
 			then.call("ok", 0)
 		else:
 			then.call("no" if st == 404 else "wait" if st == 429 else "far", ceili(float(o.get("wait", 0)) / 60.)))
@@ -262,9 +267,7 @@ func _hear(raw: String) -> void:
 				if not x in here:
 					_gone(x)
 			_wear()
-			for x in main.homes.seen: # what is told now is right, whatever number it has
-				main.homes.seen[x].rev = 0
-			main.homes.ask()
+			main.homes.anew()
 			main.hud.friends(mates.keys().map(func(x): return main.NAMES[x]))
 		"came":
 			if w in main.FRIENDS and w != main.me.who:
@@ -282,6 +285,7 @@ func _hear(raw: String) -> void:
 					mates[q.who].see(q)
 		"home":
 			if w in main.FRIENDS:
+				main.homes.live[w] = main.homes.round_
 				main.homes.hear(w, int(m.get("rev", 0)), m.get("home"))
 				main.homes.fresh = true
 		"at", "as", "wear":

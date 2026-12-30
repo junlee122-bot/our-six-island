@@ -215,7 +215,7 @@ func go(s: String) -> void:
 	who.get_child(0).get_child(0).visible = s == "who"
 	sure.visible = s == "sure"
 	list.visible = s == "list"
-	trouble.visible = s in ["trouble", "code", "far", "old", "asking", "two", "past"]
+	trouble.visible = s in ["trouble", "code", "far", "old", "asking", "two", "past", "loose"]
 	if s == "trouble":
 		_trouble()
 	elif trouble.visible:
@@ -310,6 +310,18 @@ func _door(s: String) -> void:
 			v.add_child(_row([_button("돌아가기", func(): go("list"), false, 200.)]))
 			if code.is_inside_tree():
 				code.grab_focus.call_deferred()
+		"loose":
+			_line(v, "이 기기에 초대 정보를 저장하지 못했어요", 34, Hud.INK_, main.hud.sign_font)
+			_line(v, why if why else "초대 코드는 한 번만 쓸 수 있어요. 저장하지 못한 채 끄면 다음에 새 초대 코드를 받아야 할 수도 있어요.", 20, Color("#b8502a") if why else Color("#7d7164"))
+			_line(v, "저장 공간이 남아 있는지, 다른 프로그램이 게임 폴더를 막고 있지 않은지 봐 주세요.", 20, Color("#7d7164"))
+			why = ""
+			v.add_child(_button("다시 저장해 보기", func():
+				if main.net.again():
+					_go_on()
+				else:
+					why = "아직 저장되지 않았어요."
+					go("loose"), true, 440.))
+			v.add_child(_row([_button("그래도 끝내기" if closing else "저장 없이 들어가기", _go_on, false, 320.)]))
 		"asking":
 			_line(v, "섬에 묻고 있어요…", 34, Hud.INK_, main.hud.sign_font)
 		"far":
@@ -366,10 +378,26 @@ func _enter_code() -> void:
 		if step != "asking":
 			return
 		if r == "ok":
-			_welcome()
+			if main.net.loose:
+				loose(false)
+			else:
+				_welcome()
 			return
 		why = {no = "맞지 않는 코드예요. 이미 쓴 코드일 수도 있어요.", wait = "여러 번 틀렸어요. %d분 뒤에 다시 해 주세요." % maxi(1, wait), far = "섬에 닿지 못했어요. 인터넷을 확인해 주세요."}[r]
 		go("code"))
+## The key from the letter could not be written down. Said at once, and once more before the game shuts.
+var closing := false
+func loose(shutting: bool) -> void:
+	closing = shutting
+	if not visible:
+		open()
+	go("loose")
+func _go_on() -> void:
+	if closing:
+		main.bye()
+	else:
+		go("asking")
+		_welcome()
 func _knock() -> void:
 	go("asking")
 	main.net.knock(func(r):
@@ -605,7 +633,7 @@ const DANCE := [[-5., 0.], [3.5, -9.], [-2., -13.], [4., -7.], [-3.5, 3.], [6., 
 func _letters(ink: Callable, on: Control) -> Dictionary:
 	var f: Font = main.hud.sign_font
 	var k := minf(size.x / 1600., size.y / 900.)
-	var small := step in ["who", "set", "sure", "trouble", "code", "far", "old", "asking"]
+	var small := step in ["who", "set", "sure", "trouble", "code", "far", "old", "asking", "loose"]
 	var px := int((112 if small else 176) * k)
 	fill.material.set_shader_parameter("px", float(px))
 	var word := "범타듀밸리2"

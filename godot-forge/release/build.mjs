@@ -27,6 +27,7 @@ const a = process.argv.slice(2), opt = (k) => (a.includes(k) ? a[a.indexOf(k) + 
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url))), game = join(root, 'godot'), godot = a[0] && resolve(a[0]), isle = opt('--for');
 const stop = (s) => { console.error('멈춤: ' + s); process.exit(1); };
 if (!godot || !existsSync(godot) || !(isle in SAVES)) stop('node godot-forge/release/build.mjs <고도> --for test|main|solo');
+const TRY = process.platform === 'win32' ? '' : process.env.MOSHI_EXIT_CHECK ?? ''; // check_build.mjs puts a stand-in here; on Windows it is always the real one
 const git = (...x) => execFileSync('git', x, { cwd: root, encoding: 'utf8' }).trim(), dirty = git('status', '--porcelain', '--', 'godot') !== '';
 if (dirty && !has('--dirty')) stop('godot에 아직 커밋하지 않은 것이 있어요. 나눠 준 판이 어느 소스인지 알 수 있게 먼저 커밋해 주세요 (시험이면 --dirty).');
 const commit = git('rev-parse', '--short', 'HEAD') + (dirty ? '-dirty' : ''), name = `${isle}-${commit}`, out = resolve(opt('--out') ?? join(root, '..', 'moshi-out'), name);
@@ -57,7 +58,8 @@ try {
   const p = join(copy, 'project.godot'), at = '[application]\n'; let s = readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
   if (!s.includes(at) || /custom_user_dir/.test(s)) throw Error('project.godot is not as this tool knows it');
   writeFileSync(p, s.replace(at, `${at}config/version="${name}"\n${SAVES[isle] ? `config/use_custom_user_dir=true\nconfig/custom_user_dir_name="${SAVES[isle]}"\n` : ''}`));
-  run(['--import']); // what a fresh checkout has not read yet
+  const im = run(['--import']); ok('everything is read in', im.code === 0 && !/SCRIPT ERROR|Parse Error|Failed loading/.test(im.out), `끝낸 번호 ${im.code}\n` + im.out.split('\n').filter((l) => /ERROR|Error|Failed/.test(l)).slice(0, 6).join('\n')); // what a fresh checkout has not read yet
+  if (bad) stop('사본을 읽어 들이지 못해서 만들지 않아요.');
 
   // ---- made
   rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
@@ -86,7 +88,8 @@ func _init() -> void:
   if (bad) stop('이 판은 나눠 주지 마세요.');
 
   // ---- started and shut, where that can be done
-  if (process.platform === 'win32') ok('it plays and shuts well', spawnSync(process.execPath, [join(root, 'godot-forge/release/exit.mjs'), exe, '--times', '2'], { stdio: 'inherit' }).status === 0);
+  if (process.platform === 'win32' || TRY) ok('it plays and shuts well', spawnSync(process.execPath, [TRY || join(root, 'godot-forge/release/exit.mjs'), exe, '--times', '2'], { stdio: 'inherit' }).status === 0);
+  if (bad) stop('켜고 끄기에서 문제가 있어요. 압축 파일을 만들지 않았으니 나눠 주지 마세요.');
   else console.log('  --   윈도우에서 켜고 끄기: 여기서는 못 해요. 윈도우에서 node godot-forge/release/exit.mjs <exe>');
 
   // ---- wrapped up: the game and one page, nothing else

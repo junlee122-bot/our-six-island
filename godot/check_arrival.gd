@@ -8,7 +8,6 @@ var m: Node3D
 var st: Story
 var ar: Arrival
 var way: Array = []
-var homes := []
 func ok(what: String, yes: bool, show := false) -> void:
 	asked += 1
 	if not yes:
@@ -20,6 +19,8 @@ func secs(t: float) -> void:
 		m.tick(.05)
 func where(w: String) -> Vector2:
 	return ar.one(w).p
+func belongs(w: String) -> Vector2: # by the hour it is now
+	return Nests.spot(m, w, Nests.where(m, w))[0]
 func key(k: int) -> void:
 	var e := InputEventKey.new()
 	e.physical_keycode = k
@@ -74,7 +75,7 @@ func at_home() -> bool:
 	return m.shop.id == m.homes.my_home()
 func settled(what: String) -> void: # everybody where they belong, everything of yours again
 	secs(26. if ar.boat else .2)
-	ok(what + ": nobody is left over, %s %s %s %s %s" % [ar.old, ar.boat, ar.card, ar.one("jjajang").p, ar.one("hyungman").p], ar.old.is_empty() and ar.boat == null and ar.card == null and ar.one("jjajang").p.distance_to(homes[0]) < .1 and ar.one("hyungman").p.distance_to(homes[1]) < .1 and ar.one("jjajang").fig.brace.is_empty())
+	ok(what + ": nobody is left over, %s %s %s %s %s" % [ar.old, ar.boat, ar.card, ar.one("jjajang").p, ar.one("hyungman").p], ar.old.is_empty() and ar.boat == null and ar.card == null and ar.one("jjajang").p.distance_to(belongs("jjajang")) < .1 and ar.one("hyungman").p.distance_to(belongs("hyungman")) < .1 and ar.one("jjajang").fig.brace.is_empty())
 	ok(what + ": the island is yours", not st.running() and not m.talking and ar.stage == "" and ar.eye < .01 and m.hud.bars.all(func(b): return b.visible))
 func _init() -> void:
 	_go.call_deferred()
@@ -91,7 +92,6 @@ func _go() -> void:
 	m.G.wait = 1e6
 	st = m.story
 	ar = st.arrival
-	homes = [where("jjajang"), where("hyungman")]
 	# ---- along with it
 	start(true)
 	ok("a new friend comes by boat", ar.stage == "boat" and not at_home() and st.running())
@@ -110,7 +110,7 @@ func _go() -> void:
 	ok("nothing else was given", m.purse.mine().beom == Purse.START and m.purse.mine().bag.is_empty() and m.purse.mine().post.box.is_empty())
 	m.c.wide = false
 	secs(14.)
-	ok("신짜장 goes back in at the post office, on his feet", not ar.old.has("jjajang") and where("jjajang") == homes[0])
+	ok("신짜장 goes back in at the post office, on his feet", not ar.old.has("jjajang") and where("jjajang").distance_to(belongs("jjajang")) < .1)
 	m.go(Vector2(-100., 50.))
 	m.P.p = Vector2(-100., 50.)
 	settled("after it")
@@ -170,6 +170,40 @@ func _go() -> void:
 	m.P.p = Vector2(1., 7.)
 	play([1])
 	ok("late is not lost", ar.at() == 3)
+	# ---- every hour: they go in at their own shop's door, on their feet, and are found where they belong afterwards
+	for h in ["day", "dusk", "night"]:
+		for w in ["clear", "rain"] if h == "night" else ["clear"]:
+			start(true, h, w)
+			said = play([0, 0, 1])
+			ok("%s: along with it: %d lines" % [h, said.size()], ar.at() == 3)
+			for q in ["jjajang", "hyungman"]:
+				ok("%s: %s has a door on the island to walk to: %s" % [h, q, ar._door(q)], absf(ar._door(q).x) < 200. and ar._door(q).distance_to(where(q)) < 45.)
+			var outside := true
+			var n := 0
+			while ar.old and n < 1200:
+				m.P.p = m.P.p.move_toward(where(ar.old.keys()[0]) + Vector2(3., 0.), .2) # you look after them
+				m.tick(.05)
+				n += 1
+				outside = outside and ar.old.keys().all(func(q): return absf(where(q).x) < 200.)
+			ok("%s: they are in after %.1f s" % [h, n * .05], n < 900 and outside, true)
+			settled(h)
+			start(true, h, w)
+			play([0], true, "pier")
+			st.stop()
+			settled(h + ", broken off")
+			start(true, h, w)
+			play([2])
+			m.go(Vector2(-100., 50.))
+			settled(h + ", straight in")
+			start(true, h, w)
+			key(KEY_ESCAPE)
+			settled(h + ", skipped")
+	for q in [["night", "day"], ["dusk", "night"]]: # the hour turns while they walk back
+		start(true, q[0])
+		play([0, 0, 1])
+		m.choose(q[1], "clear", true)
+		secs(40.)
+		settled("%s, then %s" % q)
 	# ---- the weather and the hour
 	start(true, "night")
 	said = play([0, 0, 1])

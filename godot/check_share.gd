@@ -123,6 +123,17 @@ func _go() -> void:
 	m.stop()
 	net._hear(JSON.stringify({t = "came", who = "minjae"}))
 	pass_(.2)
+	net._hear(JSON.stringify({t = "gone", who = "minjae"}))
+	pass_(.2)
+	m.go(H.sleeper.bed.p + Vector2(1.25, .3) if H.sleeper else m.P.p)
+	pass_(.1)
+	for i in 4: # X again and again: on the edge at most, never on top of them
+		m.doing("rest")
+		pass_(1.2)
+		ok("beside them, not on them (%s, %s)" % [m.P.act, m.P.fig.pose], H.sleeper.get("who") == "minjae" and not (m.P.act == "sit" and m.P.fig.pose == "lie" and m.P.p.distance_to(H.sleeper.bed.p) < .8))
+	m.stop()
+	net._hear(JSON.stringify({t = "came", who = "minjae"}))
+	pass_(.2)
 	ok("they come back: nobody is asleep, and the lamp is lit", H.sleeper.is_empty() and H.lights[0].light_energy > .1)
 	parts += 1
 
@@ -225,12 +236,78 @@ func _go() -> void:
 	H.recall()
 	pass_(.1)
 	ok("but not on another island", not H.seen.has("minjae"))
+	parts += 1
+	# the list and the news come by two roads, and either may be first
+	net.url = "https://nowhere.invalid"
+	var row := func(o: Dictionary, rev: int) -> Dictionary: return JSON.parse_string(JSON.stringify({homes = [{who = "minjae", rev = rev, home = o}]}))
+	var small: Dictionary = theirs.duplicate(true)
+	small.size = 0
+	small.up = false
+	var big := func() -> bool: return int(H.of("minjae").size) == 1 and H.of("minjae").up
+	var begin := func() -> Callable: # the line is laid anew; they have a small home as far as we know
+		H.hear("minjae", 0, small)
+		pass_(.1)
+		H.anew()
+		return net.calls[-1][3]
+	var a_: Callable = begin.call()
+	a_.call(200, {homes = []})
+	tell_.call(theirs, 8)
+	pass_(.1)
+	ok("an empty list, then news", H.seen.has("minjae") and big.call())
+	a_ = begin.call()
+	tell_.call(theirs, 8)
+	a_.call(200, {homes = []})
+	pass_(.1)
+	ok("news, then a list from before it: they are still there", H.seen.has("minjae") and big.call())
+	a_ = begin.call()
+	tell_.call(theirs, 8)
+	pass_(.1)
+	a_.call(200, row.call(small, 7))
+	pass_(.1)
+	ok("news, then an older row: the news stays", big.call())
+	a_ = begin.call()
+	tell_.call(small, 8)
+	a_.call(200, row.call(theirs, 9))
+	pass_(.1)
+	ok("news, then a newer row: the row", big.call())
+	tell_.call(theirs, 9)
+	tell_.call(theirs, 9)
+	pass_(.1)
+	ok("told twice: once", big.call() and H.late.is_empty())
+	a_ = begin.call()
+	var b_: Callable = begin.call()
+	b_.call(200, row.call(theirs, 5))
+	a_.call(200, {homes = []})
+	pass_(.1)
+	ok("an answer to a question from before the line broke is not listened to", H.seen.has("minjae") and big.call())
+	H.anew()
+	net.calls[-1][3].call(200, row.call(small, 2))
+	pass_(.1)
+	ok("turned back to an earlier day by the owner: as it is told now, whatever the number", int(H.of("minjae").size) == 0)
+	H.anew()
+	net.calls[-1][3].call(200, {homes = []})
+	pass_(.1)
+	ok("and nobody there any more: the first bed", not H.seen.has("minjae"))
+	H.anew()
+	var n0: int = net.calls.size()
+	for i in 6:
+		net.calls[-1][3].call(0, {})
+		pass_(10.)
+	ok("no answer: asked three times more and no oftener: %d" % (net.calls.size() - n0), net.calls.size() - n0 == 3)
+	H.anew()
+	net.calls[-1][3].call(503, {})
+	pass_(3.5)
+	net.calls[-1][3].call(200, row.call(theirs, 5))
+	pass_(.1)
+	ok("a stumble, and then it is told after all", big.call())
+	H.told = false
+	H.all_told = false
 	# an older island that knows of no homes
 	H.ask()
 	net.calls[-1][3].call(404, {})
 	ok("an older island: told so, and nothing breaks", not H.told)
 	parts += 1
-	ok("all six parts came to their end: %d" % parts, parts == 6)
+	ok("all seven parts came to their end: %d" % parts, parts == 7)
 	net.url = ""
 	net.key = ""
 	net.state = ""

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 import { FRIENDS, as_, hear, tidy } from './src/words.ts';
-import { health, keep, nights, prune } from './src/copies.ts';
+import { failed, health, keep, nights, prune } from './src/copies.ts';
 import { newCode, readCode, spoken } from './src/keys.ts';
 
 const slow = process.argv.includes('--slow'), port = 8800 + Math.floor(Math.random() * 100), at = `http://127.0.0.1:${port}`, OWNER = 'an-owner-key-for-this-check-only', dir = await mkdtemp(join(tmpdir(), 'moshi-'));
@@ -27,7 +27,7 @@ ok('no code from nonsense', [null, 7, '', 'AAAA', '0000-0000-0000', 'A'.repeat(5
 
 // ---- the nights' copies, in a box made of nothing
 {
-  const DAY = 86_400_000, t0 = Date.UTC(2026, 0, 1, 20, 20), box = (o = {}) => { const m = new Map(); let now = t0; return { m, at: (t) => { now = t; }, put: async (k, v, q) => { if (o.full) throw new Error('full'); m.set(k, { key: k, v: o.spoils ? v.slice(1) : v, size: v.length, uploaded: new Date(now), customMetadata: q.customMetadata }); }, get: async (k) => { const q = m.get(k); return q ? { ...q, text: async () => q.v } : null; }, head: async (k) => m.get(k) ?? null, delete: async (l) => { for (const k of [l].flat()) m.delete(k); }, list: async ({ prefix, cursor = '0' }) => { const l = [...m.keys()].filter((k) => k.startsWith(prefix)).sort(), n = Number(cursor); return { objects: l.slice(n, n + 25).map((k) => m.get(k)), truncated: n + 25 < l.length, cursor: String(n + 25) }; } }; };
+  const DAY = 86_400_000, t0 = Date.UTC(2026, 0, 1, 20, 20), box = (o = {}) => { const m = new Map(); let now = t0; return { m, at: (t) => { now = t; }, put: async (k, v, q) => { if (o.full || o.put?.(k)) throw new Error('full'); m.set(k, { key: k, v: o.spoils ? v.slice(1) : v, size: v.length, uploaded: new Date(now), customMetadata: q.customMetadata }); }, get: async (k) => { if (o.get?.(k)) throw new Error('no answer'); const q = m.get(k); return q ? { ...q, text: async () => { if (o.text?.(k)) throw new Error('cut short'); return q.v; }, json: async () => JSON.parse(q.v) } : null; }, head: async (k) => m.get(k) ?? null, delete: async (l) => { if (o.stuck) throw new Error('not now'); for (const k of [l].flat()) m.delete(k); }, list: async ({ prefix, cursor = '0' }) => { const l = [...m.keys()].filter((k) => k.startsWith(prefix)).sort(), n = Number(cursor); return { objects: l.slice(n, n + 25).map((k) => m.get(k)), truncated: n + 25 < l.length, cursor: String(n + 25) }; } }; };
   const isle = (n) => JSON.stringify({ moshi: 1, at: 1, invites: [], keys: [], olds: [], days: [], writes: [], books: FRIENDS.slice(0, n).map((who) => ({ who, rev: 1, at: 1, id: 'x', page: JSON.stringify({ who, v: 1, mine: { beom: 5 } }) })) }), name = (t) => `nightly/${new Date(t + 9 * 3600_000).toISOString().slice(0, 10)}`;
   const b = box(); await keep(b, 'by-hand/2025-01-01T000000', isle(9)); let t = t0;
   for (let i = 0; i < 95; i++, t += DAY) { b.at(t); await keep(b, name(t), isle(9)); await prune(b, t); }
@@ -38,7 +38,20 @@ ok('no code from nonsense', [null, 7, '', 'AAAA', '0000-0000-0000', 'A'.repeat(5
   const fails = async (o, s) => { try { await keep(box(o), 'nightly/2026-01-01', s); return false; } catch { return true; } };
   ok('a full box, a spoilt copy and half an island are no copies', await fails({ full: true }, isle(1)) && await fails({ spoils: true }, isle(1)) && await fails({}, '{"moshi":1}'));
   { const good = box({}), o = { spoils: false }; let sick = box(o); sick.at(t0); await keep(sick, 'nightly/2026-01-01', isle(9)); o.spoils = true; let threw = false; try { await keep(sick, 'nightly/2026-01-01', isle(9)); } catch { threw = true; } try { await keep(sick, 'nightly/2026-01-02', isle(9)); } catch { /* as it should */ } void good;
-    ok('a copy that went wrong is not counted, and does not lie over the good one', threw && sick.m.size === 1 && JSON.parse(sick.m.get('nightly/2026-01-01.json').v).books.length === 9 && (await health(sick, t0 + 25 * 3600_000 + DAY)).wrong === 'late'); }
+    ok('a copy that went wrong is not counted, and does not lie over the good one', threw && (await nights(sick)).length === 1 && JSON.parse(sick.m.get('nightly/2026-01-01.json').v).books.length === 9 && (await health(sick, t0 + 25 * 3600_000 + DAY)).wrong === 'late'); }
+  // the copy is there but was never read to its end: by an error of any kind, tidied away or not, it does not count and touches nothing that does
+  const says = { get: (k) => k.startsWith('nightly/'), text: (k) => k.startsWith('nightly/'), put: (k) => k.startsWith('proved/'), spoils: true };
+  for (const [k, v] of Object.entries(says)) for (const stuck of [false, true]) {
+    const o = {}, s = box(o); s.at(t0); await keep(s, name(t0), isle(9)); Object.assign(o, { [k]: v, stuck });
+    let threw = 0; for (const [at_, n] of [[t0 + 3600_000, name(t0)], [t0 + DAY, name(t0 + DAY)]]) { s.at(at_); try { await keep(s, n, isle(7)); } catch { threw++; } }
+    delete o[k]; const l = await nights(s), h1 = await health(s, t0 + 2 * 3600_000), good = JSON.parse(s.m.get(name(t0) + '.json').v).books.length;
+    ok(`half a copy is none (${k}${stuck ? ', and it cannot be thrown out' : ''}): ${l.length}`, threw === 2 && l.length === 1 && good === 9 && h1.last === name(t0) + '.json' && h1.books === 9 && h1.wrong === '');
+    await failed(s, t0 + DAY, 'no answer'); const h2 = await health(s, t0 + DAY + 60_000); ok('and the owner sees the last good one and what went wrong', h2.wrong === 'failed' && h2.books === 9 && h2.failed.why === 'no answer');
+    delete o.stuck; s.at(t0 + 2 * DAY); await keep(s, name(t0 + 2 * DAY), isle(9)); ok('the next good night puts it right', (await health(s, t0 + 2 * DAY + 60_000)).wrong === '' && (await nights(s)).length === 2);
+    await prune(s, t0 + 90 * DAY); ok('of the old only the unproved are thrown out', (await nights(s)).length === 2 && [...s.m.keys()].filter((q) => q.startsWith('nightly/')).length === 2);
+  }
+  { const s = box(); s.at(t0); await keep(s, name(t0), isle(8)); s.at(t0 + 60_000); await keep(s, name(t0), isle(9)); const h1 = await health(s, t0 + 120_000); ok(`twice in one night: both stay, ${h1.last}`, h1.count === 2 && h1.books === 9 && h1.last.endsWith('-2.json')); }
+  { const s = box(); s.at(t0); await s.put(name(t0) + '.json', isle(9), { customMetadata: {} }); ok('a copy the island on trial has made still counts', (await health(s, t0 + 3600_000)).count === 1); }
   ok('without a box the owner is told', (await health(undefined, 0)).wrong === 'no bucket');
 }
 

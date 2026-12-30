@@ -41,8 +41,14 @@ try {
   const d = await game('d'); await d.gd('set_meta("no_boat", false)'); await letter(d, (await owner('invite', 'dowon')).code); await until(async () => (await d.look()).title === false); await nap(1500);
   ok('on the boat, not yet on the island', (await d.look()).state === '' && !(await c.look()).mates?.dowon && (await d.gd('story.arrival.stage')) === 'boat');
   await d.gd('story.arrival.set("t", 8.5)'); await nap(600); for (let i = 0; i < 6; i++) await d.gd('next_line()'); s = await until(async () => { const e = (await c.look()).mates?.dowon; return e?.p[0] && e; }); ok(`on the pier, and seen there: ${s?.p}`, s && Math.hypot(s.p[0] - 13.5, s.p[1] - 34.1) < 1);
-  for (let i = 0; i < 6; i++) await d.gd('next_line()'); await nap(300); for (let i = 0; i < 4 && !(await d.gd('hud.picks.visible')); i++) { await d.gd('next_line()'); await nap(200); } await d.gd('pick(2)'); await nap(300); for (let i = 0; i < 4; i++) await d.gd('next_line()'); await d.gd('net.page.set("t", 99.0)');
-  ok('straight in, and the island knows', await until(async () => { const q = (await k.ask('/owner/export')).books.map((x) => JSON.parse(x.page)).find((x) => x.who === 'dowon'); return q?.mine.arrive === 4; }));
+  // each step waits for the one before it, not for a while; and says how long it took when something is amiss
+  const steps = [], t0 = Date.now(), step = async (what, f) => { const yes = await until(f, 20000); steps.push(`${what} ${yes ? '' : 'NOT '}${Date.now() - t0}ms`); return yes; };
+  await step('asked', async () => (await d.gd('hud.picks.visible')) || (await d.gd('next_line()'), false));
+  await d.gd('pick(2)'); await step('noted here', async () => (await d.gd('story.arrival.at()')) === 4);
+  await step('said', async () => !(await d.gd('talking')) || (await d.gd('next_line()'), false));
+  await d.gd('keep()'); await d.gd('net.page.set("t", 99.0)');
+  const knows = await step('noted there', async () => { const q = (await k.ask('/owner/export')).books.map((x) => JSON.parse(x.page)).find((x) => x.who === 'dowon'); return q?.mine.arrive === 4; });
+  ok(`straight in, and the island knows${knows ? '' : ': ' + steps.join(', ') + `; ${JSON.stringify(await d.look())}, owed ${await d.gd('net.page.owed')}, busy ${await d.gd('net.page.busy')}`}`, knows);
   for (const [i, g] of [a, b, c, d].entries()) ok(`no errors in ${'abcd'[i]}: ${g.errors.slice(0, 4).join(' | ')}`, !g.errors.length);
 } catch (x) { k.bad++; console.log('BAD it broke off:', x); console.log(k.log.slice(-800)); }
 await k.done();

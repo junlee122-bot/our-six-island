@@ -139,10 +139,33 @@ func recall() -> void:
 		for w in got.homes:
 			if w in main.FRIENDS:
 				hear(w, 0, got.homes[w])
-## All of them at once: asked for each time the line is laid.
+## All of them at once: asked for each time the line is laid. What is told now is right, whatever number it has.
+## The list and the news of one home come by two roads, and either may be first: `live` knows of whom there was news since we asked,
+## so that a list written before it neither overwrites a home nor calls it empty. An answer to an earlier question is not listened to.
+var round_ := 0
+var live := {} # friend -> the question after which there was news of them
+var tried := 0
+var soon := 0. # until it is asked again
+func anew() -> void:
+	for l in [seen, late]:
+		for w in l:
+			if l[w]:
+				l[w].rev = 0
+	tried = 0
+	ask()
 func ask() -> void:
 	var net = main.net
+	soon = 0.
+	round_ += 1
+	var mine := round_
 	net.ask("/homes", HTTPClient.METHOD_GET, "", func(st, got):
+		if mine != round_:
+			return
+		if st == 0 or st >= 500: # it did not get through: a few more times, further and further apart
+			if tried < 3:
+				tried += 1
+				soon = 3. * tried
+			return
 		if st != 200 or not got.get("homes") is Array: # an older island tells nothing of homes
 			return
 		all_told = true
@@ -152,7 +175,7 @@ func ask() -> void:
 				l[q.who] = true
 				hear(q.who, int(q.get("rev", 0)), q.get("home"))
 		for w in main.FRIENDS:
-			if not l.has(w) and w != main.me.who: # never came, or the island was put back to a day before they did
+			if not l.has(w) and w != main.me.who and live.get(w, 0) != mine: # never came, or the island was put back to a day before they did
 				late[w] = {}
 		fresh = true)
 var all_told := false
@@ -414,6 +437,10 @@ func step(dt: float) -> void:
 	for l in lights:
 		if is_instance_valid(l):
 			l.light_energy = 0. if l.get_meta("dark", false) else l.get_meta("e") * (.45 + .75 * main.shop.night) * (1. + (.09 * sin(main.sky.clock * 9.) * sin(main.sky.clock * 5.3) if l.omni_range > 3.5 else 0.))
+	if soon > 0. and main.net.on():
+		soon -= dt
+		if soon <= 0.:
+			ask()
 	settle()
 	_sleep(dt)
 

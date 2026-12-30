@@ -278,11 +278,20 @@ func _old_leaf() -> Dictionary:
 	var j := JSON.new()
 	return j.data if FileAccess.file_exists(p) and j.parse(FileAccess.get_file_as_string(p)) == OK and j.data is Dictionary else {}
 var going := false
+var told_loose := false # the next time it shuts whatever happens
+func ready_to_go() -> bool: # who you are here is not written down yet: that is worth one more word
+	if net.loose and not net.again() and not told_loose:
+		told_loose = true
+		title.loose(true)
+		return false
+	return true
 func bye() -> void: # everything is written down, here and, if it answers soon, on the island
 	if going:
 		return
-	going = true
 	keep()
+	if not ready_to_go():
+		return
+	going = true
 	var until := Time.get_ticks_msec() + 2500
 	for i in 2:
 		if net.page and net.key and net.page.owed and not net.page.clash and not net.page.busy:
@@ -1073,7 +1082,7 @@ func doing(k: String) -> void:
 				return
 			if P.act == "sit":
 				var on: Array = haul.seat(P.p, .3)
-				if P.fig.pose == "chair" and on and Haul.KINDS[on[3].k].has("lie"): # from the edge of the platform onto its middle
+				if P.fig.pose == "chair" and on and Haul.KINDS[on[3].k].has("lie") and not is_same(homes.sleeper.get("bed"), on[3]): # from the edge of the platform onto its middle
 					var it: Dictionary = on[3]
 					var way := Vector2(cos(it.a), -sin(it.a))
 					if way.dot(Vector2(sin(c.yaw), cos(c.yaw))) < 0.:
@@ -1156,14 +1165,25 @@ func next_line() -> void:
 func choices() -> void:
 	kept_face = ""
 	hud.more.visible = false
+	offer()
 	hud.picks.visible = true
+## What can be answered is what is drawn. Should the sky turn meanwhile, the buttons are drawn anew, never read by number from another list.
+var shown := []
+func offer() -> void:
+	shown = asks_of(mate.who)
+	hud.offers(shown)
 func asks_of(who: String) -> Array:
 	return story.asks(who) + Talk.asks(who)
 func pick(i: int) -> void:
 	if story.picked(i):
 		return
-	var asks := asks_of(mate.who)
-	var ask: Array = asks[i]
+	if i < 0 or i >= shown.size():
+		return
+	var ask: Array = shown[i]
+	var last := i == shown.size() - 1
+	if not last and not ask in asks_of(mate.who): # the moment for it has gone by
+		offer()
+		return
 	if ride.on() and (ask[1] is String or ask.size() > 2): # this takes both hands, or both feet
 		var with := mate
 		end_talk()
@@ -1172,7 +1192,7 @@ func pick(i: int) -> void:
 			say = []
 			typed = full.length()
 			choices()
-			pick(i))
+			pick(shown.find(ask)))
 		return
 	if ask[1] is String and ask[1] == "story":
 		story.begin(mate.who)
@@ -1186,11 +1206,11 @@ func pick(i: int) -> void:
 	if ask[1] is String: # the counter
 		open_book(ask[1])
 		return
-	var then: Callable = end_talk if i == asks.size() - 1 else choices
+	var then: Callable = end_talk if last else choices
 	if ask.size() > 2: # they do it with you
 		then = func(): end_talk(); doing(ask[2]); G.act = ask[2]; G.wait = 9.
 	var l := Talk.by(ask[1], sky)
-	if i == asks.size() - 1:
+	if last:
 		var own := bond.bye(mate.who)
 		l = own if own else l
 	elif mate.who == "jjajang" and ask[0] == "내 편지 있어?" and bond.unread():
@@ -1226,7 +1246,8 @@ func talk_to(n: Dictionary) -> void:
 		face(G, P.p)
 	story.visit.shown = false
 	var o := bond.opening(mate.who) # may put something new among what you can answer
-	hud.speaker(mate.who, mate.name, asks_of(mate.who))
+	hud.speaker(mate.who, mate.name, [])
+	offer()
 	hud.hush(mate.who) # what they called out is over
 	hud.box.visible = true
 	for b in hud.bars:
@@ -1236,7 +1257,7 @@ func talk_to(n: Dictionary) -> void:
 	if seen:
 		bond.instead()
 		story.visit.shown = false # that can wait
-		hud.speaker(mate.who, mate.name, asks_of(mate.who))
+		offer()
 	if cards.soot > 0. and not mate.who in cards.told: # one word about your face, once from each
 		cards.told.append(mate.who)
 		first = [CardTable.SEEN.get(mate.who, "…얼굴에 뭐 묻었어요. 이마랑, 볼이랑, 음, 전부요.")] + first

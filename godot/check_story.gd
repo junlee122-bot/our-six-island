@@ -42,7 +42,7 @@ func play(pick: int, break_at := -1) -> Array:
 				if st.mode == "talk":
 					m.next_line()
 			"ask":
-				ok("two answers offered", m.hud.picks.visible and m.hud.picks.get_child(0).visible and m.hud.picks.get_child(1).visible and not m.hud.picks.get_child(2).visible)
+				ok("two answers offered", m.hud.picks.visible and m.hud.picks.get_children().filter(func(q): return q.visible).size() == 2)
 				m.pick(pick)
 			"press":
 				if not m.play.job.is_empty():

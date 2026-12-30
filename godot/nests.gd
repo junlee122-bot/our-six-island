@@ -174,11 +174,20 @@ func knock(k: String) -> void:
 	s.voice("똑, 똑", Vector3(d.x, Place.walk_y(main.P.p.x, main.P.p.y) + 1.7, d.y))
 	main.play._work("door", Callable())
 	main.play.job.after = func(): _answer(k)
+## Where two live, whoever has not spoken with you today comes to the door; after that they take turns.
+var turn := {}
+func _comes(k: String) -> Dictionary:
+	var l := people(k).map(body).filter(func(q): return Shop.inside_at(q.p) == k)
+	if l.size() < 2:
+		return l[0] if l else host(k)
+	turn[k] = int(turn.get(k, -1)) + 1
+	var new_: Array = l.filter(func(q): return not main.bond.today(q.who))
+	return new_[0] if new_.size() == 1 else l[turn[k] % l.size()]
 func _answer(k: String) -> void:
-	var q := host(k)
+	var q := _comes(k)
 	var who: String = q.who
 	var in_ := Shop.inside_at(q.p) == k
-	if where(main, who) == k and (welcome(who) or _known(who)):
+	if (in_ or where(main, who) == k) and (welcome(who) or _known(who)): # still at home a little after the hour: come in all the same
 		open_ = k
 		main.shop.through(k, true)
 	elif in_:
@@ -201,11 +210,11 @@ func _come_out(dt: float) -> void:
 	blink = clampf(out.t / .3, 0., 1.) if not out.done else clampf(1. - (out.t - .4) / .35, 0., 1.)
 	if not out.done and out.t >= .3:
 		out.done = true
-		var q := host(out.k)
+		var q := body(out.who)
 		var at: Vector2 = _door(out.k)[1]
 		put(q, at, atan2(main.P.p.x - at.x, main.P.p.y - at.y))
 	elif out.done and out.t > .8:
-		var q := host(out.k)
+		var q := body(out.who)
 		out = {}
 		if main.P.p.distance_to(q.p) < 4. and not main.talking:
 			if main.bond.met(q.who):
@@ -231,7 +240,7 @@ func opening(who: String) -> Array:
 		return ["invited", [INVITE[who]]]
 	return []
 func asks(who: String) -> Array:
-	return [[ASK[who], "nest"]] if main.shop.inside() and HOST.get(main.shop.id) == who and not done(who) and not s.running() and not (NestRooms.ALL.get(main.shop.id, {}).get("clear", false) and main.sky.weather != "clear") else []
+	return [[ASK[who], "nest"]] if main.shop.inside() and HOST.get(main.shop.id) == who and not done(who) and not s.running() and not (NestRooms.ALL.get(main.shop.id, {}).get("stars", false) and (main.sky.weather != "clear" or main.sky.time != "night")) else []
 func tells(k: String, l: Array) -> Array:
 	return [SINCE[k][1][int(rec(SINCE[k][0]).pick)]] + l.slice(1) if SINCE.has(k) and done(SINCE[k][0]) else l
 
@@ -285,7 +294,7 @@ func _dark(k: String) -> void:
 
 # ---- the thing you do together
 func begin(who: String) -> void:
-	if s.running() or done(who) or HOST.get(main.shop.id) != who:
+	if asks(who).is_empty():
 		return
 	main.end_talk()
 	room = main.shop.id

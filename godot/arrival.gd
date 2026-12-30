@@ -71,7 +71,7 @@ func begin() -> void:
 func _lend(w: String, p: Vector2, a: float) -> void:
 	var q := one(w)
 	if not old.has(w):
-		old[w] = [q.p, q.home]
+		old[w] = true
 	off.erase(w)
 	s._stand(q, p, a)
 	q.secret = true # out of their usual round for a while
@@ -205,12 +205,13 @@ func step(dt: float) -> void:
 		else:
 			_lead(q, dt)
 ## One of them walks on by themselves, whatever else goes on.
-func _door(w: String) -> Vector2: # of the shop they work in
-	var id := Shop.inside_at(old[w][0])
+func _door(w: String) -> Vector2: # on the island, whatever the hour: a room behind a shop is reached by the shop's own door
+	var k: String = Nests.where(main, w)
+	k = Nests.INNER[k][0] if Nests.INNER.has(k) else k
 	for d in main.shop.doors:
-		if d.id == id:
+		if d.id == k:
 			return d.out
-	return old[w][0]
+	return Nests.spot(main, w, "")[0]
 func _lead(q: Dictionary, dt: float) -> void:
 	var was := [s.who, s.walk, s.way, s.pace, s.heel]
 	s.who = q.who
@@ -227,7 +228,10 @@ func _lead(q: Dictionary, dt: float) -> void:
 	s.heel = was[4]
 func _back(w: String) -> void:
 	var q := one(w)
-	s._stand(q, old[w][0], old[w][1])
+	var k: String = Nests.where(main, w) # it may have grown dark, or light, since they were called away
+	q.v = 0.
+	q.act = "idle"
+	main.shop.settle(q, Nests.spot(main, w, k), k)
 	if w == "jjajang":
 		_drop_card()
 	q.erase("secret")

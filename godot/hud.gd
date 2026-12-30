@@ -35,7 +35,7 @@ var bars: Array[Control] = []
 var box := Control.new()
 var line := Label.new()
 var more := Label.new()
-var picks := HBoxContainer.new()
+var picks := HFlowContainer.new()
 var pic := TextureRect.new()
 var moods := VBoxContainer.new()
 var nm := Label.new()
@@ -767,10 +767,20 @@ func _init() -> void:
 	more.text = "눌러서 계속"
 	more.position = Vector2(850, 134)
 	box.add_child(more)
-	picks.add_theme_constant_override("separation", 10)
+	picks.mouse_filter = Control.MOUSE_FILTER_IGNORE # between the buttons a press still reaches the paper
+	picks.add_theme_constant_override("v_separation", 8)
 	picks.position = Vector2(28, 108)
 	box.add_child(picks)
-	for i in 7:
+
+## Who is speaking: the original drawing, the name, and what you may ask.
+func speaker(who: String, name: String, asks: Array) -> void:
+	face(who, "")
+	nm.text = name
+	nm.reset_size()
+	offers(asks)
+## As many answers as there are. A little smaller when there are many; when one row will not hold them the paper grows by another.
+func offers(asks: Array) -> void:
+	for i in range(picks.get_child_count(), asks.size()):
 		var b := _btn(Button.new(), "", PAPER, TEAL)
 		for k in ["normal", "hover"]:
 			var s: StyleBoxFlat = flat(PAPER if k == "normal" else Color("#dcebe6"))
@@ -779,28 +789,31 @@ func _init() -> void:
 			b.add_theme_stylebox_override(k, s)
 		b.pressed.connect(func(): picked.emit(i))
 		picks.add_child(b)
-
-## Who is speaking: the original drawing, the name, and what you may ask.
-func speaker(who: String, name: String, asks: Array) -> void:
-	face(who, "")
-	nm.text = name
-	nm.reset_size()
 	for i in picks.get_child_count():
 		var b := picks.get_child(i) as Button
 		b.visible = i < asks.size()
-		if b.visible:
-			b.text = asks[i][0]
-	# a shopkeeper has more to offer: a little smaller, so it all stays on the paper
-	var px := 20
-	picks.add_theme_constant_override("separation", 10 if asks.size() < 7 else 7)
-	while px >= 15:
-		for b in picks.get_children():
+		b.text = asks[i][0] if b.visible else ""
+	var gap := 10 if asks.size() < 7 else 7
+	picks.add_theme_constant_override("h_separation", gap)
+	var l := picks.get_children().slice(0, asks.size())
+	var long := func(px: int) -> float:
+		var w := -float(gap)
+		for b in l:
 			b.add_theme_font_size_override("font_size", px)
 			b.reset_size()
-		if picks.get_combined_minimum_size().x <= 900.:
-			break
+			w += b.get_combined_minimum_size().x + gap
+		return w
+	var px := 20
+	while px > 17 and long.call(px) > WIDE:
 		px -= 1
-	picks.reset_size()
+	var two: bool = long.call(px) > WIDE
+	if two:
+		px = 18
+		long.call(px)
+	picks.custom_minimum_size.x = WIDE
+	picks.size = Vector2(WIDE, 0)
+	box.offset_top = -196 - (l[0].get_combined_minimum_size().y + 8 if two else 0.)
+const WIDE := 904.
 
 ## A word at the lower left for two breaths: what came in, what went out.
 var gained := Label.new()

@@ -35,6 +35,8 @@ func of(who: String) -> Dictionary:
 	if not all().has(who):
 		all()[who] = fresh()
 	return all()[who]
+func today(who: String) -> bool: # you have spoken already since this morning
+	return all().has(who) and int(all()[who].hi) == Purse.day()
 func met(who: String) -> bool:
 	return all().has(who) and int(all()[who].met) >= 0
 static func step(n: int) -> int:

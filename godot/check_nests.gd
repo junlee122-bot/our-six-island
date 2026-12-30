@@ -145,6 +145,7 @@ func _init() -> void:
 	if only.is_empty():
 		only = [] if hours else Nests.HOST.keys()
 		hours_()
+		dawn()
 		keeping()
 		m.become("minseo")
 	doors_()
@@ -376,6 +377,38 @@ func scenes() -> void:
 			knock(k)
 			ok("%s: and can be asked once more" % k, m.shop.id == k and n.asks(w).size() == 1)
 
+## Still at home when the hour has just turned: a friend comes in all the same, and is not told to become one.
+func dawn() -> void:
+	for k in ["pantry", "nest", "quarters"]:
+		var w: String = Nests.HOST[k]
+		for f in [40, 5]:
+			fresh(w, f)
+			hour_of(k)
+			before(k)
+			m.sky.time = "day"
+			ok("%s: the day has begun and they are still in" % k, room_of(w) == k and Nests.where(m, w) != k)
+			m.hud.toast.text = ""
+			m.hud.toast.visible = false
+			m.doing(button()[0])
+			secs(5.)
+			if f == 40:
+				ok("%s: come in all the same (%s)" % [k, m.shop.id], m.shop.id == k and room_of(w) == k and not m.talking)
+			else:
+				ok("%s: not close yet, they come out" % k, m.shop.id != k and m.talking and m.full == Nests.OUTSIDE[w])
+			ok("%s: and only strangers are told of friendship" % k, m.hud.toast.text.contains("친해지면") == (f == 5))
+			m.end_talk()
+	# two live there: you can meet, and give to, either of them
+	fresh("bongmison", 5)
+	fresh("hyungman", 5)
+	var came := []
+	for i in 4:
+		hour_of("couple")
+		knock("couple")
+		came.append(m.mate.who)
+		read()
+		ok("%s comes out with their own word, and takes a present" % m.mate.who, m.talking and m.asks_of(m.mate.who).any(func(o): return o[1] is String and o[1] == "gift"))
+		m.end_talk()
+	ok("both of them, whoever had not spoken with you first: %s" % [came], came[0] != came[1] and "hyungman" in came and "bongmison" in came)
 func keeping() -> void:
 	var r := Nests.clean({"in": 5., "done": 7., "pick": 1., "x": 3})
 	ok("a page is read", r == {"in": 5, "done": 7, "pick": 1})
@@ -383,7 +416,13 @@ func keeping() -> void:
 	var b := Bond.clean(JSON.parse_string(JSON.stringify({ttukkang = {n = 31, met = 1, nest = {"in" = 4, done = 6, pick = 0}}})))
 	ok("and comes back with the rest of what is between you", b.ttukkang.nest == {"in": 4, "done": 6, "pick": 0})
 	# another friend at the same computer knows nothing of it
+	m.become("gangjae")
+	m.bond.of("charong").nest = {"in" = 3, done = 4, pick = 1}
+	ok("one of you has been there", n._known("charong") and n.done("charong"))
 	m.become("dowon")
-	ok("another friend has not been there", not n._known("charong") or not n.done("charong"))
+	ok("another friend has not been there, and has done nothing there", not n._known("charong") and not n.done("charong") and not n.has("charong"))
+	m.become("gangjae")
+	ok("and back again it is all still so", n._known("charong") and n.done("charong") and int(n.rec("charong").pick) == 1)
+	m.become("dowon")
 	# the old rooms have not moved
 	ok("the new rooms stand behind all the others", Shop.order_().slice(32) == ["hall", "playhouse", "mend", "pantry", "plum"] + NestRooms.ALL.keys())
