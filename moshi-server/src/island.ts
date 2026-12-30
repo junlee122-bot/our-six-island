@@ -3,6 +3,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Books, LONGEST, bare, dump, putBack, sound, whole } from './books.ts';
 import { health, keep } from './copies.ts';
+import { home } from './homes.ts';
 import { bearer, newCode, newKey, print, readCode, same, spoken } from './keys.ts';
 import { FRIENDS, NAMES, OLDEST, VERSION, hear, isFriend, type As, type At, type How, type Wear, type Who } from './words.ts';
 
@@ -35,7 +36,7 @@ export class Island extends DurableObject<Env> {
 
   async fetch(req: Request): Promise<Response> {
     const { pathname } = new URL(req.url), no = (status: number, error: string, more = {}) => Response.json({ error, ...more }, { status });
-    if (pathname === '/walk' ? req.headers.get('upgrade')?.toLowerCase() !== 'websocket' : pathname === '/book' ? !['GET', 'PUT'].includes(req.method) : ['/hello', '/owner/friends', '/owner/olds', '/owner/export'].includes(pathname) ? req.method !== 'GET' : req.method !== 'POST') return no(405, 'not like that');
+    if (pathname === '/walk' ? req.headers.get('upgrade')?.toLowerCase() !== 'websocket' : pathname === '/book' ? !['GET', 'PUT'].includes(req.method) : ['/hello', '/homes', '/owner/friends', '/owner/olds', '/owner/export'].includes(pathname) ? req.method !== 'GET' : req.method !== 'POST') return no(405, 'not like that');
     // Read to the end before anything is answered: a half-read question breaks the line it came on.
     const text = req.method === 'POST' || req.method === 'PUT' ? await all(req, pathname === '/book' ? LONGEST * 3 : pathname === '/owner/import' ? 24 << 20 : 1000) : '';
     if (text === null) return no(413, 'too long');
@@ -51,6 +52,7 @@ export class Island extends DurableObject<Env> {
     if (!(theirs >= OLDEST)) return no(426, 'too old', { v: VERSION });
     const now = Date.now();
     if (pathname === '/hello') return Response.json({ who: row.who, v: VERSION, now, build: this.env.BUILD ?? '' });
+    if (pathname === '/homes') return Response.json({ homes: FRIENDS.flatMap((w) => { const b = w === row.who ? undefined : this.books.read(w); return b ? [{ who: w, rev: b.rev, home: home(b.page) }] : []; }) });
     if (pathname === '/book') return this.book(req, body, row.who, key as string, no);
 
     // One friend, one body: whoever comes last is the one who is here.
@@ -76,9 +78,17 @@ export class Island extends DurableObject<Env> {
     if (!Number.isInteger(base) || typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id) || !sound(page, who)) return no(400, 'not a page');
     const s = JSON.stringify(page);
     if (s.length > LONGEST) return no(413, 'too long');
+    const was = this.books.read(who)?.page;
     const done = this.ctx.storage.transactionSync(() => this.books.write(who, base as number, id, s, over === true));
-    if (!done.ok) this.count('clash');
+    if (!done.ok) this.count('clash'); else this.moved_in(who, was);
     return done.ok ? Response.json({ rev: done.rev, at: done.at }) : no(409, 'there is a newer page', { rev: done.rev, at: done.at });
+  }
+  /** The others see it when something in a home has changed, and only then. */
+  moved_in(who: Who, was = ''): void {
+    const b = this.books.read(who);
+    if (!b || b.page === was) return;
+    const now = home(b.page);
+    if (!was || JSON.stringify(home(was)) !== JSON.stringify(now)) this.tell({ t: 'home', who, rev: b.rev, home: now }, who);
   }
   /** Small sums by the day: how often somebody came, was lost, wrote over. Never who, never what. */
   count(k: string): void {
@@ -152,6 +162,7 @@ export class Island extends DurableObject<Env> {
     if (path === '/owner/turn') {
       const rev = this.ctx.storage.transactionSync(() => this.books.turn(who, Number(body.rev)));
       if (rev === null) return no(404, 'no such page');
+      this.moved_in(who);
       for (const ws of this.lines(who)) this.close(ws, TURNED, 'the page was turned back');
       return Response.json({ rev });
     }

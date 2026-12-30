@@ -104,7 +104,192 @@ func setup(m: Node3D) -> void:
 
 static func new_home() -> Dictionary:
 	return {size = 0, up = false, box = {}, put = FIRST.duplicate(true), look = {wall = "", floor = "", quilt = ""}, own = {wall = [], floor = [], quilt = []}}
+
+# ---- the others' homes, as the island tells of them. They are kept here, never in your own book: looking changes nothing of theirs
+var seen := {} # friend -> {rev, size, up, look, put, yard, crops, wear}
+var told := false # the island has said today who has a home and what is in it
+var spare := {} # friend -> a home with the first bed in it, for whoever has none that we know of
+var fresh := false # and has said something since
+var late := {} # friend -> what is new, until it can be put in its place
+var asked := {} # homes you were told about at the door
+## What came from the island, taken apart: only what this game has, and only where it can stand.
+func clean(who: String, o) -> Dictionary:
+	if not o is Dictionary:
+		return {}
+	var h: Dictionary = main.haul.home(who)
+	var n := func(v) -> bool: return (v is float or v is int) and is_finite(v)
+	var rows := func(k: String, long: int) -> Array: return (o.get(k) if o.get(k) is Array else []).filter(func(q): return q is Array and q.size() == long and q[0] is String and n.call(q[1]) and n.call(q[2]) and n.call(q[3]))
+	var c := {size = clampi(int(o.get("size", 0)) if n.call(o.get("size", 0)) else 0, 0, 2), up = is_same(o.get("up"), true), look = {}, box = {}, own = {}}
+	for k in LOOKS:
+		var id := str(o.look.get(k, "")) if o.get("look") is Dictionary else ""
+		c.look[k] = id if LOOKS[k].has(id) else ""
+	c.put = rows.call("put", 5).filter(func(q): return Haul.KINDS.has(q[0]) and n.call(q[4]) and absf(q[2]) < HALF[2][0] + 1. and absf(q[3]) < HALF[2][1] + 1.).map(func(q): return [q[0], int(q[1]), float(q[2]), float(q[3]), float(q[4])])
+	c.yard = rows.call("yard", 4).filter(func(q): return Haul.KINDS.has(q[0]) and Vector2(q[1] - h.x, q[2] - h.z).length() < Haul.REACH + 1.).map(func(q): return [q[0], float(q[1]), float(q[2]), float(q[3])])
+	c.crops = rows.call("crops", 5).filter(func(q): return Play.CROPS.has(q[0]) and Vector2(q[1] - h.x, q[2] - h.z).length() < Haul.REACH + 1.).map(func(q): return [q[0], float(q[1]), float(q[2]), int(q[3]), is_same(q[4], true)])
+	c.wear = Mate.known(main, o.wear) if o.get("wear") is Dictionary else {}
+	return c
+func _leaf() -> String:
+	return main.book_at().get_base_dir().path_join("homes.json")
+static func _sound(d) -> String:
+	return "ok" if d is Dictionary and d.get("url") is String and d.get("homes") is Dictionary else "broken"
+## What was last seen of them, for when the island does not answer.
+func recall() -> void:
+	var got: Dictionary = Shelf.read(_leaf(), _sound).page
+	if got.get("url", "") == main.net.url:
+		for w in got.homes:
+			if w in main.FRIENDS:
+				hear(w, 0, got.homes[w])
+## All of them at once: asked for each time the line is laid.
+func ask() -> void:
+	var net = main.net
+	net.ask("/homes", HTTPClient.METHOD_GET, "", func(st, got):
+		if st != 200 or not got.get("homes") is Array: # an older island tells nothing of homes
+			return
+		all_told = true
+		var l := {}
+		for q in got.homes:
+			if q is Dictionary and q.get("who") in main.FRIENDS:
+				l[q.who] = true
+				hear(q.who, int(q.get("rev", 0)), q.get("home"))
+		for w in main.FRIENDS:
+			if not l.has(w) and w != main.me.who: # never came, or the island was put back to a day before they did
+				late[w] = {}
+		fresh = true)
+var all_told := false
+func _keep() -> void:
+	Shelf.write(_leaf(), {url = main.net.url, homes = seen}, _sound)
+func hear(who: String, rev: int, o) -> void:
+	if who == main.me.who:
+		return
+	var c := clean(who, o)
+	var was: Dictionary = late.get(who, seen.get(who, {}))
+	if c and (rev == 0 or rev >= int(was.get("rev", 0))):
+		c.rev = rev
+		late[who] = c
+## Puts what is new in its place, as soon as nobody is half way through a door.
+func settle() -> void:
+	if late.is_empty() or not main.shop.going.is_empty() or main.nap.step == "home":
+		return
+	var before := {}
+	for who in late:
+		before[who] = of(who)
+	told = told or all_told
+	for who in late:
+		var c: Dictionary = late[who]
+		var was: Dictionary = before[who]
+		var yard: Array = [was.get("yard", []), was.get("crops", [])]
+		var shape: Array = [int(was.size), was.up]
+		if c:
+			seen[who] = c
+		else:
+			seen.erase(who)
+		var now := of(who)
+		if who != main.me.who:
+			if yard != [now.get("yard", []), now.get("crops", [])]:
+				main.haul.lay_for(who)
+				main.play.lay_for(who)
+			if shape != [int(now.size), now.up]:
+				if who_of(here) == who and main.P.act == "sit":
+					main.stop()
+				main.shop.rebuilt(who)
+			elif who_of(here) == who and here != "":
+				sync()
+	late = {}
+	if fresh:
+		fresh = false
+		_keep()
+## What stands in this room is made to agree with what is written: what has not moved is not touched, nor whoever sits on it.
+func sync() -> void:
+	var b := Shop.base(here)
+	var floor_ := 1 if here.begins_with("up") else 0
+	var left: Array = of(who_of(here)).put.filter(func(q): return int(q[1]) == floor_ and Haul.KINDS.has(q[0]))
+	var P = main.P
+	for it in main.haul.all.filter(func(q): return q.get("room", "") == here):
+		var same := left.find_custom(func(q): return q[0] == it.k and it.p.distance_to(b + Vector2(q[2], q[3])) < .003 and absf(angle_difference(q[4], it.a)) < .003)
+		if same >= 0:
+			left.remove_at(same)
+			continue
+		if P.act != "idle" and Haul.gap(it, P.p) < .4:
+			main.stop()
+		_out(it)
+	for q in left:
+		_stand(q[0], b + Vector2(q[2], q[3]), q[4])
+	papered()
+	if not Place.stand(P.p, .15) and not (P.act == "sit" and (P.fig.pose == "chair" or P.fig.bed > 0.)):
+		main.go(Place.free_near(P.p))
+func _out(it: Dictionary) -> void:
+	Place.drop_solid(it.n)
+	main.haul.all.erase(it)
+	lights = lights.filter(func(l): return is_instance_valid(l) and l.get_parent() != it.n)
+	it.n.queue_free()
+## Whoever is not on the island sleeps in their own bed on the ground floor, and their lamps are out.
+var sleeper := {} # {who, fig, bed, quilt, tag}
+func _sleep(dt: float) -> void:
+	var w := who_of(here)
+	var bed := {}
+	if here.begins_with("home") and w != main.me.who and seen.has(w) and main.net.on() and told and not main.net.mates.has(w):
+		for it in main.haul.all:
+			if it.get("room", "") == here and Haul.KINDS[it.k].has("lie"):
+				bed = it
+				break
+	if sleeper and (bed.is_empty() or not is_same(sleeper.bed, bed) or sleeper.who != w):
+		wake()
+	if bed.is_empty() or main.P.act == "sit" and main.P.fig.bed > 0. and main.P.p.distance_to(bed.p) < 1.: # you got there first
+		return
+	if sleeper.is_empty():
+		var props := (load("res://people/me.scn") as PackedScene).instantiate()
+		main.isle.dress(props, true)
+		var f := Figure.friend(w, props)
+		main.add_child(f.root)
+		for q in f.parts:
+			f.parts[q].visible = false
+		if seen[w].get("wear"):
+			f.dress(seen[w].wear)
+		f.pose = "snug"
+		f.bed = Haul.KINDS[bed.k].seat
+		f.sit_u = 1.
+		f.clip = "sleep"
+		var way := Vector2(sin(bed.a), cos(bed.a))
+		var p: Vector2 = bed.p + way * Nap.DOWN
+		f.root.position = Vector3(p.x, Place.walk_y(bed.p.x, bed.p.y), p.y)
+		f.root.rotation.y = bed.a
+		sleeper = {who = w, fig = f, bed = bed, quilt = bed.n.find_child("Quilt", true, false), tag = main.hud.add_tag("%s · 자는 중" % main.NAMES[w]), smile = 0.}
+	var g: Figure = sleeper.fig
+	g.clip = "sleep"
+	g.update(dt, 0., "sit", 0., 0., 0.)
+	if sleeper.quilt:
+		sleeper.quilt.lay(Nap.UP, 1., 0., sin(g.t * 1.3))
+	for l in lights:
+		if is_instance_valid(l):
+			l.light_energy = 0.
+func wake() -> void: # they are up, or you have left them to it
+	if sleeper:
+		sleeper.fig.root.queue_free()
+		sleeper.tag.queue_free()
+		if sleeper.quilt and is_instance_valid(sleeper.quilt):
+			sleeper.quilt.lay(sleeper.quilt.made, 0., 0., 0.)
+		sleeper = {}
+## At a friend's door: what you see may be old, or there may be nobody yet.
+func greet(id: String) -> void:
+	var w := who_of(id)
+	if w == main.me.who or not main.net.url or asked.has(id) or id.begins_with("up"):
+		return
+	if not told:
+		main.toast("이 집 소식을 아직 못 들었어요. %s 모습이에요" % ("마지막으로 본" if seen.has(w) else "처음"))
+	elif not seen.has(w):
+		main.toast("%s%s 아직 섬에 오지 않았어요. 빈 침대가 기다리고 있어요" % [main.NAMES[w], "은" if (main.NAMES[w].unicode_at(main.NAMES[w].length() - 1) - 0xAC00) % 28 else "는"])
+	else:
+		return
+	asked[id] = true
 func of(who: String) -> Dictionary:
+	if who != main.me.who:
+		if seen.has(who):
+			return seen[who]
+		if told or not main.purse.all.has(who): # nobody's book is begun by looking in at the door
+			if not spare.has(who):
+				spare[who] = new_home()
+				spare[who].merge({yard = [], crops = []})
+			return spare[who]
 	if not main.purse.all.has(who):
 		main.purse.all[who] = Purse.fresh()
 	var m: Dictionary = main.purse.all[who]
@@ -162,6 +347,7 @@ func enter(id: String, room: Room) -> void:
 func leave() -> void:
 	if here == "":
 		return
+	wake()
 	Place.drop_solid("stair" + here)
 	main.haul.clear_room()
 	lights = []
@@ -204,10 +390,12 @@ func note() -> void:
 		if it.get("room", "") == here:
 			h.put.append([it.k, floor_, snappedf(it.p.x - b.x, .001), snappedf(it.p.y - b.y, .001), snappedf(it.a, .001)])
 	main.keep()
-func step(_dt: float) -> void:
+func step(dt: float) -> void:
 	for l in lights:
 		if is_instance_valid(l):
 			l.light_energy = 0. if l.get_meta("dark", false) else l.get_meta("e") * (.45 + .75 * main.shop.night) * (1. + (.09 * sin(main.sky.clock * 9.) * sin(main.sky.clock * 5.3) if l.omni_range > 3.5 else 0.))
+	settle()
+	_sleep(dt)
 
 # ---- buying
 static func price(k: String) -> int:
@@ -325,6 +513,8 @@ func offer() -> Array:
 		return ["climb", "2층으로 올라가기"]
 	if not up and P.p.distance_to(main.shop.mats[here]) < .8:
 		return ["leave", "밖으로 나가기"]
+	if sleeper and P.p.distance_to(sleeper.bed.p) < 1.6 and thing().is_empty():
+		return ["hush", "이불 여며 주기"]
 	var it := thing()
 	if it:
 		if Haul.KINDS[it.k].has("lie"):
@@ -342,10 +532,21 @@ func thing() -> Dictionary:
 			var g := Haul.gap(it, P.p)
 			var ahead := Vector2(sin(P.a), cos(P.a)).dot((it.p - P.p as Vector2).normalized())
 			g += .25 * (1. - ahead)
-			if g < least:
+			if g < least and not (sleeper and is_same(it, sleeper.bed)):
 				least = g
 				o = it
 	return o
+## The quilt a little higher, so quietly that they do not wake.
+func hush() -> void:
+	if sleeper.is_empty():
+		return
+	var w: String = sleeper.who
+	main.stop()
+	main.face(main.P, sleeper.bed.p)
+	main.play._work("drawer", func():
+		if sleeper and sleeper.who == w:
+			sleeper.fig.smile = 3.
+			main.shop.say(main.NAMES[w], main.shop.next("hush", ["잠결에 조금 웃었어요.", "이불 끝을 꼭 쥐었어요.", "숨소리가 한 번 깊어졌어요."])), .95)
 func use() -> void:
 	var it := thing()
 	if it.is_empty() or not TOUCH.has(it.k):

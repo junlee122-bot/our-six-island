@@ -65,28 +65,38 @@ func lay() -> void:
 		it.n.queue_free()
 	all = []
 	for who in main.FRIENDS:
-		var h := home(who)
-		var kept: Array = main.purse.all.get(who, {}).get("yard", [])
-		for f in FIRST:
-			var was: Array = kept.filter(func(v): return v[0] == f[0])
-			var it := {k = f[0], who = who, p = Vector2.ZERO, a = float(h.r), n = Goods.make(f[0])}
-			add_child(it.n)
-			all.append(it)
-			if was and fits(it, Vector2(was[0][1], was[0][2]), was[0][3], .02):
-				_at(it, Vector2(was[0][1], was[0][2]), was[0][3])
-				continue
-			var c := cos(h.r)
-			var s := sin(h.r)
-			for i in 260: # the first free place, looking outward in a spiral
-				var r := .22 * sqrt(float(i) * 2.)
-				var u: float = f[1] + cos(i * 2.4) * r
-				var v: float = f[2] + sin(i * 2.4) * r
-				var q := Vector2(h.x + u * c + v * s, h.z - u * s + v * c)
-				if fits(it, q, h.r):
-					_at(it, q, h.r)
-					break
+		lay_for(who)
 	if main.homes.main:
 		main.homes.spawn()
+## One friend's yard. A friend's things stand where the friend put them; only your own look for a better place when something is in the way.
+func lay_for(who: String) -> void:
+	for it in all.filter(func(q): return q.who == who and not q.has("room")):
+		if main.P.act == "sit" and gap(it, main.P.p) < .4:
+			main.stop()
+		Place.drop_solid(it.n)
+		it.n.queue_free()
+		all.erase(it)
+	var h := home(who)
+	var kept: Array = main.homes.of(who).get("yard", []) if who != main.me.who and (main.homes.seen.has(who) or main.homes.told) else main.purse.all.get(who, {}).get("yard", [])
+	var sure: bool = who != main.me.who and main.homes.seen.has(who)
+	for f in FIRST:
+		var was: Array = kept.filter(func(v): return v[0] == f[0])
+		var it := {k = f[0], who = who, p = Vector2.ZERO, a = float(h.r), n = Goods.make(f[0])}
+		add_child(it.n)
+		all.append(it)
+		if was and (sure or fits(it, Vector2(was[0][1], was[0][2]), was[0][3], .02)):
+			_at(it, Vector2(was[0][1], was[0][2]), was[0][3])
+			continue
+		var c := cos(h.r)
+		var s := sin(h.r)
+		for i in 260: # the first free place, looking outward in a spiral
+			var r := .22 * sqrt(float(i) * 2.)
+			var u: float = f[1] + cos(i * 2.4) * r
+			var v: float = f[2] + sin(i * 2.4) * r
+			var q := Vector2(h.x + u * c + v * s, h.z - u * s + v * c)
+			if fits(it, q, h.r):
+				_at(it, q, h.r)
+				break
 func clear_room() -> void:
 	for it in all:
 		if it.has("room"):

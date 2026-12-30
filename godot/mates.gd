@@ -98,14 +98,17 @@ func free_() -> void:
 	fig.root.queue_free()
 	tag.queue_free()
 
+## Of what they wear, what this game has; clothes it does not know yet stay on their hanger.
+static func known(m: Node3D, wear: Dictionary) -> Dictionary:
+	var o := {}
+	for k in m.WORN:
+		var id = wear.get(k)
+		if id is String and (id in m.FRIENDS or id == "" or Salon.known(k, id) if Salon.PRICE.has(k) else id in m.FRIENDS or Figure.rail().has(id)):
+			o[k] = id
+	return o
 func see(m: Dictionary) -> void:
 	if m.get("wear") is Dictionary:
-		var o := {}
-		for k in main.WORN:
-			var id = m.wear.get(k)
-			if id is String and (id in main.FRIENDS or id == "" or Salon.known(k, id) if Salon.PRICE.has(k) else id in main.FRIENDS or Figure.rail().has(id)): # clothes this game does not know yet stay on their hanger
-				o[k] = id
-		fig.dress(o)
+		fig.dress(known(main, m.wear))
 		fig.sooty(is_.get("soot", false))
 	if m.get("as") is Dictionary:
 		_do(m["as"])

@@ -99,6 +99,7 @@ var going := {} # {t, to, a, went}
 var lines := {} # how many of a kind have been read
 var in_folk := {} # villager -> room
 var night := 0.
+var still := 0.
 var wink := 0. # the light says: all is well
 
 static func order_() -> Array:
@@ -650,6 +651,7 @@ func _move(to: String) -> void:
 			made[id].add_child(rug)
 		if is_home(id):
 			main.homes.enter(id, made[id])
+			main.homes.greet(id)
 	room = made[id]
 	if garden == null:
 		garden = Garden.new(main.isle)
@@ -668,6 +670,9 @@ func _move(to: String) -> void:
 func _light(dt: float) -> void:
 	night = lerpf(night, main.sky.glow, 1. - exp(-dt * 2.))
 	room.hour(night, main.sky.rain)
+	still = move_toward(still, 1. if main.homes.sleeper else 0., dt * 1.5) # whoever sleeps here has put the light out
+	for l in room.lamps:
+		l[0].light_energy *= 1. - .88 * still
 	if id in ["light", "lens"] and wink > 0.:
 		for l in room.lamps:
 			l[0].light_energy *= .25 + 2. * float(fmod(wink, 1.) > .45)
@@ -676,7 +681,7 @@ func _light(dt: float) -> void:
 	garden.hour(night, main.sky.rain)
 	for k in {g_snow = 0., g_wet = 0., g_rain = 0.}:
 		RenderingServer.global_shader_parameter_set(k, 0.)
-	RenderingServer.global_shader_parameter_set("g_glow", maxf(.25, night))
+	RenderingServer.global_shader_parameter_set("g_glow", maxf(.25, night) * (1. - still))
 	RenderingServer.global_shader_parameter_set("g_lit", lerpf(1., .5, night))
 
 ## Over your shoulder at whoever you talk to: their face, not their back.

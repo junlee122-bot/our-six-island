@@ -180,6 +180,17 @@ try {
     await until(() => f.told === 4009, 140_000); await nap(300); clearInterval(beat); const took = Math.round((Date.now() - t) / 1000);
     ok(`switched off: gone after a while, and the others hear it: ${f.told} ${took}s`, f.told === 4009 && took >= 27 && took <= 46 && b.of('gone').length === n + 1); ok('whoever still answers stays', b.shut === null);
   }
+  // ---- a home as the others see it
+  { const mine = await walk(other.key), theirs = await walk(minjae.key), full = { who: 'jaemin', v: 1, me: { who: 'jaemin', hair: 'h_cloud', top: 'jaemin', dye: '' }, museum: { shell: 'jaemin' }, mine: { beom: 98765, bag: [{ k: 'apple', n: 3 }], own: ['top:t_secret'], bond: { nasera: { n: 77 } }, post: { box: [{ w: 'nasera', k: 'w1' }] }, yard: [['stool', 80.123456, 20, 0.5], ['<b>', 1, 2, 3], ['stool', null, 2, 3]], crops: [['radish', 81, 21, 20000, true]],
+      home: { size: 1, up: true, box: { piano: 4 }, own: { wall: ['mint'] }, look: { wall: 'mint', floor: '', quilt: 'rose' }, put: [['cot', 0, -2.2, -1.2, 0], ['piano', 1, 1, 1, 9], ['x'.repeat(40), 0, 1, 1, 0], 7] } } }, homes = (key) => call('/homes', { key });
+    let r = (await book(other.key)).rev; const at0 = theirs.of('home').length, one = await put(other.key, r, full); await until(() => theirs.of('home').length > at0);
+    const told = theirs.of('home').at(-1), s = JSON.stringify(told); ok('the others hear of it at once', told.who === 'jaemin' && told.rev === one.rev && told.home.size === 1 && told.home.up && told.home.look.wall === 'mint' && JSON.stringify(told.home.put) === '[["cot",0,-2.2,-1.2,0],["piano",1,1,1,9]]' && JSON.stringify(told.home.yard) === '[["stool",80.123,20,0.5]]' && told.home.crops.length === 1 && told.home.wear.hair === 'h_cloud');
+    ok('and of nothing else that is theirs', !/98765|apple|bond|nasera|secret|box|own|museum|bag|post/.test(s) && Object.keys(told.home).sort().join() === 'crops,look,put,size,up,wear,yard' && mine.of('home').length === 0);
+    r = one.rev; const n = theirs.of('home').length; r = (await put(other.key, r, { ...full, mine: { ...full.mine, beom: 5 } })).rev; await nap(200); ok('money comes and goes unheard', theirs.of('home').length === n);
+    const list = (await homes(minjae.key)).homes; ok('asked for, it is the same', list.length === 1 && list[0].who === 'jaemin' && list[0].rev === r && JSON.stringify(list[0].home) === JSON.stringify(told.home) && (await homes(other.key)).homes.length === 0);
+    ok('not for strangers', (await call('/homes')).status === 401 && (await call('/homes', { key: 'x'.repeat(43) })).status === 401 && (await call('/homes', { key: minjae.key, method: 'POST', body: {} })).status === 405);
+    const lots = { ...full, mine: { ...full.mine, home: { ...full.mine.home, put: Array.from({ length: 900 }, () => ['stool', 0, 1.2345, 1.2345, 1.2345]) } } }; await put(other.key, r, lots); await until(() => theirs.of('home').length > n); ok(`however much there is, it is a small word: ${JSON.stringify(theirs.of('home').at(-1)).length}`, theirs.of('home').at(-1).home.put.length === 240 && JSON.stringify(theirs.of('home').at(-1)).length < 16000);
+    mine.ws.close(); theirs.ws.close(); await nap(200); }
   b.ws.close();
 } catch (x) { bad++; console.log('BAD it broke off:', x); console.log(log.slice(-1500)); } finally { await stop(); }
 console.log('asked', asked, 'problems', bad); process.exit(bad ? 1 : 0);

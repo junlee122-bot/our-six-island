@@ -50,6 +50,7 @@ func setup(m: Node3D) -> void:
 			key = got.key
 			who = got.who
 		page = Pages.new(self)
+		main.homes.recall()
 var page: Pages
 func _leaf() -> String:
 	return main.book_at().get_base_dir().path_join("key.json")
@@ -261,6 +262,9 @@ func _hear(raw: String) -> void:
 				if not x in here:
 					_gone(x)
 			_wear()
+			for x in main.homes.seen: # what is told now is right, whatever number it has
+				main.homes.seen[x].rev = 0
+			main.homes.ask()
 			main.hud.friends(mates.keys().map(func(x): return main.NAMES[x]))
 		"came":
 			if w in main.FRIENDS and w != main.me.who:
@@ -276,6 +280,10 @@ func _hear(raw: String) -> void:
 			for q in m.get("l", []):
 				if q is Dictionary and mates.has(q.get("who")):
 					mates[q.who].see(q)
+		"home":
+			if w in main.FRIENDS:
+				main.homes.hear(w, int(m.get("rev", 0)), m.get("home"))
+				main.homes.fresh = true
 		"at", "as", "wear":
 			if mates.has(w):
 				mates[w].see(m)

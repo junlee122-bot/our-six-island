@@ -946,6 +946,9 @@ func doing(k: String) -> void:
 	if k == "use":
 		homes.use()
 		return
+	if k == "hush":
+		homes.hush()
+		return
 	if k == "wash":
 		play.empty()
 		stop()
@@ -1731,6 +1734,9 @@ func labels(dt := 0.) -> void:
 	for w in net.mates: # the others by name, and on the map wherever they are
 		var q: Mate = net.mates[w]
 		_name(q.tag, q.here and (vis and q.fig.root.visible and q.p.distance_to(P.p) < 40. or map and (q.p.x < Place.ROOMS_AT or Shop.inside_at(q.p) != "")), q.fig.root.position + Vector3(0, 2.2 if q.fig.parts.umbrella.visible else 1.5 if q.is_.act == "sit" else 1.82, 0) if not map else shop.on_map(q.p), map)
+	if homes.sleeper:
+		var r: Node3D = homes.sleeper.fig.root
+		_name(homes.sleeper.tag, vis and not map, r.position + Vector3(-sin(r.rotation.y) * .42, 1.12, -cos(r.rotation.y) * .42), false)
 	if net.on():
 		_name(hud.tags[0], hud.tags[0].visible or map, P.fig.root.position + Vector3(0, 1.82, 0) if not map else shop.on_map(P.p), map)
 		if map: # friends who stand together are listed, not piled

@@ -362,40 +362,52 @@ func lay() -> void:
 		n.queue_free()
 	beds = []
 	for q in main.purse.mine().crops:
-		var hold := Node3D.new()
-		var bed := Goods.make("bed")
-		if q[4]:
-			bed.scale = Vector3(1.12, 1.05, 1.12)
-			for m in bed.find_children("*", "MeshInstance3D", true, false): # wet soil is dark soil
-				var o := StandardMaterial3D.new()
-				o.albedo_color = Color("#543a28")
-				o.roughness = .5
-				m.material_override = o
-		hold.add_child(bed)
-		var a := age(q)
-		if a >= CROPS[q[0]].days or a > 0 and CROPS[q[0]].again and a >= CROPS[q[0]].days - 1:
-			var g := Goods.make("p_" + q[0])
-			g.position.y = .03
-			g.scale = Vector3.ONE * 1.25
-			hold.add_child(g)
-			if ripe(q) and q[0] in ["strawberry", "pumpkin"]:
-				var f := Goods.make(q[0])
-				f.scale = Vector3.ONE * (.62 if q[0] == "strawberry" else 1.15)
-				f.position = Vector3(.1, .03, .11)
-				hold.add_child(f)
-		elif a > 0:
-			var g := Goods.make("sprout")
-			g.position.y = .03
-			g.scale = Vector3.ONE * (.8 + .5 * a / CROPS[q[0]].days)
-			hold.add_child(g)
-		hold.position = Vector3(q[1], Place.walk_y(q[1], q[2]), q[2])
-		hold.rotation.y = float(q[1]) * 7.
-		add_child(hold)
-		beds.append(hold)
+		beds.append(_bed(q))
 	var tag := "%s %d" % [main.me.who, Purse.day()]
 	if tag == crack_of:
 		return
 	crack_of = tag
+	for w in main.FRIENDS: # a day older too
+		lay_for(w)
+	_cracks(tag)
+## What a friend grows: to look at.
+var others := {} # friend -> nodes
+func lay_for(w: String) -> void:
+	for n in others.get(w, []):
+		n.queue_free()
+	others[w] = main.homes.seen[w].get("crops", []).map(_bed) if w != main.me.who and main.homes.seen.has(w) else []
+func _bed(q: Array) -> Node3D:
+	var hold := Node3D.new()
+	var bed := Goods.make("bed")
+	if q[4]:
+		bed.scale = Vector3(1.12, 1.05, 1.12)
+		for m in bed.find_children("*", "MeshInstance3D", true, false): # wet soil is dark soil
+			var o := StandardMaterial3D.new()
+			o.albedo_color = Color("#543a28")
+			o.roughness = .5
+			m.material_override = o
+	hold.add_child(bed)
+	var a := age(q)
+	if a >= CROPS[q[0]].days or a > 0 and CROPS[q[0]].again and a >= CROPS[q[0]].days - 1:
+		var g := Goods.make("p_" + q[0])
+		g.position.y = .03
+		g.scale = Vector3.ONE * 1.25
+		hold.add_child(g)
+		if ripe(q) and q[0] in ["strawberry", "pumpkin"]:
+			var f := Goods.make(q[0])
+			f.scale = Vector3.ONE * (.62 if q[0] == "strawberry" else 1.15)
+			f.position = Vector3(.1, .03, .11)
+			hold.add_child(f)
+	elif a > 0:
+		var g := Goods.make("sprout")
+		g.position.y = .03
+		g.scale = Vector3.ONE * (.8 + .5 * a / CROPS[q[0]].days)
+		hold.add_child(g)
+	hold.position = Vector3(q[1], Place.walk_y(q[1], q[2]), q[2])
+	hold.rotation.y = float(q[1]) * 7.
+	add_child(hold)
+	return hold
+func _cracks(tag: String) -> void:
 	for q in cracks:
 		q.n.queue_free()
 	cracks = []
@@ -409,7 +421,7 @@ func lay() -> void:
 		var road: Dictionary = Place.d.roads[r.randi() % Place.d.roads.size()]
 		var c_: Array = road.c[r.randi_range(1, road.c.size() - 2)]
 		var p := Vector2(c_[0], c_[1]) + Vector2.from_angle(r.randf() * TAU) * r.randf_range(road.w + .9, 6.)
-		if not Place.stand(p, .5) or Haul.on_road(p, .3) or (cracks + gone).any(func(q): return p.distance_to(q.p) < 12.):
+		if not Place.stand(p, .5) or Haul.on_road(p, .3) or main.FRIENDS.any(func(w): return main.haul.in_yard(w, p)) or (cracks + gone).any(func(q): return p.distance_to(q.p) < 12.):
 			continue
 		i += 1
 		var turn := r.randf() * TAU

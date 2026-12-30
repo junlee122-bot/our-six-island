@@ -28,6 +28,7 @@ try {
   for (const g of [a, b]) { await g.gd('keep()'); await g.gd('net.page.changed()'); }
   const pages = async () => Object.fromEntries((await ask('/owner/export')).books.map((q) => [q.who, JSON.parse(q.page)]));
   ok('both pages are on the older server', await until(async () => { const p = await pages(); return p.minjae?.mine.beom === 4321 && p.jaemin?.mine.beom === 1234; }, 30000));
+  ok('the older server tells nothing of homes: the first bed, and nothing breaks', (await a.gd('homes.told')) === false && (await a.gd('homes.of("jaemin").put.size()')) === 1);
   const was = JSON.stringify(await pages()), keys = (await ask('/owner/export')).keys.length;
   // the server is renewed: the same store, today's words
   k.kill(); await nap(1500); await k.serve();
@@ -35,6 +36,7 @@ try {
   ok('the newer server finds every page and every key', JSON.stringify(Object.fromEntries(now.books.map((q) => [q.who, JSON.parse(q.page)]))) === was && now.keys.length === keys);
   ok('both games come back by themselves', await until(async () => (await a.look()).mates?.jaemin && (await b.look()).mates?.minjae, 45000));
   await both('newer server');
+  ok('the newer one tells today’s game of the home at the older one', await until(async () => (await a.gd('homes.told')) === true && (await a.gd('homes.seen.has("jaemin")')) === true));
   await b.gd('purse.mine().set("beom", 1300)'); await b.gd('keep()'); await b.gd('net.page.changed()');
   ok('the older game goes on writing', await until(async () => (await pages()).jaemin?.mine.beom === 1300, 30000));
   // and back again, as when a new server has to be taken back
