@@ -32,6 +32,33 @@ export const YARD = {
     for (const x of [-0.53, 0.53]) b.add(cyl(0.024, 0.028, 1.35, 10), '#8f5f3c', { p: [x, 1.36, -0.24] }); for (let i = 0; i < 6; i++) b.add(box(0.215, 0.022, 0.72, 0.01, 2), i % 2 ? '#f4ead6' : '#7fa69a', { p: [(i - 2.5) * 0.212, 2.0, 0.03], r: [0.2, 0, 0] }, 'clay', 0.012);
     b.add(lathe([[0, 0.722], [0.13, 0.722], [0.15, 0.76], [0.13, 0.8], [0, 0.8]], 26), '#5d5650', { p: [-0.3, 0, 0] }); b.add(ball(0.09, 14, 8), '#e2734a', { p: [-0.3, 0.79, 0], s: [1.1, 0.25, 1.1] }, 'gloss'); b.add(lathe([[0, 0.82], [0.1, 0.82], [0.15, 0.88], [0.145, 0.95], [0.085, 1.01], [0.05, 1.02], [0, 1.02]], 30), '#d6a94f', { p: [-0.3, 0, 0] }, 'gloss'); b.add(ball(0.02, 12, 8), '#8f5f3c', { p: [-0.3, 1.045, 0] }, 'gloss'); b.add(sweep([[-0.17, 0.89, 0], [-0.1, 0.92, 0], [-0.07, 1.0, 0]], (t) => 0.026 - 0.012 * t, { n: 10 }), '#d6a94f', {}, 'gloss'); b.add(sweep([[-0.42, 0.97, 0], [-0.4, 1.13, 0], [-0.3, 1.18, 0], [-0.2, 1.13, 0], [-0.18, 0.97, 0]], 0.011, { n: 8 }), '#8f5f3c');
     b.add(lathe([[0, 0.722], [0.075, 0.722], [0.082, 0.76], [0.082, 0.87], [0.06, 0.9], [0, 0.9]], 24), '#e9b645', { p: [0.42, 0, -0.08] }, 'gloss'); b.add(cyl(0.066, 0.07, 0.03, 22), '#f4ead6', { p: [0.42, 0.915, -0.08] }); b.add(box(0.36, 0.01, 0.24, 0.004), '#f4ead6', { p: [0.13, 0.727, 0.08] }); for (const [x, z] of [[0.04, 0.03], [0.16, 0.03], [0.1, 0.13], [0.22, 0.13]]) b.add(lathe([[0, 0.79], [0.022, 0.79], [0.036, 0.77], [0.045, 0.732], [0, 0.732]], 18), '#fbf6ec', { p: [x, 0, z] }, 'gloss'); },
+  // ---- before the smithy (godot/tales.gd): the anvil on its stump, the barrel one may watch from, and what is left there of the first chapter
+  anvil(b) {
+    b.add(lathe([[0, 0], [0.3, 0], [0.275, 0.06], [0.255, 0.3], [0.265, 0.36], [0, 0.36]], 22), '#8a6448'); b.add(cyl(0.252, 0.252, 0.012, 22), '#c79f6f', { p: [0, 0.362, 0] }); for (const r of [0.08, 0.15, 0.21]) b.add(new T.TorusGeometry(r, 0.005, 5, 28).rotateX(PI / 2), '#a87f55', { p: [0, 0.368, 0] });
+    for (const y of [0.1, 0.27]) b.add(new T.TorusGeometry(0.272 - y * 0.06, 0.017, 8, 34).rotateX(PI / 2), '#5a5f67', { p: [0, y, 0] }, 'metal');
+    b.add(box(0.34, 0.06, 0.24, 0.02, 2), '#4f565e', { p: [0, 0.4, 0] }, 'metal'); b.add(box(0.2, 0.1, 0.15, 0.03, 2), '#59616a', { p: [0, 0.47, 0] }, 'metal'); b.add(box(0.36, 0.1, 0.19, 0.022, 3), '#69727c', { p: [0.02, 0.56, 0] }, 'metal'); b.add(box(0.35, 0.012, 0.18, 0.006), '#a3acb4', { p: [0.02, 0.612, 0] }, 'metal');
+    b.add(lathe([[0, 0], [0.018, 0.02], [0.052, 0.13], [0.07, 0.22], [0, 0.22]], 18), '#69727c', { p: [-0.34, 0.568, 0], r: [0, 0, -PI / 2] }, 'metal');
+  },
+  barrel(b) { // bottom up, worn smooth by those who come to look
+    b.add(lathe([[0, 0], [0.2, 0], [0.235, 0.12], [0.245, 0.23], [0.235, 0.34], [0.205, 0.46], [0, 0.46]], 26), '#b07d4f'); for (let i = 0; i < 13; i++) { const a = (i / 13) * 2 * PI; b.add(sweep([[Math.cos(a) * 0.201, 0.01, Math.sin(a) * 0.201], [Math.cos(a) * 0.246, 0.23, Math.sin(a) * 0.246], [Math.cos(a) * 0.206, 0.455, Math.sin(a) * 0.206]], 0.004, { n: 4 }), '#8a5f3c'); }
+    for (const [y, r] of [[0.07, 0.226], [0.39, 0.23]]) b.add(new T.TorusGeometry(r, 0.013, 7, 38).rotateX(PI / 2), '#5a5f67', { p: [0, y, 0], s: [1, 1.8, 1] }, 'metal'); b.add(cyl(0.192, 0.192, 0.02, 28), '#cda070', { p: [0, 0.46, 0] }); for (const x of [-0.1, 0, 0.1]) b.add(box(0.005, 0.004, 0.34, 0.001), '#a87647', { p: [x, 0.471, 0] });
+  },
+  barrelpad(b) { // the blue of her headband, folded twice
+    b.add(box(0.3, 0.032, 0.3, 0.015, 3), '#44699c', { p: [0, 0.018, 0] }); b.add(box(0.285, 0.026, 0.29, 0.012, 3), '#5079ad', { p: [0.004, 0.045, -0.003], r: [0, 0.05, 0] }); for (let i = 0; i < 9; i++) b.add(ball(0.0125, 8, 6), '#f3f1e6', { p: [((i % 3) - 1) * 0.085, 0.057, (Math.floor(i / 3) - 1) * 0.085], s: [1, 0.3, 1] });
+  },
+  smallhammer(b) { // a light one, stood on its head; a blue thread round the handle
+    b.add(box(0.11, 0.052, 0.052, 0.012, 2), '#7d868f', { p: [0, 0.027, 0] }, 'metal'); b.add(cyl(0.011, 0.014, 0.27, 12), '#c69663', { p: [0, 0.18, 0] }); for (const y of [0.2, 0.213, 0.226]) b.add(new T.TorusGeometry(0.0135, 0.0042, 6, 16).rotateX(PI / 2), '#44699c', { p: [0, y, 0] });
+  },
+  // ---- on the cupboard of the tea house: the cup nobody had yet, and the same with a leaf laid by it
+  guestcup(b) {
+    b.add(lathe([[0, 0], [0.075, 0.002], [0.09, 0.014], [0.087, 0.019], [0.05, 0.01], [0, 0.01]], 40), '#f3ecdc', {}, 'gloss'); b.add(new T.TorusGeometry(0.0885, 0.0024, 6, 44).rotateX(PI / 2), '#d9a08a', { p: [0, 0.0165, 0] }, 'gloss');
+    b.add(lathe([[0, 0.012], [0.026, 0.012], [0.03, 0.02], [0.05, 0.046], [0.056, 0.092], [0.051, 0.093], [0.046, 0.05], [0.02, 0.026], [0, 0.026]], 40), '#e9b9a4', {}, 'gloss'); b.add(new T.TorusGeometry(0.0535, 0.0034, 8, 40).rotateX(PI / 2), '#fff6ea', { p: [0, 0.093, 0] }, 'gloss');
+    b.add(new T.TorusGeometry(0.0235, 0.0062, 12, 36, PI), '#fff6ea', { p: [0.048, 0.061, 0], r: [0, 0, -PI / 2], s: [1, 1.75, 1.1] }, 'gloss');
+  },
+  guestcup_leaf(b) {
+    YARD.guestcup(b); const leaf = (w, l) => { const g = new T.SphereGeometry(1, 20, 16), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = (p.getZ(i) + 1) / 2, k = Math.sin(Math.min(1, z) ** 0.8 * PI) ** 0.8, x = p.getX(i) / Math.max(0.05, Math.sqrt(1 - p.getZ(i) ** 2)); p.setXYZ(i, x * w * k, p.getY(i) * 0.0022 + Math.abs(x) * w * k * 0.35, (z - 0.5) * l); } g.computeVertexNormals(); return g; };
+    b.add(leaf(0.017, 0.082), '#6f9a52', { p: [-0.062, 0.021, 0.034], r: [0, -0.95, 0.08] }); b.add(leaf(0.012, 0.056), '#8db268', { p: [-0.036, 0.023, 0.062], r: [0, -0.35, 0] });
+  },
   doormat(b) { b.add(box(1.15, 0.022, 0.62, 0.012, 2), '#a9824f', { p: [0, 0.012, 0] }); b.add(box(1.0, 0.01, 0.47, 0.008), '#c29a62', { p: [0, 0.022, 0] }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) b.add(box(0.2, 0.008, 0.035, 0.004), '#6f8f7a', { p: [s * 0.072, 0.028, -0.12 + i * 0.11], r: [0, s * 0.6, 0] }); },
   book(b) { // a small open book, read from +z above
     for (const s of [-1, 1]) { b.add(box(0.125, 0.012, 0.17, 0.004, 2), '#5f7f8f', { p: [s * 0.064, 0.01, 0], r: [0, 0, s * 0.14] }); b.add(box(0.115, 0.014, 0.155, 0.005, 2), '#fbf4e2', { p: [s * 0.062, 0.022, 0], r: [0, 0, s * 0.17] }); for (let i = 0; i < 5; i++) b.add(box(0.08 - (i % 2) * 0.012, 0.002, 0.006, 0.001), '#b9a98c', { p: [s * 0.062, 0.031, -0.05 + i * 0.024], r: [0, 0, s * 0.17] }); } b.add(box(0.01, 0.003, 0.2, 0.001), '#c8453a', { p: [0.004, 0.02, 0.012] }); },

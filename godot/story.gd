@@ -1,16 +1,16 @@
 class_name Story extends RefCounted
-## The five chapters each resident has with each friend (design paper 18). So far 몽글's are played out: "한 마리 더".
+## The five chapters each resident has with each friend (design paper 18). 몽글's are played out here: "한 마리 더". The others' are in tales.gd.
 ## A chapter opens at 14, 30, 45, 60 and 100, at least two days after the last one, with a short note in the mailbox. It can wait for ever.
 ## In every chapter there is something to do with your own hands, one answer to give, and one small thing that stays on the island.
 ## Leaving half way loses nothing: walk off and the scene waits; go to bed and it begins again another day.
-const TITLES := {mongeul = {14: "발밑 조심", 30: "부르는 이름", 45: "스물한 번째", 60: "안개 낀 날", 100: "저녁 문"}}
+static var TITLES := Tales.TITLES.merged({mongeul = {14: "발밑 조심", 30: "부르는 이름", 45: "스물한 번째", 60: "안개 낀 날", 100: "저녁 문"}})
 const GAP := 2
-const NOTES := {mongeul = {14: "오늘은 풀밭에 있어. 올 거면 발밑 조심. 나 말고 양 조심. …나도 조금.", 30: "이름 부르는 날이야. 매일이지만. 같이 부를래?", 45: "풀밭에서 뭐가 반짝여. 누우면 안 보이고, 서면 까먹어. 눈 좀 빌려줘.",
-	60: "안개 온다. 목장은 잘 안 보일 거야. 그래도 올 거면 내 목소리 듣고 와.", 100: "저녁에 문 앞에 있을게. 급한 건 아니야. 근데 오면 좋겠다."}}
+static var NOTES := Tales.NOTES.merged({mongeul = {14: "오늘은 풀밭에 있어. 올 거면 발밑 조심. 나 말고 양 조심. …나도 조금.", 30: "이름 부르는 날이야. 매일이지만. 같이 부를래?", 45: "풀밭에서 뭐가 반짝여. 누우면 안 보이고, 서면 까먹어. 눈 좀 빌려줘.",
+	60: "안개 온다. 목장은 잘 안 보일 거야. 그래도 올 거면 내 목소리 듣고 와.", 100: "저녁에 문 앞에 있을게. 급한 건 아니야. 근데 오면 좋겠다."}})
 ## What they say of your answer, once, the next day or whenever you come.
-const AFTER := {mongeul = {14: ["모자 좀 봐 줄래? 오늘은 붙은 게 많은 것 같아서.", "그때 네가 누웠던 데, 풀이 아직 내 쪽으로 누워 있어."], 30: ["쇠 차가웠지? 이제 잡아도 돼. 천 감아 놨어.", "여기 풀이 빨리 자라. 앉을 데만 다시 눌러 놨어."],
+static var AFTER := Tales.AFTER.merged({mongeul = {14: ["모자 좀 봐 줄래? 오늘은 붙은 게 많은 것 같아서.", "그때 네가 누웠던 데, 풀이 아직 내 쪽으로 누워 있어."], 30: ["쇠 차가웠지? 이제 잡아도 돼. 천 감아 놨어.", "여기 풀이 빨리 자라. 앉을 데만 다시 눌러 놨어."],
 	45: ["닦으니까 내 얼굴이 동그랗게 비치더라. 걔도 저렇게 봤을까.", "그대로 두길 잘했나 봐. 여기, 풀씨가 하나 끼어 있었어."], 60: ["네가 부른 소리에 나도 고개 들었어. 우린 둘 다 이쪽 귀야.", "내가 부르면 네가 저쪽을 봐 줬잖아. 눈이 네 개니까 좋더라."],
-	100: ["네가 대답했을 때 있잖아. 나, 문 닫는 소리까지 다 들었어.", "멀리 있어도 알겠더라. 네 손은 귀보다 훨씬 높이 올라오니까."]}}
+	100: ["네가 대답했을 때 있잖아. 나, 문 닫는 소리까지 다 들었어.", "멀리 있어도 알겠더라. 네 손은 귀보다 훨씬 높이 올라오니까."]}})
 const CODA := {mongeul = "이번엔 내가 부를게"} # a morning some day after the last of those lines. Nothing hangs on it
 const HOME := Vector2(-70.9, 28.2)
 const HIDE := Vector2(-80.7, 27.6) # curled up among them
@@ -47,6 +47,7 @@ var lamb_with := false
 var visit: Visit # an outing of its own: visit.gd
 var arrival: Arrival # the first day: arrival.gd
 var nests: Nests # where residents live: nests.gd
+var tales: Tales # what the others have to tell: tales.gd
 var hung: Node3D # her hat on the fence, one morning
 var evening := -1 # the day whose gate has been shut before your eyes
 var calls_t := -1.
@@ -58,6 +59,7 @@ func _init(m: Node3D, f: Flock) -> void:
 	visit = Visit.new(self)
 	arrival = Arrival.new(self)
 	nests = Nests.new(self)
+	tales = Tales.new(self)
 	marks()
 
 # ---- the record: r.story = {done, day, picks: {"14": 0 or 1}, note, seat}
@@ -77,20 +79,21 @@ func ready(w: String) -> int:
 	if int(s.done) >= Bond.STEPS.size():
 		return 0
 	var k: int = Bond.STEPS[int(s.done)]
+	if not TITLES[w].has(k): # not written yet
+		return 0
 	var today := Purse.day()
 	if int(r.n) < k or int(r.reached.get(str(k), -1)) >= today or int(s.day) >= 0 and today - int(s.day) < GAP:
 		return 0
 	return k
-## With the morning's post: a note for a chapter that has opened. Returns how many.
+## With the morning's post: a note for a chapter that has opened, one in a morning. Returns how many.
 func morning() -> int:
-	var n := 0
 	for w in TITLES:
 		var k := ready(w)
 		if k and int(rec(w).note) < k:
 			rec(w).note = k
 			main.bond.post().box.append({w = w, k = "note%d" % k, d = Purse.day(), read = false, re = -9, out = false})
-			n += 1
-	return n
+			return 1
+	return 0
 ## What they say of your answer, once, from the next day on: [key, line]. Should another chapter have come between, the older one is
 ## told first, and never two on one day.
 func after(w: String) -> Array:
@@ -144,9 +147,11 @@ func asks(w: String) -> Array:
 		return nests.asks(w)
 	if w == nests.HOST.get(main.shop.id, ""): # her chapters are for the field
 		return []
-	return visit.asks() if w == "mongeul" and visit.shown else [[open_with(w), "story"]] if not running() and ready(w) > 14 else []
+	if w == "mongeul" and visit.shown:
+		return visit.asks()
+	return [[open_with(w), "story"]] if not running() and (ready(w) > 14 if w == "mongeul" else ready(w) and tales.here(w)) else []
 ## What you say to begin: of the note only when you have read it.
-const COLD := {mongeul = {30: "오늘은 같이 이름 불러 볼까?", 45: "뭐 보고 있어?", 60: "무슨 일 있어?", 100: "오늘도 이름 부를 거야?"}}
+static var COLD := Tales.COLD.merged({mongeul = {30: "오늘은 같이 이름 불러 볼까?", 45: "뭐 보고 있어?", 60: "무슨 일 있어?", 100: "오늘도 이름 부를 거야?"}})
 func open_with(w: String) -> String:
 	var k := ready(w)
 	return "쪽지 보고 왔어" if main.bond.post().box.any(func(q): return q.w == w and q.k == "note%d" % k and q.read) else COLD[w][k]
@@ -159,6 +164,9 @@ func begin(w: String) -> void:
 	mode = ""
 	her().secret = true
 	main.end_talk()
+	if w != "mongeul":
+		tales.begin(w, step_, run)
+		return
 	match step_:
 		14: _one(run)
 		30: _two(run)
@@ -177,6 +185,9 @@ func stop() -> void:
 	visit.stop()
 	nests.stop()
 	arrival.stop()
+	tales.stop()
+	if step_ > 0 and TITLES.has(who) and who != "mongeul": # back to where the hour has them
+		_settle(her())
 	var q := mongeul()
 	if q.get("secret", false): # curled up in the field, or out without her hat: only for the one who was here
 		_stand(q, HOME, .7)
@@ -207,14 +218,26 @@ func _finish(r: int, pick: int) -> void:
 	main.sky.scene = ""
 	heel = false
 	mode = "home"
-	if her().p.distance_to(HOME) < 1.:
+	var to_: Vector2 = HOME if who == "mongeul" else tales.home(who)[0][0]
+	if her().p.distance_to(to_) < 1. or her().p.distance_to(to_) > 30.:
 		_home()
 	else:
 		her().act = "idle"
-		walk = HOME
+		walk = to_
 		pace = 1.2
+func _settle(q: Dictionary) -> void:
+	var h: Array = tales.home(q.who)
+	q.erase("secret")
+	q.v = 0.
+	q.act = "idle"
+	main.shop.settle(q, h[0], h[1])
 func _home() -> void:
 	var q := her()
+	if who != "mongeul":
+		who = ""
+		mode = ""
+		_settle(q)
+		return
 	_stand(q, HOME, .7)
 	q.erase("secret")
 	who = ""
@@ -755,6 +778,8 @@ func marks() -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	kept = []
+	if tales:
+		tales.marks()
 	if not main.bond.all().has("mongeul") or not has("mongeul"):
 		return
 	match pick_of("mongeul", 14):
@@ -801,6 +826,8 @@ func offer() -> Array:
 		return ["story", prompt] if mode == "press" and press_at.call() else []
 	if visit.offer():
 		return visit.offer()
+	if tales.offer():
+		return tales.offer()
 	if hung and main.P.p.distance_to(mongeul().p) < 9.:
 		return ["story", "“몽글아.”"]
 	if hiding():
@@ -816,7 +843,7 @@ func pressed() -> void:
 		if mode == "press" and press_at.call():
 			_done(true)
 		return
-	if visit.pressed():
+	if visit.pressed() or tales.pressed():
 		return
 	if hung:
 		main.stop()
@@ -850,6 +877,7 @@ func step(dt: float) -> void:
 	visit.step(dt)
 	nests.step(dt)
 	arrival.step(dt)
+	tales.step(dt)
 	main.sky.mist = move_toward(main.sky.mist, mist, dt * .45)
 	for g in glints:
 		g.n.rotation.z += dt * 1.6

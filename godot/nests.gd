@@ -106,7 +106,7 @@ static func where(m: Node3D, who: String):
 		"charong":
 			return "tea" if t == "day" else "pantry"
 		"ttukkang":
-			return "mend" if t == "night" or m.sky.weather in ["rain", "snow"] else ""
+			return "mend" if t == "night" or m.sky.weather in ["rain", "snow"] and not (m.story and m.story.ready(who)) else "" # in the rain she waits outside all the same, if she has something to tell you
 		"fortune":
 			return "prow" if t == "night" and odd and not (m.story and (m.story.arrival.stage or m.story.arrival.old)) else ""
 		"volibas":
@@ -242,6 +242,7 @@ func opening(who: String) -> Array:
 func asks(who: String) -> Array:
 	return [[ASK[who], "nest"]] if main.shop.inside() and HOST.get(main.shop.id) == who and not done(who) and not s.running() and not (NestRooms.ALL.get(main.shop.id, {}).get("stars", false) and (main.sky.weather != "clear" or main.sky.time != "night")) else []
 func tells(k: String, l: Array) -> Array:
+	l = s.tales.tells(k, l)
 	return [SINCE[k][1][int(rec(SINCE[k][0]).pick)]] + l.slice(1) if SINCE.has(k) and done(SINCE[k][0]) else l
 
 # ---- while you are there

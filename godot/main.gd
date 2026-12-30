@@ -118,7 +118,7 @@ const VILLAGERS := [["nasera", "나세라", -36.2, -8.2, .2, "idle"], ["lux", "�
 	["lumi", "미쿠", -1.9, -10.5, .22, "idle"], ["jeong", "예림이", 2.1, -10.5, -.2, "idle"], ["bongmison", "봉미선", -28.7, -7.4, .18, "idle"],
 	["volibas", "볼리바스", 35.2, -60.6, -.1, "idle"], ["himmel", "힘멜", 24.2, -8.2, .08, "idle"],
 	["makima", "마키마", 42.6, -5.1, -.36, "idle"],
-	["charong", "차롱", 23.2, -39.4, .05, "idle"], ["ttukkang", "뚜깡", 36.5, -39.1, -.1, "idle"], ["mongeul", "몽글", -70.9, 28.2, .7, "idle"],
+	["charong", "차롱", 23.2, -39.4, .05, "idle"], ["ttukkang", "뚜깡", 36.5, -39.1, 1.3, "idle"], ["mongeul", "몽글", -70.9, 28.2, .7, "idle"],
 	["naru", "나루", 8.6, 35.55, 1.5, "idle"], ["danchu", "단추", 40.6, -2.9, .1, "idle"]] # these two only visit: guests.gd
 
 ## A lantern goes up in the right hand after dark.
@@ -1721,6 +1721,7 @@ func move_cam(dt: float, now: bool) -> void:
 	if yut.near > .002:
 		yut.look(cam, dt)
 	story.visit.look(cam)
+	story.tales.look(cam)
 	if eye:
 		cam.rotation.x = -c.pitch
 	elif sky_ > .001 and c.sky < .5:
