@@ -304,7 +304,7 @@ func miku() -> void:
 
 ## Everyone out of doors, from the saddle: the first time, another day, in rain and snow, and after the greeting of the two.
 func outdoors() -> void:
-	ok("twenty-two of them, 118 lines", Ride.WORDS.size() == 22 and Ride.WORDS.values().reduce(func(a, w): return a + w.size(), 0) == 118)
+	ok("twenty-four of them, 130 lines", Ride.WORDS.size() == 24 and Ride.WORDS.values().reduce(func(a, w): return a + w.size(), 0) == 130)
 	for w in Ride.WORDS:
 		ok("%s is one of the residents" % w, Talk.WORDS.has(w) and m.body_of(w) != null)
 	var met := 0

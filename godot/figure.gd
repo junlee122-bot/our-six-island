@@ -197,8 +197,8 @@ const LANTERNS := {gabung = ["#ffc46a", "#ffdf9a", "#ffb347"], thresh = ["#6ff0b
 const GREET := {lux = [.45, .4, 22.], fortune = [.1, .06, 5.], jjajang = [.15, .05, 6.], hyungman = [0., .25, 14.], beatrice = [.12, .04, 4.], shanks = [.12, .1, 6.],
 	frieren = [.1, .05, 3.], gwen = [.1, .12, 16.], muzan = [.05, .08, 4.], valkyrie = [.15, .2, 9.],
 	lumi = [.35, .12, 8.], jeong = [.08, .05, 3.], bongmison = [0., .1, 7.], volibas = [.1, .45, 12.], himmel = [.2, .08, 4.], makima = [.05, .1, 4.],
-	charong = [.12, .05, 3.], ttukkang = [.1, .12, 8.], mongeul = [0., .14, 5.]}
-const FAIR := ["lux", "fortune", "beatrice", "shanks", "frieren", "thresh", "gwen", "valkyrie", "lumi", "volibas", "himmel", "makima", "ttukkang", "mongeul"] # light or bright hair keeps its own colour
+	charong = [.12, .05, 3.], ttukkang = [.1, .12, 8.], mongeul = [0., .14, 5.], naru = [.08, .22, 7.], danchu = [.05, .1, 4.]}
+const FAIR := ["lux", "fortune", "beatrice", "shanks", "frieren", "thresh", "gwen", "valkyrie", "lumi", "volibas", "himmel", "makima", "ttukkang", "mongeul", "danchu"] # light or bright hair keeps its own colour
 var dusk := 0.
 var cast := {} # how to stand while fishing: Fishing.STANCE
 const RING := Vector3(-.405, .505, .09) # where the hanging thing is held, in its own drawing

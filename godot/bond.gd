@@ -183,7 +183,7 @@ func post() -> Dictionary:
 func next_letter(who: String) -> String:
 	var r := of(who)
 	var today := Purse.day()
-	if int(r.met) < 0 or today <= int(r.met):
+	if int(r.met) < 0 or today <= int(r.met) or not wrote.has(who): # guests write once they have settled
 		return ""
 	var own: bool = who == "nasera" and main.me.who == "hohyeon"
 	var l: Dictionary = wrote["nasera-hohyeon"] if own else wrote[who]

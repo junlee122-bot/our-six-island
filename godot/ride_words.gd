@@ -2,6 +2,22 @@ class_name RideWords extends RefCounted
 ## What each resident says when 민재 comes riding: `spot` called out in passing, `first` the first time they talk of it, `signal` after they saw the two
 ## greet each other. Those who are only ever indoors look out of the door instead (Ride.door) and have no `signal`.
 const ALL := {
+	"naru": {
+		"spot": "어, 결승선이 걸어온다!",
+		"first": "민재야, 요동이 타고 결승선에 서 줘. 꼬리 꼿꼿이! 선이 자꾸 움직여!",
+		"again": "민재야, 요동이 꼬리가 또 선을 넘었어. 이번 한 번만 봐줄게.",
+		"rain": "요동이는 비가 와도 안 가라앉네. 배로 치면 합격이야.",
+		"snow": "네 발로 미끄러지는데 왜 안 넘어져? 우리 배한테도 발을 달아 줄까.",
+		"signal": "방금 그 인사, 출발 신호 맞지? 나 벌써 두 걸음 갔는데.",
+	},
+	"danchu": {
+		"spot": "어머, 볏이 살아 계신 분이네요.",
+		"first": "민재 씨, 요동이 등에 타면 우산은 얼마나 커야 둘이 다 쓸까요?",
+		"again": "민재 씨, 요동이님 볏은 접히시나요? 우산살이랑 꼭 닮으셨어요.",
+		"rain": "두 분 다 젖으시겠어요. 제 우산님이 작아서 죄송하시대요.",
+		"snow": "요동이님 콧등에 눈이 앉으셨어요. 털어 드려도 되는지 여쭤봐 주실래요?",
+		"signal": "방금 고개 숙이신 거 맞죠? 저도 우산님이랑 같이 숙였어요.",
+	},
 	"gabung": {
 		"spot": "순찰대가 늘었군!",
 		"first": "민재, 새 등불을 들고 왔나? …허허, 저 친구 볼이었군!",

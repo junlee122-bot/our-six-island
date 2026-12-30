@@ -118,7 +118,8 @@ const VILLAGERS := [["nasera", "나세라", -36.2, -8.2, .2, "idle"], ["lux", "�
 	["lumi", "미쿠", -1.9, -10.5, .22, "idle"], ["jeong", "예림이", 2.1, -10.5, -.2, "idle"], ["bongmison", "봉미선", -28.7, -7.4, .18, "idle"],
 	["volibas", "볼리바스", 35.2, -60.6, -.1, "idle"], ["himmel", "힘멜", 24.2, -8.2, .08, "idle"],
 	["makima", "마키마", 42.6, -5.1, -.36, "idle"],
-	["charong", "차롱", 23.2, -39.4, .05, "idle"], ["ttukkang", "뚜깡", 36.5, -39.1, -.1, "idle"], ["mongeul", "몽글", -70.9, 28.2, .7, "idle"]]
+	["charong", "차롱", 23.2, -39.4, .05, "idle"], ["ttukkang", "뚜깡", 36.5, -39.1, -.1, "idle"], ["mongeul", "몽글", -70.9, 28.2, .7, "idle"],
+	["naru", "나루", 8.6, 35.55, 1.5, "idle"], ["danchu", "단추", 40.6, -2.9, .1, "idle"]] # these two only visit: guests.gd
 
 ## A lantern goes up in the right hand after dark.
 func lift(f: Figure) -> void:
@@ -398,6 +399,7 @@ var title := Title.new()
 var net := Net.new()
 var ride := Ride.new()
 var bond: Bond
+var guests: Guests
 func _extras() -> void:
 	shop.setup(self) # the rooms first: some live in them
 	add_child(shop)
@@ -424,6 +426,8 @@ func _extras() -> void:
 	net.setup(self)
 	bond = Bond.new(self)
 	_flag()
+	guests = Guests.new(self)
+	guests.step(0., true)
 	add_child(ride)
 	ride.setup(self)
 	hud.alone(net.url == "")
@@ -1682,6 +1686,7 @@ func tick(dt: float, now := false) -> void:
 		turn(P, dt, 12.)
 	shop.step(dt)
 	post_round(dt)
+	guests.step(dt)
 	var indoors := shop.inside()
 	var glow := 0. if indoors else sky.glow # nobody needs a lantern or a scarf under a roof
 	var cold := sky.snow > .35 and not indoors

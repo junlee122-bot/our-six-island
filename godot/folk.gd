@@ -2,7 +2,7 @@ class_name FolkPages extends RefCounted
 ## Two pages of the notebook: the neighbours and how close you are, and the letters that have come.
 const WORK := {gabung = "등대지기", nasera = "씨앗과 묘목", lux = "낚시 기록소", fortune = "항구 배 선장", jjajang = "우체부", hyungman = "집 넓히기 상담", beatrice = "박물관장", shanks = "허풍 주점 주인",
 	frieren = "빵집 사장", thresh = "등불 잡화점", gwen = "미용실 원장", muzan = "밤 골동품", valkyrie = "목공방", lumi = "무대 가수", jeong = "화투판 진행", bongmison = "집 꾸미기 상담", volibas = "온천지기, 순찰",
-	himmel = "빵집 일꾼", makima = "보송 옷집", charong = "날개 찻집", ttukkang = "대장간", mongeul = "목장"}
+	himmel = "빵집 일꾼", makima = "보송 옷집", charong = "날개 찻집", ttukkang = "대장간", mongeul = "목장", naru = "부두 수리공, 손님", danchu = "우산 수선가, 손님"}
 const TABS := [["bag", "가방"], ["folk", "이웃"], ["mail", "편지"]]
 const CORAL := Color("#e8705f")
 static var full := false # the number itself, only when asked for

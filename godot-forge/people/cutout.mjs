@@ -1,8 +1,9 @@
 // The new residents' drawings (new-portraits.prompt.txt), taken off their magenta and set on the talk canvas.
-//   node godot-forge/people/cutout.mjs <folder with art/charong.png ...>
+//   node godot-forge/people/cutout.mjs <folder with art/charong.png ...> [who ...]
 import sharp from 'sharp';
 const S=process.argv[2],W=797,H=645;
-for(const [id,f] of [['charong','charong'],['ttukkang','ttukkang'],['mongeul','mongeul']]){
+const who=process.argv.slice(3);
+for(const id of who.length?who:['charong','ttukkang','mongeul','naru','danchu']){const f=id;
  const {data:d,info:m}=await sharp(S+'/art/'+f+'.png').removeAlpha().raw().toBuffer({resolveWithObject:true}),n=m.width*m.height;
  const bg=[0,1,2].map(k=>{const v=[];for(let i=0;i<m.width*8;i+=7)v.push(d[i*3+k]);v.sort((a,b)=>a-b);return v[v.length>>1]});
  const full=Math.min(bg[0],bg[2])-bg[1],o=Buffer.alloc(n*4);let x0=m.width,x1=0,y0=m.height;
