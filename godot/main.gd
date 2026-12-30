@@ -75,7 +75,7 @@ func _ready() -> void:
 	add_child(hud)
 	cart = Vector2(isle.info.marks.cart[0][0], isle.info.marks.cart[0][2])
 	hud.signposts(isle.info.places)
-	hud.travel.connect(go)
+	hud.travel.connect(func(at): go(Place.free_near(at)))
 	cam.fov = 27
 	cam.near = .5
 	cam.far = 760
@@ -185,7 +185,6 @@ func become(who: String) -> void:
 
 var purse := Purse.new()
 var book := Book.new()
-const SAVE := "user://island.json"
 
 const WORN := ["top", "bottom", "shoes", "hair", "dye", "tips"] # what can change; the face stays
 func put_on(what: Dictionary) -> void:
@@ -214,26 +213,80 @@ func _spin(dt: float) -> void:
 
 func kept() -> bool: # photographs and tests leave no trace
 	return OS.get_cmdline_user_args().is_empty() and DisplayServer.get_name() != "headless"
-func keep() -> void:
+func book_at() -> String: # where the island's book lies on this computer
+	return "user://island.json"
+var grumbled := false
+func keep() -> bool: # false: it could not be written down
 	hud.tags[0].text = NAMES[me.who]
 	if not kept():
-		return
-	purse.save(SAVE)
-	var f := FileAccess.open("user://me.json", FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(me))
+		return true
+	if purse.shut:
+		return false
+	purse.me = me
+	if purse.save(book_at()):
+		grumbled = false
+		return true
+	if not grumbled:
+		grumbled = true
+		toast("기록을 적지 못했어요. 컴퓨터에 빈자리가 있는지 봐 주세요")
+	return false
 
+## Opens the book. If it cannot be read, nothing is written until the first page has asked what to do.
 func recall() -> void:
-	if kept():
-		purse.open(SAVE)
-		var d = JSON.parse_string(FileAccess.get_file_as_string("user://me.json")) if FileAccess.file_exists("user://me.json") else null
-		if d is Dictionary and d.get("who") in FRIENDS:
-			become(d.who)
+	if not kept():
+		keep()
+		return
+	purse.shut = "reading"
+	var was := purse.open(book_at())
+	var d := purse.me
+	if d.is_empty(): # older books had this on a leaf of its own
+		d = _old_leaf()
+		purse.been = purse.been or FileAccess.file_exists(book_at().get_base_dir().path_join("been.txt"))
+	if was in ["broken", "newer"]:
+		var r := RegEx.create_from_string("\"me\":\\{[^}]*\"who\":\"(\\w+)\"")
+		var m := r.search(FileAccess.get_file_as_string(book_at())) if FileAccess.file_exists(book_at()) else null
+		d = {who = m.get_string(1)} if m else Shelf.before(book_at(), Purse.sound).page.get("me", d)
+	if not d.get("who") in FRIENDS:
+		d = {who = purse.only()}
+	known = d.who in FRIENDS
+	if known:
+		become(d.who)
+		me = own(d.who)
+		if was == "ok":
 			for k in WORN:
 				if d.get(k) is String and purse.has(k, d[k]):
 					me[k] = d[k]
-			put_on(me)
+		put_on(me)
+	else:
+		purse.been = false
+	purse.shut = was if was in ["broken", "newer"] else ""
+	hud.tags[0].text = NAMES[me.who]
+var known := false # whose island this is, as far as the book tells
+func _old_leaf() -> Dictionary:
+	var p := book_at().get_base_dir().path_join("me.json")
+	var j := JSON.new()
+	return j.data if FileAccess.file_exists(p) and j.parse(FileAccess.get_file_as_string(p)) == OK and j.data is Dictionary else {}
+func reread() -> void:
+	purse.clear()
+	recall()
+	_lay_all()
+func turn_back() -> void: # to the book before the last
+	Shelf.turn_back(book_at())
+	reread()
+func start_over() -> void: # a new book; what could not be read is laid aside. You are still who you were
+	Shelf.aside(book_at())
+	Shelf.aside(book_at() + ".bak")
+	purse.clear()
+	purse.been = known
+	purse.shut = ""
 	keep()
+	_lay_all()
+func _lay_all() -> void:
+	carry.of = ""
+	play.crack_of = ""
+	carry.lay()
+	haul.lay()
+	play.lay()
 
 ## Takes the notebook out, or stands you before the mirror.
 func open_book(mode: String) -> void:
@@ -270,12 +323,12 @@ func book_closed(mode: String, did: bool) -> void:
 		return
 	if talking and did and not mode in ["salon"] and not Book.ROOMS_.has(mode): # what was sold goes over the counter, and what was bought comes back
 		var line: String = (Book.SAID.sold if mode == "sell" else Book.SAID.bought[mate.who]).pick_random()
-		var told := func():
+		var told := still(func():
 			hud.box.visible = true
-			show_lines([line], func(): carry.drop(); choices())
+			show_lines([line], func(): carry.drop(); choices()))
 		come_near()
 		if mode == "sell":
-			carry.deal(sold, P.fig, mate.fig, "", func(): carry.deal("pouch", mate.fig, P.fig, "like", told))
+			carry.deal(sold, P.fig, mate.fig, "", still(func(): carry.deal("pouch", mate.fig, P.fig, "like", told)))
 		else:
 			carry.deal("parcel", mate.fig, P.fig, "like", told)
 		return
@@ -295,12 +348,21 @@ func give(i: int) -> void:
 		return
 	come_near()
 	kept_face = {love = "laugh", like = "laugh", hate = "angry"}.get(Goods.taste(mate.who, k), "")
-	carry.deal(k, P.fig, mate.fig, Goods.taste(mate.who, k), func():
+	carry.deal(k, P.fig, mate.fig, Goods.taste(mate.who, k), still(func():
 		hud.box.visible = true
-		show_lines([Goods.thanks(mate.who, k, NAMES.get(me.who, ""))], func(): carry.drop(); choices()))
+		show_lines([Goods.thanks(mate.who, k, NAMES.get(me.who, ""))], func(): carry.drop(); choices())))
 	book.close()
 	hud.box.visible = false
 	keep()
+## What they say when it is in their hands, unless you have said goodbye by then.
+var chat := 0
+func still(then: Callable) -> Callable:
+	var c_ := chat
+	return func():
+		if talking and chat == c_:
+			then.call()
+		else:
+			carry.drop()
 ## Near enough for hands to meet.
 func come_near() -> void:
 	var d: Vector2 = P.p - mate.p
@@ -319,6 +381,7 @@ var carry := Carry.new()
 var haul := Haul.new()
 var play := Play.new()
 var tea := 0 # sips left in your cup
+var sipped := true # this one has been drunk
 var how := 1
 var dawn := 0.
 var shop := Shop.new()
@@ -407,6 +470,8 @@ func go(to: Vector2) -> void:
 	play.dip = {}
 	P.act = "idle" if P.act == "swim" else P.act
 	stop()
+	P.hop = {} # no leap is finished somewhere else
+	P.fig.hop = -1.
 	P.p = to
 	P.goal = null
 	P.fig.root.position = Vector3(to.x, Place.walk_y(to.x, to.y), to.y)
@@ -474,7 +539,7 @@ func nearest() -> Array:
 	if P.act == "push":
 		return ["stop", "손 떼기   R 돌리기"]
 	if P.act in ["sit", "lean"]:
-		return ["sip", "한 모금 마시기"] if tea > 0 else ["stop", "일어나기" if P.act == "sit" else "그만 기대기"]
+		return ["sip", "한 모금 마시기"] if tea > 0 and nap.step == "" else ["stop", "일어나기" if P.act == "sit" else "그만 기대기"]
 	if P.act in ["pick", "haul"]:
 		return []
 	if shop.inside():
@@ -761,7 +826,7 @@ func doing(k: String) -> void:
 		"stop":
 			if nap.step == "asleep":
 				nap.rise()
-			elif nap.step != "stir":
+			else: # also half way through the yawn
 				stop()
 		"talk":
 			talk()
@@ -795,10 +860,12 @@ func doing(k: String) -> void:
 			tea = 4
 			toast("유자차가 따끈해요. 걸어도, 앉아도 마실 수 있어요")
 		"sip":
-			if P.fig.clip == "" and P.fig.cup:
+			if P.act in ["dance", "wave"]:
+				stop()
+			if P.fig.clip == "" and P.fig.cup and tea > 0:
 				P.goal = null
 				P.fig.clip = "sip"
-				tea -= 1
+				sipped = false
 		"lean":
 			var at := Place.lean_at(P.p, 1.)
 			if at:
@@ -949,6 +1016,8 @@ func talk_to(n: Dictionary) -> void:
 	play.empty()
 	mate = n
 	talking = true
+	chat += 1
+	kept_face = ""
 	if Figure.clips().has(mate.fig.clip): # they put down what they were doing
 		mate.fig.clip = ""
 		mate.fig.take("")
@@ -1506,6 +1575,9 @@ func tick(dt: float, now := false) -> void:
 	nap.run(dt)
 	cards.run(dt)
 	play.step(dt)
+	if P.fig.clip == "sip" and not sipped and P.fig.clip_t > 1.3: # now it is at the lips
+		sipped = true
+		tea -= 1
 	if tea == 0 and P.fig.cup and P.fig.clip != "sip": # the last of it
 		P.fig.hold_cup(false)
 		P.fig.smile = 1.6

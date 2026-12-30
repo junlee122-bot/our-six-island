@@ -1,7 +1,7 @@
 class_name Title extends Control
 ## The first screen. A mark on cream, the island at the hour it is with you on the bench by the sea, one key, a short list, and you wake up at home.
 var main: Node3D
-var step := "" # mark, press, list, who, set
+var step := "" # mark, press, list, who, set; trouble: the book cannot be read
 var t := 0.
 var sheet := ColorRect.new()
 var mark := Control.new()
@@ -62,6 +62,8 @@ func setup(m: Node3D) -> void:
 	main.hud.fill_settings(v, false)
 	v.add_child(_button("돌아가기", func(): go("list")))
 	_low(setting, -56)
+	trouble.add_theme_stylebox_override("panel", Hud.flat(Hud.CREAM, 26, Vector2(42, 32)))
+	_low(trouble, -56)
 	sheet.color = Color("#fbf4e4")
 	sheet.set_anchors_preset(PRESET_FULL_RECT)
 	sheet.mouse_filter = MOUSE_FILTER_IGNORE
@@ -71,7 +73,6 @@ func setup(m: Node3D) -> void:
 	mark.draw.connect(_mark)
 	add_child(mark)
 	if main.kept():
-		new_here = not FileAccess.file_exists("user://me.json") or not FileAccess.file_exists("user://been.txt")
 		open.call_deferred(true)
 
 const SIDE := .635 # the words keep to the right of the bench
@@ -194,6 +195,10 @@ func open(first := false) -> void:
 	visible = true
 	go("mark" if first else "list")
 func go(s: String) -> void:
+	if main.purse.shut and s in ["press", "list"]:
+		s = "trouble"
+	if main.kept():
+		new_here = not main.purse.been
 	step = s
 	t = 0.
 	press.visible = s == "press"
@@ -202,6 +207,9 @@ func go(s: String) -> void:
 	who.get_child(0).get_child(0).visible = s == "who"
 	sure.visible = s == "sure"
 	list.visible = s == "list"
+	trouble.visible = s == "trouble"
+	if s == "trouble":
+		_trouble()
 	if s == "list":
 		for q in list.get_children():
 			list.remove_child(q)
@@ -234,6 +242,42 @@ func input(e: InputEvent) -> void:
 			enter()
 	elif step == "out":
 		pass
+
+## Your island could not be read. Nothing has been written, and nothing will be until you say what to do.
+var trouble := PanelContainer.new()
+func _trouble() -> void:
+	for q in trouble.get_children():
+		trouble.remove_child(q)
+		q.queue_free()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	trouble.add_child(v)
+	var say := func(s: String, px: int, c: Color, f: Font = null) -> void:
+		var l: Label = main.hud._label(Label.new(), px, c, Color(0, 0, 0, 0), f)
+		l.text = s
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+	var newer: bool = main.purse.shut == "newer"
+	var last := Shelf.before(main.book_at(), Purse.sound)
+	say.call("더 새로운 게임에서 적은 기록이에요" if newer else "지난 기록을 읽지 못했어요", 34, Hud.INK_, main.hud.sign_font)
+	say.call("기록은 그대로 두었어요. 게임을 새로 받으면 이어서 할 수 있어요." if newer else "걱정 마세요. 파일은 그대로 두었고, 아직 아무것도 새로 적지 않았어요.", 20, Color("#7d7164"))
+	if newer:
+		pass
+	elif last.state == "ok":
+		var z: int = Time.get_time_zone_from_system().bias * 60
+		var d := Time.get_datetime_dict_from_unix_time(FileAccess.get_modified_time(main.book_at() + ".bak") + z)
+		say.call("바로 전에 적은 기록이 남아 있어요. %d월 %d일 %d시 %02d분." % [d.month, d.day, d.hour, d.minute], 20, Color("#7d7164"))
+		v.add_child(_button("바로 전 기록으로 이어하기", func(): main.turn_back(); go("list"), true, 460.))
+	else:
+		say.call("바로 전 기록은 찾지 못했어요. 처음부터 시작해도 읽지 못한 파일은 따로 남겨 둬요.", 20, Color("#7d7164"))
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 14)
+	h.add_child(_button("다시 읽기", func(): main.reread(); go("list"), newer, 200.))
+	if not newer and last.state != "ok":
+		h.add_child(_button("처음부터 시작하기", func(): main.start_over(); go("list"), false, 260.))
+	h.add_child(_button("끝내기", func(): get_tree().quit(), false, 200.))
+	v.add_child(h)
 
 ## The first time only: who you are. This computer remembers, and there is no way to change it. Once there is a server the invitation says it instead.
 var sure := VBoxContainer.new()
@@ -311,9 +355,8 @@ func enter() -> void:
 	if step == "out":
 		return
 	go("out")
-	var f := FileAccess.open("user://been.txt", FileAccess.WRITE) if main.kept() else null
-	if f:
-		f.store_string("1")
+	main.purse.been = true
+	main.keep()
 	new_here = false
 func _process(dt: float) -> void:
 	if not visible:
@@ -376,7 +419,7 @@ const DANCE := [[-5., 0.], [3.5, -9.], [-2., -13.], [4., -7.], [-3.5, 3.], [6., 
 func _letters(ink: Callable, on: Control) -> Dictionary:
 	var f: Font = main.hud.sign_font
 	var k := minf(size.x / 1600., size.y / 900.)
-	var small := step in ["who", "set", "sure"]
+	var small := step in ["who", "set", "sure", "trouble"]
 	var px := int((112 if small else 176) * k)
 	fill.material.set_shader_parameter("px", float(px))
 	var word := "범타듀밸리2"

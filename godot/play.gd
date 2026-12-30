@@ -194,11 +194,10 @@ func doing(k: String) -> bool:
 			yut_t = 0.
 		"snow":
 			_work("snow_make", func(): arm(true), 2.1)
-		"throw":
-			armed = false
+		"throw": # broken off before it flies, it is still in your hand
 			_work("snow_throw", func():
 				_throw(P.fig, _ahead(6.), "me")
-				P.fig.take(""), .43)
+				arm(false), .43)
 		"dive":
 			deep = true
 			under = 0.
@@ -263,15 +262,16 @@ func _swung(_x := false) -> void:
 	var P = main.P
 	var at := _ahead(.98)
 	var b := bugs.under(at)
-	if b:
+	if b and not main.purse.fits(b.k):
+		bugs.scare(b)
+		main.toast("가방이 꽉 차서 놓아주었어요")
+		job.after = func(): _work("net_miss", Callable())
+	elif b:
 		var k: String = b.k
 		bugs.take(b)
+		gain(k) # yours from this moment, whatever you do next
 		job.after = func():
-			if not main.purse.fits(k):
-				main.toast("가방이 꽉 차서 놓아주었어요")
-			else:
-				gain(k)
-				main.toast(Bug.KINDS[k].name + "! " + Bug.KINDS[k].say)
+			main.toast(Bug.KINDS[k].name + "! " + Bug.KINDS[k].say)
 			P.fig.take("")
 			_work("peep", func(): P.fig.give_prop(null), 2.55)
 			show_(k, 1.15)

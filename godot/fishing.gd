@@ -26,6 +26,7 @@ var t := 0. # in this phase
 var clock := 0.
 var kind := ""
 var cm := 0.
+var best := false # the longest of its kind yet
 var fish: Fish
 var fight: Fight
 var reel := Reel.new()
@@ -177,7 +178,7 @@ func _clear() -> void:
 	reel.visible = false
 
 func stop() -> void:
-	if on and phase == "show" and not off:
+	if on and phase in ["land", "show", "stow"] and not off:
 		main.hud.gain("%s 한 마리 · 가방에" % Fish.KINDS[kind].name)
 	off = false
 	on = false
@@ -220,6 +221,8 @@ func _go(p: String) -> void:
 			reel.visible = false
 			var q: Dictionary = Fish.KINDS[kind]
 			cm = snappedf(lerpf(q.cm[0], q.cm[1], pow(randf(), 1.5)), .1)
+			best = main.purse.add(kind, cm) # yours from this moment, whatever you do next
+			main.keep()
 			_splash(hook, 2.)
 			main.P.fig.smile = 9.
 		"show":
@@ -229,8 +232,7 @@ func _go(p: String) -> void:
 			if off: # from the bag: nothing new comes in
 				main.hud.catch_card(q.name, cm, q.say, false, false)
 			else:
-				main.hud.catch_card(q.name, cm, q.say, main.purse.add(kind, cm)) # yours from this moment, whatever you do next
-				main.keep()
+				main.hud.catch_card(q.name, cm, q.say, best)
 		"miss":
 			reel.visible = false
 			_splash(hook, .8)
@@ -315,8 +317,6 @@ func step(dt: float) -> void:
 				_go("show")
 		"stow":
 			if t > .7:
-				if not off:
-					main.hud.gain("%s 한 마리 · 가방에" % Fish.KINDS[kind].name)
 				main.stop()
 				return
 		"miss":

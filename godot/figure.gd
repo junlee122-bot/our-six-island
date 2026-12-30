@@ -860,7 +860,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	var fold: Array = [] # legs on the ground turn in ways a step never does
 	if act != "sit" and w.sit < .001:
 		p = {}
-	if w.sit > .001 or act == "sit":
+	if act == "sit" or w.sit > .001 and not p.is_empty(): # down and up again within one breath leaves no shape to come back from
 		var q: float = w.sit
 		if act == "sit":
 			var anew := sit_u < .1 or p.is_empty()

@@ -111,5 +111,9 @@ static func open(who: String, you: String, sky: Atmosphere) -> Array:
 		return w.first[you]
 	return by(w.open, sky)
 ## 가붕과, 럭스와.
+static func topic(name: String) -> String:
+	return name + ("은" if (name.unicode_at(name.length() - 1) - 0xAC00) % 28 else "는")
+static func object(name: String) -> String:
+	return name + ("을" if (name.unicode_at(name.length() - 1) - 0xAC00) % 28 else "를")
 static func with(name: String) -> String:
 	return name + ("과" if (name.unicode_at(name.length() - 1) - 0xAC00) % 28 else "와")

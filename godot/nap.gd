@@ -107,11 +107,11 @@ func night(then: Callable) -> void:
 		after = Callable()
 		f.call()
 		return
-	main.keep()
+	var safe: bool = main.keep()
 	after = then
 	bye = 0.
 	_bars(false)
-	word.text = "잘 자요, %s.\n오늘 한 일은 모두 적어 두었어요." % main.NAMES[main.me.who]
+	word.text = "잘 자요, %s.\n%s" % [main.NAMES[main.me.who], "오늘 한 일은 모두 적어 두었어요." if safe else "그런데 오늘 한 일을 적지 못했어요. 걸으면 다시 깨요."]
 	if step != "asleep":
 		step = "home"
 		t = 0.
@@ -159,6 +159,7 @@ func leave() -> void: # on your feet, however it came about
 		after = Callable()
 		word.modulate.a = 0.
 		_bars(true)
+		main.toast("그럼 조금 더 놀아요")
 	step = ""
 	if main.P.fig.clip in ["tuck", "sleep", "toss", "yawn", "rub", "stretch"]:
 		main.P.fig.clip = ""
@@ -198,8 +199,7 @@ func run(dt: float) -> void:
 					step = "asleep"
 					t = 0.
 					_clip("sleep")
-					main.keep()
-					if not after.is_valid():
+					if main.keep() and not after.is_valid():
 						main.toast("포근해요. 지금까지 한 일은 적어 두었어요")
 		"asleep":
 			goal = UP
@@ -246,7 +246,7 @@ func run(dt: float) -> void:
 		near = lerpf(near, .55 if step == "up" else 1., 1. - exp(-dt * 1.8))
 		if step != "home" and not (P.act == "sit" and P.fig.bed > 0.):
 			leave()
-	if dark.modulate.a > 0. and step in ["in", "", "stir"] and not after.is_null() or step == "in" and dark.modulate.a > 0.:
+	if dark.modulate.a > 0. and step != "home" and not (step == "asleep" and after.is_valid()): # it is dark only on the way home and on the way out
 		dark.modulate.a = move_toward(dark.modulate.a, 0., dt * 2.)
 	tip = lerpf(tip, .98 if P.fig.pose == "snug" else .36, 1. - exp(-dt * (1.6 if near > .3 else 9.)))
 	top = lerpf(top, goal, 1. - exp(-dt * pace))

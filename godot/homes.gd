@@ -225,6 +225,31 @@ func buy(k: String) -> bool:
 func next_size() -> int: # the next one to be built, or -1
 	var s := int(of(main.me.who).size) + 1
 	return s if s < SIZES.size() else -1
+## What the home will be, drawn before anything is paid: {size, up, put, away: what stands where the stair will be and goes to the store room, bed: a bed is in the way}
+func plan(what: String) -> Dictionary:
+	var h := of(main.me.who)
+	var o := {size = int(h.size), up = h.up or what == "up", put = h.put.duplicate(true), away = [], bed = false}
+	if what != "up" and next_size() > 0: # the walls move out; what stood along them goes with them
+		o.size = next_size()
+		var was: Array = HALF[o.size - 1]
+		for q in o.put:
+			if int(q[1]) == 0:
+				q[2] = float(q[2]) * HALF[o.size][0] / was[0]
+				q[3] = -HALF[o.size][1] + .14 + (float(q[3]) + was[1]) if q[3] < 0. else q[3]
+	if o.up:
+		for q in o.put.filter(func(q): return int(q[1]) == 0 and _under_stair(q, o.size)):
+			if Haul.KINDS[q[0]].has("lie"):
+				o.bed = true
+			o.away.append(q[0])
+			o.put.erase(q)
+	return o
+func _under_stair(q: Array, size: int) -> bool: # or on the floor before it
+	var k: Dictionary = Haul.KINDS[q[0]]
+	if k.has("flat"):
+		return false
+	var p := Vector2(q[2], q[3])
+	var s := stair_at(size)
+	return Haul.meet(p, k.w, k.d, q[4], s, .5, 1.0, 0.) or Haul.gap({k = q[0], p = p, a = q[4]}, s + Vector2(0, 1.35)) < .4
 func build(what: String) -> bool:
 	var m: Dictionary = main.purse.mine()
 	var h := of(main.me.who)
@@ -232,16 +257,15 @@ func build(what: String) -> bool:
 	var cost: int = UP.price if what == "up" else BUILD[s].price if s > 0 else -1
 	if cost < 0 or m.beom < cost or what == "up" and h.up:
 		return false
+	var o := plan(what)
+	if o.bed: # nobody's bed is put away for them
+		return false
 	m.beom -= cost
-	if what == "up":
-		h.up = true
-	else: # the walls move out; what stood along them goes with them
-		var was: Array = HALF[s - 1]
-		h.size = s
-		for q in h.put:
-			if int(q[1]) == 0:
-				q[2] = float(q[2]) * HALF[s][0] / was[0]
-				q[3] = -HALF[s][1] + .14 + (float(q[3]) + was[1]) if q[3] < 0. else q[3]
+	h.size = o.size
+	h.up = o.up
+	h.put = o.put
+	for k in o.away:
+		h.box[k] = int(h.box.get(k, 0)) + 1
 	main.shop.rebuilt(main.me.who)
 	main.keep()
 	return true

@@ -335,6 +335,7 @@ func _swatch(p: Control, what: String, k: String, r: Rect2, metres: float) -> vo
 	p.add_child(c)
 func _house(p: Control, m: Dictionary, h: Dictionary) -> void:
 	var cards: Array = []
+	var notes := []
 	for i in 3:
 		cards.append([Homes.BUILD[i].name, Homes.BUILD[i].say, Homes.BUILD[i].price, "" if i == int(h.size) + 1 else "지금 집" if i == int(h.size) else "지나온 집" if i < int(h.size) else "앞 단계부터 지어요", "size", ["home1", "home2", "home3"][i]])
 	cards.append([Homes.UP.name, Homes.UP.say, Homes.UP.price, "지었어요" if h.up else "", "up", "loft"])
@@ -348,12 +349,18 @@ func _house(p: Control, m: Dictionary, h: Dictionary) -> void:
 			_words(b, q[3], Rect2(10, 474, 280, 34), 23, BLUE if q[3] in ["지금 집", "지었어요"] else SOFT, true)
 		else:
 			_words(b, "%s범" % Purse.num(q[2]), Rect2(10, 430, 280, 34), 25, BLUE if m.beom >= q[2] else SOFT, true)
+			var o: Dictionary = main.homes.plan(q[4]) # looked at before anything is paid
+			if o.bed:
+				notes.append("계단 자리에 침대가 있어요. 먼저 옮겨 주면 %s 지을 수 있어요." % Talk.object(q[0]))
+			elif o.away:
+				var first: String = Haul.KINDS[o.away[0]].name
+				notes.append("%s 지으면 계단 자리의 %s 창고에 넣어 둘게요." % [Talk.object(q[0]), "%s 외 %d개는" % [first, o.away.size() - 1] if o.away.size() > 1 else Talk.topic(first)])
 			_press(b, "짓기", Rect2(50, 474, 200, 58), func():
 				if main.homes.build(q[4]):
 					done = true
-					main.toast(q[0] + ", 다 지었어요!")
-				draw_all(), true, m.beom >= q[2])
-	_words(p, "값은 아직 임시예요. 넓혀도 놓아 둔 가구는 그대로 따라와요.", Rect2(48, 704, 1200, 32), 20, SOFT)
+					main.toast(q[0] + ", 다 지었어요!" + (" 계단 자리에 있던 건 창고에 있어요" if o.away else ""))
+				draw_all(), true, m.beom >= q[2] and not o.bed)
+	_words(p, "   ".join(notes) if notes else "값은 아직 임시예요. 넓혀도 놓아 둔 가구는 그대로 따라와요.", Rect2(48, 704, 1200, 32), 20, BLUE if notes else SOFT)
 ## The room seen from above, drawn to one scale, a bed in its corner.
 func _plan(b: Control, i: int, r: Rect2) -> void:
 	var c := Control.new()

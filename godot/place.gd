@@ -247,6 +247,30 @@ static func stand(q: Vector2, r := .3) -> bool:
 		return false
 	return _ok(q, q, y, r)
 
+## The nearest place to p where you can stand and walk away from.
+static func free_near(p: Vector2) -> Vector2:
+	for i in 500:
+		var q := p + Vector2.from_angle(i * 2.4) * .16 * sqrt(float(i))
+		if stand(q, .3) and _leads(q):
+			return q
+	return p
+static func _leads(from: Vector2, far := 3.) -> bool:
+	var seen := {Vector2i.ZERO: walk_y(from.x, from.y)}
+	var todo := [Vector2i.ZERO]
+	while todo:
+		var c: Vector2i = todo.pop_back()
+		for v in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var n: Vector2i = c + v
+			var a := from + Vector2(c) * .15
+			var b := from + Vector2(n) * .15
+			if seen.has(n) or not _ok(a, b, seen[c], .3):
+				continue
+			if b.distance_to(from) > far:
+				return true
+			seen[n] = walk_y(b.x, b.y)
+			todo.append(n)
+	return false
+
 ## The top of whatever stands here, for the camera.
 static func top(x: float, z: float) -> float:
 	if x > ROOMS_AT:

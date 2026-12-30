@@ -210,17 +210,18 @@ static func clash(p: Vector2, w: float, d: float, a: float) -> bool:
 					if Vector2(maxf(0., absf(q.x) - w), maxf(0., absf(q.y) - d)).length() < s[2] + .02:
 						return true
 					continue
-				var apart := false # one straight line between them is enough
-				for t in [a, a + PI * .5, s[4], s[4] + PI * .5]:
-					var n := Vector2.RIGHT.rotated(-t)
-					var mine: float = absf(n.dot(Vector2.RIGHT.rotated(-a))) * w + absf(n.dot(Vector2.DOWN.rotated(-a))) * d
-					var its: float = absf(n.dot(Vector2.RIGHT.rotated(-s[4]))) * s[2] + absf(n.dot(Vector2.DOWN.rotated(-s[4]))) * s[3]
-					if absf(n.dot(o - p)) > mine + its + .01:
-						apart = true
-						break
-				if not apart:
+				if meet(p, w, d, a, o, s[2], s[3], s[4]):
 					return true
 	return false
+## Two rectangles, each by its middle, its half sizes and its turn. One straight line between them is enough to keep them apart.
+static func meet(p: Vector2, w: float, d: float, a: float, o: Vector2, ow: float, od: float, oa: float) -> bool:
+	for t in [a, a + PI * .5, oa, oa + PI * .5]:
+		var n := Vector2.RIGHT.rotated(-t)
+		var mine: float = absf(n.dot(Vector2.RIGHT.rotated(-a))) * w + absf(n.dot(Vector2.DOWN.rotated(-a))) * d
+		var its: float = absf(n.dot(Vector2.RIGHT.rotated(-oa))) * ow + absf(n.dot(Vector2.DOWN.rotated(-oa))) * od
+		if absf(n.dot(o - p)) > mine + its + .01:
+			return false
+	return true
 
 ## How far a point is from the side of a thing.
 static func gap(it: Dictionary, p: Vector2) -> float:

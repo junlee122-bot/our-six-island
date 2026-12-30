@@ -7,6 +7,13 @@ func ok(what: String, yes: bool) -> void:
 		bad += 1
 		if bad < 30:
 			print("BAD ", what)
+var turns := 0
+func _process(_dt: float) -> bool: # everything is done within the second frame; still here on the tenth means it broke off half way
+	turns += 1
+	if turns > 10:
+		print("BAD it broke off before the end")
+		quit(1)
+	return false
 func run(m, s: float) -> void:
 	for i in int(s / .04):
 		m.tick(.04, false)
@@ -37,6 +44,9 @@ func _go() -> void:
 		# walk to the door, press the button
 		for who in m.FRIENDS:
 			m.become(who)
+			for k in m.carry.lying: # today's flower may lie right at a door, and is picked up first
+				m.carry.lying[k].queue_free()
+			m.carry.lying = {}
 			m.go(d.out)
 			run(m, .1)
 			ok("%s %s: offered %s" % [who, d.id, m.nearest()], m.nearest().size() == 2 and m.nearest()[0] == "enter")
@@ -45,7 +55,7 @@ func _go() -> void:
 			ok("%s inside %s, %s" % [who, d.id, sh.id], sh.id == d.id and sh.going.is_empty() and Place.stand(m.P.p, .3))
 			ok("the island is put away", not m.isle.root.visible and not m.sky.visible and m.cam.environment == sh.room.env)
 			ok("the button on the mat says %s" % [m.nearest()], m.nearest() and m.nearest()[0] == "leave")
-			ok("called by its name", m.area == Shop.ROOMS[d.id].name)
+			ok("called by its name", m.area == Shop.about(d.id).name)
 			m.doing("act")
 			run(m, 1.4)
 			ok("%s outside again" % who, sh.id == "" and m.P.p.distance_to(d.out) < .1 and m.isle.root.visible and m.sky.visible and m.cam.environment == null)
@@ -107,7 +117,7 @@ func _go() -> void:
 			ok("%s seat %d: ways out %d" % [d.id, i, free], free > 2)
 			n.seats += 1
 		# everything that can be touched
-		for q in Shop.ROOMS[d.id].touch:
+		for q in Shop.about(d.id).get("touch", []): # a home has only its own things: check_home.gd
 			var p: Vector2 = reach.call(b + Vector2(q[1], q[2]), q[3] * .8)
 			ok("%s %s can be reached" % [d.id, q[0]], p != Vector2.INF)
 			if p == Vector2.INF:
@@ -202,7 +212,7 @@ func _go() -> void:
 			ok("%s is over: %s %s" % [q[0], m.P.act, m.P.fig.clip], m.P.act == "idle" and m.P.fig.clip == "" and m.P.fig.tool_k == "" and m.play.job.is_empty())
 			n.things += 1
 		# whoever is there
-		for who in Shop.ROOMS[d.id].folk:
+		for who in Shop.about(d.id).get("folk", []):
 			var c: Dictionary = m.crowd.filter(func(q): return q.who == who)[0]
 			var p: Vector2 = reach.call(c.p, 2.)
 			ok("%s can be reached" % who, p != Vector2.INF)
@@ -248,4 +258,4 @@ func _go() -> void:
 	run(m, .2)
 	ok("home", sh.id == "" and sh.made.values().all(func(r): return not r.visible))
 	print("in and out ", n.doors, " floor squares ", n.steps, " seats ", n.seats, " things ", n.things, " talks ", n.talks, " problems ", bad)
-	quit()
+	quit(int(bad > 0))

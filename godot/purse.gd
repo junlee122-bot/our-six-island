@@ -158,19 +158,45 @@ static func _four(d: int) -> Array:
 	return l
 
 # ---- keeping
-func save(path: String) -> void:
-	var f := FileAccess.open(path + ".new", FileAccess.WRITE)
-	if not f:
-		return
-	f.store_string(JSON.stringify({v = 1, all = all, museum = museum, cards = cards}))
-	f.close()
-	DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".new"), ProjectSettings.globalize_path(path)) # whole or not at all
-func open(path: String) -> void:
-	if not FileAccess.file_exists(path):
-		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not d is Dictionary or not d.get("all") is Dictionary:
-		return
+const V := 1
+var me := {} # who this computer belongs to and what they wear
+var been := false # they have said who they are and gone in
+var shut := "" # why nothing may be written now: "reading", "broken", "newer"
+func clear() -> void:
+	all = {}
+	museum = {}
+	cards = {n = 0, season = "", l = {}, f = {}}
+	last = []
+	me = {}
+	been = false
+func save(path: String) -> bool:
+	return Shelf.write(path, {v = V, been = been, me = me, all = all, museum = museum, cards = cards}, sound)
+## Whether a page can be trusted. Only its shape: things and clothes that are no longer made are simply left out below.
+static func sound(d) -> String:
+	if not d is Dictionary or not (d.get("v", 1) is float or d.get("v", 1) is int):
+		return "broken"
+	if d.get("v", 1) > V:
+		return "newer"
+	if not d.get("all") is Dictionary or not d.get("me", {}) is Dictionary or not d.get("museum", {}) is Dictionary or not d.get("cards", {}) is Dictionary:
+		return "broken"
+	for w in d.all:
+		var o = d.all[w]
+		if not o is Dictionary or not (o.get("beom", 0) is float or o.get("beom", 0) is int):
+			return "broken"
+		for k in ["bag", "own", "known", "yard", "crops", "found", "dug"]:
+			if not o.get(k, []) is Array:
+				return "broken"
+		for k in ["best", "home"]:
+			if not o.get(k, {}) is Dictionary:
+				return "broken"
+	return "ok"
+func open(path: String) -> String:
+	var leaf := Shelf.read(path, sound)
+	if leaf.state != "ok":
+		return leaf.state
+	var d: Dictionary = leaf.page
+	me = d.get("me", {})
+	been = d.get("been") == true
 	if d.get("museum") is Dictionary:
 		for k in d.museum:
 			if not Goods.about(str(k)).is_empty() and d.museum[k] is String:
@@ -236,6 +262,12 @@ func open(path: String) -> void:
 		if e is Array and e.size() == 2 and e[1] is Array:
 			m.dug = [int(e[0]), e[1].map(func(v): return int(v))]
 		all[w] = m
+	return "ok"
+## The only friend anything has ever happened to, or "".
+func only() -> String:
+	var blank := JSON.stringify(fresh())
+	var l := all.keys().filter(func(w): return JSON.stringify(all[w]) != blank)
+	return l[0] if l.size() == 1 else ""
 
 ## 12,300
 static func num(n: int) -> String:
