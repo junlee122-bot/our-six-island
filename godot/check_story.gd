@@ -76,7 +76,7 @@ func evenings(_pick: int) -> void:
 	m.choose("dusk", "clear", true)
 	secs(1.)
 	ok("in the evening your name is the last", str(m.hud.box.visible) == "false" and st.calls_t >= 0.)
-	secs(2.2)
+	secs(2.4)
 	ok("the gate is shut in one go", st.flock.open_ <= 0.)
 	secs(4.)
 	ok("once a day", st.evening == Purse.day() and st.mongeul().fig.clip == "")

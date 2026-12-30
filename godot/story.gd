@@ -47,6 +47,7 @@ var lamb_with := false
 var hung: Node3D # her hat on the fence, one morning
 var evening := -1 # the day whose gate has been shut before your eyes
 var calls_t := -1.
+var gate_was := 0.
 
 func _init(m: Node3D, f: Flock) -> void:
 	main = m
@@ -571,7 +572,8 @@ func _five(r: int) -> void:
 		main.stop()
 		main.P.act = "wave"
 		await wait(1.1)
-		await theirs("brim")
+		her().hi = 1.6 # an empty hand, held up like yours
+		await wait(1.7)
 		main.P.act = "idle"
 	else:
 		main.hud.bubble(main.me.who, "응, 여기 있어.")
@@ -690,13 +692,14 @@ func _evenings(dt: float) -> void:
 		call_out("…안개, 호빵, 꼬마, %s." % main.NAMES[main.me.who])
 	var was := calls_t
 	calls_t += dt
-	if was < 1.5 and calls_t >= 1.5 and flock.open_ > 0.:
+	if calls_t >= 1.5 and flock.want_open > 0.:
 		flock.want_open = 0.
+	if gate_was > 0. and flock.open_ <= 0.:
 		voice("딸깍", Vector3(Flock.GATE.x, Place.walk_y(Flock.GATE.x, Flock.GATE.y) + 1.1, Flock.GATE.y))
-	if was < 2.6 and calls_t >= 2.6: # and the brim goes up
-		q.fig.clip = "brim"
-	if calls_t >= 4.8:
-		q.fig.clip = ""
+	gate_was = flock.open_
+	if was < 3. and calls_t >= 3.: # and a hand goes up to you
+		q.hi = 1.8
+	if calls_t >= 5.:
 		evening = Purse.day()
 ## The cushion comes once, with the letter or with the last chapter, whichever is first.
 func seat() -> bool:
