@@ -589,7 +589,45 @@ func signposts(places: Array) -> void:
 		b.pressed.connect(func(): travel.emit(Vector2(p.door[0], p.door[1])))
 		b.visible = false
 		root.add_child(b)
-		spots.append([b, Vector3(p.x, 6., p.z)])
+		spots.append([b, Vector3(p.x, p.y + 4., p.z)])
+
+## Every name inside the window, clear of the others and of the keys. Laid again only when the view has moved.
+var signs_at := ""
+func lay_signs(cam: Camera3D, on: bool) -> void:
+	for s in spots:
+		s[0].visible = on
+	if not on:
+		signs_at = ""
+		return
+	var key := "%s %s %s" % [cam.unproject_position(Vector3.ZERO).round(), cam.unproject_position(Vector3(90, 0, 90)).round(), root.size]
+	if key == signs_at:
+		return
+	signs_at = key
+	var laid: Array[Rect2] = []
+	for b in bars + [wide]:
+		if b.is_visible_in_tree():
+			for q in b.get_children() if b in bars else [b]:
+				if q is Control and q.visible:
+					laid.append(q.get_global_rect().grow(4.))
+	var all := Rect2(Vector2.ZERO, root.size).grow(-6.)
+	var l := spots.duplicate()
+	l.sort_custom(func(a, b): return a[1].z > b[1].z) # from the shore up: whoever has to give way goes up
+	for s in l:
+		var z: Vector2 = s[0].size
+		var at := cam.unproject_position(s[1]) - z * Vector2(.5, 1.)
+		var best := Rect2(at.clamp(all.position, all.end - z), z)
+		var least := INF
+		for i in 9: # up, then down, a little to either side
+			for x in [0., -.55, .55, -1.05, 1.05]:
+				var q := Rect2((at + Vector2(z.x * x, -(z.y + 3.) * [0, 1, -1, 2, -2, 3, -3, 4, 5][i])).clamp(all.position, all.end - z), z)
+				var far := q.position.distance_to(at)
+				if far < least and not laid.any(func(r): return r.grow(2.).intersects(q)):
+					least = far
+					best = q
+			if least < (z.y + 3.) * [0, 1, 1, 2, 2, 3, 3, 4, 5][i] + 1.:
+				break
+		laid.append(best)
+		s[0].position = best.position
 
 func enter(name: String) -> void:
 	where.text = name

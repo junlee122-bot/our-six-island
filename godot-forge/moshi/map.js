@@ -9,18 +9,18 @@ const seg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clam
 const bump = (x, z, cx, cz, rx, rz) => Math.exp(-(((x - cx) / rx) ** 2) - ((z - cz) / rz) ** 2);
 const smax = (a, b, k = 9) => { const h = clamp(0.5 + (0.5 * (a - b)) / k); return lerp(b, a, h) + k * h * (1 - h); };
 
-/** Streams: x, z, water level. The first falls twice beside the plaza. */
+/** Streams: x, z, water level, always a little under its banks. The first falls twice beside the plaza. `mouth`: how much it widens at its end. */
 export const POOL = { x: -14, z: -71, r: 5.4, y: 10.3 }, LAKE = { x: 72, z: -27, r: 13, y: 2.1 };
 /** Still water: the lake, a lily pond by the bamboo, and the star tarn up on the mountain. */
 export const LAKES = [LAKE, { x: -101, z: -15, r: 8.5, y: 2.1 }, { x: -20, z: -111, r: 9, y: 17.4 }];
 export const RIVERS = [
-  { w: 1.9, p: [[-19.6, -103.4, 17.36], [-17, -96, 17.2], [-14.6, -88, 16.9], [-14, -80, 16.5], [-14, -76, 16.2]] },
+  { w: 1.9, mouth: 0, p: [[-19.6, -103.4, 17.36], [-17, -96, 15.55], [-14.6, -88, 15.35], [-14, -80, 15.28], [-14, -76, 15.2]] },
   { w: 2.2, p: [[-14, -67, 10.25], [-16.5, -60, 10.2], [-18, -56.2, 10.15], [-18.6, -53.2, 6.0], [-20, -48, 5.95], [-24, -40, 5.85], [-23, -33, 5.8], [-21.4, -29.6, 5.75], [-20.6, -26.8, 1.9], [-18.6, -18, 1.75], [-16.6, -8, 1.45], [-15.8, 2, 1.0], [-15.6, 10, 0.4], [-15, 18, -0.05], [-14, 30, -0.1]] },
   { w: 1.7, p: [[64, -16.5, 2.08], [57, -7, 1.75], [51, 3, 1.25], [45, 12, 0.6], [39.6, 21, 0.0], [34, 30, -0.1]] },
 ];
 /** Where a stream drops: middle, facing, half width, top and foot. */
 export const FALLS = [
-  { x: -14, z: -75.4, r: 0, w: 2.2, top: 16.2, foot: 10.2, run: 4.6 },
+  { x: -14, z: -75.4, r: 0, w: 2.2, top: 15.2, foot: 10.2, run: 4.6 },
   { x: -18.2, z: -55.2, r: -0.2, w: 2.3, top: 10.2, foot: 5.9, run: 2.6 },
   { x: -21.0, z: -28.6, r: 0.25, w: 2.3, top: 5.85, foot: 1.8, run: 2.4 },
 ];
@@ -93,7 +93,7 @@ for (const r of RIVERS) r.c = curve(r.p, 1); for (const r of ROADS) r.c = curve(
 const near = (c, x, z) => { let m = 1e9, k = 0, u = 0; const b = (c.box ??= c.reduce((q, p) => [Math.min(q[0], p[0]), Math.min(q[1], p[1]), Math.max(q[2], p[0]), Math.max(q[3], p[1])], [1e9, 1e9, -1e9, -1e9])); if (x < b[0] - 9 || z < b[1] - 9 || x > b[2] + 9 || z > b[3] + 9) return [1e9, 0, 0]; for (let i = 0; i < c.length - 1; i++) { if (Math.abs(c[i][0] - x) > m + 3 || Math.abs(c[i][1] - z) > m + 3) continue; const [d, t] = seg(x, z, c[i], c[i + 1]); if (d < m) { m = d; k = i; u = t; } } return [m, k, u]; };
 /** Nearest stream: distance, water level, half width. */
 export function river(x, z) {
-  let best = { d: 1e9, y: 0, w: 2 }; for (const r of RIVERS) { const [d, k, u] = near(r.c, x, z), s = (k + u) / (r.c.length - 1), w = r.w * (0.95 + 0.14 * Math.sin(s * 23)) + 1.6 * smooth(0.8, 1, s); if (d - w < best.d - best.w) best = { d, y: lerp(r.c[k][2], r.c[Math.min(k + 1, r.c.length - 1)][2], u), w, s }; } return best;
+  let best = { d: 1e9, y: 0, w: 2 }; for (const r of RIVERS) { const [d, k, u] = near(r.c, x, z), s = (k + u) / (r.c.length - 1), w = r.w * (0.95 + 0.14 * Math.sin(s * 23)) + (r.mouth ?? 1.6) * smooth(0.8, 1, s); if (d - w < best.d - best.w) best = { d, y: lerp(r.c[k][2], r.c[Math.min(k + 1, r.c.length - 1)][2], u), w, s }; } return best;
 }
 export function road(x, z) { let best = { d: 1e9, r: ROADS[0] }; for (const r of ROADS) { const [d] = near(r.c, x, z); if (d - r.w < best.d) best = { d: d - r.w, r }; } return best; }
 /** Metres inside the coast (negative at sea). */
@@ -153,7 +153,8 @@ function land(x, z) {
   return h;
 }
 export function span(x, z) { for (const s of SPANS) { const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], L = Math.hypot(dx, dz), t = ((x - s.a[0]) * dx + (z - s.a[1]) * dz) / (L * L), o = Math.abs((x - s.a[0]) * dz - (z - s.a[1]) * dx) / L; if (t >= -0.02 && t <= 1.02 && o <= s.w) return { s, t, o }; } return null; }
-export function waterY(x, z) { for (const L of LAKES) if (Math.hypot(x - L.x, (z - L.z) * 1.15) < L.r + 1.6) return L.y; if (Math.hypot(x - POOL.x, z - POOL.z) < POOL.r + 0.6) return POOL.y; const r = river(x, z); return r.d < r.w + 0.5 && r.y > 0 ? r.y : 0; }
+export function waterY(x, z) { for (const L of LAKES) if (Math.hypot(x - L.x, (z - L.z) * 1.15) < L.r + 1.6) return L.y; if (Math.hypot(x - POOL.x, z - POOL.z) < POOL.r + 0.6 && z > FALLS[0].z - 0.6) return POOL.y; const r = river(x, z); // above the fall it is the stream's own height
+  return r.d < r.w + 0.5 && r.y > 0 ? r.y : 0; }
 /** Neighbourhoods, each with its own trees and colours. */
 export function region(x, z) {
   if (Math.hypot(x - ISLE.x, z - ISLE.z) < 11) return 'isle'; if (step(x, z) < -78 || z < -96) return 'hill'; if (x < -92 && z < -20) return 'grove'; if (x < -98) return 'meadow'; if (x > 52 && z < -6) return 'woods'; if (x > 74 && z > 14) return 'cape'; if (z < -25) return 'terrace'; if (x < -54) return 'fields'; return 'village';

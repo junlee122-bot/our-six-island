@@ -735,8 +735,8 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	if absf(on_steps) > .02: # the knee comes up to the step, or reaches down for it; you watch your feet going down
 		var g := absf(on_steps) * W
 		var down := maxf(0., -on_steps) * W
-		L -= Vector2(maxf(0., s), maxf(0., -s)) * (.42 if on_steps > 0. else .12) * g
-		K += Vector2(maxf(0., s), maxf(0., -s)) * (.62 if on_steps > 0. else .2) * g
+		L -= Vector2(maxf(0., s), maxf(0., -s)) * (.5 if on_steps > 0. else .12) * g
+		K += Vector2(maxf(0., s), maxf(0., -s)) * (.78 if on_steps > 0. else .2) * g
 		lean += .1 * maxf(0., on_steps) * W - .05 * down
 		hx += .2 * down
 		aL.z += .16 * down

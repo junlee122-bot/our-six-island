@@ -155,6 +155,7 @@ static func water(x: float, z: float) -> float:
 static func span(x: float, z: float) -> Dictionary:
 	if x > ROOMS_AT:
 		return {}
+	var best := {}
 	for s in d.spans:
 		var a := Vector2(s.a[0], s.a[1])
 		var v := Vector2(s.b[0], s.b[1]) - a
@@ -163,8 +164,12 @@ static func span(x: float, z: float) -> Dictionary:
 		var o := absf(p.cross(v)) / v.length()
 		if t > -.01 and t < 1.01 and o < s.w:
 			var c := clampf(t, 0., 1.)
-			return {y = lerpf(s.y0, s.y1, c) + float(s.get("up", 0.)) * 4. * c * (1. - c), edge = s.w - o, arch = s.kind == "arch", t = t}
-	return {}
+			var got := {y = lerpf(s.y0, s.y1, c) + float(s.get("up", 0.)) * 4. * c * (1. - c), edge = s.w - o, arch = s.kind == "arch", t = t}
+			if best and absf(got.y - best.y) < .3: # where two decks meet you are as far from the edge as the wider way allows
+				best.edge = maxf(best.edge, got.edge)
+			elif best.is_empty():
+				best = got
+	return best
 
 ## Height you would stand at.
 static func walk_y(x: float, z: float) -> float:

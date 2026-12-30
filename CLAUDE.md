@@ -72,6 +72,7 @@ godot --headless --path godot --script check_cards.gd  # 허풍 카드 아홉 �
 godot --headless --path godot --script check_look.gd  # 섬 곳곳에서 하늘부터 발밑까지 둘러보기
 godot --headless --path godot --script check_save.gd  # 저장이 깨졌을 때 (저장을 고치면 꼭)
 godot --headless --path godot --script check_safe.gd  # 성급하게 눌러도 잃지 않기: 잠자리, 낚시와 곤충, 차, 지도, 증축, 선물
+godot --headless --path godot --script check_snags.gd  # 문, 부두, 개울, 지도, 미용실, 뛰는 중, 벽 앞, 비와 눈, 화질
 godot --path godot                                 # 실행
 npm run check                                      # 웹 게임 검사 (예전 게임을 고쳤을 때)
 ```

@@ -17,7 +17,7 @@
 | `godot/probe.gd` | 정해 둔 장면을 찍거나 키를 눌러 보는 시험 |
 
     node godot-forge/moshi/forge.mjs <chromium 경로> godot/raw
-    godot --headless --path godot --script bake.gd
+    godot --headless --path godot --script bake.gd          # 땅과 건물만 고쳤으면 끝에 `-- island`
     godot --headless --path godot --script check.gd
     godot --path godot
 

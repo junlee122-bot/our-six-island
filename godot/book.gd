@@ -657,6 +657,10 @@ func _receipt() -> void:
 	if want.has("hair") and not Salon.on_board(want.hair):
 		wait = Salon.when(want.hair)
 	var p := _sheet(Rect2(1130, 856 - h, 430, h))
+	if want.is_empty() and trial: # all of it yours already
+		_words(p, "모두 이미 가진 거예요.", Rect2(26, 12, 380, 30), 20, SOFT, true)
+		_press(p, "무료로 적용" if mode == "salon" else "이대로 입기", Rect2(26, 46, 380, 58), _pay, true)
+		return
 	if want.is_empty():
 		_words(p, "누르면 바로 해 볼 수 있어요.\n값은 정할 때만 내요." if mode == "salon" else "옷을 누르면 바로 입어 볼 수 있어요.\n값은 살 때만 내요.", Rect2(26, 26, 380, 70), 21, SOFT, true)
 		return
@@ -693,8 +697,8 @@ func _pay() -> void:
 	for s in trial: # you walk out in what you bought
 		main.me[s] = trial[s]
 	trial = {}
-	done = true
-	main.hud.gain("-%s범" % Purse.num(sum))
+	done = done or sum > 0 or mode == "salon" # what was yours needs no parcel
+	main.hud.gain("-%s범" % Purse.num(sum) if sum else "바꿨어요")
 	main.P.fig.smile = 2.
 	main.twirl(Callable())
 	main.keep()

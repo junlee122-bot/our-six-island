@@ -8,6 +8,7 @@ class Body:
 	var a := 0.
 	var want := 0.
 	var v := 0.
+	var stride := 0. # how fast the ground really goes by: nothing before a wall
 	var act := "idle"
 	var lock := 0.
 	var wait := 0.
@@ -293,7 +294,7 @@ func open_book(mode: String) -> void:
 	if haul.busy():
 		toast("두 손이 차 있어요")
 		return
-	if play.wet or not play.job.is_empty():
+	if play.wet or not play.job.is_empty() or not play.dip.is_empty() or not P.hop.is_empty():
 		return
 	if sea.busy() or carry.busy() or talking and not mode in ["gift", "sell", "clothes", "goods", "salon", "furniture", "house"]:
 		return
@@ -482,6 +483,8 @@ func go(to: Vector2) -> void:
 
 func quality(q: int) -> void:
 	sky.set_quality(q)
+	if shop.room: # and the room you are in, at once
+		shop.room.fine(q)
 	hud.mark("quality", q)
 	for g in isle.tufts:
 		g.multimesh.visible_instance_count = g.multimesh.instance_count / 2 if q == 2 else -1
@@ -628,6 +631,8 @@ func feel(k: String) -> void:
 	if not P.act in ["sit", "lean"]:
 		stop()
 	P.goal = null
+	P.v = 0. # you stand still for it
+	P.fig.v = 0.
 	P.fig.show_feel(k)
 	var nearest_ := ""
 	var best := 5.
@@ -746,6 +751,9 @@ func doing(k: String) -> void:
 		hud.moods.visible = not hud.moods.visible
 		return
 	hud.moods.visible = false
+	if not P.hop.is_empty(): # in the air: it is done as soon as there is ground underfoot
+		P.hop.do = k
+		return
 	if k == "swim":
 		if haul.busy():
 			toast("두 손이 차 있어요")
@@ -1173,11 +1181,19 @@ func hopping(o: Body, dt: float) -> bool:
 	o.p = o.hop.from.lerp(o.hop.to, u)
 	o.fig.hop = o.hop.t
 	if o.hop.t >= HOP[0] + HOP[1] + HOP[2]:
+		var k: String = o.hop.get("do", "")
 		o.hop = {}
 		o.fig.hop = -1.
+		if k:
+			doing(k)
 	return true
 
 func move_player(dt: float) -> void:
+	_steps(dt)
+	if P.stride < 0.:
+		P.stride = P.v
+func _steps(dt: float) -> void:
+	P.stride = -1.
 	if hopping(P, dt):
 		return
 	var d := Vector2.ZERO
@@ -1194,7 +1210,9 @@ func move_player(dt: float) -> void:
 	if d != Vector2.ZERO:
 		begin()
 		hud.moods.visible = false
-		P.fig.feel_on = false
+		if P.fig.feel_on: # never shown, so never caught
+			P.fig.feel_on = false
+			catches.clear()
 		if book.visible: # walking off folds it
 			book.close()
 		P.goal = null
@@ -1256,6 +1274,7 @@ func move_player(dt: float) -> void:
 				if to != null:
 					P.hop = {t = 0., from = P.p, to = to, y0 = y, y1 = Place.walk_y(to.x, to.y)}
 					return
+			P.stride = minf(P.v, r.distance_to(P.p) / dt)
 			if r == P.p:
 				P.v *= .5
 				P.goal = null if P.push == 0. or P.push > .3 else P.goal
@@ -1348,6 +1367,7 @@ func look_about(by: Vector2) -> void:
 	c.yaw = wrapf(c.yaw - by.x * .005, -PI, PI)
 	c.pitch = clampf(c.pitch + by.y * .0032 * (-1. if Prefs.now.flip else 1.), -1.25, 1.45)
 
+const OVER := [Vector3(1, 3, -8), .94, 440.] # the whole island: the middle of it, how steeply, how far
 func move_cam(dt: float, now: bool) -> void:
 	var k := func(s: float) -> float: return 1. if now else 1. - exp(-dt * s)
 	c.over = lerpf(c.over, 1. if c.wide or not started else 0., k.call(1.7))
@@ -1381,8 +1401,8 @@ func move_cam(dt: float, now: bool) -> void:
 	if room and talking:
 		ty = shop.yaw_talk(by)
 	c.tyaw = lerp_angle(c.tyaw, ty if talking else c.yaw, k.call(3.))
-	var at := Vector3(lerpf(c.x + sin(P.want) * 1.3 * c.fish, 6., o), lerpf(c.y, -4., o), lerpf(c.z + cos(P.want) * 1.3 * c.fish, -14., o))
-	var yaw := lerp_angle(lerp_angle(c.yaw, c.tyaw, q), sin(sky.clock * .12) * .12, o)
+	var at := Vector3(lerpf(c.x + sin(P.want) * 1.3 * c.fish, OVER[0].x, o), lerpf(c.y, OVER[0].y, o), lerpf(c.z + cos(P.want) * 1.3 * c.fish, OVER[0].z, o))
+	var yaw := lerp_angle(lerp_angle(c.yaw, c.tyaw, q), 0., o) # the map lies still, so a name can be pressed
 	if room:
 		yaw = shop.yaw_in(yaw)
 		if not held:
@@ -1392,8 +1412,9 @@ func move_cam(dt: float, now: bool) -> void:
 	# Tipped down to the horizon and past it, the camera stays by the ground, comes close and opens its eye: that is how you look at the sky.
 	c.up = lerpf(c.up, 0. if talking or c.show > .5 else smoothstep(.2, -.16, c.pitch), k.call(6.))
 	var sky_: float = c.up * (1. - o) * (1. - c.show) * (1. - q)
-	var pit := lerpf(maxf(lerpf(maxf(c.pitch, .07), .24, q), minf(c.lift, lerpf(1.28, .42, q)) * smoothstep(.16, .34, maxf(c.pitch, q))), .82, o)
-	var d := lerpf(lerpf(lerpf(c.dist, 8.2, q), 5.2 - 1.1 * c.near, c.show), 345. * clampf(1.62 / asp, 1., 2.6), o)
+	var pit := lerpf(maxf(lerpf(maxf(c.pitch, .07), .24, q), minf(c.lift, lerpf(1.28, .42, q)) * smoothstep(.16, .34, maxf(c.pitch, q))), OVER[1], o)
+	var d := lerpf(lerpf(lerpf(c.dist, 8.2, q), 5.2 - 1.1 * c.near, c.show), OVER[2] * clampf(1.72 / asp, 1., 4.), o)
+	cam.far = 760. if o < .01 else maxf(760., d + 420.) # in a tall window the island is far off
 	if room:
 		pit = lerpf(maxf(c.pitch, .02) + .05, .34, q)
 		d = lerpf(lerpf(c.dist, 7.6, q), 4.4 - 1. * c.near, c.show)
@@ -1451,7 +1472,7 @@ func move_cam(dt: float, now: bool) -> void:
 		cam.rotation.x = lerpf(cam.rotation.x, -minf(c.pitch, .07), sky_ * (1. - c.sky))
 	c.d = d
 	c.o = o
-	if room:
+	if room and shop.id != "lens": # up in the glass room it is the island's own camera
 		return
 	var a := sky.cam_attr
 	a.dof_blur_amount = lerpf(.07, .045, o) * (1. - minf(1., sky_ * 2.6))
@@ -1461,7 +1482,8 @@ func move_cam(dt: float, now: bool) -> void:
 	a.dof_blur_far_transition = d * .55
 	a.dof_blur_near_distance = d * .8
 	a.dof_blur_near_transition = d * .35
-	sky.sun.directional_shadow_max_distance = d + 34. + 60. * o
+	if not room:
+		sky.sun.directional_shadow_max_distance = d + 34. + 60. * o
 
 func labels() -> void:
 	var vis: bool = not title.visible and c.o < .25 and c.get("sky", 0.) < .3 and not talking and not book.visible
@@ -1472,21 +1494,7 @@ func labels() -> void:
 		l.visible = vis and not cam.is_position_behind(at) and not (o == P and nap.step != "") and not cards.on
 		l.position = cam.unproject_position(at) - l.size * Vector2(.5, 1.)
 		i += 1
-	var laid: Array[Rect2] = []
-	for s in hud.spots:
-		s[0].visible = c.wide and c.o > .9
-		if s[0].visible:
-			var box := Rect2(cam.unproject_position(s[1]) - s[0].size * Vector2(.5, 1.), s[0].size)
-			for tries in 6:
-				var hit := false
-				for r in laid:
-					if r.grow(2.).intersects(box):
-						box.position.y = r.position.y - box.size.y - 3.
-						hit = true
-				if not hit:
-					break
-			laid.append(box)
-			s[0].position = box.position
+	hud.lay_signs(cam, c.wide and c.o > .9)
 	for p in crowd:
 		var at: Vector3 = p.fig.root.position + Vector3(0, 1.82, 0)
 		p.tag.visible = vis and not cam.is_position_behind(at) and at.distance_to(P.fig.root.position) < 16.
@@ -1502,8 +1510,9 @@ func labels() -> void:
 		hud.act.text = "E   " + n[1]
 		hud.act.modulate = Color(1.25, 1.1, .7) if n[0] == "hook" else Color.WHITE
 
+const SHORE := 2.4 # the plaza's height, where the weather was first hung
 func tick(dt: float, now := false) -> void:
-	sky.step(dt, Vector3(c.x, 0, c.z), c.o)
+	sky.step(dt, Vector3(c.x, 0. if shop.inside() else maxf(0., c.y - 1.55 - SHORE), c.z), c.o) # rain begins above your head on the mountain too
 	if shop.going.is_empty():
 		move_player(dt)
 	else:
@@ -1531,23 +1540,23 @@ func tick(dt: float, now := false) -> void:
 		var y := Place.walk_y(o.p.x, o.p.y)
 		var r: Node3D = o.fig.root
 		o.slip = Vector2.ZERO if now else o.slip * exp(-dt * 7.)
-		var nose: Vector2 = o.p + Vector2(sin(o.a), cos(o.a)) * .24
+		var nose: Vector2 = o.p + Vector2(sin(o.a), cos(o.a)) * .28
 		var next := Place.stair(nose.x, nose.y) if o.v > .3 and o.hop.is_empty() else {}
-		if next and next.y - y < .34: # up before the leading foot meets the next step
+		if next and next.y - y < .34: # up, and quicker than down, before the leading foot meets the next step
 			y = maxf(y, next.y)
 		if o.hop: # an arc that clears the edge, whichever way it goes
 			var u := clampf((o.hop.t - HOP[0]) / HOP[1], 0., 1.)
 			y = lerpf(o.hop.y0, o.hop.y1, smoothstep(0., .8, u) if o.hop.y1 > o.hop.y0 else smoothstep(.25, 1., u)) + .3 * 4. * u * (1. - u)
 		if o == P and (play.wet or not play.dip.is_empty()): # the water carries you
 			y = play.y
-		r.position = Vector3(o.p.x + o.slip.x, y if now or o.hop or o == P and (play.wet or not play.dip.is_empty()) else lerpf(r.position.y, y, 1. - exp(-dt * 16.)), o.p.y + o.slip.y)
+		r.position = Vector3(o.p.x + o.slip.x, y if now or o.hop or o == P and (play.wet or not play.dip.is_empty()) else lerpf(r.position.y, y, 1. - exp(-dt * (24. if next and r.position.y < y else 16.))), o.p.y + o.slip.y)
 		var flight := Place.stair(o.p.x, o.p.y) if o.hop.is_empty() else {}
 		o.fig.climb = flight.up.dot(Vector2(sin(o.a), cos(o.a))) if flight else 0.
 		o.fig.rung = flight.u if flight else 0.
 		r.rotation.y = o.a + (TAU * smoothstep(0., 1., spin) if o == P else 0.)
 	var near := P.p.distance_to(G.p) < 3.4
 	var look := func(o: Body, q: Body) -> float: return angle_difference(o.a, atan2(q.p.x - o.p.x, q.p.y - o.p.y)) if near and o.act == "idle" else 0.
-	var a := P.fig.update(dt, P.v, P.act, 1. if pt.umbrella.visible else 0., look.call(P, G), glow)
+	var a := P.fig.update(dt, P.stride, P.act, 1. if pt.umbrella.visible else 0., look.call(P, G), glow)
 	var b := G.fig.update(dt, G.v, "dance" if G.act == "spin" else G.act, 0. if G.act in ["dance", "spin"] or sky.glow < .25 else .55 if G.v > .5 else 1., look.call(G, P), sky.glow)
 	for p in crowd:
 		var d := P.p.distance_to(Vector2(p.fig.root.position.x, p.fig.root.position.z))
@@ -1591,7 +1600,7 @@ func tick(dt: float, now := false) -> void:
 			play.lay()
 	if a != P.step:
 		P.step = a
-		if P.v > 1.:
+		if P.stride > 1. and P.hop.is_empty():
 			footstep(P, 1.)
 	if b != G.step:
 		G.step = b

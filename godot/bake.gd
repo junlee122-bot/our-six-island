@@ -130,6 +130,11 @@ func _init() -> void:
 		o[k] = j[k]
 	var t := FileAccess.open("res://baked/land.json", FileAccess.WRITE)
 	t.store_string(JSON.stringify(o))
+	if "island" in OS.get_cmdline_user_args(): # only the land and what stands on it: `-- island`
+		t.close()
+		leans()
+		quit()
+		return
 	t.close()
 	load_raw("people")
 	for who in ["me", "gab"]:
