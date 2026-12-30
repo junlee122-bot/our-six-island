@@ -231,6 +231,7 @@ func miku() -> void:
 		if e.distance_to(her.p) <= 2.4:
 			break
 	ok("up in the square", up())
+	m.bond.of("lumi").met = 0 # they have met; a stranger says hello first
 	m.c.yaw = 0.
 	m.P.goal = her.p
 	m.P.near = 2.3
@@ -333,7 +334,7 @@ func outdoors() -> void:
 			m.choose("day", turn[0], true)
 			if r._record(w).has("line"):
 				r._record(w).line = 1
-			Talk.met[w + "minjae"] = true
+			m.bond.of(w).met = 0
 			m.talk()
 			pass_(.1)
 			ok("%s, %s: %s" % [w, turn[1], m.full], m.talking and m.mate.who == w and r.step == "on" and m.full == Ride.WORDS[w][turn[1]])
@@ -400,7 +401,7 @@ func indoors() -> void:
 			var crew: Array = [{who = "gabung", name = "가붕", p = m.G.p, fig = m.G.fig}] + m.crowd
 			for w in folk:
 				var q: Dictionary = crew.filter(func(o): return o.who == w)[0]
-				Talk.met[w + "minjae"] = true
+				m.bond.of(w).met = 0
 				m.talk_to(q)
 				var about: bool = m.full in Ride.WORDS[w].values()
 				ok("%s in %s %s: %s" % [w, id, "speaks of it" if w == who else "saw nothing", m.full], about == (w == who))

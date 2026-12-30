@@ -341,7 +341,8 @@ func doing(k: String) -> bool:
 			main.open_book("furniture")
 		"box":
 			look(Vector2(-1.9, -3.))
-			main.play._work("drawer", func(): say("내 편지 칸", "아직 비어 있어요. 편지가 오면 이 칸에 불이 켜져요."), .95)
+			main.play._work("drawer", func(): if main.bond.post().box.is_empty(): say("내 편지 칸", "아직 비어 있어요. 섬 사람과 인사를 나누면 다음 날 편지가 와요."), .95)
+			main.play.job.after = func(): if main.bond.post().box: main.open_book("mail")
 		"cards":
 			main.cards.sit()
 		"soup":

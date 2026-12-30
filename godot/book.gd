@@ -48,7 +48,7 @@ func _process(_dt: float) -> void:
 func open(m: String) -> void:
 	mode = m
 	pages = PAGES.get(m, [])
-	sel = 0
+	sel = -1 if m == "mail" else 0
 	at = 0
 	trial = {}
 	done = false
@@ -59,6 +59,14 @@ func open(m: String) -> void:
 	stage.modulate.a = 0.
 	var t := create_tween()
 	t.tween_property(stage, "modulate:a", 1., .16)
+
+## Another page of the same notebook.
+func turn(m: String) -> void:
+	mode = m
+	sel = -1 if m == "mail" else 0
+	at = 0
+	scroll = null
+	draw_all()
 
 func close() -> void:
 	if not visible:
@@ -157,7 +165,13 @@ func draw_all() -> void:
 	for q in stage.get_children():
 		stage.remove_child(q)
 		q.queue_free()
-	if mode in ["bag", "sell", "gift"]:
+	if mode in ["bag", "folk", "mail"]:
+		FolkPages.tabs(self)
+	if mode == "folk":
+		FolkPages.folk(self)
+	elif mode == "mail":
+		FolkPages.mail(self)
+	elif mode in ["bag", "sell", "gift"]:
 		_bag()
 	elif mode == "salon":
 		_salon()
@@ -439,7 +453,12 @@ func _bag() -> void:
 		var knows: bool = q.k in m.known or mode == "sell"
 		_words(p, ("가장 큰 것 %.1f cm" % q.cm if Goods.is_fish(q.k) else "%d개 있어요" % q.n) + (" · 잡화점에 팔면 %s범" % Purse.num(k.sell) if knows else ""), Rect2(700, 488, 610, 34), 21, SOFT, true)
 		if mode == "gift":
-			_press(p, "건네기", Rect2(905, 560, 200, 60), func(): main.give(sel), true)
+			var r: Dictionary = main.bond.of(main.mate.who)
+			if r.tastes.has(q.k):
+				_words(p, {love = "전에 정말 좋아했어요", like = "전에 좋아했어요", hate = "썩 좋아하지 않았어요"}[r.tastes[q.k]], Rect2(700, 524, 610, 32), 21, BLUE if r.tastes[q.k] != "hate" else PERS, true)
+			_press(p, "건네기", Rect2(905, 566, 200, 60), func(): main.give(sel), true)
+			if int(r.gift) == Purse.day():
+				_words(p, "오늘은 이미 마음을 전했어요. 그래도 건넬 수 있어요", Rect2(700, 640, 610, 32), 20, SOFT, true)
 		elif mode == "bag":
 			if Goods.is_fish(q.k):
 				_press(p, "꺼내 들기", Rect2(905, 560, 200, 60), func(): main.hold_up(q.k, q.cm), true)

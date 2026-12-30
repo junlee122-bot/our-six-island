@@ -12,7 +12,7 @@ var cards := {n = 0, season = "", l = {}, f = {}}
 var last := [] # the last thing sold, until you leave the shop: [pocket, 범]
 
 static func fresh() -> Dictionary:
-	return {beom = START, bag = [], own = [], best = {}, known = [], found = [0, []], yard = [], crops = [], dug = [0, []], home = Homes.new_home()}
+	return {beom = START, bag = [], own = [], best = {}, known = [], found = [0, []], yard = [], crops = [], dug = [0, []], bond = {}, post = {day = -1, box = []}, home = Homes.new_home()}
 func mine() -> Dictionary:
 	if not all.has(who):
 		all[who] = fresh()
@@ -132,8 +132,9 @@ func cost(l: Dictionary) -> int:
 	return sum
 
 ## The island's day turns at five in the morning.
+static var ahead := 0 # days, for the checks alone
 static func day() -> int:
-	return int((Time.get_unix_time_from_datetime_dict(Time.get_datetime_dict_from_system()) - 5 * 3600) / 86400.)
+	return ahead + int((Time.get_unix_time_from_datetime_dict(Time.get_datetime_dict_from_system()) - 5 * 3600) / 86400.)
 static func season(month := 0) -> String:
 	var m: int = month if month else Time.get_datetime_dict_from_system().month
 	return "winter" if m in [11, 12, 1, 2, 3] else "summer" if m in [5, 6, 7, 8, 9] else "always"
@@ -239,6 +240,8 @@ func open(path: String) -> String:
 		for q in o.get("crops", []):
 			if q is Array and q.size() == 5 and Play.CROPS.has(str(q[0])) and m.crops.size() < Play.PLOTS and (q[1] is float or q[1] is int) and (q[2] is float or q[2] is int):
 				m.crops.append([str(q[0]), float(q[1]), float(q[2]), int(q[3]), bool(q[4])])
+		m.bond = Bond.clean(o.get("bond"))
+		m.post = Bond.clean_post(o.get("post"))
 		if o.get("yodongi") is Dictionary: # 민재's: that they have met, and who has said what about it
 			var was: Dictionary = o.yodongi
 			m.yodongi = {v = 1, met = is_same(was.get("met"), true), talk = {}, doors = int(was.doors) if was.get("doors") is float or was.get("doors") is int else 0}

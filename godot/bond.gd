@@ -1,0 +1,281 @@
+class_name Bond extends RefCounted
+## 정: how close one friend and one resident are, 0 to 100, never less than it was. Each friend has their own with everybody.
+## What it opens: how they speak (words/lines.json), what they write (words/letters.json). The rules are design papers 3, 13 and 19.
+const FULL := 100
+const DAILY := 6 # with one resident in one day; a day begins at five in the morning
+const HELLO := 2
+const LIKE := {love = 5, like = 3, hate = 0}
+const REPLY := 3
+const STEPS := [14, 30, 45, 60, 100]
+const NAMED := {0: "처음 만난 사이", 14: "아는 사이", 30: "친한 사이", 45: "속을 보여 주는 사이", 60: "단짝", 100: "가족 같은 사이"}
+const AGAIN := 7 # days until the same line comes back
+const A_DAY := 3 # letters in one morning
+const PILED := 5 # after some days away
+const ANSWERS := ["고마워, 잘 읽었어.", "곧 놀러 갈게.", "요즘 바빠. 그래도 읽고 힘났어."]
+## What is really in the envelope. Everything else named in a letter is kept with it as a keepsake until the game has such a thing.
+const INSIDE := {"jeong:0": ["seed_radish", 3], "nasera:0": ["seed_carrot", 3], "volibas:0": ["honey", 1], "bongmison:14": ["radish", 1], "frieren:14": ["seed_strawberry", 3]}
+static var said: Dictionary
+static var wrote: Dictionary
+var main: Node3D
+var told := {} # what is being said now: {who, key}. It counts once it has been read to the end.
+
+func _init(m: Node3D) -> void:
+	main = m
+	if said.is_empty():
+		said = JSON.parse_string(FileAccess.get_file_as_string("res://words/lines.json"))
+		wrote = JSON.parse_string(FileAccess.get_file_as_string("res://words/letters.json"))
+
+static func fresh() -> Dictionary:
+	return {n = 0, met = -1, last = -1, day = -1, up = 0, hi = -1, gift = -1, said = {}, tastes = {}, reached = {}}
+func all() -> Dictionary:
+	return main.purse.mine().bond
+func of(who: String) -> Dictionary:
+	if not all().has(who):
+		all()[who] = fresh()
+	return all()[who]
+func met(who: String) -> bool:
+	return all().has(who) and int(all()[who].met) >= 0
+static func step(n: int) -> int:
+	var o := 0
+	for s in STEPS:
+		if n >= s:
+			o = s
+	return o
+func me() -> String:
+	return main.NAMES[main.me.who]
+
+# ---- closer
+## Adds what there is still room for today. Never less, never more than a hundred, and nothing is carried over to tomorrow.
+func add(who: String, want: int, late := 0.) -> int:
+	var r := of(who)
+	var today := Purse.day()
+	if int(r.day) != today:
+		r.day = today
+		r.up = 0
+	var got := clampi(want, 0, mini(DAILY - int(r.up), FULL - int(r.n)))
+	if got <= 0:
+		return 0
+	var was := step(r.n)
+	r.n += got
+	r.up += got
+	var show := func():
+		main.hud.heart(main.body_of(who))
+	if late > 0.:
+		main.get_tree().create_timer(late).timeout.connect(show)
+	else:
+		show.call()
+	if step(r.n) != was:
+		r.reached[str(step(r.n))] = today
+		main.toast("%s %s가 되었어요" % [Talk.with(name_of(who)), NAMED[step(r.n)]])
+	return got
+func name_of(who: String) -> String:
+	return main.hud.NAMES_.get(who, who)
+## The first words of the day between the two, read to their end.
+func greet(who: String) -> int:
+	var r := of(who)
+	var today := Purse.day()
+	var first: bool = int(r.met) < 0
+	if first:
+		r.met = today
+		if who == "nasera" and main.me.who == "hohyeon": # as if from another life
+			r.n = 40
+			r.reached = {"14": today, "30": today}
+			r.hi = today
+	r.last = today
+	if int(r.hi) == today:
+		return 0
+	r.hi = today
+	return add(who, HELLO)
+## A present in their hands. Only the first of a day brings you closer; all of them are remembered.
+func gave(who: String, k: String) -> int:
+	var r := of(who)
+	var t := Goods.taste(who, k)
+	r.tastes[k] = t
+	if int(r.gift) == Purse.day():
+		return 0
+	r.gift = Purse.day()
+	return add(who, LIKE[t], 2.6) # the heart when it is in their hands
+
+# ---- what they say first
+func _line(who: String, k: String) -> String:
+	return str(said[who].get(k, "")).replace("{me}", me())
+func _lately(r: Dictionary, k: String) -> bool:
+	return r.said.has(k) and Purse.day() - int(r.said[k]) < AGAIN
+## The opening of a talk: {l: lines, key}. In turn: the first time ever; something that has just changed between you; a long time;
+## an answer to your letter; the weather; then whatever has not been said this week.
+func opening(who: String) -> Dictionary:
+	var r := of(who)
+	var sky: Atmosphere = main.sky
+	var w: Dictionary = Talk.WORDS[who]
+	var o := {}
+	if w.has("first") and w.first.has(main.me.who) and not r.said.has("known"):
+		o = {key = "known", l = w.first[main.me.who]}
+	elif int(r.met) < 0:
+		o = {key = "hello", l = [_line(who, "hello")]}
+	else:
+		for s in [100, 60, 30, 14]: # how they put it, once, when you have come that near
+			if int(r.n) >= s:
+				if not r.said.has(str(s)):
+					o = {key = str(s), l = [_line(who, str(s))]}
+				break
+		if o.is_empty() and int(r.last) >= 0 and Purse.day() - int(r.last) >= AGAIN:
+			o = {key = "long", l = [_line(who, "long")]}
+		if o.is_empty() and r.get("wrote", false):
+			o = {key = "reply", l = [_line(who, "reply")]}
+		if o.is_empty() and sky.weather in ["rain", "snow"] and int(r.said.get(sky.weather, -99)) != Purse.day():
+			o = {key = sky.weather, l = [_line(who, sky.weather)]}
+		if o.is_empty():
+			var l := pool(who).filter(func(k): return not _lately(r, k) and text(who, k) != "")
+			if l:
+				var k: String = l[0] if l[0] in ["morning", "day", "dusk", "night"] and int(r.hi) != Purse.day() else l.pick_random()
+				o = {key = k, l = [text(who, k)]}
+		if o.is_empty(): # everything has been said this week
+			o = {key = "", l = Talk.by(w.open, sky)}
+	told = {who = who, key = o.key}
+	return o
+func text(who: String, k: String) -> String:
+	if k.begins_with("more"):
+		return str(said[who].more[int(k.trim_prefix("more"))]).replace("{me}", me())
+	return _line(who, k)
+## What could be said now. Summer and autumn wait until the island has them.
+func pool(who: String) -> Array:
+	var r := of(who)
+	var t: String = main.sky.time
+	var l := ["morning" if t == "day" and Time.get_datetime_dict_from_system().hour in range(5, 11) else t, "spring", "other", "joke"]
+	if t != "day":
+		l.append("play")
+	if not main.purse.mine().best.is_empty():
+		l.append("fish")
+	if main.purse.mine().yard:
+		l.append("yard")
+	if int(r.n) >= 30:
+		l.append("heart")
+	for i in said[who].get("more", []).size():
+		l.append("more%d" % i)
+	return l
+## Something else was said instead, about 요동이 or the soot on your face; the day's greeting still counts.
+func instead() -> void:
+	if told:
+		told.key = ""
+func heard() -> void:
+	if told.is_empty():
+		return
+	var r := of(told.who)
+	if told.key:
+		r.said[told.key] = Purse.day()
+	if told.key == "reply":
+		r.erase("wrote")
+	greet(told.who)
+	told = {}
+	main.keep()
+## Goodbye, in their own words now and then once you know each other.
+func bye(who: String) -> Array:
+	var r := of(who)
+	if int(r.n) >= 14 and not _lately(r, "bye"):
+		r.said.bye = Purse.day()
+		return [_line(who, "bye")]
+	return []
+
+# ---- letters
+func post() -> Dictionary:
+	return main.purse.mine().post
+## Which one comes next from them, or nothing. One for each step; the first the day after you met.
+func next_letter(who: String) -> String:
+	var r := of(who)
+	var today := Purse.day()
+	if int(r.met) < 0 or today <= int(r.met):
+		return ""
+	var own: bool = who == "nasera" and main.me.who == "hohyeon"
+	var l: Dictionary = wrote["nasera-hohyeon"] if own else wrote[who]
+	var had: Array = post().box.filter(func(q): return q.w == who)
+	if had and today - int(had.back().d) < (4 if own else 2):
+		return ""
+	for k in l:
+		if k == "lover" or int(k) > int(r.n) or had.any(func(q): return q.k == k):
+			continue
+		if int(r.reached.get(k, -1)) == today: # not on the very day
+			continue
+		return k
+	return ""
+## The morning's post: three at most, five when you have been away; whoever waited longest first. Returns how many came.
+func morning() -> int:
+	var today := Purse.day()
+	var b := post()
+	if int(b.day) == today:
+		return 0
+	var most := A_DAY if int(b.day) < 0 or today - int(b.day) < 3 else PILED
+	b.day = today
+	var l: Array = all().keys().filter(func(w): return said.has(w) and next_letter(w) != "")
+	l.sort_custom(func(x, y): return int(of(x).get("post", of(x).met)) < int(of(y).get("post", of(y).met)))
+	for w in l.slice(0, most):
+		b.box.append({w = w, k = next_letter(w), d = today, read = false, re = -1})
+		of(w).post = today
+	return mini(l.size(), most)
+func unread() -> int:
+	return post().box.filter(func(q): return not q.read).size()
+func letter(q: Dictionary) -> Array: # [what it says, what is with it]
+	var l: Dictionary = wrote["nasera-hohyeon"] if q.w == "nasera" and main.me.who == "hohyeon" and wrote["nasera-hohyeon"].has(q.k) else wrote[q.w]
+	var o: Array = l.get(q.k, ["", ""])
+	return [str(o[0]).replace("{me}", me()), str(o[1])]
+func inside(q: Dictionary) -> Array:
+	return INSIDE.get("%s:%s" % [q.w, q.k], []) if not (q.w == "nasera" and main.me.who == "hohyeon") else []
+## Takes out what is in the envelope. False when the bag has no room for it.
+func take_out(q: Dictionary) -> bool:
+	var i := inside(q)
+	if i.is_empty() or q.get("out", false):
+		return true
+	if not main.purse.fits(i[0]):
+		return false
+	for n in int(i[1]):
+		main.purse.add(i[0], 0.)
+	q.out = true
+	main.keep()
+	return true
+## An answer: one of three things to say. Once for each letter.
+func answer(q: Dictionary, i: int) -> int:
+	if int(q.re) >= 0 or i < 0 or i >= ANSWERS.size():
+		return 0
+	q.re = i
+	if not _lately(of(q.w), "reply"): # they thank you for one letter a week, not for each
+		of(q.w).wrote = true
+	var got := add(q.w, REPLY)
+	main.keep()
+	return got
+
+# ---- read from the book; what does not make sense is left out
+static func clean(o) -> Dictionary:
+	var b := {}
+	if o is Dictionary:
+		for w in o:
+			var q = o[w]
+			if not Talk.WORDS.has(str(w)) or not q is Dictionary:
+				continue
+			var r := fresh()
+			for k in ["n", "met", "last", "day", "up", "hi", "gift", "post"]:
+				if q.get(k) is float or q.get(k) is int:
+					r[k] = int(q[k])
+			r.n = clampi(r.n, 0, FULL)
+			r.up = clampi(r.up, 0, DAILY)
+			if is_same(q.get("wrote"), true):
+				r.wrote = true
+			for k in ["said", "reached"]:
+				if q.get(k) is Dictionary:
+					for v in q[k]:
+						if q[k][v] is float or q[k][v] is int:
+							r[k][str(v)] = int(q[k][v])
+			if q.get("tastes") is Dictionary:
+				for v in q.tastes:
+					if not Goods.about(str(v)).is_empty() and str(q.tastes[v]) in LIKE:
+						r.tastes[str(v)] = str(q.tastes[v])
+			b[str(w)] = r
+	return b
+static func clean_post(o) -> Dictionary:
+	var p := {day = -1, box = []}
+	if o is Dictionary:
+		if o.get("day") is float or o.get("day") is int:
+			p.day = int(o.day)
+		if o.get("box") is Array:
+			for q in o.box:
+				if q is Dictionary and Talk.WORDS.has(str(q.get("w"))) and q.get("k") is String and (q.get("d") is float or q.get("d") is int):
+					p.box.append({w = q.w, k = q.k, d = int(q.d), read = is_same(q.get("read"), true), re = int(q.re) if q.get("re") is float or q.get("re") is int else -1, out = is_same(q.get("out"), true)})
+	return p

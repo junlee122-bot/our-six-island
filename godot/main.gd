@@ -356,6 +356,7 @@ func give(i: int) -> void:
 	carry.deal(k, P.fig, mate.fig, Goods.taste(mate.who, k), still(func():
 		hud.box.visible = true
 		show_lines([Goods.thanks(mate.who, k, NAMES.get(me.who, ""))], func(): carry.drop(); choices())))
+	bond.gave(mate.who, k)
 	book.close()
 	hud.box.visible = false
 	keep()
@@ -396,6 +397,7 @@ var cards := CardTable.new()
 var title := Title.new()
 var net := Net.new()
 var ride := Ride.new()
+var bond: Bond
 func _extras() -> void:
 	shop.setup(self) # the rooms first: some live in them
 	add_child(shop)
@@ -420,6 +422,8 @@ func _extras() -> void:
 	play.lay()
 	add_child(net)
 	net.setup(self)
+	bond = Bond.new(self)
+	_flag()
 	add_child(ride)
 	ride.setup(self)
 	hud.alone(net.url == "")
@@ -585,6 +589,8 @@ func nearest() -> Array:
 	o = play.offer_near()
 	if o and o[0] != "net":
 		return o
+	if P.p.distance_to(mailbox()) < 1.5:
+		return ["mail", "우체통 열기" + (" · 새 편지 %d통" % bond.unread() if bond.unread() else "")]
 	var it := haul.near(P.p, P.a)
 	if it:
 		var k: Dictionary = Haul.KINDS[it.k]
@@ -763,6 +769,36 @@ func _catching(dt: float) -> void:
 var care := {} # who is turned toward you, and for how long yet
 var alone := 9.
 
+## The mailbox before your own house.
+func mailbox() -> Vector2:
+	var h := haul.home(me.who)
+	var c_ := cos(float(h.r))
+	var s := sin(float(h.r))
+	return Vector2(h.x + 2.9 * c_ + 4.4 * s, h.z - 2.9 * s + 4.4 * c_)
+## Jjajang has been round, once each morning. Looked at again every few seconds, so a night spent awake is not forgotten.
+var round_t := 3.
+func post_round(dt: float) -> void:
+	round_t -= dt
+	if round_t > 0. or title.visible or not started or nap.step != "":
+		return
+	round_t = 4.
+	var n := bond.morning()
+	if n:
+		keep()
+		toast("편지가 %d통 왔어요. 집 앞 우체통을 열어 보세요" % n)
+	flag.visible = bond.unread() > 0
+	var at := mailbox()
+	flag.position = Vector3(at.x, Place.walk_y(at.x, at.y) + 1.62, at.y)
+var flag := Sprite3D.new() # a small envelope over it while something is unread
+func _flag() -> void:
+	flag.texture = Hud.envelope()
+	flag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	flag.pixel_size = .0021
+	flag.shaded = false
+	flag.visible = false
+	flag.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_child(flag)
+
 func doing(k: String) -> void:
 	begin()
 	if talking or not shop.going.is_empty():
@@ -906,6 +942,8 @@ func doing(k: String) -> void:
 				haul.call("push" if Haul.KINDS[it.k].heavy else "lift", it)
 		"put":
 			haul.put()
+		"mail":
+			open_book("mail")
 		"tea":
 			P.fig.hold_cup(true)
 			tea = 4
@@ -1063,7 +1101,13 @@ func pick(i: int) -> void:
 	var then: Callable = end_talk if i == asks.size() - 1 else choices
 	if ask.size() > 2: # they do it with you
 		then = func(): end_talk(); doing(ask[2]); G.act = ask[2]; G.wait = 9.
-	show_lines(Talk.by(ask[1], sky), then)
+	var l := Talk.by(ask[1], sky)
+	if i == asks.size() - 1:
+		var own := bond.bye(mate.who)
+		l = own if own else l
+	elif mate.who == "jjajang" and ask[0] == "내 편지 있어?" and bond.unread():
+		l = ["%s 통 있습니다! 우체통에 넣어 두었습니다! 제일 먼저 뛰었습니다!" % ["", "한", "두", "세", "네", "다섯"][mini(5, bond.unread())]]
+	show_lines(l, then)
 func talk() -> void:
 	var n := neighbour(P.p, 3.)
 	if not n.is_empty():
@@ -1097,14 +1141,18 @@ func talk_to(n: Dictionary) -> void:
 	hud.box.visible = true
 	for b in hud.bars:
 		b.visible = false
-	var seen: String = "" if Talk.new_to(mate.who, me.who) or cards.soot > 0. and not mate.who in cards.told else ride.word(mate.who)
-	var first: Array = [seen] if seen else Talk.open(mate.who, me.who, sky)
+	var o := bond.opening(mate.who)
+	var seen: String = "" if o.key in ["known", "hello"] or cards.soot > 0. and not mate.who in cards.told else ride.word(mate.who)
+	var first: Array = [seen] if seen else o.l
+	if seen:
+		bond.instead()
 	if cards.soot > 0. and not mate.who in cards.told: # one word about your face, once from each
 		cards.told.append(mate.who)
 		first = [CardTable.SEEN.get(mate.who, "…얼굴에 뭐 묻었어요. 이마랑, 볼이랑, 음, 전부요.")] + first
 	show_lines(first, func():
 		if seen:
 			ride.heard()
+		bond.heard()
 		choices())
 func end_talk() -> void:
 	talking = false
@@ -1570,7 +1618,7 @@ func move_cam(dt: float, now: bool) -> void:
 	if not room:
 		sky.sun.directional_shadow_max_distance = d + 34. + 60. * o
 
-func labels() -> void:
+func labels(dt := 0.) -> void:
 	var vis: bool = not title.visible and c.o < .25 and c.get("sky", 0.) < .3 and not talking and not book.visible
 	var i := 0
 	for o in [P, G]:
@@ -1600,6 +1648,7 @@ func labels() -> void:
 								l.position.y = r.end.y + 2.
 					laid.append(Rect2(l.position, l.size))
 	hud.peep_at(cam)
+	hud.hearts_at(cam, dt)
 	hud.bubbles_at(func(w):
 		var f: Figure = P.fig if w == me.who else net.mates[w].fig if net.mates.has(w) and net.mates[w].here else null if net.mates.has(w) else body_of(w)
 		var low: bool = f != null and (P.act if w == me.who else str(net.mates[w].is_.act) if net.mates.has(w) else "idle") == "sit"
@@ -1632,6 +1681,7 @@ func tick(dt: float, now := false) -> void:
 		P.v = 0.
 		turn(P, dt, 12.)
 	shop.step(dt)
+	post_round(dt)
 	var indoors := shop.inside()
 	var glow := 0. if indoors else sky.glow # nobody needs a lantern or a scarf under a roof
 	var cold := sky.snow > .35 and not indoors
@@ -1758,7 +1808,7 @@ func tick(dt: float, now := false) -> void:
 				P.fig.nod = 1.
 		hud.line.text = full.substr(0, int(typed))
 	move_cam(dt, now)
-	labels()
+	labels(dt)
 
 func _process(raw: float) -> void:
 	if has_node("Probe"):

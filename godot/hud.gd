@@ -449,6 +449,66 @@ func bubble(who: String, s: String) -> void:
 	l.visible = false
 	root.add_child(l)
 	sheets[who] = l
+## An envelope with a round seal, drawn once.
+static var envelope_: ImageTexture
+static func envelope() -> ImageTexture:
+	if envelope_:
+		return envelope_
+	var im := Image.create(192, 192, false, Image.FORMAT_RGBA8)
+	for y in 192:
+		for x in 192:
+			var q := Vector2(x - 95.5, y - 95.5)
+			var e := Vector2(maxf(absf(q.x) - 66., 0.), maxf(absf(q.y) - 42., 0.)).length() # a rounded box
+			var a := clampf(16.5 - e, 0., 1.)
+			if a <= 0.:
+				continue
+			var c := Color("#b98a45") if e > 9. else Color("#ffeec4")
+			var flap := absf(q.y - (-46. + (70. - absf(q.x)) * .72))
+			if e <= 9. and absf(q.x) < 72. and flap < 2.6:
+				c = Color("#b98a45")
+			var r := (q - Vector2(0, 5)).length()
+			c = c.lerp(Color("#e8705f"), clampf(17. - r, 0., 1.))
+			c.a = a
+			im.set_pixel(x, y, c)
+	im.generate_mipmaps()
+	envelope_ = ImageTexture.create_from_image(im)
+	return envelope_
+## A small heart over somebody's head when you have come a little closer.
+class Heart extends Control:
+	var t := 0.
+	var who: Node3D
+	func _draw() -> void:
+		var pts := PackedVector2Array()
+		for i in 40:
+			var a := i * TAU / 40.
+			pts.append(Vector2(16. * pow(sin(a), 3.), -(13. * cos(a) - 5. * cos(2. * a) - 2. * cos(3. * a) - cos(4. * a))) * .95)
+		var big := pts.duplicate()
+		for i in big.size():
+			big[i] = big[i] * 1.28 + Vector2(0, -.6)
+		draw_colored_polygon(big, Color("#fffaf0"))
+		draw_colored_polygon(pts, Color("#e8705f"))
+var hearts: Array[Heart] = []
+func heart(f: Figure) -> void:
+	if f == null:
+		return
+	var h := Heart.new()
+	h.who = f.root
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.visible = false
+	root.add_child(h)
+	hearts.append(h)
+func hearts_at(cam: Camera3D, dt: float) -> void:
+	for h in hearts.duplicate():
+		h.t += dt
+		if h.t > 1.7 or not is_instance_valid(h.who):
+			hearts.erase(h)
+			h.queue_free()
+			continue
+		var at: Vector3 = h.who.global_position + Vector3(0, 1.95 + .28 * smoothstep(0., 1.7, h.t), 0)
+		h.visible = h.who.is_visible_in_tree() and not cam.is_position_behind(at)
+		h.position = cam.unproject_position(at)
+		h.scale = Vector2.ONE * (.4 + .6 * smoothstep(0., .22, h.t)) * (1. + .1 * sin(h.t * 9.))
+		h.modulate.a = 1. - smoothstep(1.2, 1.7, h.t)
 ## The first time the two meet: whose present it is, and what to do now. No lines puts it away.
 var gift_ := PanelContainer.new()
 func gift(lines: Array, picked: Callable) -> void:

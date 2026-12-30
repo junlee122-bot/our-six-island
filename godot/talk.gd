@@ -102,16 +102,6 @@ static func asks(who: String) -> Array:
 	return COUNTER.get(who, []) + l.slice(0, -1) + [["선물하기", "gift"]] + l.slice(-1)
 static func by(d, sky: Atmosphere) -> Array:
 	return d if d is Array else d.get(sky.weather, d.get(sky.time, d.any))
-## The first words. Some know a face the first time they see it.
-static var met := {}
-static func new_to(who: String, you: String) -> bool: # they still owe you their own first words
-	return WORDS[who].has("first") and WORDS[who].first.has(you) and not met.has(who + you)
-static func open(who: String, you: String, sky: Atmosphere) -> Array:
-	var w: Dictionary = WORDS[who]
-	if w.has("first") and w.first.has(you) and not met.has(who + you):
-		met[who + you] = true
-		return w.first[you]
-	return by(w.open, sky)
 ## 가붕과, 럭스와.
 static func topic(name: String) -> String:
 	return name + ("은" if (name.unicode_at(name.length() - 1) - 0xAC00) % 28 else "는")
