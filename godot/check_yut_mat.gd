@@ -71,7 +71,7 @@ func run(c: SceneTree) -> void:
 	m.choose("day", "clear", true)
 	m.shop.hours(true)
 	secs.call(.2)
-	c.ok("by day she is on the square", her.p.distance_to(Vector2(2.1, -10.5)) < .1)
+	c.ok("by day she is on the square, or at home every other day", Nests.where(m, "jeong") in ["", "plum"] and her.p.distance_to(Nests.spot(m, "jeong", Nests.where(m, "jeong"))[0]) < .1)
 	m.doing("yut")
 	secs.call(.5)
 	c.ok("alone one may still throw", y.on and y.alone and y.phase == "aim")

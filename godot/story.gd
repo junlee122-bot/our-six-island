@@ -46,6 +46,7 @@ var said_gone := false
 var lamb_with := false
 var visit: Visit # an outing of its own: visit.gd
 var arrival: Arrival # the first day: arrival.gd
+var nests: Nests # where residents live: nests.gd
 var hung: Node3D # her hat on the fence, one morning
 var evening := -1 # the day whose gate has been shut before your eyes
 var calls_t := -1.
@@ -56,6 +57,7 @@ func _init(m: Node3D, f: Flock) -> void:
 	flock = f
 	visit = Visit.new(self)
 	arrival = Arrival.new(self)
+	nests = Nests.new(self)
 	marks()
 
 # ---- the record: r.story = {done, day, picks: {"14": 0 or 1}, note, seat}
@@ -134,6 +136,8 @@ func coda(w: String) -> bool:
 	return int(r.story.done) >= Bond.STEPS.size() and not r.story.get("coda", false) and r.said.has("story100") and Purse.day() > int(r.said.story100)
 ## An extra thing to say when a chapter is open.
 func asks(w: String) -> Array:
+	if nests.asks(w):
+		return nests.asks(w)
 	return visit.asks() if w == "mongeul" and visit.shown else [["쪽지 보고 왔어", "story"]] if not running() and ready(w) > 14 else []
 func begin(w: String) -> void:
 	if running() or not ready(w):
@@ -160,6 +164,7 @@ func stop() -> void:
 	if who and main.talking and main.mate == her():
 		main.end_talk()
 	visit.stop()
+	nests.stop()
 	arrival.stop()
 	var q := mongeul()
 	if q.get("secret", false): # curled up in the field, or out without her hat: only for the one who was here
@@ -832,6 +837,7 @@ func picked(i: int) -> bool:
 	return true
 func step(dt: float) -> void:
 	visit.step(dt)
+	nests.step(dt)
 	arrival.step(dt)
 	main.sky.mist = move_toward(main.sky.mist, mist, dt * .45)
 	for g in glints:

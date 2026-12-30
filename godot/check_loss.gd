@@ -4,7 +4,7 @@ extends SceneTree
 const DIR := "user://check_loss"
 ## Where each room stood in the build the friends have (115550e). A friend who is in one of them is seen in it by every game, so these never move; new rooms come after them.
 const FIRST := ["lamps", "clothes", "bakery", "post", "antique", "tavern", "harbor", "seed", "wood", "tea", "museum", "realty", "light", "lens",
-	"home0", "home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8", "up0", "up1", "up2", "up3", "up4", "up5", "up6", "up7", "up8"]
+	"home0", "home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8", "up0", "up1", "up2", "up3", "up4", "up5", "up6", "up7", "up8", "hall", "playhouse", "mend", "pantry", "plum"]
 var bad := 0
 var asked := 0
 var turns := 0

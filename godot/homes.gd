@@ -194,6 +194,9 @@ func settle() -> void:
 				main.shop.rebuilt(who)
 			elif who_of(here) == who and here != "":
 				sync()
+			if who_of(here) == who and here != "" and walled():
+				main.stop()
+				main.go(main.shop.mats[here])
 	late = {}
 	if fresh:
 		fresh = false
@@ -217,6 +220,23 @@ func sync() -> void:
 	papered()
 	if not Place.stand(P.p, .15) and not (P.act == "sit" and (P.fig.pose == "chair" or P.fig.bed > 0.)):
 		main.go(Place.free_near(P.p))
+## A guest cannot move anything: whether what was set down round them has cut them off from the way out.
+func walled() -> bool:
+	var from: Vector2 = main.shop.mats[here]
+	var P = main.P
+	var seen_ := {}
+	var todo: Array[Vector2i] = [Vector2i.ZERO]
+	while todo:
+		var c: Vector2i = todo.pop_back()
+		var p := from + Vector2(c) * .16
+		if seen_.has(c) or not Place.stand(p, .2) and c != Vector2i.ZERO:
+			continue
+		if p.distance_to(P.p) < (1.3 if P.act == "sit" else .45):
+			return false
+		seen_[c] = true
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			todo.append(c + d)
+	return true
 func _out(it: Dictionary) -> void:
 	Place.drop_solid(it.n)
 	main.haul.all.erase(it)

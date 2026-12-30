@@ -85,6 +85,8 @@ static func today(day: int, who: String) -> Array:
 				continue
 			if l.any(func(e): return q.distance_to(Vector2(e[1], e[2])) < 7.):
 				continue
+			if Place.d.places.any(func(b): return b.has("door") and q.distance_to(Vector2(b.door[0], b.door[1]) + Vector2(sin(b.r), cos(b.r)) * .6) < 1.8): # not on a doorstep
+				continue
 			l.append([k, q.x, q.y])
 			n += 1
 	return l

@@ -142,6 +142,8 @@ static func folk(b: Book) -> void:
 	var told: Array = Bond.STEPS.slice(0, int(story.rec(who).done)).map(func(k): return Story.TITLES[who][k]) if story.has(who) else []
 	if who == "mongeul" and story.visit.has() and int(story.visit.rec().done) >= 0:
 		told.append(Visit.TITLE)
+	if story.nests.done(who):
+		told.append(Nests.TITLE[who])
 	if told:
 		b._words(p, "함께한 이야기   " + " · ".join(told), Rect2(714, 700, 590, 32), 20, Book.BLUE)
 	b._press(p, "×", Rect2(1262, 24, 52, 52), b.close)

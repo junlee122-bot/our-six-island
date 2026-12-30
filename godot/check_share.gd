@@ -126,6 +126,22 @@ func _go() -> void:
 	ok("they come back: nobody is asleep, and the lamp is lit", H.sleeper.is_empty() and H.lights[0].light_energy > .1)
 	parts += 1
 
+	# a wall of shelves goes up between you and the door
+	var tell_ := func(o: Dictionary, rev: int) -> void: net._hear(JSON.stringify({t = "home", who = "minjae", rev = rev, home = o}))
+	var shut := theirs.duplicate(true)
+	var mat: Vector2 = m.shop.mats["home4"] - Shop.base("home4")
+	shut.put = []
+	for i in 9:
+		shut.put.append(["shelf", 0, -4.8 + i * 1.2, mat.y - 1.6, 0.])
+	m.go(Shop.base("home4") + Vector2(0, -2.))
+	pass_(.2)
+	ok("free to go before it", not H.walled())
+	tell_.call(shut, 7)
+	pass_(.3)
+	ok("a guest is never walled in: %s" % [m.P.p - m.shop.mats["home4"]], not H.walled() and m.P.p.distance_to(m.shop.mats["home4"]) < .6)
+	tell_.call(theirs, 7)
+	pass_(.3)
+
 	# something changes while you sit there
 	var tell := func(o: Dictionary, rev: int) -> void: net._hear(JSON.stringify({t = "home", who = "minjae", rev = rev, home = o}))
 	var stool: Dictionary = m.haul.all.filter(func(q): return q.k == "stool" and q.has("room"))[0]

@@ -128,6 +128,9 @@ func opening(who: String) -> Dictionary:
 			var v: Array = main.story.visit.opening()
 			if v:
 				o = {key = v[0], l = v[1]}
+		if o.is_empty() and main.story and main.story.nests.opening(who):
+			var v: Array = main.story.nests.opening(who)
+			o = {key = v[0], l = v[1]}
 		if o.is_empty() and int(r.last) >= 0 and Purse.day() - int(r.last) >= AGAIN:
 			o = {key = "long", l = [_line(who, "long")]}
 		if o.is_empty() and r.get("wrote", false):
@@ -299,6 +302,8 @@ static func clean(o) -> Dictionary:
 				r.story = Story.clean(q.story)
 			if q.get("visit") is Dictionary:
 				r.visit = Visit.clean(q.visit)
+			if q.get("nest") is Dictionary:
+				r.nest = Nests.clean(q.nest)
 			if is_same(q.get("wrote"), true):
 				r.wrote = true
 			for k in ["said", "reached"]:

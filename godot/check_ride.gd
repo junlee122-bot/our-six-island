@@ -70,6 +70,7 @@ func _go() -> void:
 	await process_frame
 	m.set_process(false)
 	m.begin()
+	Purse.ahead += posmod(Purse.day(), 2) # every other day 예림이 cooks at home (nests.gd); on this one she is on the square
 	m.choose("day", "clear", true)
 	m.G.wait = 1e6
 	m.G.p = Vector2(-9, 6)
@@ -368,7 +369,7 @@ func indoors() -> void:
 			if not Shop.ROOMS.has(id) or id == "lens":
 				continue
 			var folk: Array = Shop.ROOMS[id].folk.keys() if id != "light" else ["gabung"]
-			if turn == 1 and folk.size() < 2 or folk.is_empty() or id == "playhouse": # nobody keeps the hall, or the playhouse before the lamps are lit
+			if turn == 1 and folk.size() < 2 or folk.is_empty() or id == "playhouse" or Nests.HOST.has(id): # nobody keeps the hall, or the playhouse before the lamps are lit
 				continue
 			m.choose({antique = "night", light = "dusk"}.get(id, "day"), "clear", true)
 			var out: Vector2 = (d.out - d.p).normalized()

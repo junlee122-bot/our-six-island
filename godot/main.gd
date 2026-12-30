@@ -598,7 +598,7 @@ func nearest() -> Array:
 		var who := neighbour(P.p, 2.9)
 		var door := shop.door_near(P.p, 2.)
 		if door and not (who and who.p.distance_to(P.p) < door.p.distance_to(P.p)) and shop.open_now(door.id):
-			return ["enter", "내려서 " + Shop.about(door.id).name + "에 들어가기"]
+			return ["enter", "내려서 " + (story.nests.label(door.id) if Nests.HOST.has(door.id) else Shop.about(door.id).name + "에 들어가기")]
 		return ["talk", Talk.with(who.name) + " 말하기"] if who else []
 	if P.act == "fish":
 		return sea.button()
@@ -635,7 +635,7 @@ func nearest() -> Array:
 	if n and not play.at_work():
 		return ["talk", Talk.with(n.name) + " 말하기"]
 	if way_in:
-		return ["enter", Shop.about(way_in.id).name + ("에 들어가기" if shop.open_now(way_in.id) else "은 해가 지면 열려요")]
+		return ["enter", story.nests.label(way_in.id) if Nests.HOST.has(way_in.id) else Shop.about(way_in.id).name + ("에 들어가기" if shop.open_now(way_in.id) else "은 해가 지면 열려요")]
 	o = play.offer_near()
 	if o and o[0] != "net":
 		return o
@@ -960,7 +960,7 @@ func doing(k: String) -> void:
 		if bed:
 			homes.lie_down(bed)
 		return
-	if shop.inside() and not homes.here and (k in ["sell", "clothes", "today", "warm", "bread", "seat", "box", "soup", "stage", "record", "pour", "craft", "donate", "case", "signal", "cards", "yut", "bell", "days", "mugs", "hearth"] or Shop.TELL.has(k) or k.begins_with("seed_")) or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
+	if shop.inside() and not homes.here and (k in ["sell", "clothes", "today", "warm", "bread", "seat", "box", "soup", "stage", "record", "pour", "craft", "donate", "case", "signal", "cards", "yut", "bell", "days", "mugs", "hearth", "knock"] or Shop.TELL.has(k) or k.begins_with("seed_")) or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
 		if play.job.is_empty() and not haul.busy():
 			play.empty()
 			stop()
@@ -1177,6 +1177,9 @@ func pick(i: int) -> void:
 	if ask[1] is String and ask[1] == "story":
 		story.begin(mate.who)
 		return
+	if ask[1] is String and ask[1] == "nest":
+		story.nests.begin(mate.who)
+		return
 	if ask[1] is String and str(ask[1]).begins_with("visit_"):
 		story.visit.answer(ask[1] == "visit_yes")
 		return
@@ -1237,6 +1240,8 @@ func talk_to(n: Dictionary) -> void:
 	if cards.soot > 0. and not mate.who in cards.told: # one word about your face, once from each
 		cards.told.append(mate.who)
 		first = [CardTable.SEEN.get(mate.who, "…얼굴에 뭐 묻었어요. 이마랑, 볼이랑, 음, 전부요.")] + first
+	if story.nests.word.get("who") == mate.who: # they came out to you
+		first = [story.nests.word.l] + first
 	show_lines(first, func():
 		if seen:
 			ride.heard()

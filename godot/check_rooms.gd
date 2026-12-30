@@ -28,7 +28,7 @@ func _go() -> void:
 	m.begin()
 	var sh: Shop = m.shop
 	var only := OS.get_cmdline_user_args()
-	ok("a door for every room and home", sh.doors.size() == Shop.ROOMS.size() - 1 + m.FRIENDS.size()) # the glass room is reached by the stair
+	ok("a door for every room and home", sh.doors.size() == Shop.ROOMS.size() - 2 + m.FRIENDS.size()) # the glass room is reached by the stair, 차롱's room through the tea room
 	var n := {seats = 0, things = 0, steps = 0, talks = 0, doors = 0}
 	for d in sh.doors:
 		if only and not d.id in only:
@@ -50,11 +50,17 @@ func _go() -> void:
 			for k in m.carry.lying: # today's flower may lie right at a door, and is picked up first
 				m.carry.lying[k].queue_free()
 			m.carry.lying = {}
+			if Nests.HOST.has(d.id): # somebody's home (check_nests.gd for all the rest): they are in, and know you well
+				Purse.ahead += 1 - posmod(Purse.day(), 2)
+				m.choose("day" if d.id == "plum" else "night", "clear", true)
+				m.shop.hours(true)
+				m.bond.of(Nests.HOST[d.id]).met = 1
+				m.bond.of(Nests.HOST[d.id]).n = 40
 			m.go(d.out)
 			run(m, .1)
 			ok("%s %s: offered %s" % [who, d.id, m.nearest()], m.nearest().size() == 2 and m.nearest()[0] == "enter")
 			m.doing("act")
-			run(m, 1.4)
+			run(m, 3.4 if Nests.HOST.has(d.id) else 1.4)
 			ok("%s inside %s, %s" % [who, d.id, sh.id], sh.id == d.id and sh.going.is_empty() and Place.stand(m.P.p, .3))
 			ok("the island is put away", not m.isle.root.visible and not m.sky.visible and m.cam.environment == sh.room.env)
 			ok("the button on the mat says %s" % [m.nearest()], m.nearest() and m.nearest()[0] == "leave")
@@ -108,7 +114,7 @@ func _go() -> void:
 			m.doing("rest")
 			run(m, 1.3)
 			if s.size() > 5: # a cushion, a hammock
-				ok("%s seat %d: %s %s %.2f" % [d.id, i, m.P.act, m.P.fig.pose, m.P.fig.bed], m.P.act == "sit" and m.P.fig.pose == {floor = "cross", lie = "lie"}[s[5]] and absf(m.P.fig.root.position.y + m.P.fig.bed - s[3]) < .04 and m.P.p.distance_to(at) < .05)
+				ok("%s seat %d: %s %s %.2f" % [d.id, i, m.P.act, m.P.fig.pose, m.P.fig.bed], m.P.act == "sit" and m.P.fig.pose == {floor = "cross", lie = "lie"}[s[5]] and absf(m.P.fig.root.position.y + m.P.fig.bed - s[3] - s[4]) < .04 and m.P.p.distance_to(at) < .05)
 			var up: float = m.P.fig.root.position.y + m.P.fig.seat - s[3] - s[4]
 			ok("%s seat %d sat on: %s %.2f %s" % [d.id, i, m.P.act, up, m.P.p - at], m.P.act == "sit" and m.P.p.distance_to(at) < .05 and absf(up) < .04)
 			m.doing("act")
@@ -140,7 +146,7 @@ func _go() -> void:
 				for z in ["shell", "carp", "tiger", "apple", "soup"]:
 					m.purse.add(z, 0.)
 				ok("counts what is new: %s" % [sh.fresh_ones()], sh.fresh_ones().size() == 4)
-			if q[0] in ["cards", "yut"]: # check_cards.gd, check_yut.gd
+			if q[0] in ["cards", "yut", "knock"]: # check_cards.gd, check_yut.gd, check_nests.gd
 				continue
 			if q[0] == "climb": # up to the glass room, with the island itself below, and 가붕 at his light by night
 				for hour in ["day", "night"]:
