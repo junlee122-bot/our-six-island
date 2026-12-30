@@ -1,5 +1,5 @@
 // What residents say and write, from the design papers into the game.
-//   node godot-forge/words.mjs     (13-lines.md, 18-stories.md, 19-letters.md → godot/words/*.json)
+//   node godot-forge/words.mjs     (13-lines.md, 18-stories.md, 19-letters.md → godot/words/*.json; the chapters themselves are only counted here)
 // The papers are the original: change a line there and run this again.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 const at = new URL('../handover/design/island-3d/', import.meta.url), out = new URL('../godot/words/', import.meta.url);
@@ -25,6 +25,9 @@ const came = parts(await md('29-newcomers.md'), '###');
 for (const [name, id] of Object.entries(GUESTS)) { const s = came[name]; if (!s) throw Error(`no lines for ${name}`); const o = (lines[id] = { hello: s.match(/^> (.+)$/m)[1] }); for (const [k, t] of rows(s)) if (KEY[k]) { if (ok(name, k, t)) o[KEY[k]] = t; } else if (k !== '때') throw Error(`${name}: "${k}"?`); }
 { const l = (letters['nasera-hohyeon'] = {}); for (const [k, t, w] of rows((await md('19-letters.md')).split('다섯 통이다.')[1].split('###')[0])) { const n = k.match(/\d+/); if (n) l[n[0]] = [t, w]; } }
 for (const [k, t] of rows((await md('19-letters.md')).split('| 답장을 받고 | 대사 |')[1].split('###')[0])) lines[HERE[k]].reply = t;
-await mkdir(out, { recursive: true }); await writeFile(new URL('lines.json', out), JSON.stringify(lines)); await writeFile(new URL('letters.json', out), JSON.stringify(letters));
-const n = (o) => Object.values(o).reduce((a, v) => a + Object.keys(v).length, 0); console.log(`residents ${Object.keys(lines).length}, lines ${n(lines)}, letters ${n(letters)}, chapters ${Object.values(stories).flat().length}`); console.log(`waiting (${waits.length}):\n  ${waits.join('\n  ')}`);
+/** What comes instead while a chapter has not been lived through: [from when the real words hold, for whom, the words]. */
+const before = {};
+for (const [n, what, from, whom, t] of rows((await md('19-letters.md')).split('## 겪기 전에는 이렇게 쓴다')[1])) if (HERE[n]) { const [kind, k] = what.split(' '), w = HERE[n], o = kind === '편지' ? letters[w][k]?.[0] : lines[w][k]; if (!o) throw Error(`${n}: nothing under "${what}"`); ((before[w] ??= {})[(kind === '편지' ? '' : 'line') + k] ??= []).push([from === '없음' ? '-' : from, whom, t]); }
+await mkdir(out, { recursive: true }); await writeFile(new URL('before.json', out), JSON.stringify(before)); await writeFile(new URL('lines.json', out), JSON.stringify(lines)); await writeFile(new URL('letters.json', out), JSON.stringify(letters));
+const n = (o) => Object.values(o).reduce((a, v) => a + Object.keys(v).length, 0); console.log(`residents ${Object.keys(lines).length}, lines ${n(lines)}, letters ${n(letters)}, chapters ${Object.values(stories).flat().length}, before ${n(before)}`); console.log(`waiting (${waits.length}):\n  ${waits.join('\n  ')}`);
 export { lines, letters, stories };

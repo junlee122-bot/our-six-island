@@ -16,6 +16,7 @@ const ANSWERS := ["고마워, 잘 읽었어.", "곧 놀러 갈게.", "요즘 바
 const INSIDE := {"jeong:0": ["seed_radish", 3], "nasera:0": ["seed_carrot", 3], "volibas:0": ["honey", 1], "bongmison:14": ["radish", 1], "frieren:14": ["seed_strawberry", 3]}
 static var said: Dictionary
 static var wrote: Dictionary
+static var before: Dictionary # what they write or say instead while a chapter has not been lived through
 var main: Node3D
 var told := {} # what is being said now: {who, key}. It counts once it has been read to the end.
 
@@ -24,6 +25,7 @@ func _init(m: Node3D) -> void:
 	if said.is_empty():
 		said = JSON.parse_string(FileAccess.get_file_as_string("res://words/lines.json"))
 		wrote = JSON.parse_string(FileAccess.get_file_as_string("res://words/letters.json"))
+		before = JSON.parse_string(FileAccess.get_file_as_string("res://words/before.json"))
 
 static func fresh() -> Dictionary:
 	return {n = 0, met = -1, last = -1, day = -1, up = 0, hi = -1, gift = -1, said = {}, tastes = {}, reached = {}}
@@ -98,7 +100,8 @@ func gave(who: String, k: String) -> int:
 
 # ---- what they say first
 func _line(who: String, k: String) -> String:
-	return str(said[who].get(k, "")).replace("{me}", me())
+	var i := wording(who, "line" + k)
+	return str(before[who]["line" + k][i][2] if i >= 0 else said[who].get(k, "")).replace("{me}", me())
 func _lately(r: Dictionary, k: String) -> bool:
 	return r.said.has(k) and Purse.day() - int(r.said[k]) < AGAIN
 ## The opening of a talk: {l: lines, key}. In turn: the first time ever; something that has just changed between you; a long time;
@@ -179,6 +182,26 @@ func bye(who: String) -> Array:
 		return [_line(who, "bye")]
 	return []
 
+## Nobody writes or speaks of what you have not been through with them. "5" is their fifth chapter seen, "1B" the second answer in the first, "-" never yet.
+func lived(who: String, need: String) -> bool:
+	if need == "":
+		return true
+	var r: Dictionary = all().get(who, {}).get("story", {})
+	if need == "-" or r.is_empty() or int(r.done) < int(need):
+		return false
+	return need.length() < 2 or int(r.picks.get(str(STEPS[int(need) - 1]), -1)) == (0 if need.ends_with("A") else 1)
+## Which of the other wordings holds now, or -1 for the real one.
+func wording(who: String, k: String) -> int:
+	if who == "nasera" and main.me.who == "hohyeon" and not k.begins_with("line"): # their own letters give nothing away
+		return -1
+	var l: Array = before.get(who, {}).get(k, [])
+	if l.is_empty() or lived(who, l[0][0]):
+		return -1
+	for i in l.size():
+		if lived(who, l[i][1]):
+			return i
+	return -1
+
 # ---- letters
 func post() -> Dictionary:
 	return main.purse.mine().post
@@ -213,7 +236,8 @@ func morning() -> int:
 	var l: Array = all().keys().filter(func(w): return said.has(w) and next_letter(w) != "")
 	l.sort_custom(func(x, y): return int(of(x).get("post", of(x).met)) < int(of(y).get("post", of(y).met)))
 	for w in l.slice(0, most):
-		b.box.append({w = w, k = next_letter(w), d = today, read = false, re = -1})
+		var k := next_letter(w)
+		b.box.append({w = w, k = k, d = today, read = false, re = -1, v = wording(w, k)}) # what it says is settled the day it is written
 		of(w).post = today
 	return mini(l.size(), most) + notes
 func unread() -> int:
@@ -223,7 +247,9 @@ func letter(q: Dictionary) -> Array: # [what it says, what is with it]
 		return [str(Story.NOTES.get(q.w, {}).get(int(str(q.k).trim_prefix("note")), "")), ""]
 	var l: Dictionary = wrote["nasera-hohyeon"] if q.w == "nasera" and main.me.who == "hohyeon" and wrote["nasera-hohyeon"].has(q.k) else wrote[q.w]
 	var o: Array = l.get(q.k, ["", ""])
-	return [str(o[0]).replace("{me}", me()), str(o[1])]
+	var other: Array = before.get(q.w, {}).get(q.k, [])
+	var v := int(q.get("v", -1))
+	return [str(other[v][2] if v >= 0 and v < other.size() else o[0]).replace("{me}", me()), str(o[1])]
 func inside(q: Dictionary) -> Array:
 	if str(q.k).begins_with("note"):
 		return []
@@ -288,5 +314,5 @@ static func clean_post(o) -> Dictionary:
 		if o.get("box") is Array:
 			for q in o.box:
 				if q is Dictionary and Talk.WORDS.has(str(q.get("w"))) and q.get("k") is String and (q.get("d") is float or q.get("d") is int):
-					p.box.append({w = q.w, k = q.k, d = int(q.d), read = is_same(q.get("read"), true), re = int(q.re) if q.get("re") is float or q.get("re") is int else -1, out = is_same(q.get("out"), true)})
+					p.box.append({w = q.w, k = q.k, d = int(q.d), read = is_same(q.get("read"), true), re = int(q.re) if q.get("re") is float or q.get("re") is int else -1, out = is_same(q.get("out"), true), v = int(q.v) if q.get("v") is float or q.get("v") is int else -1})
 	return p

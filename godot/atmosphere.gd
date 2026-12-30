@@ -8,6 +8,7 @@ const TIMES := {
 }
 var time := "day"
 var weather := "clear"
+var scene := "" # an hour borrowed by a story: only how it looks here. The island's own clock goes on
 var w := {day = 1., dusk = 0., night = 0.}
 var mist := 0. # one morning at the pasture: story.gd
 var rain := 0.
@@ -322,7 +323,7 @@ func _mixc(k: String) -> Color:
 
 func step(dt: float, focus: Vector3, far := 0.) -> void:
 	for k in w:
-		w[k] = move_toward(w[k], 1. if k == time else 0., dt * .55)
+		w[k] = move_toward(w[k], 1. if k == (scene if scene else time) else 0., dt * .55)
 	rain = move_toward(rain, 1. if weather == "rain" else 0., dt * .5)
 	snowing = move_toward(snowing, 1. if weather == "snow" else 0., dt * .5)
 	snow = move_toward(snow, 1. if weather == "snow" else 0., dt * (.11 if weather == "snow" else .22))

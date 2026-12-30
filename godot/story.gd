@@ -8,11 +8,14 @@ const GAP := 2
 const NOTES := {mongeul = {14: "오늘은 풀밭에 있어. 올 거면 발밑 조심. 나 말고 양 조심. …나도 조금.", 30: "이름 부르는 날이야. 매일이지만. 같이 부를래?", 45: "풀밭에서 뭐가 반짝여. 누우면 안 보이고, 서면 까먹어. 눈 좀 빌려줘.",
 	60: "안개 온다. 목장은 잘 안 보일 거야. 그래도 올 거면 내 목소리 듣고 와.", 100: "저녁에 문 앞에 있을게. 급한 건 아니야. 근데 오면 좋겠다."}}
 ## What they say of your answer, once, the next day or whenever you come.
-const AFTER := {mongeul = {14: ["어제 그 풀, 아직 모자에 있어. 봐. 자, 털어 볼래?", "거기, 우리 앉은 자리 아직 안 일어났어. 풀이. 또 앉을래?"], 30: ["문고리에 헝겊 감아 뒀어. 네 손 차가울까 봐.", "울타리 밑에 자리 두 개 비워 놨어. 하나는 네 거야. 양이 자꾸 앉지만."],
-	45: ["방울이 아침마다 제일 먼저 빛나. 나보다 일찍 일어나더라.", "방울 옆에 꽃이 났어. 흙에 씨가 있었나 봐."], 60: ["어제 네 목소리 듣고 꼬마가 방향을 돌렸대. 걔가 그랬어.", "꼬마가 너 보면 귀를 세워. 네가 들어 준 거 아나 봐."],
-	100: ["어제 푹 잤어. 문 닫고 잔 거, 오랜만이야.", "네가 손 들던 거, 양들이 따라 해. 앞발이지만."]}}
+const AFTER := {mongeul = {14: ["모자 좀 봐 줄래? 오늘은 붙은 게 많은 것 같아서.", "그때 네가 누웠던 데, 풀이 아직 내 쪽으로 누워 있어."], 30: ["쇠 차가웠지? 이제 잡아도 돼. 천 감아 놨어.", "여기 풀이 빨리 자라. 앉을 데만 다시 눌러 놨어."],
+	45: ["닦으니까 내 얼굴이 동그랗게 비치더라. 걔도 저렇게 봤을까.", "그대로 두길 잘했나 봐. 여기, 풀씨가 하나 끼어 있었어."], 60: ["네가 부른 소리에 나도 고개 들었어. 우린 둘 다 이쪽 귀야.", "내가 부르면 네가 저쪽을 봐 줬잖아. 눈이 네 개니까 좋더라."],
+	100: ["네가 대답했을 때 있잖아. 나, 문 닫는 소리까지 다 들었어.", "멀리 있어도 알겠더라. 네 손은 귀보다 훨씬 높이 올라오니까."]}}
+const CODA := {mongeul = "이번엔 내가 부를게"} # a morning some day after the last of those lines. Nothing hangs on it
 const HOME := Vector2(-70.9, 28.2)
 const HIDE := Vector2(-80.7, 27.6) # curled up among them
+const BY := Vector2(.72, -.39) # and the place beside, when you both lie looking the same way
+const AJAR := .14 # a hand's breadth
 const POINTS := [Vector2(-81.6, 22.4), Vector2(-82.9, 28.6), Vector2(-79.6, 32.)]
 const OUT := Vector2(.644, .765) # the way the barn looks
 const LOST := [Vector2(-81.6, 18.6), Vector2(-87.2, 20.4), Vector2(-88.6, 26.4)] # where the lamb's voice leads
@@ -41,6 +44,9 @@ var looked := {}
 var mist := 0.
 var said_gone := false
 var lamb_with := false
+var hung: Node3D # her hat on the fence, one morning
+var evening := -1 # the day whose gate has been shut before your eyes
+var calls_t := -1.
 
 func _init(m: Node3D, f: Flock) -> void:
 	main = m
@@ -99,8 +105,9 @@ static func clean(o) -> Dictionary:
 			if o.get(k) is float or o.get(k) is int:
 				s[k] = int(o[k])
 		s.done = clampi(s.done, 0, Bond.STEPS.size())
-		if is_same(o.get("seat"), true):
-			s.seat = true
+		for k in ["seat", "coda"]:
+			if is_same(o.get(k), true):
+				s[k] = true
 		if o.get("picks") is Dictionary:
 			for k in o.picks:
 				if str(k).is_valid_int() and int(str(k)) in Bond.STEPS and (o.picks[k] is float or o.picks[k] is int):
@@ -114,6 +121,12 @@ func mongeul() -> Dictionary:
 	return main.crowd.filter(func(q): return q.who == "mongeul")[0]
 func running() -> bool:
 	return who != ""
+## The morning after everything: they have heard and said it all, and one more thing can happen. It waits for ever, too.
+func coda(w: String) -> bool:
+	if not CODA.has(w) or not has(w):
+		return false
+	var r: Dictionary = main.bond.of(w)
+	return int(r.story.done) >= Bond.STEPS.size() and not r.story.get("coda", false) and r.said.has("story100") and Purse.day() > int(r.said.story100)
 ## An extra thing to say when a chapter is open.
 func asks(w: String) -> Array:
 	return [["쪽지 보고 왔어", "story"]] if not running() and ready(w) > 14 else []
@@ -137,10 +150,12 @@ func stop() -> void:
 	run += 1
 	mode = ""
 	page = Page.new()
-	if who:
-		var q := her()
-		if main.talking and main.mate == q:
-			main.end_talk()
+	evening = -1
+	calls_t = -1.
+	if who and main.talking and main.mate == her():
+		main.end_talk()
+	var q := mongeul()
+	if q.get("secret", false): # curled up in the field, or out without her hat: only for the one who was here
 		_stand(q, HOME, .7)
 		q.erase("secret")
 	who = ""
@@ -151,7 +166,8 @@ func stop() -> void:
 	mist = 0.
 	_clear_glints()
 	looked = {}
-	flock.want_open = 1.
+	main.sky.scene = ""
+	_hat(true)
 func _finish(r: int, pick: int) -> void:
 	if r != run:
 		return
@@ -165,6 +181,7 @@ func _finish(r: int, pick: int) -> void:
 	main.toast("%s의 이야기 · %s" % [main.bond.name_of(who), TITLES[who][step_]])
 	main.hud.heart(her().fig)
 	mist = 0.
+	main.sky.scene = ""
 	heel = false
 	mode = "home"
 	if her().p.distance_to(HOME) < 1.:
@@ -179,7 +196,7 @@ func _home() -> void:
 	q.erase("secret")
 	who = ""
 	mode = ""
-	flock.want_open = 1.
+	_hat(true)
 	for s in flock.all:
 		if s.act == "stay":
 			s.act = "graze"
@@ -273,6 +290,14 @@ func call_out(s: String) -> void:
 func voice(s: String, at: Vector3) -> void:
 	echo = at
 	main.hud.bubble("echo", s)
+## Her hat, on her head or off it.
+func _hat(on: bool) -> void:
+	for n in mongeul().fig.sk.get_children():
+		if n is MeshInstance3D and n.mesh and n.mesh.resource_path.ends_with("mongeul-hat.res"):
+			n.visible = on
+	if on and hung:
+		hung.queue_free()
+		hung = null
 func _stand(q: Dictionary, p: Vector2, a: float) -> void:
 	Place.drop_solid(q.who)
 	q.p = p
@@ -283,14 +308,14 @@ func _stand(q: Dictionary, p: Vector2, a: float) -> void:
 	q.fig.root.position = Vector3(p.x, Place.walk_y(p.x, p.y), p.y)
 	q.fig.root.rotation.y = a
 	Place.put_solid(q.who, [p.x, p.y, .3, 0., 0.])
-func _sit(q: Dictionary, p: Vector2, a: float) -> void:
+func _sit(q: Dictionary, p: Vector2, a: float, pose := "hug") -> void:
 	_stand(q, p, a)
-	q.fig.pose = "hug"
+	q.fig.pose = pose
 	q.act = "sit"
-func you_sit(p: Vector2, a: float) -> void:
+func you_sit(p: Vector2, a: float, pose := "") -> void:
 	main.glide(p)
 	main.P.want = a
-	main.P.fig.pose = Figure.FLOOR[main.me.who]
+	main.P.fig.pose = pose if pose else Figure.FLOOR[main.me.who]
 	main.P.act = "sit"
 
 # ---- 14
@@ -314,15 +339,16 @@ func _one(r: int) -> void:
 	main.hud.hush("sheep")
 	await wait(.3)
 	await say(["…음. 방금 나 세었지. 몇 번째였어?", "나도 풀을 먹어야 하나… 양으로 세었잖아.", "괜찮아. 걔네도 가끔 나를 세거든.", "모자에 풀 붙었어? 안 보여. 내 머리 위라서."])
-	var a: int = await ask("모자 털어 주기", "옆에 앉기")
+	var a: int = await ask("모자를 털어 줄게.", "옆에 나도 누울래.")
 	if a == 0:
 		quiet()
 		await hands("dust")
 		await say(["…간지러워.", "아, 하나는 남겨 줘. 오늘 여기 있었다는 표시야."])
 	else:
 		quiet()
-		you_sit(HIDE + Vector2(.78, .1), .5)
-		await wait(1.6)
+		_sit(her(), HIDE, .5, "lie")
+		you_sit(HIDE + BY, .5, "lie")
+		await wait(2.2)
 		await say(["응. 거기 비었어.", "구름 하나 간다. 둘. …셋은 양이네."])
 	await say(["또 와. 발밑만 보고."])
 	_finish(r, a)
@@ -342,6 +368,7 @@ func _come(i: int) -> void:
 func _side(p: float, out := .55) -> Vector2: # beside the gate, on the pasture's side
 	return Flock.GATE + Flock.ALONG * p + Vector2(-Flock.ALONG.y, Flock.ALONG.x) * out
 func _two(r: int) -> void:
+	main.sky.scene = "dusk"
 	await say(["응. 세는 거 아니고 부르는 거야. 세면 졸리잖아.", "울타리 따라 돌자. 세 군데만 가면 다 와."])
 	shut()
 	for i in 3:
@@ -363,17 +390,18 @@ func _two(r: int) -> void:
 	await to(_side(2.1, .9), 1.7)
 	turn_to(Flock.GATE + Flock.ALONG * .7)
 	await with_you()
-	await say(["…안개, 호빵, 꼬마. 스물."])
+	await say(["…안개, 호빵, 꼬마. 스물. 손가락 다 접었다."])
 	# the empty beat after the twentieth
 	quiet()
 	turn_to(Flock.GATE + Flock.ALONG * 1.3)
-	await wait(.36)
+	flock.want_open = AJAR
+	await wait(.36) # her eyes first, then the hand,
 	her().fig.clip = "door"
-	await wait(.52)
+	await wait(.52) # and a mouth that shuts on something
 	call_out("…")
-	await wait(1.3)
+	await wait(.52)
 	her().fig.clip = ""
-	var a: int = await ask("문을 잡을게", "여기 같이 있을게")
+	var a: int = await ask("문을 잡을게.", "여기 같이 있을게.")
 	quiet()
 	await wait(.5)
 	turn_to(main.P.p)
@@ -426,9 +454,9 @@ func _three(r: int) -> void:
 	quiet()
 	call_out("…")
 	await wait(1.8)
-	await say(["그거, 달래 거야.", "스무 마리가 되기 전에 스물한 마리였어.", "달래는 문 닫는 걸 싫어했어. 그래서 늘 조금 열어 뒀지.", "비가 많이 온 다음 날 불렀는데, 한 번이 비는 거야.",
+	await say(["그거, 달래 거야.", "스무 마리가 되기 전에 스물한 마리였어.", "달래는 문 닫는 걸 싫어했어. 그래서 늘 조금 열어 뒀지.", "걔가 오면 방울보다 문이 먼저 소리 났어. 머리로 밀고 들어왔거든.", "비가 많이 온 다음 날 불렀는데, 한 번이 비는 거야.",
 		"오래전 일이야. 많이 찾으러 다녔어. 이제 안 다녀.", "대신 이름은 불러. 부르는 건 안 힘들거든.", "문을 닫으면, 왔다가 그냥 갈까 봐."])
-	var a: int = await ask("닦아 둘까?", "이대로 둘까?")
+	var a: int = await ask("방울을 닦아 둘까?", "이대로 둘까?")
 	quiet()
 	if a == 0:
 		main.P.fig.give_prop(Goods.make("bell"))
@@ -447,7 +475,7 @@ func _three(r: int) -> void:
 func _four(r: int) -> void:
 	mist = 1.
 	await say(["{me}! 꼬마가 없어.", "아까부터 열아홉이야. 다시 불러도 열아홉이야.", "안개가… 내 목소리가 자꾸 돌아와."])
-	var a: int = await ask("내가 먼저 부를게", "네가 부르면 내가 들을게")
+	var a: int = await ask("내가 먼저 불러 볼게.", "네가 부르면 내가 들을게.")
 	await say(["응. 뛰자. 나도 뛸게."] if a == 0 else ["응. 넌 귀가 밝으니까. 크게 부를게."])
 	shut()
 	var l := flock.named("꼬마")
@@ -486,7 +514,7 @@ func _four(r: int) -> void:
 	her().fig.clip = "pat"
 	await hands("pat")
 	her().fig.clip = ""
-	await say(["꼬마야. …응. 여기 있었네.", "나 뛰는 거 처음 봤지. 나도 처음이야.", "이번엔 찾았어.", "가자. 다들 기다려."])
+	await say(["꼬마야. …응. 여기 있었네.", "달래랑 얘는 달라. 얘는 우리 목소리 들으면 꼭 한쪽 귀부터 들어.", "나 뛰는 거 처음 봤지. 나도 처음이야.", "가자. 다들 기다려."])
 	shut()
 	lamb_with = true
 	main.toast("꼬마와 함께 울타리 문으로 돌아가요")
@@ -505,6 +533,8 @@ func _four(r: int) -> void:
 # ---- 100
 func _five(r: int) -> void:
 	var held := pick_of(who, 30) == 0
+	main.sky.scene = "dusk"
+	flock.want_open = AJAR
 	await say(["왔네. 오늘은 내가 다 부를게.", "너는 문 잡아 줘. 그때처럼." if held else "너는 우리 자리에 있어 줘. 그때처럼."])
 	shut()
 	await to(Vector2(-77.1, 31.7), 1.6)
@@ -535,14 +565,13 @@ func _five(r: int) -> void:
 	await wait(1.6)
 	turn_to(main.P.p)
 	await say(["…{me}."])
-	var a: int = await ask("응, 여기 있어", "손을 들어 보이기")
+	var a: int = await ask("응, 여기 있어.", "손을 높이 들어 보이기")
 	quiet()
 	if a == 1:
 		main.stop()
 		main.P.act = "wave"
 		await wait(1.1)
-		her().hi = 1.6
-		await wait(1.4)
+		await theirs("brim")
 		main.P.act = "idle"
 	else:
 		main.hud.bubble(main.me.who, "응, 여기 있어.")
@@ -567,6 +596,108 @@ func _five(r: int) -> void:
 		await say(["방석 보냈어. 너희 집 창고에. 양들이 조금씩 냈어."])
 	await say(["내일도 부를게.", "대답은, 하고 싶을 때만."])
 	_finish(r, a)
+# ---- and one morning after
+const RAIL := Flock.GATE + Flock.ALONG * 1.52 # on the gate post
+const FROM := Vector2(-78.2, 30.4)
+const ON := Vector2(-81.2, 28.)
+## She has gone in among them and left her hat behind.
+func _strolls() -> void:
+	var q := mongeul()
+	_stand(q, FROM, atan2(ON.x - FROM.x, ON.y - FROM.y))
+	q.secret = true
+	_hat(false)
+	hung = Node3D.new()
+	main.add_child(hung)
+	var m := MeshInstance3D.new()
+	m.mesh = load("res://people/mongeul-hat.res")
+	var mt := ShaderMaterial.new()
+	mt.shader = preload("res://shaders/doll.gdshader")
+	mt.set_shader_parameter("tex", m.mesh.get_meta("tex")[0])
+	m.material_override = mt
+	hung.add_child(m)
+	m.position = -m.mesh.get_aabb().get_center()
+	hung.position = Vector3(RAIL.x, Place.walk_y(RAIL.x, RAIL.y) + 1.19, RAIL.y)
+	hung.rotation = Vector3(.1, 2.2, .08)
+func _six(r: int) -> void:
+	var q := her()
+	quiet()
+	main.face(main.P, q.p)
+	main.hud.bubble(main.me.who, "몽글아.")
+	walk = null
+	await wait(.8)
+	turn_to(main.P.p)
+	await wait(.7)
+	await say(["…응. 여기 있어."])
+	shut()
+	main.toast("울타리에 모자가 걸려 있어요")
+	await press("모자 챙기기", func(): return main.P.p.distance_to(RAIL) < 1.7)
+	await hands("door")
+	if hung:
+		hung.visible = false
+	await press("모자 내밀기", func(): return main.P.p.distance_to(q.p) < 1.9)
+	quiet()
+	var near: Vector2 = q.p + (main.P.p - q.p).normalized() * .72
+	if Place.stand(near, .22):
+		main.glide(near)
+	turn_to(main.P.p)
+	main.P.fig.clip = "door"
+	await wait(.8)
+	q.fig.clip = "door" # not the hat; the sleeve
+	await wait(.9)
+	await say(["모자는 이따 줘도 돼.", "…한 번만 더 불러 줄래?"])
+	q.fig.clip = ""
+	shut()
+	await press("한 번 더 부르기")
+	quiet()
+	main.hud.bubble(main.me.who, "몽글아.")
+	await wait(.22) # at the first sound of it
+	q.hi = 1.9
+	call_out("응.")
+	await wait(2.4)
+	if r != run:
+		return
+	rec(who).coda = true
+	shut()
+	main.keep()
+	main.toast("%s의 이야기 · %s" % [main.bond.name_of(who), CODA[who]])
+	main.hud.heart(q.fig)
+	_hat(true)
+	mode = "home"
+	walk = HOME
+	pace = 1.2
+## The gate by day and in the evening. She used to leave it open a hand's breadth; since the last chapter she shuts it, once, and looks round for you.
+func _evenings(dt: float) -> void:
+	var late: bool = main.sky.time != "day"
+	var shuts: bool = has("mongeul") and int(rec("mongeul").done) >= Bond.STEPS.size()
+	if not late or not shuts:
+		flock.want_open = AJAR if late else 1.
+		calls_t = -1.
+		return
+	var q := mongeul()
+	var d: float = main.P.p.distance_to(q.p)
+	var see: bool = d < 13. and not main.shop.inside() and not main.title.visible
+	if evening == Purse.day() or not see and flock.open_ <= 0.:
+		flock.want_open = 0.
+		return
+	if not see:
+		if d > 24.: # what nobody sees is simply done
+			flock.want_open = 0.
+		return
+	if main.talking or q.get("secret", false):
+		return
+	if calls_t < 0.:
+		calls_t = 0.
+		call_out("…안개, 호빵, 꼬마, %s." % main.NAMES[main.me.who])
+	var was := calls_t
+	calls_t += dt
+	if was < 1.5 and calls_t >= 1.5 and flock.open_ > 0.:
+		flock.want_open = 0.
+		voice("딸깍", Vector3(Flock.GATE.x, Place.walk_y(Flock.GATE.x, Flock.GATE.y) + 1.1, Flock.GATE.y))
+	if was < 2.6 and calls_t >= 2.6: # and the brim goes up
+		q.fig.clip = "brim"
+	if calls_t >= 4.8:
+		q.fig.clip = ""
+		evening = Purse.day()
 ## The cushion comes once, with the letter or with the last chapter, whichever is first.
 func seat() -> bool:
 	var s := rec("mongeul")
@@ -612,7 +743,7 @@ func marks() -> void:
 			kept.append(on)
 		1:
 			_leave("nest", HIDE)
-			_leave("nest", HIDE + Vector2(.78, .1), 0., 1.)
+			_leave("nest", HIDE + BY, 0., 1.)
 	match pick_of("mongeul", 30):
 		0:
 			var w := Goods.make("wrap")
@@ -629,11 +760,20 @@ func marks() -> void:
 			_leave("daisy", Flock.HAY[0] + Vector2(.09, -.13), .97, a, .5)
 	if pick_of("mongeul", 60) >= 0:
 		_leave("prints", Vector2(-82.6, 27.2), .004, 2.25)
+		var on := Vector2(sin(2.25), cos(2.25))
+		if pick_of("mongeul", 60) == 0: # you went first, calling
+			for i in 4:
+				_leave("soles", Vector2(-82.6, 27.2) + on * (.5 + .55 * i) + Vector2(on.y, -on.x) * .42, .004, 2.25)
+		else: # you stood listening, turned to where it came from
+			for q in [[.9, 1.2], [1.75, 3.5]]:
+				_leave("soles", Vector2(-82.6, 27.2) + on * float(q[0]) + Vector2(on.y, -on.x) * .42, .004, float(q[1]))
 
 # ---- in the main loop
 func offer() -> Array:
 	if running():
 		return ["story", prompt] if mode == "press" and press_at.call() else []
+	if hung and main.P.p.distance_to(mongeul().p) < 9.:
+		return ["story", "“몽글아.”"]
 	if hiding():
 		var q := mongeul()
 		if q.get("secret", false) and main.P.p.distance_to(q.p) < 1.25:
@@ -646,6 +786,13 @@ func pressed() -> void:
 	if running():
 		if mode == "press" and press_at.call():
 			_done(true)
+		return
+	if hung:
+		main.stop()
+		who = "mongeul"
+		step_ = 0
+		run += 1
+		_six(run)
 		return
 	if hiding():
 		var q := mongeul()
@@ -674,6 +821,23 @@ func step(dt: float) -> void:
 		g.n.rotation.z += dt * 1.6
 		g.n.scale = Vector3.ONE * (1.1 + .5 * sin(Time.get_ticks_msec() * .006 + g.p.x * 3.))
 	if not running():
+		_evenings(dt)
+		var away: bool = main.shop.inside() or main.title.visible or main.P.p.distance_to(HOME) > 24. and main.P.p.distance_to(HIDE) > 24.
+		if hung:
+			var q := mongeul()
+			if main.sky.time != "day" and away:
+				_stand(q, HOME, .7)
+				q.erase("secret")
+				_hat(true)
+			elif main.P.p.distance_to(q.p) < 12. and q.p.distance_to(ON) > .1: # going on, slowly, with her back to you
+				who = "mongeul"
+				if walk == null:
+					walk = ON
+					pace = .55
+				_walk(dt)
+				who = ""
+		elif away and main.sky.time == "day" and coda("mongeul") and not mongeul().get("secret", false):
+			_strolls()
 		if hiding():
 			var q := mongeul()
 			if not q.get("secret", false) and (main.shop.inside() or main.title.visible or main.P.p.distance_to(q.p) > 24. and main.P.p.distance_to(HIDE) > 24.):

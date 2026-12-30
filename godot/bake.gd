@@ -188,8 +188,10 @@ func friends() -> void:
 			if p.get("tone") and not tones.has(p.kind):
 				tones[p.kind] = p.tone
 		var only := Array(OS.get_cmdline_user_args()).slice(1) # `-- people h_airy bare-`: only those are made again
+		var faces := only.has("faces") # `-- people faces`: every face and nothing else
+		only.erase("faces")
 		for k in slots:
-			if only and not only.any(func(q): return str(who).begins_with(q)):
+			if faces and k != "head" or only and not only.any(func(q): return str(who).begins_with(q)):
 				continue
 			var im := ImporterMesh.new()
 			var tex := []
@@ -220,6 +222,8 @@ func friends() -> void:
 					for q in pt:
 						tall.append(Color(clampf((q.y - low) / (1.5 - low), 0., 1.), 0, 0))
 					a[Mesh.ARRAY_COLOR] = tall
+				if k == "head":
+					closed(a)
 				im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
 				tex.append(packed("friends/%s.png" % p.file, k))
 			im.generate_lods(60., 25., [])
@@ -231,6 +235,65 @@ func friends() -> void:
 	t.store_string(JSON.stringify(o, "", false)) # keep the joints in order: the meshes count on it
 	t.close()
 
+## A face is modelled round open eyes: sockets, creases, the rim of the lid. When the eyes shut, that relief would still catch the light as rings.
+## So every face also carries how it would lie without it: normals drawn in from the skin all around, kept where tangents go. The shader leans on them as the lids come down.
+const SOCKET := [Vector2(.156, 1.052), Vector2(.122, .112)] # where, and how far it reaches
+static func closed(a: Array) -> void:
+	const N := 44
+	var no: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var ta := PackedFloat32Array()
+	ta.resize(no.size() * 4)
+	var sides := []
+	for side in [-1., 1.]:
+		var c := Vector2(SOCKET[0].x * side, SOCKET[0].y)
+		var sum: Array[Vector3] = []
+		var n := PackedInt32Array()
+		sum.resize(N * N)
+		sum.fill(Vector3.ZERO)
+		n.resize(N * N)
+		for i in no.size():
+			var g := (Vector2(uv[i].x * .72 - .36, 1.54 - uv[i].y * .72) - c) / SOCKET[1]
+			var q := Vector2i(((g / 1.25 + Vector2.ONE) * .5 * (N - 1)).round())
+			if g.length() > 1. and q.x >= 0 and q.y >= 0 and q.x < N and q.y < N and no[i].z > .1:
+				sum[q.y * N + q.x] += no[i]
+				n[q.y * N + q.x] += 1
+		var held := PackedByteArray()
+		held.resize(N * N)
+		var mean := Vector3.ZERO
+		for i in N * N:
+			if n[i]:
+				sum[i] /= n[i]
+				held[i] = 1
+				mean += sum[i]
+		mean = mean.normalized()
+		for i in N * N:
+			if not held[i]:
+				sum[i] = mean
+		for r in 700:
+			for y in N:
+				for x in N:
+					var i := y * N + x
+					if not held[i]:
+						sum[i] = (sum[y * N + maxi(x - 1, 0)] + sum[y * N + mini(x + 1, N - 1)] + sum[maxi(y - 1, 0) * N + x] + sum[mini(y + 1, N - 1) * N + x]) * .25
+		sides.append([c, sum])
+	for i in no.size():
+		var q := Vector2(uv[i].x * .72 - .36, 1.54 - uv[i].y * .72)
+		var v := no[i]
+		var s: Array = sides[0 if q.x < 0. else 1]
+		var g: Vector2 = (q - s[0]) / SOCKET[1]
+		if g.length() < 1.1 and no[i].z > -.2:
+			var f := (g / 1.25 + Vector2.ONE) * .5 * (N - 1)
+			var b := Vector2i(clampi(int(f.x), 0, N - 2), clampi(int(f.y), 0, N - 2))
+			f -= Vector2(b)
+			var l: Array = s[1]
+			var e: Vector3 = l[b.y * N + b.x].lerp(l[b.y * N + b.x + 1], f.x).lerp(l[(b.y + 1) * N + b.x].lerp(l[(b.y + 1) * N + b.x + 1], f.x), f.y)
+			v = v.lerp(e.normalized(), 1. - smoothstep(.92, 1.1, g.length())).normalized()
+		ta[i * 4] = v.x
+		ta[i * 4 + 1] = v.y
+		ta[i * 4 + 2] = v.z
+		ta[i * 4 + 3] = 1.
+	a[Mesh.ARRAY_TANGENT] = ta
 ## 요동이: one skin on its own bones. Red marks the eyes, blue the cheeks; the joints travel with the mesh.
 func beasts() -> void:
 	var at := "res://raw/beasts/yodongi"

@@ -66,6 +66,23 @@ func walk_to(f: Callable) -> bool:
 			return true
 	m.P.p = was
 	return false
+func hatted() -> bool:
+	return st.mongeul().fig.sk.get_children().filter(func(n): return n is MeshInstance3D and n.mesh and n.mesh.resource_path.ends_with("mongeul-hat.res")).all(func(n): return n.visible)
+func evenings(_pick: int) -> void:
+	at(Story.HOME + Vector2(2., 1.))
+	m.choose("day", "clear", true)
+	secs(3.)
+	ok("by day the gate stands open", st.flock.open_ >= 1.)
+	m.choose("dusk", "clear", true)
+	secs(1.)
+	ok("in the evening your name is the last", str(m.hud.box.visible) == "false" and st.calls_t >= 0.)
+	secs(2.2)
+	ok("the gate is shut in one go", st.flock.open_ <= 0.)
+	secs(4.)
+	ok("once a day", st.evening == Purse.day() and st.mongeul().fig.clip == "")
+	m.choose("day", "clear", true)
+	secs(3.)
+	ok("and open again in the morning", st.flock.open_ >= 1.)
 func _init() -> void:
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -92,6 +109,11 @@ func _init() -> void:
 	ok("and done", m.play.job.is_empty() and m.P.act == "idle")
 	for p in Story.POINTS + Story.LOST + [Story.HIDE] + Story.FINDS.map(func(f): return f[0]) + [st._side(2.1, .9), st._side(1.35, .75), st._side(1.75, .78), st._side(2.55, .72), Vector2(-77.1, 31.7), Vector2(-79.3, 30.6)]:
 		ok("dry and free: %s" % p, Place.stand(p, .22))
+	m.choose("dusk", "clear", true)
+	secs(3.)
+	ok("of an evening it is left open a hand's breadth", absf(st.flock.open_ - Story.AJAR) < .01)
+	m.choose("day", "clear", true)
+	secs(3.)
 	print("when a chapter opens")
 	m.become("minseo")
 	at(Vector2(0, 5))
@@ -159,10 +181,44 @@ func _init() -> void:
 			ok("two days between", st.ready("mongeul") == 0)
 			day += 2
 		ok("the last one closed the book", st.ready("mongeul") == 0)
+		# once the last words are heard, a morning of its own; and from the last chapter on, another evening
+		ok("not on the morning after yet", not st.coda("mongeul"))
+		Purse.ahead = day
+		at(Story.HOME + Vector2(.9, .9))
+		m.talk_to(m.neighbour())
+		ok("the last answer is remembered: " + m.full, m.full == Story.AFTER.mongeul[100][pick])
+		m.next_line()
+		m.next_line()
+		m.end_talk()
+		ok("the same day there is nothing more", not st.coda("mongeul") and st.hung == null)
+		evenings(pick)
+		Purse.ahead = day + 1
+		at(Vector2(0, 5))
+		secs(1.)
+		m.become("dowon")
+		ok("another friend finds her home, hat and all", st.hung == null and hatted() and st.mongeul().p == Story.HOME and not st.mongeul().get("secret", false))
+		m.become(who)
+		secs(1.)
+		ok("her hat is on the fence, and not on her", st.coda("mongeul") and st.hung != null and st.mongeul().p.distance_to(Story.FROM) < .1 and not hatted())
+		at(Vector2(-72.5, 33.5))
+		secs(9.)
+		ok("she has gone on by herself", st.mongeul().p.distance_to(Story.ON) < st.mongeul().p.distance_to(Story.FROM) and not st.running())
+		at(Vector2(-78., 30.6))
+		var call_: Array = m.nearest()
+		ok("you may call her: %s" % str(call_), call_ == ["story", "“몽글아.”"])
+		m.doing("story")
+		var last := play(0)
+		ok("she answers, and asks for it once more: %d" % last.size(), last == ["…응. 여기 있어.", "모자는 이따 줘도 돼.", "…한 번만 더 불러 줄래?"] and st.rec("mongeul").get("coda", false))
+		secs(12.)
+		ok("her hat is on again and she is home", hatted() and st.hung == null and st.mongeul().p.distance_to(Story.HOME) < .1 and not st.running())
+		Purse.ahead = day + 3
+		at(Vector2(0, 5))
+		secs(1.)
+		ok("it does not come twice", not st.coda("mongeul") and st.hung == null)
 		ok("one cushion", int(m.homes.of(who).box.get("cloudseat", 0)) == 1)
 		st.seat()
 		ok("and never two", int(m.homes.of(who).box.get("cloudseat", 0)) == 1)
-		ok("something stays from each: %d" % st.kept.size(), st.kept.size() == (4 if pick == 0 else 7), true)
+		ok("something stays from each: %d" % st.kept.size(), st.kept.size() == (8 if pick == 0 else 9), true)
 	ok("nobody had to be helped round a corner: %d" % lost, lost == 0, true)
 	print("broken off")
 	m.become("chaerin")
@@ -178,6 +234,12 @@ func _init() -> void:
 	ok("begun", st.running())
 	m.become("hohyeon")
 	ok("another friend: nothing goes on", not st.running() and not b.met("mongeul"))
+	m.become("chaerin")
+	at(Vector2(0, 5))
+	secs(1.)
+	ok("hidden for the one who has the note", st.mongeul().get("secret", false) and st.mongeul().p == Story.HIDE)
+	m.become("hohyeon")
+	ok("and simply home for anybody else", not st.mongeul().get("secret", false) and st.mongeul().p == Story.HOME and st.mongeul().act == "idle")
 	m.become("chaerin")
 	ok("and nothing was written down", int(st.rec("mongeul").done) == 0 and st.ready("mongeul") == 14)
 	ok("what others did is theirs", st.kept.is_empty())
@@ -212,6 +274,34 @@ func _init() -> void:
 		FolkPages.read(m.book, b.post().box[-1], b.post().box.size() - 1)
 	ok("but one that comes first does, once", int(m.homes.of("gangjae").box.cloudseat) == 1 and Haul.KINDS.has("cloudseat"))
 	m.book.close()
+	print("nobody writes of what has not happened")
+	m.become("dowon")
+	b.greet("mongeul")
+	b.of("mongeul").n = 100
+	var words := func(w: String, k: String) -> String: return b.letter({w = w, k = k, v = b.wording(w, k)})[0]
+	ok("60, before the first: " + words.call("mongeul", "60"), words.call("mongeul", "60").begins_with("오늘 구름"))
+	var sr := st.rec("mongeul")
+	sr.done = 1
+	sr.picks["14"] = 0
+	ok("60, the hat dusted", words.call("mongeul", "60").begins_with("모자에서 풀이"))
+	sr.picks["14"] = 1
+	ok("60, lain beside", words.call("mongeul", "60") == Bond.wrote.mongeul["60"][0])
+	sr.done = 4
+	ok("100 keeps the ending back", words.call("mongeul", "100").begins_with("방석 하나"))
+	b.post().box.append({w = "mongeul", k = "100", d = 1, read = true, re = -1, out = false, v = b.wording("mongeul", "100")})
+	sr.done = 5
+	ok("then the real one", words.call("mongeul", "100") == Bond.wrote.mongeul["100"][0])
+	ok("but a letter in the box stays as it was written", b.letter(b.post().box[-1])[0].begins_with("방석 하나"))
+	for w in Bond.before:
+		for k in Bond.before[w]:
+			var l: Array = Bond.before[w][k]
+			ok("%s %s: a wording for everybody" % [w, k], l[-1][1] == "" and l.all(func(q): return str(q[2]).length() > 8) and (k.begins_with("line") and Bond.said[w].has(k.trim_prefix("line")) or Bond.wrote[w].has(k)))
+			if w != "mongeul":
+				b.greet(w)
+				ok("%s %s: not the real one yet" % [w, k], b.wording(w, k) >= 0)
+	m.become("hohyeon")
+	b.greet("nasera")
+	ok("나세라 to 호현: only their own letters", b.wording("nasera", "60") == -1 and words.call("nasera", "60") == Bond.wrote["nasera-hohyeon"]["60"][0].replace("{me}", "호현") and st.ready("nasera") == 0)
 	print("kept")
 	m.purse.save("user://test_story.json")
 	var p := Purse.new()

@@ -63,6 +63,8 @@ void fragment() {
 		vec3 h = mix(tip, dye, smoothstep(.3, .62, COLOR.r)) * pow(max(dot(d, vec3(.3, .6, .1)) / ground, .05), grain);
 		c = mix(pow(min(h, vec3(1.)), vec3(2.2)), c, skin);
 	}
+	if (face > .5) { // under a shut lid the skin lies as it does all around it (the tangents hold that; bake.gd, closed)
+		float e = UV.x < .5 ? lids.x : lids.y; NORMAL = normalize(mix(NORMAL, TANGENT, e)); }
 	if (face > .5) { c = feel(c, vec2(UV.x * .72 - .36, 1.54 - UV.y * .72), vec3(.035, .012, .01)); }
 	if (soot > .01 && face > .5) { c = mix(c, vec3(.06, .052, .05), dabs(vec2(UV.x * .72 - .36, 1.54 - UV.y * .72)) * soot); }
 	c *= tint; c *= 1. - g_wet * .14;

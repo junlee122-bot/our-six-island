@@ -33,6 +33,7 @@
 
 - **손에 드는 것, 줍는 것, 가구, 곤충, 작물, 음식**은 `godot-forge/goods/`의 네 파일(`goods.js`, `yard.js`, `tools.js`, `wild.js`)에 한 줄씩 짓고, 아래 두 줄로 굽는다. 곤충 날개는 `이름_w`로 한쪽만 짓는다.
 - **동작**은 `godot-forge/moves/clips.mjs`에 손이 있을 자리와 때를 적는다. 팔이 얼마나 돌아야 하는지는 저절로 셈한다. 보는 방법은 `look_moves.gd`의 `clips`.
+- 얼굴만 다시 구우려면 `bake.gd -- people faces`(약 3분). 얼굴마다 눈을 감았을 때 쓸 매끈한 살결 방향을 함께 적는다.
 - 기댈 곳, 꽃, 덤불의 자리는 섬을 다시 구울 때 함께 적힌다(`bake.gd -- leans`만 따로 할 수도 있다).
 
 ```
