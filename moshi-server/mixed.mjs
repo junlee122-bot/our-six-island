@@ -4,7 +4,7 @@
 import { inside, kit, letter, nap, near, until } from './kit.mjs';
 const [godot, old] = process.argv.slice(2);
 if (!old) { console.error('node moshi-server/mixed.mjs <godot> <older checkout>'); process.exit(1); }
-const k = await kit(9300, godot), { ok, owner, ask } = k;
+const k = await kit(godot), { ok, owner, ask } = k;
 try {
   await k.serve(old);
   const codes = {}; for (const w of ['minjae', 'jaemin']) codes[w] = (await owner('invite', w)).code;

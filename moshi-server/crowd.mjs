@@ -5,7 +5,7 @@ import { execSync } from 'node:child_process';
 import WebSocket from 'ws';
 import { kit, nap, until } from './kit.mjs';
 
-const secs = Number(process.argv[2] ?? 12), k = await kit(9500), { ok, owner } = k, NINE = ['seungjun', 'dowon', 'gangjae', 'minseo', 'minjae', 'jaemin', 'hohyeon', 'yuchan', 'chaerin'];
+const secs = Number(process.argv[2] ?? 12), k = await kit(), { ok, owner } = k, NINE = ['seungjun', 'dowon', 'gangjae', 'minseo', 'minjae', 'jaemin', 'hohyeon', 'yuchan', 'chaerin'];
 const at = (l, q) => l.length ? l.sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * q))] : NaN, line = (l) => `half within ${at(l, 0.5)}ms, 95 of 100 within ${at(l, 0.95)}ms, at worst ${at(l, 1)}ms`;
 const memory = () => { try { return Math.round(execSync(`ps -o rss= -g ${k.server.pid} | sort -n | tail -1`).toString().trim() / 1024); } catch { return 0; } };
 // A bad line: every bit of it late by a different while, never out of order, sometimes standing still, sometimes cut.

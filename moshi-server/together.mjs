@@ -1,7 +1,7 @@
 // node moshi-server/together.mjs <godot> : two real games and a server on this computer, walking together
 import { KEY, inside, kit, letter, nap, near, until } from './kit.mjs';
 
-const k = await kit(8900, process.argv[2]), { ok, owner, game, serve } = k, { A, D, X, ENTER, W } = KEY;
+const k = await kit(process.argv[2]), { ok, owner, game, serve } = k, { A, D, X, ENTER, W } = KEY;
 try {
   await serve();
   const codeA = (await owner('invite', 'minjae')).code, codeB = (await owner('invite', 'jaemin')).code;

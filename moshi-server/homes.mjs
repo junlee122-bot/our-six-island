@@ -1,7 +1,7 @@
 // node moshi-server/homes.mjs <godot> : three real games and one home. What its owner puts where is what the others see, in the house and in the yard,
 // while they are in it, while the owner is away, and after the line was lost; and nothing the others do changes any of it
 import { inside, kit, letter, nap, until } from './kit.mjs';
-const k = await kit(9600, process.argv[2]), { ok, owner, game, serve } = k;
+const k = await kit(process.argv[2]), { ok, owner, game, serve } = k;
 const HOME = 'homes.here';
 /** What stands in minjae's home, by the book this game goes by; and what really stands in the room this game is in. */
 const book = async (g) => JSON.stringify(await g.gd('homes.of("minjae").put')), size = (g) => g.gd('homes.of("minjae").size'), room = (g) => g.gd('t_room()'), yard = (g) => g.gd('t_yard("minjae")'), crops = (g) => g.gd('t_crops("minjae")');
