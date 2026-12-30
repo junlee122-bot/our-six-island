@@ -161,12 +161,13 @@ func _init() -> void:
 				at(Story.HOME + Vector2(.9, .9))
 				var n: Dictionary = m.neighbour()
 				ok("she is home", n.get("who", "") == "mongeul")
+				note.read = pick == 0 # it can be begun without having read it, too
 				m.talk_to(n)
 				if k > 14 and pick == 0:
 					ok("she speaks of last time: " + m.full, m.full == Story.AFTER.mongeul[Bond.STEPS[Bond.STEPS.find(k) - 1]][pick])
 				m.next_line()
 				m.next_line()
-				ok("the note is something to talk about", m.asks_of("mongeul")[0][1] == "story" and m.hud.picks.get_child(0).text == "쪽지 보고 왔어")
+				ok("the note is something to talk about", m.asks_of("mongeul")[0][1] == "story" and m.hud.picks.get_child(0).text == ("쪽지 보고 왔어" if note.read else Story.COLD.mongeul[k]))
 				m.pick(0)
 			ok("%d has begun" % k, st.running() and st.step_ == k)
 			var read := play(pick, 3 if pick == 1 else -1)

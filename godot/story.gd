@@ -91,18 +91,22 @@ func morning() -> int:
 			main.bond.post().box.append({w = w, k = "note%d" % k, d = Purse.day(), read = false, re = -9, out = false})
 			n += 1
 	return n
-## What they say of the last one, once, from the next day on: [key, line].
+## What they say of your answer, once, from the next day on: [key, line]. Should another chapter have come between, the older one is
+## told first, and never two on one day.
 func after(w: String) -> Array:
 	if not has(w):
 		return []
 	var s := rec(w)
-	if int(s.done) < 1 or Purse.day() <= int(s.day):
-		return []
-	var k: int = Bond.STEPS[int(s.done) - 1]
-	var key := "story%d" % k
-	if main.bond.of(w).said.has(key) or not s.picks.has(str(k)):
-		return []
-	return [key, AFTER[w][k][int(s.picks[str(k)])]]
+	var said: Dictionary = main.bond.of(w).said
+	for i in int(s.done):
+		var k: int = Bond.STEPS[i]
+		var key := "story%d" % k
+		if said.has(key):
+			if int(said[key]) == Purse.day():
+				return []
+		elif s.picks.has(str(k)) and AFTER.get(w, {}).has(k) and (i < int(s.done) - 1 or Purse.day() > int(s.day)):
+			return [key, AFTER[w][k][int(s.picks[str(k)])]]
+	return []
 func pick_of(w: String, k: int) -> int:
 	return int(rec(w).picks.get(str(k), -1)) if has(w) else -1
 static func clean(o) -> Dictionary:
@@ -140,7 +144,12 @@ func asks(w: String) -> Array:
 		return nests.asks(w)
 	if w == nests.HOST.get(main.shop.id, ""): # her chapters are for the field
 		return []
-	return visit.asks() if w == "mongeul" and visit.shown else [["쪽지 보고 왔어", "story"]] if not running() and ready(w) > 14 else []
+	return visit.asks() if w == "mongeul" and visit.shown else [[open_with(w), "story"]] if not running() and ready(w) > 14 else []
+## What you say to begin: of the note only when you have read it.
+const COLD := {mongeul = {30: "오늘은 같이 이름 불러 볼까?", 45: "뭐 보고 있어?", 60: "무슨 일 있어?", 100: "오늘도 이름 부를 거야?"}}
+func open_with(w: String) -> String:
+	var k := ready(w)
+	return "쪽지 보고 왔어" if main.bond.post().box.any(func(q): return q.w == w and q.k == "note%d" % k and q.read) else COLD[w][k]
 func begin(w: String) -> void:
 	if running() or not ready(w):
 		return

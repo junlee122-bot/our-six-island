@@ -118,14 +118,14 @@ func opening(who: String) -> Dictionary:
 	elif int(r.met) < 0:
 		o = {key = "hello", l = [_line(who, "hello")]}
 	else:
-		for s in [100, 60, 30, 14]: # how they put it, once, when you have come that near
+		var after: Array = main.story.after(who) if main.story else [] # what the two of you did comes before anything else
+		if after:
+			o = {key = after[0], l = [after[1]]}
+		for s in [] if o else [100, 60, 30, 14]: # how they put it, once, when you have come that near
 			if int(r.n) >= s:
 				if not r.said.has(str(s)):
 					o = {key = str(s), l = [_line(who, str(s))]}
 				break
-		var after: Array = main.story.after(who) if main.story else []
-		if o.is_empty() and after:
-			o = {key = after[0], l = [after[1]]}
 		if o.is_empty() and who == "mongeul" and main.story:
 			var v: Array = main.story.visit.opening()
 			if v:
@@ -133,7 +133,7 @@ func opening(who: String) -> Dictionary:
 		if o.is_empty() and main.story and main.story.nests.opening(who):
 			var v: Array = main.story.nests.opening(who)
 			o = {key = v[0], l = v[1]}
-		if o.is_empty() and int(r.last) >= 0 and Purse.day() - int(r.last) >= AGAIN:
+		if o.is_empty() and int(r.last) >= 0 and Purse.day() - int(r.last) >= AGAIN and int(r.last) < int(post().get("back", -1)): # you were away, not only busy elsewhere on the island
 			o = {key = "long", l = [_line(who, "long")]}
 		if o.is_empty() and r.get("wrote", false):
 			o = {key = "reply", l = [_line(who, "reply")]}
@@ -145,7 +145,8 @@ func opening(who: String) -> Dictionary:
 				var k: String = l[0] if l[0] in ["morning", "day", "dusk", "night"] and int(r.hi) != Purse.day() else l.pick_random()
 				o = {key = k, l = [text(who, k)]}
 		if o.is_empty(): # everything has been said this week
-			o = {key = "", l = Talk.by(w.open, sky)}
+			var l = w.open.get(sky.weather, w.open.get(sky.time)) # never `any`: those are the words for somebody new
+			o = {key = "", l = l if l and l[0] != _line(who, "hello") else [_line(who, "again")]}
 	told = {who = who, key = o.key}
 	return o
 func text(who: String, k: String) -> String:
@@ -156,12 +157,14 @@ func text(who: String, k: String) -> String:
 func pool(who: String) -> Array:
 	var r := of(who)
 	var t: String = main.sky.time
-	var l := ["morning" if t == "day" and Time.get_datetime_dict_from_system().hour in range(5, 11) else t, "spring", "other", "joke"]
+	var l := ["morning" if t == "day" and Time.get_datetime_dict_from_system().hour in range(5, 11) else t, "other", "joke"]
+	if main.sky.weather != "snow":
+		l.append("spring")
 	if t != "day":
 		l.append("play")
 	if not main.purse.mine().best.is_empty():
 		l.append("fish")
-	if main.purse.mine().yard:
+	if main.purse.mine().yard and (who in FROM_AFAR or main.haul.in_yard(main.me.who, _at(who))):
 		l.append("yard")
 	if int(r.n) >= 30:
 		l.append("heart")
@@ -191,10 +194,18 @@ func bye(who: String) -> Array:
 		return [_line(who, "bye")]
 	return []
 
+func _at(who: String) -> Vector2:
+	var p: Vector3 = main.body_of(who).root.position
+	return Vector2(p.x, p.z)
+const FROM_AFAR := ["naru", "danchu"] # they speak of your yard as of a place they came past. All the others say "here", so only there
 ## Nobody writes or speaks of what you have not been through with them. "5" is their fifth chapter seen, "1B" the second answer in the first, "-" never yet.
 func lived(who: String, need: String) -> bool:
 	if need == "":
 		return true
+	if need == "12일":
+		return Purse.day() - int(of(who).last) == 12
+	if need == "탁자":
+		return main.purse.mine().yard.any(func(q): return q[0] == "table")
 	var r: Dictionary = all().get(who, {}).get("story", {})
 	if need == "-" or r.is_empty() or int(r.done) < int(need):
 		return false
@@ -239,6 +250,8 @@ func morning() -> int:
 	if int(b.day) == today:
 		return 0
 	var most := A_DAY if int(b.day) < 0 or today - int(b.day) < 3 else PILED
+	if int(b.day) >= 0 and today - int(b.day) >= AGAIN: # the island has not seen you for a week or more
+		b.back = today
 	b.day = today
 	var notes: int = main.story.morning() if main.story else 0 # a note takes a letter's place in the morning's post
 	most -= notes
@@ -324,6 +337,8 @@ static func clean_post(o) -> Dictionary:
 	if o is Dictionary:
 		if o.get("day") is float or o.get("day") is int:
 			p.day = int(o.day)
+		if o.get("back") is float or o.get("back") is int:
+			p.back = int(o.back)
 		if o.get("box") is Array:
 			for q in o.box:
 				if q is Dictionary and Talk.WORDS.has(str(q.get("w"))) and q.get("k") is String and (q.get("d") is float or q.get("d") is int):

@@ -25,9 +25,11 @@ const came = parts(await md('29-newcomers.md'), '###');
 for (const [name, id] of Object.entries(GUESTS)) { const s = came[name]; if (!s) throw Error(`no lines for ${name}`); const o = (lines[id] = { hello: s.match(/^> (.+)$/m)[1] }); for (const [k, t] of rows(s)) if (KEY[k]) { if (ok(name, k, t)) o[KEY[k]] = t; } else if (k !== '때') throw Error(`${name}: "${k}"?`); }
 { const l = (letters['nasera-hohyeon'] = {}); for (const [k, t, w] of rows((await md('19-letters.md')).split('다섯 통이다.')[1].split('###')[0])) { const n = k.match(/\d+/); if (n) l[n[0]] = [t, w]; } }
 for (const [k, t] of rows((await md('19-letters.md')).split('| 답장을 받고 | 대사 |')[1].split('###')[0])) lines[HERE[k]].reply = t;
+for (const [k, t] of rows(said['이번 주에 할 말을 다 했을 때'])) if (k !== '누구') lines[HERE[k] ?? GUESTS[k]].again = t;
+for (const [w, o] of Object.entries(lines)) if (!o.again) throw Error(`${w}: nothing to say when all has been said`);
 /** What comes instead while a chapter has not been lived through: [from when the real words hold, for whom, the words]. */
 const before = {};
-for (const [n, what, from, whom, t] of rows((await md('19-letters.md')).split('## 겪기 전에는 이렇게 쓴다')[1])) if (HERE[n]) { const [kind, k] = what.split(' '), w = HERE[n], o = kind === '편지' ? letters[w][k]?.[0] : lines[w][k]; if (!o) throw Error(`${n}: nothing under "${what}"`); ((before[w] ??= {})[(kind === '편지' ? '' : 'line') + k] ??= []).push([from === '없음' ? '-' : from, whom, t]); }
+for (const [n, what, from, whom, t] of rows((await md('19-letters.md')).split('## 겪기 전에는 이렇게 쓴다')[1])) if (HERE[n] ?? GUESTS[n]) { const [kind, ...more] = what.split(' '), k = KEY[more.join(' ')] ?? more.join(' '), w = HERE[n] ?? GUESTS[n], o = kind === '편지' ? letters[w][k]?.[0] : lines[w][k]; if (!o) throw Error(`${n}: nothing under "${what}"`); ((before[w] ??= {})[(kind === '편지' ? '' : 'line') + k] ??= []).push([from === '없음' ? '-' : from, whom, t]); }
 await mkdir(out, { recursive: true }); await writeFile(new URL('before.json', out), JSON.stringify(before)); await writeFile(new URL('lines.json', out), JSON.stringify(lines)); await writeFile(new URL('letters.json', out), JSON.stringify(letters));
 const n = (o) => Object.values(o).reduce((a, v) => a + Object.keys(v).length, 0); console.log(`residents ${Object.keys(lines).length}, lines ${n(lines)}, letters ${n(letters)}, chapters ${Object.values(stories).flat().length}, before ${n(before)}`); console.log(`waiting (${waits.length}):\n  ${waits.join('\n  ')}`);
 export { lines, letters, stories };

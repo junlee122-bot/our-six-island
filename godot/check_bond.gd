@@ -22,6 +22,85 @@ func through() -> void:
 		m.next_line()
 func on(d: int) -> void: # that many days from today
 	Purse.ahead = d
+## Nobody says what is not so: how long it was, what the two of you never did, what does not stand in your yard, what you have not read.
+func known(b: Bond, w: String, ago := 1, n := 4) -> Dictionary:
+	var r := Bond.fresh()
+	r.n = n
+	r.met = Purse.day() - ago - 20
+	r.last = Purse.day() - ago
+	b.all()[w] = r
+	return r
+func only(b: Bond, w: String, k: String) -> Dictionary: # everything else has been said this week
+	for q in b.pool(w):
+		if q != k:
+			b.of(w).said[q] = Purse.day()
+	return b.opening(w)
+func context(b: Bond, all: Array) -> void:
+	print("only what is so")
+	m.become("chaerin")
+	on(100)
+	b.morning()
+	m.choose("day", "clear", true)
+	for d in [7, 11, 12, 13, 40]:
+		on(100 + d)
+		b.post().day = Purse.day() - d
+		b.morning()
+		known(b, "makima", d)
+		var o := b.opening("makima")
+		ok("마키마 after %d days: %s" % [d, o.l[0]], o.key == "long" and o.l[0].contains("열이틀") == (d == 12))
+	# on the island every day, only not to see them
+	on(200)
+	b.morning()
+	for d in 9:
+		on(200 + d)
+		b.morning()
+	known(b, "gabung", 8)
+	ok("nobody welcomes you back who never left", b.opening("gabung").key != "long")
+	on(230)
+	b.morning()
+	known(b, "naru", 22)
+	var o := b.opening("naru")
+	ok("나루 speaks of no race that never was: %s" % o.l[0], o.key == "long" and not o.l[0].contains("지난번"))
+	for w in all + ["naru", "danchu"]:
+		for t in ["day", "dusk", "night"]:
+			m.sky.time = t
+			known(b, w)
+			o = only(b, w, "")
+			ok("%s, %s, when all is said: %s" % [w, t, o.l[0]], o.key == "" and o.l[0] != "" and o.l[0] != b._line(w, "hello") and not str(o.l).contains("처음 뵙") and not str(o.l).contains("처음 오신"))
+	m.sky.time = "day"
+	var yard: Array = m.purse.mine().yard
+	for q in [[["stool", 1., 1., 0.], false], [["table", 1., 1., 0.], true]]:
+		m.purse.mine().yard = [q[0]]
+		known(b, "danchu")
+		o = only(b, "danchu", "yard")
+		ok("단추, with a %s in the yard: %s" % [q[0][0], o.l[0]], o.key == "yard" and o.l[0].contains("탁자") == q[1])
+		for w in all:
+			known(b, w)
+			ok("%s says nothing of a yard they do not stand in" % w, not "yard" in b.pool(w))
+	m.purse.mine().yard = yard
+	m.sky.weather = "snow"
+	for w in all:
+		known(b, w)
+		ok("%s: no spring while it snows" % w, not "spring" in b.pool(w))
+	m.sky.weather = "clear"
+	ok("and spring again when it does not", "spring" in b.pool("ttukkang"))
+	# her note, read or not
+	var r := known(b, "mongeul", 1, 31)
+	r.story = {done = 1, day = Purse.day() - 3, picks = {"14": 0}, note = 30}
+	r.said = {"14": 1, "story14": Purse.day() - 2}
+	b.post().box.append({w = "mongeul", k = "note30", read = false, d = Purse.day(), out = false, re = -9})
+	ok("the note is not read: %s" % [m.story.asks("mongeul")], m.story.asks("mongeul")[0][0] == "오늘은 같이 이름 불러 볼까?")
+	b.post().box.back().read = true
+	ok("now it is", m.story.asks("mongeul")[0][0] == "쪽지 보고 왔어")
+	# two chapters behind each other, and nothing of the first is lost
+	r = known(b, "mongeul", 1, 45)
+	r.story = {done = 2, day = Purse.day() - 1, picks = {"14": 1, "30": 0}, note = 30}
+	o = b.opening("mongeul")
+	ok("the older answer first, before how near you have come: %s" % o.l[0], o.key == "story14" and o.l[0] == Story.AFTER.mongeul[14][1])
+	b.heard()
+	ok("one a day", b.opening("mongeul").key != "story30")
+	on(231)
+	ok("and the next another day", b.opening("mongeul").key == "story30")
 func _init() -> void:
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -121,7 +200,9 @@ func _init() -> void:
 		var l: Array = box.filter(func(q): return q.w == w)
 		return range(1, l.size()).all(func(i): return int(l[i].d) - int(l[i - 1].d) >= 2)))
 	on(70)
+	b.morning()
 	ok("after a long time they say so", b.opening("gwen").key == "long")
+	context(b, all)
 	print("answers and envelopes")
 	m.become("minjae")
 	on(0)
