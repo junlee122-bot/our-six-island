@@ -231,6 +231,8 @@ func _where(dt: float) -> void:
 		p = flat
 		y = at.y
 		a = way
-	p = p.lerp(flat, 1. - exp(-dt * 22.))
+	# After a word that came too late they hurry a little; they do not dart.
+	var on_ := (flat - p) * (1. - exp(-dt * 22.))
+	p += on_.limit_length(dt * (maxf(v, 1.) * 1.35 + .4 + 3. * maxf(0., p.distance_to(flat) - 1.2)))
 	y = lerpf(y, at.y, 1. - exp(-dt * 22.))
 	a = lerp_angle(a, way, 1. - exp(-dt * 16.))

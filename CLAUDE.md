@@ -82,6 +82,7 @@ godot --headless --path godot --script check_look.gd  # 섬 곳곳에서 하늘�
 godot --headless --path godot --script check_save.gd  # 저장이 깨졌을 때 (저장을 고치면 꼭)
 godot --headless --path godot --script check_safe.gd  # 성급하게 눌러도 잃지 않기: 잠자리, 낚시와 곤충, 차, 지도, 증축, 선물
 godot --headless --path godot --script check_snags.gd  # 문, 부두, 개울, 지도, 미용실, 뛰는 중, 벽 앞, 비와 눈, 화질
+godot --headless --path godot --script check_mates.gd  # 거친 줄에서 친구가 튀지 않고 걷는지
 node --experimental-strip-types --no-warnings moshi-server/check.mjs  # 섬 서버만: 열쇠, 기록, 되돌리기, 사본
 node moshi-server/crowd.mjs                         # 봇 아홉: 들락날락, 서버 쓰러짐, 거친 줄
 node moshi-server/pages.mjs <고도>                  # 진짜 게임의 기록: 끊김, 두 번째 컴퓨터, 갈라진 기록

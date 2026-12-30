@@ -60,7 +60,8 @@ void fragment() {
 		vec3 b0 = world(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); float thick = max(0., VERTEX.z - (VIEW_MATRIX * vec4(b0, 1.)).z), d0 = clamp(wp.y - b0.y, 0., 30.);
 		vec2 uv = SCREEN_UV + (VIEW_MATRIX * vec4(n.x, 0., n.z, 0.)).xy * vec2(1., -1.) * min(d0, 1.6) * .11 * PROJECTION_MATRIX[1][1] / max(off, 1.) * smoothstep(0., .25, thick);
 		vec3 b1 = world(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); if (b1.y > wp.y - .02) { uv = SCREEN_UV; b1 = b0; }
-		float open_ = sea * smoothstep(6., 40., off), dp = mix(clamp(wp.y - b1.y, 0., 4.6), 4.6, open_), way = dp * mix(1.55, 1., clamp(V.y, 0., 1.)); // a slanting look goes a longer way
+		// Far off along the water the ground is no longer seen; from above it still is.
+		float open_ = sea * smoothstep(6., 40., off * (1. - V.y) * (1. - V.y)), dp = mix(clamp(wp.y - b1.y, 0., 4.6), 4.6, open_), way = dp * mix(1.55, 1., clamp(V.y, 0., 1.)); // a slanting look goes a longer way
 		vec3 through = exp(-way * clear * vec3(1.15, .42, .47)) * (1. - open_); float murk = mix(1. - exp(-way * clear * .62), 1., open_);
 		vec3 bed = textureLod(screen, uv, 0.).rgb;
 		// The sun through the waves draws a net on the ground, soft and only where it is shallow.
