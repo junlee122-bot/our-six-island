@@ -1,7 +1,8 @@
 class_name Arrival extends RefCounted
 ## The first time somebody comes to the island: by boat, met on the pier by 신짜장 with a sign held the wrong way round, and at the
 ## fountain by 신형만. About a minute and a half if you go along with it; you may walk off, go fishing first, or have none of it.
-## Nothing hangs on it: no gift, no fondness, no task. The record is one number, purse.mine().arrive:
+## 호현 is met by 나세라 instead, whenever he comes: they have never seen each other (design paper 11). 민재's boat looks like his 요동이.
+## Nothing hangs on it: no gift, no task, and nobody is chosen for anybody. The record is one number, purse.mine().arrive:
 ## 0 not yet, 1 on the pier, 2 they wait for you by the fountain, 3 done, 4 you went straight in. From 3 on you wake in bed as ever.
 const DOCK := Vector2(13.5, 34.1)
 const GUIDE := Vector2(13.95, 31.7)
@@ -13,10 +14,12 @@ const FAR_ := Vector3(13.7, 0., 70.)
 const NEAR := Vector3(12.6, 0., 39.9)
 var main: Node3D
 var s: Story
+var hers := false # 나세라 is the one on the pier
 var stage := "" # boat, land, pier, wait, square; "" when it is over or has not begun
 var t := 0.
 var eye := 0. # how much the camera is the boat's
 var boat: Node3D
+var carved: MeshInstance3D # the head on the bow of 민재's
 var card: Node3D # the sign: a board on a stick, written on one side only
 var up := 0.
 var flip := 0.
@@ -46,12 +49,17 @@ func rain() -> bool:
 func begin() -> void:
 	main.stop()
 	stop()
-	for q in [["jjajang", GUIDE, .0], ["hyungman", FROM, 1.7]]:
-		_lend(q[0], q[1], q[2])
+	hers = main.me.who == "hohyeon"
+	if hers:
+		_lend("nasera", GUIDE - Vector2(.9, 0.), .0) # a little to the west of him, so that the picture is taken past nobody's hat
+		main.guests.put(main.guests.body("naru"), Guests.AWAY, 0.) # he comes ashore a little later; nobody stands in the way of these two
+	else:
+		for q in [["jjajang", GUIDE, .0], ["hyungman", FROM, 1.7]]:
+			_lend(q[0], q[1], q[2])
+		_board()
 	var her := Nests.spot(main, "fortune", "") # she brings you, whatever the hour
 	s._stand(one("fortune"), her[0], her[1])
 	_sail()
-	_board()
 	main.P.act = "idle"
 	main.go(DOCK)
 	main.P.a = PI
@@ -77,6 +85,10 @@ func _lend(w: String, p: Vector2, a: float) -> void:
 	q.secret = true # out of their usual round for a while
 func _sail() -> void:
 	boat = Node3D.new()
+	main.add_child(boat)
+	boat.position = FAR_
+	if main.me.who == "minjae":
+		return _ferry()
 	var seen := []
 	for n in main.isle.root.get_children():
 		if n is MultiMeshInstance3D and n.get_meta("n", "") == "sail" and not n.get_meta("k") in seen:
@@ -88,8 +100,21 @@ func _sail() -> void:
 			m.scale = Vector3.ONE * 1.45
 			m.rotation.y = PI
 			boat.add_child(m)
-	main.add_child(boat)
-	boat.position = FAR_
+## 민재's: with the face of his 요동이 on the bow. It is a carving; the real one comes when he calls, and nobody has met him by this.
+func _ferry() -> void:
+	var n := Goods.make("ferry")
+	boat.add_child(n)
+	n.rotation.y = PI
+	var like: ArrayMesh = load("res://beasts/yodongi.res")
+	carved = MeshInstance3D.new()
+	carved.mesh = load("res://beasts/figurehead.res")
+	var mt := ShaderMaterial.new()
+	mt.shader = preload("res://shaders/beast.gdshader")
+	mt.set_shader_parameter("tex", like.get_meta("tex"))
+	carved.material_override = mt
+	n.add_child(carved)
+	carved.scale = Vector3.ONE * 1.95
+	carved.position = Vector3(0, -.09, .49)
 func _board() -> void:
 	card = Node3D.new()
 	var wood := StandardMaterial3D.new()
@@ -143,6 +168,10 @@ func look(cam: Camera3D) -> void:
 	var k := smoothstep(0., 8., t)
 	var from := b + Vector3(lerpf(4.6, 2.9, k), lerpf(3.3, 2.7, k), lerpf(8.2, 6.4, k))
 	var to := b + Vector3(lerpf(-.4, .5, k), lerpf(1.7, 1.5, k), lerpf(-9., -5.4, k))
+	if carved and stage == "boat": # first the face of it, then over 민재's shoulder like everybody
+		var f := 1. - smoothstep(1.5, 4., t)
+		from = from.lerp(b + Vector3(5.6, 2.3, -7.4), f)
+		to = to.lerp(b + Vector3(.1, 1.75, -.9), f)
 	var mine := Transform3D(Basis.looking_at(to - from), from)
 	cam.transform = cam.transform.interpolate_with(mine, u)
 	cam.fov = lerpf(cam.fov, 42., u)
@@ -179,6 +208,8 @@ func step(dt: float) -> void:
 				main.net.walk()
 				for b in main.hud.bars:
 					b.visible = true
+	if carved: # when it comes alongside the cheeks light up, once, as his do
+		carved.set_instance_shader_parameter("mood", Vector3(0., 0., .2 + (.8 * smoothstep(5.9, 6.3, t) * (1. - smoothstep(6.8, 7.8, t)) if stage == "boat" else 0.)))
 	if not stage in ["boat", "land"]:
 		eye = move_toward(eye, 0., dt / 1.3)
 	if boat:
@@ -189,9 +220,18 @@ func step(dt: float) -> void:
 			if boat.position.z > 82. or main.shop.inside():
 				boat.queue_free()
 				boat = null
+				carved = null
 	if stage == "" and at() == 2 and not s.running() and not main.title.visible and not main.talking: # another day, or after a while by the sea
 		var d: float = main.P.p.distance_to(SQUARE)
-		if not old.has("hyungman") and (d > 24. or main.shop.inside()):
+		hers = main.me.who == "hohyeon"
+		if hers:
+			if not old.has("nasera") and (d > 24. or main.shop.inside()):
+				_lend("nasera", WAY[-1], .9)
+			elif old.has("nasera") and not off.has("nasera") and d < 5.5 and not main.shop.inside() and main.P.act == "idle":
+				s.run += 1
+				s.step_ = 0
+				_hers_square(s.run)
+		elif not old.has("hyungman") and (d > 24. or main.shop.inside()):
 			_lend("jjajang", WAY[-1], .9)
 			_lend("hyungman", FROM, 1.7)
 		elif old.has("hyungman") and not off.has("hyungman") and d < 5.5 and not main.shop.inside() and main.P.act == "idle":
@@ -242,11 +282,13 @@ func _back(w: String) -> void:
 func stop() -> void:
 	stage = ""
 	eye = 0.
+	with_you = false
 	for n in [boat, card]:
 		if n:
 			n.queue_free()
 	boat = null
 	card = null
+	carved = null
 	for w in old.keys():
 		_back(w)
 func _end() -> void:
@@ -256,6 +298,9 @@ func _end() -> void:
 func _go(r: int) -> void:
 	await s.until(func(): return t > 8.2)
 	_note(1)
+	if hers:
+		_hers(r)
+		return
 	s.who = "fortune"
 	await s.say(["저기 팻말 든 사람 보여?", "네 배가 들어올 때까지 저 자리에서 세 척을 그냥 보냈어."])
 	s.shut()
@@ -267,6 +312,8 @@ func _go(r: int) -> void:
 	s.who = "jjajang"
 	await s.wait(.35)
 	await s.say(["{me} 님! 환영합… 아.", "다들 주무시니까 이만큼만 환영하겠습니다. 섬 안내 임무를 맡았습니다."] if late() else ["{me} 님! 환영합니다!", "섬 안내 임무를 맡았습니다!"])
+	if carved:
+		await s.say(["뱃머리가 저보다 먼저 인사했습니다."] if late() else ["보고합니다! 뱃머리가 저보다 먼저 인사했습니다!"])
 	var a: int = await s.ask("팻말이 하얀데요?", "나도 손을 흔든다", "바로 시작할게요")
 	if a == 2:
 		await s.say(["알겠습니다! 짐은 이미 댁에 있습니다! 길은 지도에 다 적혀 있습니다!"])
@@ -315,7 +362,8 @@ func _let_go() -> void: # from here on you walk by yourself; the sign rests on h
 func _straight() -> void:
 	s.shut()
 	_note(4)
-	_met()
+	if not hers:
+		_met()
 	for w in old.keys():
 		off[w] = true
 	_drop_card()
@@ -337,7 +385,7 @@ func _lead_to(together: bool) -> void:
 			s.turn_to(main.P.p)
 			await s.until(func(): return main.P.p.distance_to(s.her().p) < 4.6 or main.P.p.distance_to(p) < s.her().p.distance_to(p) or main.sky.clock - since > 25.)
 			if i == 3 and not late() and main.P.p.distance_to(p) < 9.:
-				s.call_out("여기부터 광장입니다!")
+				s.call_out("여기서부터 광장입니다." if hers else "여기부터 광장입니다!")
 		await s.to(p, 3.1)
 	s.turn_to(main.P.p)
 	if together:
@@ -390,6 +438,79 @@ func _square(r: int) -> void:
 		main.c.wide = true
 	if a == 0:
 		main.toast("%s네 집이 우리 집이에요" % main.NAMES[main.me.who])
+# ---- 호현 and 나세라. Two who have never met make way for each other, twice, both times to the same side; and then she has to ask.
+func _hers(r: int) -> void:
+	stage = "land"
+	t = 0.
+	s.who = "nasera"
+	await s.until(func(): return stage == "pier")
+	await s.wait(.35)
+	var a := 0
+	if not main.bond.met("nasera"):
+		await s.say(["안녕하세요. 씨앗 가게를 맡고 있는 나세라입니다.", "마중 명단에… {me} 씨, 맞으시죠?"])
+		await _aside(.42)
+		await s.say(["아, 죄송합니다. 제가 이쪽으로…"])
+		await _aside(-.30)
+		await s.wait(.7)
+		await s.say(["실례지만… 저희, 어디서 만났던가요?"])
+		a = await s.ask("오늘 처음 뵙는 것 같아요.", "저도 그 생각을 했어요.", "바로 시작할게요")
+		main.bond.of("nasera").pier = a
+		main.bond.greet("nasera")
+		main.keep()
+		if a == 2:
+			await s.say(["실례했습니다. 짐은 댁에 있습니다. 길은 지도에 적어 두었습니다."])
+			return _straight()
+		await s.say(["그렇죠. 실례했습니다. 제가 잠깐 착각했나 봅니다."] if a == 0 else ["…그러셨습니까. 어디서 뵈었는지 여쭤보려고 했는데, 저도 통 생각이 나지 않습니다."])
+	await s.say(["밤길이 어둡습니다. 분수까지는 제가 앞에 서겠습니다."] if late() else ["비가 제법 옵니다. 판자가 미끄러우니 분수까지는 천천히 걷겠습니다."] if rain() else ["분수까지 안내해 드리겠습니다."])
+	a = await s.ask("같이 가요", "잠깐 바다부터 볼게요", "바로 시작할게요")
+	if a == 2:
+		await s.say(["알겠습니다. 길은 지도에 적어 두었습니다."])
+		return _straight()
+	_note(2)
+	if a == 1:
+		await s.say(["천천히 오십시오. 분수 옆에 있겠습니다."])
+	s.shut()
+	_let_go()
+	await _lead_to(a == 0)
+	if a == 1:
+		s.turn_to(DOCK)
+		stage = ""
+		s.who = ""
+		return
+	with_you = true
+	_hers_square(r)
+## Both of them to the same side at once, and there they stand again.
+func _aside(x: float) -> void:
+	s.quiet()
+	s.eyes = false
+	main.glide(main.P.p + Vector2(x, 0.))
+	await s.to(s.her().p + Vector2(x, 0.), 1.5)
+	s.quiet()
+	s.turn_to(main.P.p)
+	await s.wait(.35)
+func _hers_square(r: int) -> void:
+	if r != s.run:
+		return
+	stage = "square"
+	s.who = "nasera"
+	main.P.goal = null
+	s.turn_to(main.P.p)
+	main.face(main.P, s.her().p)
+	await s.say(["여기서부터는 혼자 가셔도 됩니다." if with_you else "…오셨습니까. 바람이 찼을 텐데요.", "서쪽 길 끝에 새싹 간판이 있습니다. 제 가게입니다."])
+	with_you = false
+	var a: int = await s.ask("집이 어디예요?", "동네부터 보고 싶어요", "친구한테 갈래요" if not main.net.mates.is_empty() else "")
+	await s.say([["지도를 펴 드리겠습니다. 이름이 적힌 곳이 {me} 씨 댁입니다."], ["그럼 저는 이만. …가게에서 뵙겠습니다."], ["지도에 먼저 오신 분들이 보입니다. 이름을 누르시면 됩니다."]][a])
+	s.shut()
+	_note(3)
+	off.nasera = true
+	stage = ""
+	s.who = ""
+	s.mode = ""
+	if a != 1:
+		main.c.wide = true
+	if a == 0:
+		main.toast("%s네 집이 우리 집이에요" % main.NAMES[main.me.who])
+
 ## They have told you their names already.
 func _met() -> void:
 	for w in ["fortune", "jjajang", "hyungman"]:

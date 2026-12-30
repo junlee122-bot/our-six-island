@@ -45,6 +45,8 @@ static func step(n: int) -> int:
 		if n >= s:
 			o = s
 	return o
+func pair(who: String) -> bool: # the two who never met and are not sure of it (design paper 11)
+	return who == "nasera" and main.me.who == "hohyeon"
 func me() -> String:
 	return main.NAMES[main.me.who]
 
@@ -84,6 +86,10 @@ func greet(who: String) -> int:
 		if who == "nasera" and main.me.who == "hohyeon": # as if from another life
 			r.n = 40
 			r.reached = {"14": today, "30": today}
+			r.said["14"] = today # those are the words of somebody who took longer
+			r.said["30"] = today
+			if main.story:
+				main.story.marks()
 			r.hi = today
 	r.last = today
 	if int(r.hi) == today:
@@ -116,7 +122,9 @@ func opening(who: String) -> Dictionary:
 	if w.has("first") and w.first.has(main.me.who) and not r.said.has("known"):
 		o = {key = "known", l = w.first[main.me.who]}
 	elif int(r.met) < 0:
-		o = {key = "hello", l = [_line(who, "hello")]}
+		o = {key = "hello", l = ["처음 뵙겠습니다. 씨앗 가게의 나세라입니다.", "실례지만… 저희, 어디서 만났던가요?"] if pair(who) else [_line(who, "hello")]}
+	elif pair(who) and int(r.n) < 48 and not r.said.has("cups") and main.shop.id == "seed": # before anything of theirs has begun
+		o = {key = "cups", l = ["{me} 씨, 차 한 잔 드시겠습니까.".replace("{me}", me()), "…아. 잔은 이미 두 개가 나와 있군요."]}
 	else:
 		var after: Array = main.story.after(who) if main.story else [] # what the two of you did comes before anything else
 		if after:
@@ -308,7 +316,7 @@ static func clean(o) -> Dictionary:
 			if not Talk.WORDS.has(str(w)) or not q is Dictionary:
 				continue
 			var r := fresh()
-			for k in ["n", "met", "last", "day", "up", "hi", "gift", "post"]:
+			for k in ["n", "met", "last", "day", "up", "hi", "gift", "post", "pier"]:
 				if q.get(k) is float or q.get(k) is int:
 					r[k] = int(q[k])
 			r.n = clampi(r.n, 0, FULL)

@@ -457,6 +457,31 @@ func goods() -> void:
 		for c in j.goods[id]:
 			r.add_child(inst(c.k, int(c.m)))
 		save(r, "res://goods/%s.scn" % id)
+	figurehead()
+
+## The head of 요동이 as he is, cut off at the neck, for the bow of 민재's boat (godot-forge/goods/boats.js). His picture stays with him.
+func figurehead() -> void:
+	var m: ArrayMesh = load("res://beasts/yodongi.res")
+	var a := m.surface_get_arrays(0)
+	var joints: Array = m.get_meta("info").joints.keys()
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(0, ix.size(), 3):
+		var t := ix[i]
+		var part: String = joints[a[Mesh.ARRAY_BONES][4 * t]]
+		if v[t].y < .4 or not part in ["fan", "head", "neck"] and (c[t].g < .4 or v[t].y < .66) or c[t].g > .4 and c[t].r < .2:
+			continue
+		for k in 3:
+			var n := ix[i + k]
+			st.set_normal(a[Mesh.ARRAY_NORMAL][n])
+			st.set_uv(a[Mesh.ARRAY_TEX_UV][n])
+			st.set_color(c[n])
+			st.add_vertex(v[n])
+	st.index()
+	print("figurehead ", ResourceSaver.save(st.commit(), "res://beasts/figurehead.res", ResourceSaver.FLAG_COMPRESS))
 
 ## Where a back can rest: flat walls felt out with rays, and trunks whose leaves begin above the head.
 func leans() -> void:

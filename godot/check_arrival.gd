@@ -62,8 +62,9 @@ func play(picks: Array, walks := true, until := "") -> Array:
 				n += 1
 			_:
 				if walks and ar.stage == "pier": # in his footsteps
-					if way.is_empty() or way[-1].distance_to(where("jjajang")) > .4:
-						way.append(where("jjajang"))
+					var g := "nasera" if ar.hers else "jjajang"
+					if way.is_empty() or way[-1].distance_to(where(g)) > .4:
+						way.append(where(g))
 					if not m.talking and way.size() > 4:
 						m.P.p = Place.slide(m.P.p, m.P.p + (way[0] - m.P.p).normalized() * minf(.16, m.P.p.distance_to(way[0])), Place.walk_y(m.P.p.x, m.P.p.y), .22)
 						if m.P.p.distance_to(way[0]) < .25:
@@ -204,6 +205,80 @@ func _go() -> void:
 		m.choose(q[1], "clear", true)
 		secs(40.)
 		settled("%s, then %s" % q)
+	# ---- 호현: 나세라 meets him, and nobody else does
+	for q in [[0, "day", "clear"], [1, "night", "clear"], [1, "dusk", "rain"]]:
+		start(true, q[1], q[2], "hohyeon")
+		ok("%s: 나세라 is on the pier, without a sign" % q[1], ar.old.keys() == ["nasera"] and ar.card == null and ar.boat != null)
+		var side := 0.
+		for i in 400:
+			m.tick(.05)
+			if st.mode == "talk":
+				m.next_line()
+				m.next_line()
+			side = maxf(side, absf(m.P.p.x - Arrival.DOCK.x))
+			if st.mode == "ask":
+				break
+		ok("they made way to the same side, and stand before each other: %.2f, %.2f up, %.2f apart" % [side, m.P.fig.root.position.y, m.P.p.distance_to(where("nasera"))], side > .3 and absf(m.P.p.x - Arrival.DOCK.x) < .3 and m.P.p.distance_to(where("nasera")) > 1. and m.P.fig.root.position.y > 1. and Place.walk_y(m.P.p.x, m.P.p.y) > 1.)
+		ok("and she asks: %s" % m.full, m.full == "실례지만… 저희, 어디서 만났던가요?" and int(m.bond.of("nasera").met) < 0)
+		said = play([q[0], 0, 1])
+		ok("%s: to the fountain, %d lines" % [q[1], said.size()], ar.at() == 3 and said.size() >= 5 and said.any(func(l): return l.contains("착각" if q[0] == 0 else "통 생각")) and not said.any(func(l): return l.contains("{")), true)
+		ok("forty, once, and what he said is kept", int(m.bond.of("nasera").n) == 40 and int(m.bond.of("nasera").pier) == q[0] and not ["jjajang", "hyungman", "fortune"].any(func(w): return m.bond.met(w)))
+		ok("two cups are out for him: %d" % st.kept.size(), st.kept.size() == 2)
+		m.go(Vector2(-100., 50.))
+		m.P.p = Vector2(-100., 50.)
+		settled("after her")
+		ok("she is back where she belongs", where("nasera").distance_to(belongs("nasera")) < .1 and not ar.one("nasera").has("secret"))
+		m.shop.id = "seed"
+		var o: Dictionary = m.bond.opening("nasera")
+		ok("in her shop she sees the second cup", o.key == "cups" and o.l[1].contains("두 개"))
+		m.bond.heard()
+		ok("once; and not as if to a stranger or to somebody she has waited for", not m.bond.opening("nasera").key in ["cups", "hello", "14", "30"])
+		m.shop.id = ""
+		start(false, "day", "clear", "hohyeon")
+		ok("kept in the book", int(m.bond.of("nasera").pier) == q[0] and int(m.bond.of("nasera").n) == 40 and at_home())
+	start(true, "day", "clear", "hohyeon")
+	play([0, 1], false)
+	ok("by way of the sea: she waits by the fountain", ar.at() == 2 and not st.running())
+	start(false, "night")
+	secs(.5)
+	m.go(Vector2(1., 7.))
+	m.P.p = Vector2(1., 7.)
+	secs(.3)
+	said = play([0])
+	ok("another night: it goes on from there and she does not ask again: %s" % [said], ar.at() == 3 and said[0].contains("오셨습니까") and not said.any(func(l): return l.contains("어디서 만났")))
+	start(true, "day", "clear", "hohyeon")
+	for i in 900:
+		m.tick(.05)
+		if st.mode == "talk":
+			m.next_line()
+		elif st.mode == "ask":
+			m.pick(0)
+		if m.bond.met("nasera"):
+			break
+	start(false)
+	said = play([0, 0, 1])
+	ok("broken off on the way: she is on the pier again and does not ask twice: %s" % [said], said[0].contains("분수까지") and int(m.bond.of("nasera").n) == 40)
+	start(true, "day", "clear", "hohyeon")
+	key(KEY_ESCAPE)
+	secs(.3)
+	ok("Esc on the boat: they have not met", ar.at() == 4 and not m.bond.met("nasera") and m.bond.opening("nasera").l[1] == "실례지만… 저희, 어디서 만났던가요?")
+	start(true, "day", "clear", "hohyeon")
+	play([2])
+	ok("straight in after she asked: no answer is made up", ar.at() == 4 and int(m.bond.of("nasera").pier) == 2 and int(m.bond.of("nasera").n) == 40)
+	m.go(Vector2(-100., 50.))
+	m.P.p = Vector2(-100., 50.)
+	settled("straight in, hers")
+	# ---- 민재: the same welcome, another boat
+	start(true, "day", "clear", "minjae")
+	ok("민재 comes on a boat with a face", ar.carved != null and ar.boat.is_ancestor_of(ar.carved) and ar.old.has("jjajang") and ar.card != null)
+	secs(3.)
+	ok("on its deck", m.P.fig.root.position.distance_to(ar.boat.position) < 1.6)
+	said = play([0, 0, 1])
+	ok("and has not met 요동이 by that", ar.at() == 3 and said[2].contains("민재 님"))
+	settled("민재")
+	start(true, "day", "clear", "chaerin")
+	ok("nobody else has it", ar.boat.find_child("ferry", true, false) == null)
+	st.stop()
 	# ---- the weather and the hour
 	start(true, "night")
 	said = play([0, 0, 1])
