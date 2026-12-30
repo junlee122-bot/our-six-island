@@ -497,7 +497,7 @@ func heart(f: Figure) -> void:
 	h.visible = false
 	root.add_child(h)
 	hearts.append(h)
-func hearts_at(cam: Camera3D, dt: float) -> void:
+func hearts_at(cam: Camera3D, dt: float, seen := true) -> void:
 	for h in hearts.duplicate():
 		h.t += dt
 		if h.t > 1.7 or not is_instance_valid(h.who):
@@ -505,7 +505,7 @@ func hearts_at(cam: Camera3D, dt: float) -> void:
 			h.queue_free()
 			continue
 		var at: Vector3 = h.who.global_position + Vector3(0, 1.95 + .28 * smoothstep(0., 1.7, h.t), 0)
-		h.visible = h.who.is_visible_in_tree() and not cam.is_position_behind(at)
+		h.visible = seen and h.who.is_visible_in_tree() and at.distance_to(cam.global_position) < 26. and not cam.is_position_behind(at)
 		h.position = cam.unproject_position(at)
 		h.scale = Vector2.ONE * (.4 + .6 * smoothstep(0., .22, h.t)) * (1. + .1 * sin(h.t * 9.))
 		h.modulate.a = 1. - smoothstep(1.2, 1.7, h.t)

@@ -177,7 +177,13 @@ func _init() -> void:
 	m.P.act = "idle"
 	var near: Array = m.nearest()
 	ok("at the mailbox: %s" % str(near), near and near[0] == "mail", true)
+	m.hud.heart(m.P.fig)
+	step(4)
+	ok("a heart close by is seen", m.hud.hearts.size() == 1 and m.hud.hearts[0].visible)
 	m.doing("mail")
+	m.hud.heart(m.P.fig)
+	step()
+	ok("no heart over the notebook", m.hud.hearts.all(func(h): return not h.visible))
 	ok("it opens on the letters", m.book.visible and m.book.mode == "mail")
 	FolkPages.read(m.book, b.post().box[0], 0)
 	ok("read, and the envelope over the box goes", b.unread() == 0)

@@ -1648,7 +1648,7 @@ func labels(dt := 0.) -> void:
 								l.position.y = r.end.y + 2.
 					laid.append(Rect2(l.position, l.size))
 	hud.peep_at(cam)
-	hud.hearts_at(cam, dt)
+	hud.hearts_at(cam, dt, not book.visible and not c.wide) # never over the notebook, nor from the far side of the island
 	hud.bubbles_at(func(w):
 		var f: Figure = P.fig if w == me.who else net.mates[w].fig if net.mates.has(w) and net.mates[w].here else null if net.mates.has(w) else body_of(w)
 		var low: bool = f != null and (P.act if w == me.who else str(net.mates[w].is_.act) if net.mates.has(w) else "idle") == "sit"
