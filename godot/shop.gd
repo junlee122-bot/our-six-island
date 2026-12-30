@@ -155,6 +155,15 @@ func rebuilt(who: String) -> void:
 			_move(k)
 			if not Place.stand(main.P.p, .2):
 				main.go(mats[k])
+## Where somebody is on the map of the island: in a room, over its roof.
+func on_map(p: Vector2) -> Vector3:
+	if p.x > Place.ROOMS_AT:
+		var k := inside_at(p)
+		for d in doors:
+			if d.id == k or d.id == "home" + k.trim_prefix("up") or d.id == "light" and k == "lens":
+				return Vector3(d.p.x, 8., d.p.y)
+		return Vector3(0, 8., 0)
+	return Vector3(p.x, Place.walk_y(p.x, p.y) + 3., p.y)
 func inside() -> bool:
 	return id != ""
 

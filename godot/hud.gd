@@ -7,6 +7,7 @@ signal quality_picked(q: int)
 signal talk_tapped
 signal picked(i: int)
 signal travel(at: Vector2)
+signal spoke(s: String)
 const TEAL := Color("#1f5c57")
 const RED := Color("#c8412f")
 const PAPER := Color("#fbfcfa")
@@ -312,7 +313,7 @@ func fill_settings(v: VBoxContainer, all: bool) -> void:
 	var rows: Array = [["그래픽", [[0, "높음"], [1, "보통"], [2, "낮음"]], func(q): quality_picked.emit(q), "quality"], ["화면", [[false, "창"], [true, "전체 화면"]], func(q): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if q else DisplayServer.WINDOW_MODE_WINDOWED); mark("full", q), "full"]]
 	for r in Prefs.ROWS:
 		rows.append([r[0], r[2], func(q): prefer(r[1], q), r[1]])
-	if all:
+	if all and not together:
 		rows += [["시간", [["day", "낮"], ["dusk", "노을"], ["night", "밤"]], func(q): time_picked.emit(q), "time"], ["날씨", [["clear", "맑음"], ["rain", "비"], ["snow", "눈"]], func(q): weather_picked.emit(q), "weather"]]
 	for o in rows:
 		var h := HBoxContainer.new()
@@ -323,6 +324,8 @@ func fill_settings(v: VBoxContainer, all: bool) -> void:
 		h.add_child(l)
 		h.add_child(_seg(o[1], o[2], o[3]))
 		v.add_child(h)
+		if o[3] in ["time", "weather"]:
+			trial.append(h)
 	for r in Prefs.ROWS:
 		mark(r[1], Prefs.now[r[1]])
 	mark("full", DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN if DisplayServer.get_name() != "headless" else false)
@@ -331,7 +334,132 @@ func fill_settings(v: VBoxContainer, all: bool) -> void:
 		v.add_child(fps)
 		var l := _label(Label.new(), 17, Color("#7d7164"), Color(0, 0, 0, 0))
 		l.text = "시간과 날씨는 시험하는 동안만 고를 수 있어요."
+		trial.append(l)
 		v.add_child(l)
+## With the others: one sky for all, so nobody turns it; who is here; and what is said.
+var together := false
+var trial: Array[Control] = []
+var here := HBoxContainer.new()
+var talk_log := VBoxContainer.new()
+var line_in := LineEdit.new()
+var sheets := {} # who -> their bubble
+func alone(yes: bool) -> void:
+	together = not yes
+	line_in.visible = false # also when alone, or typing() would hold the legs
+	for q in trial:
+		q.visible = yes
+	if yes:
+		return
+	here.add_theme_constant_override("separation", 8)
+	here.position = Vector2(28, 82)
+	here.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(here)
+	talk_log.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	talk_log.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	talk_log.offset_left = 28
+	talk_log.offset_bottom = -30
+	talk_log.offset_top = -30
+	talk_log.add_theme_constant_override("separation", 5)
+	talk_log.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(talk_log)
+	line_in.max_length = 80
+	line_in.placeholder_text = "하고 싶은 말   Enter 보내기 · Esc 닫기"
+	line_in.custom_minimum_size = Vector2(620, 56)
+	line_in.add_theme_font_override("font", ui)
+	line_in.add_theme_font_size_override("font_size", 22)
+	line_in.add_theme_color_override("font_color", INK_)
+	line_in.add_theme_color_override("caret_color", TEAL)
+	line_in.add_theme_color_override("font_placeholder_color", Color("#9a8d7a"))
+	for k in ["normal", "focus"]:
+		var s := flat(CREAM, 26, Vector2(24, 10))
+		s.set_border_width_all(3)
+		s.border_color = TEAL
+		line_in.add_theme_stylebox_override(k, s)
+	line_in.text_submitted.connect(func(s):
+		shut_line()
+		spoke.emit(s))
+	line_in.gui_input.connect(func(e):
+		if e is InputEventKey and e.pressed and e.physical_keycode == KEY_ESCAPE:
+			line_in.accept_event()
+			shut_line())
+	line_in.focus_exited.connect(shut_line)
+	_center(line_in, -150)
+func write() -> void:
+	moods.visible = false
+	line_in.text = ""
+	line_in.visible = true
+	hint.visible = false
+	line_in.grab_focus()
+func shut_line() -> void:
+	if line_in.visible:
+		line_in.visible = false
+		line_in.release_focus()
+func typing() -> bool:
+	return line_in.visible
+## Names of those who are here; null when not walking together, with a word on why.
+func friends(names, why := "") -> void:
+	if not together:
+		return
+	for q in here.get_children():
+		here.remove_child(q)
+		q.queue_free()
+	for s in ([why] if why else [] if names == null else ["나 혼자 있어요"] if names.is_empty() else names):
+		var l := _label(Label.new(), 18, INK_, Color(0, 0, 0, 0))
+		l.text = s
+		var st := flat(Color(CREAM, .92), 16, Vector2(13, 4))
+		l.add_theme_stylebox_override("normal", st)
+		here.add_child(l)
+func said(name_: String, s: String, mine: bool) -> void:
+	var l := _label(Label.new(), 19, Color.WHITE if not mine else Color("#ffe9c4"), Color(.08, .13, .14, .62))
+	l.text = "%s  %s" % [name_, s]
+	l.set_meta("t", 12.)
+	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	talk_log.add_child(l)
+	while talk_log.get_child_count() > 6:
+		var q := talk_log.get_child(0)
+		talk_log.remove_child(q)
+		q.queue_free()
+func bubble(who: String, s: String) -> void:
+	hush(who)
+	var l := _label(Label.new(), 21, INK_, Color(0, 0, 0, 0))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.text = s
+	if l.get_theme_font("font").get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x > 330.:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 360.
+	var st := flat(CREAM, 20, Vector2(18, 10))
+	st.shadow_color = Color(.1, .07, .03, .22)
+	st.shadow_size = 6
+	st.shadow_offset = Vector2(0, 3)
+	l.add_theme_stylebox_override("normal", st)
+	l.draw.connect(func(): l.draw_colored_polygon(PackedVector2Array([Vector2(l.size.x * .5 - 9, l.size.y - 1), Vector2(l.size.x * .5 + 9, l.size.y - 1), Vector2(l.size.x * .5, l.size.y + 11)]), CREAM))
+	l.set_meta("t", 3.2 + .09 * s.length())
+	l.visible = false
+	root.add_child(l)
+	sheets[who] = l
+func hush(who: String) -> void:
+	if sheets.has(who):
+		sheets[who].queue_free()
+		sheets.erase(who)
+func bubbles_at(where: Callable) -> void:
+	for w in sheets:
+		var at = where.call(w)
+		sheets[w].visible = at != null
+		if at != null:
+			sheets[w].position = at - Vector2(sheets[w].size.x * .5, sheets[w].size.y + 12)
+func talk_step(dt: float) -> void:
+	for w in sheets.keys():
+		var l: Label = sheets[w]
+		l.set_meta("t", l.get_meta("t") - dt)
+		l.modulate.a = clampf(l.get_meta("t") * 3., 0., 1.)
+		if l.get_meta("t") <= 0.:
+			hush(w)
+	for l in talk_log.get_children():
+		l.set_meta("t", l.get_meta("t") - dt)
+		l.modulate.a = clampf(l.get_meta("t"), 0., 1.)
+		if l.get_meta("t") <= 0.:
+			l.queue_free()
+
 ## Called every tick; writes only what has changed.
 func tell(time: String, weather: String, beom: int) -> void:
 	var k := time if weather == "clear" else weather

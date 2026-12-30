@@ -1,0 +1,12 @@
+// 모시모시 섬(범타듀밸리2)의 서버. 옛 웹 게임 서버(server/)와는 이름, 저장, 배포가 모두 따로다.
+// 비밀 값은 여기 적지 않는다: 운영자 열쇠는 `wrangler secret put OWNER_KEY`.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "moshi-island",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "durable_objects": { "bindings": [{ "name": "ISLAND", "class_name": "Island" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Island"] }]
+}

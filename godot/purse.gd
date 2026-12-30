@@ -265,8 +265,10 @@ func open(path: String) -> String:
 	return "ok"
 ## The only friend anything has ever happened to, or "".
 func only() -> String:
-	var blank := JSON.stringify(fresh())
-	var l := all.keys().filter(func(w): return JSON.stringify(all[w]) != blank)
+	var l := all.keys().filter(func(w):
+		var o: Dictionary = all[w].duplicate()
+		o.merge({found = [0, o.found[1]], dug = [0, o.dug[1]]}, true) # what day it was looked at is nothing yet
+		return JSON.stringify(o) != JSON.stringify(fresh()))
 	return l[0] if l.size() == 1 else ""
 
 ## 12,300

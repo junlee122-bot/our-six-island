@@ -1,7 +1,7 @@
 class_name Title extends Control
 ## The first screen. A mark on cream, the island at the hour it is with you on the bench by the sea, one key, a short list, and you wake up at home.
 var main: Node3D
-var step := "" # mark, press, list, who, set; trouble: the book cannot be read
+var step := "" # mark, press, list, who, set; trouble: the book cannot be read; code, asking, far, old: at the island's door
 var t := 0.
 var sheet := ColorRect.new()
 var mark := Control.new()
@@ -171,6 +171,7 @@ static func hour() -> String:
 	var h: int = Time.get_datetime_dict_from_system().hour
 	return "night" if h < 6 or h >= 20 else "dusk" if h >= 17 else "day"
 func open(first := false) -> void:
+	main.net.leave() # on the first page you are not on the island
 	main.stop()
 	if main.shop.inside():
 		main.go(Vector2(1., 5.4))
@@ -180,6 +181,7 @@ func open(first := false) -> void:
 		b.visible = false
 	if first:
 		main.choose(hour(), "clear", true)
+		main.net.step(0.)
 	var b: Array = main.isle.info.marks.bench.filter(func(q): return absf(q[0] + 124.) < .5)[0]
 	var fwd := Vector2(sin(b[3]), cos(b[3]))
 	main.go(Vector2(b[0], b[2]) + fwd * .9)
@@ -207,14 +209,18 @@ func go(s: String) -> void:
 	who.get_child(0).get_child(0).visible = s == "who"
 	sure.visible = s == "sure"
 	list.visible = s == "list"
-	trouble.visible = s == "trouble"
+	trouble.visible = s in ["trouble", "code", "far", "old", "asking"]
 	if s == "trouble":
 		_trouble()
+	elif trouble.visible:
+		_door(s)
 	if s == "list":
 		for q in list.get_children():
 			list.remove_child(q)
 			q.queue_free()
-		if new_here:
+		if main.net.url:
+			list.add_child(_button("%s, 섬으로" % main.NAMES[main.me.who], _knock, true) if main.net.key else _button("초대 코드로 들어가기", func(): go("code"), true))
+		elif new_here:
 			list.add_child(_button("섬으로 들어가기", func(): go("who"), true))
 		else:
 			list.add_child(_button("%s, 이어하기" % main.NAMES[main.me.who], enter, true))
@@ -233,10 +239,15 @@ func input(e: InputEvent) -> void:
 		t = maxf(t, 1.9)
 	elif step == "press":
 		go("list")
-	elif e is InputEventKey and e.physical_keycode == KEY_ESCAPE and step in ["who", "set", "sure"]:
+	elif e is InputEventKey and e.physical_keycode == KEY_ESCAPE and step in ["who", "set", "sure", "code", "far"]:
 		go("who" if step == "sure" else "list")
 	elif e is InputEventKey and e.physical_keycode in [KEY_ENTER, KEY_SPACE, KEY_E] and step == "list":
-		if new_here:
+		if main.net.url:
+			if main.net.key:
+				_knock()
+			else:
+				go("code")
+		elif new_here:
 			go("who")
 		else:
 			enter()
@@ -245,6 +256,109 @@ func input(e: InputEvent) -> void:
 
 ## Your island could not be read. Nothing has been written, and nothing will be until you say what to do.
 var trouble := PanelContainer.new()
+## At the island's door, once there is a server: the letter with your name on it, or why it does not open now.
+var why := ""
+var code := LineEdit.new()
+func nobody() -> bool: # the bench stays empty until it is known who comes
+	return visible and main.net.url != "" and main.net.key == "" and not main.known and not main.purse.been
+func _door(s: String) -> void:
+	var v := _sheet()
+	match s:
+		"code":
+			_line(v, "초대 코드를 넣어 주세요", 34, Hud.INK_, main.hud.sign_font)
+			_line(v, why if why else "코드에는 이름이 적혀 있어요. 한 번만 넣으면 이 컴퓨터가 기억해요.", 20, Color("#b8502a") if why else Color("#7d7164"))
+			why = ""
+			code = LineEdit.new()
+			code.placeholder_text = "ABCD-EFGH-JKMN"
+			code.max_length = 20
+			code.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			code.custom_minimum_size = Vector2(440, 64)
+			code.add_theme_font_override("font", main.hud.ui)
+			code.add_theme_font_size_override("font_size", 30)
+			code.add_theme_color_override("font_color", Hud.INK_)
+			code.add_theme_color_override("caret_color", Hud.TEAL)
+			code.add_theme_color_override("font_placeholder_color", Color("#c9bda3"))
+			for k in ["normal", "focus"]:
+				var st := Hud.flat(Color("#fffdf6"), 18, Vector2(20, 10))
+				st.set_border_width_all(3)
+				st.border_color = Color("#d8cba9") if k == "normal" else Hud.TEAL
+				code.add_theme_stylebox_override(k, st)
+			code.text_submitted.connect(func(_s): _enter_code())
+			code.gui_input.connect(func(e):
+				if e is InputEventKey and e.pressed and e.physical_keycode == KEY_ESCAPE:
+					code.accept_event()
+					go("list"))
+			v.add_child(code)
+			v.add_child(_button("들어가기", _enter_code, true, 440.))
+			v.add_child(_row([_button("돌아가기", func(): go("list"), false, 200.)]))
+			if code.is_inside_tree():
+				code.grab_focus.call_deferred()
+		"asking":
+			_line(v, "섬에 묻고 있어요…", 34, Hud.INK_, main.hud.sign_font)
+		"far":
+			_line(v, "섬에 닿지 못했어요", 34, Hud.INK_, main.hud.sign_font)
+			_line(v, why if why else "인터넷을 확인하고 다시 해 주세요. 혼자 걷는 동안에는 친구들이 보이지 않아요.", 20, Color("#7d7164"))
+			why = ""
+			v.add_child(_button("다시 해 보기", _knock, true, 440.))
+			v.add_child(_row(([_button("혼자 걷기", enter, false, 200.)] if main.known or main.purse.been else []) + [_button("돌아가기", func(): go("list"), false, 200.)]))
+		"old":
+			_line(v, "게임이 조금 오래됐어요", 34, Hud.INK_, main.hud.sign_font)
+			_line(v, "새 게임을 받으면 다시 들어올 수 있어요. 기록은 그대로 남아 있어요.", 20, Color("#7d7164"))
+			v.add_child(_row([_button("돌아가기", func(): go("list"), false, 200.), _button("끝내기", func(): get_tree().quit(), false, 200.)]))
+func _enter_code() -> void:
+	var s := code.text
+	if s.strip_edges() == "" or step != "code":
+		return
+	go("asking")
+	main.net.join(s, func(r, wait):
+		if step != "asking":
+			return
+		if r == "ok":
+			_welcome()
+			return
+		why = {no = "맞지 않는 코드예요. 이미 쓴 코드일 수도 있어요.", wait = "여러 번 틀렸어요. %d분 뒤에 다시 해 주세요." % maxi(1, wait), far = "섬에 닿지 못했어요. 인터넷을 확인해 주세요."}[r]
+		go("code"))
+func _knock() -> void:
+	go("asking")
+	main.net.knock(func(r):
+		if step != "asking":
+			return
+		if r == "ok":
+			_welcome()
+		else:
+			if r == "code":
+				why = "이 컴퓨터의 열쇠가 바뀌었어요. 새 초대 코드를 받아 주세요."
+			go(r))
+## The server has said who this is.
+func _welcome() -> void:
+	main.become(main.net.who)
+	main.purse.been = true
+	main.keep()
+	enter()
+func sent_back(r: String) -> void: # the line was cut from the other side
+	open()
+	why = {elsewhere = "다른 컴퓨터에서 들어와서 여기는 자리를 비켰어요.", code = "이 컴퓨터의 열쇠가 바뀌었어요. 새 초대 코드를 받아 주세요."}.get(r, "")
+	go("far" if r == "elsewhere" else r)
+func _sheet() -> VBoxContainer:
+	for q in trouble.get_children():
+		trouble.remove_child(q)
+		q.queue_free()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	trouble.add_child(v)
+	return v
+func _line(v: VBoxContainer, s: String, px: int, c: Color, f: Font = null) -> void:
+	var l: Label = main.hud._label(Label.new(), px, c, Color(0, 0, 0, 0), f)
+	l.text = s
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+func _row(l: Array) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 14)
+	for b in l:
+		h.add_child(b)
+	return h
 func _trouble() -> void:
 	for q in trouble.get_children():
 		trouble.remove_child(q)
@@ -396,6 +510,7 @@ func wake() -> void:
 	main.c.yaw = 0.
 	main.c.pitch = .36
 	main.shop.going = {t = Shop.DARK + .12, to = main.shop.mats[id], a = 0., went = true} # the cream lifts
+	main.net.walk()
 	if not main.nap.morning():
 		main.toast("%s, 어서 와요" % main.NAMES[main.me.who])
 
@@ -419,7 +534,7 @@ const DANCE := [[-5., 0.], [3.5, -9.], [-2., -13.], [4., -7.], [-3.5, 3.], [6., 
 func _letters(ink: Callable, on: Control) -> Dictionary:
 	var f: Font = main.hud.sign_font
 	var k := minf(size.x / 1600., size.y / 900.)
-	var small := step in ["who", "set", "sure", "trouble"]
+	var small := step in ["who", "set", "sure", "trouble", "code", "far", "old", "asking"]
 	var px := int((112 if small else 176) * k)
 	fill.material.set_shader_parameter("px", float(px))
 	var word := "범타듀밸리2"

@@ -1,0 +1,66 @@
+// What the game and the island say to each other, and what is let through.
+// Nothing a game sends is passed on as it came: every message is taken apart
+// here and put together again from the parts we know.
+
+/** Raised when an older game could no longer be understood. */
+export const VERSION = 1;
+export const OLDEST = 1;
+
+export const FRIENDS = ['seungjun', 'dowon', 'gangjae', 'minseo', 'minjae', 'jaemin', 'hohyeon', 'yuchan', 'chaerin'] as const;
+export type Who = (typeof FRIENDS)[number];
+export const NAMES: Record<Who, string> = { seungjun: '승준', dowon: '도원', gangjae: '강재', minseo: '민서', minjae: '민재', jaemin: '유하', hohyeon: '호현', yuchan: '유찬', chaerin: '채린' };
+export const isFriend = (v: unknown): v is Who => typeof v === 'string' && (FRIENDS as readonly string[]).includes(v);
+
+/** Longest message, in characters, and longest thing said. */
+export const MOST = 1200;
+export const SAY = 80;
+
+/** Where: x, y, z, which way, how fast; `s` is the sender's own clock in ms. */
+export type At = { p: [number, number, number, number, number]; s: number };
+/** What they are doing, as far as others can see it. */
+export type As = Record<string, string | number | boolean>;
+export type Wear = Record<string, string>;
+export type Heard = { t: 'at'; at: At } | { t: 'as'; as: As } | { t: 'wear'; wear: Wear } | { t: 'say'; text: string };
+
+const num = (v: unknown, most: number): number | null => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= most ? Math.round(v * 1000) / 1000 : null);
+const word = (v: unknown): string | null => (typeof v === 'string' && /^[a-z0-9_:-]{0,24}$/i.test(v) ? v : null);
+
+const WORDS = ['act', 'pose', 'clip', 'feel', 'tool', 'carry'];
+const NUMBERS: Record<string, number> = { seat: 4, bed: 4, n: 1e9, wet: 2 };
+const FLAGS = ['cup', 'soot', 'hop', 'low', 'sneak', 'off'];
+const SLOTS = ['top', 'bottom', 'shoes', 'hair', 'dye', 'tips'];
+
+export function as_(v: unknown): As | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const from = v as Record<string, unknown>, o: As = {};
+  for (const k of WORDS) if (from[k] !== undefined) { const w = word(from[k]); if (w === null) return null; if (w) o[k] = w; }
+  for (const k in NUMBERS) if (from[k] !== undefined) { const n = num(from[k], NUMBERS[k]); if (n === null) return null; if (n) o[k] = n; }
+  for (const k of FLAGS) if (from[k] === true) o[k] = true;
+  return o;
+}
+export function wear_(v: unknown): Wear | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const from = v as Record<string, unknown>, o: Wear = {};
+  for (const k of SLOTS) if (from[k] !== undefined) { const w = word(from[k]); if (w === null) return null; o[k] = w; }
+  return o;
+}
+/** One line, without anything that is not written or seen. */
+export const tidy = (s: string): string => Array.from(s.normalize('NFC').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (c) => (c === '\u200d' ? c : ' ')).replace(/\s+/gu, ' ').trim()).slice(0, SAY).join('');
+
+export function hear(raw: string): Heard | null {
+  if (raw.length > MOST) return null;
+  let m: Record<string, unknown>;
+  try { m = JSON.parse(raw); } catch { return null; }
+  if (!m || typeof m !== 'object') return null;
+  switch (m.t) {
+    case 'at': {
+      if (!Array.isArray(m.p) || m.p.length !== 5) return null;
+      const p = m.p.map((v, i) => num(v, [20000, 500, 20000, 1000, 20][i])), s = num(m.s, 1e13);
+      return s === null || p.includes(null) ? null : { t: 'at', at: { p: p as At['p'], s } };
+    }
+    case 'as': { const as = as_(m.as); return as && { t: 'as', as }; }
+    case 'wear': { const wear = wear_(m.wear); return wear && { t: 'wear', wear }; }
+    case 'say': { const text = typeof m.text === 'string' ? tidy(m.text) : ''; return text ? { t: 'say', text } : null; }
+  }
+  return null;
+}

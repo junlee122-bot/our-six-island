@@ -390,6 +390,7 @@ var homes := Homes.new()
 var nap := Nap.new()
 var cards := CardTable.new()
 var title := Title.new()
+var net := Net.new()
 func _extras() -> void:
 	shop.setup(self) # the rooms first: some live in them
 	add_child(shop)
@@ -412,6 +413,10 @@ func _extras() -> void:
 	carry.lay()
 	haul.lay()
 	play.lay()
+	add_child(net)
+	net.setup(self)
+	hud.alone(net.url == "")
+	hud.spoke.connect(net.say)
 	title.setup(self)
 	hud.root.add_child(title)
 
@@ -1084,6 +1089,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_E, KEY_SPACE, KEY_ENTER:
 				if book.visible:
 					return
+				if e.physical_keycode == KEY_ENTER and net.on() and not talking: # to the others
+					if not sea.busy():
+						hud.write()
+					return
 				if talking:
 					if not hud.picks.visible:
 						next_line()
@@ -1197,7 +1206,7 @@ func _steps(dt: float) -> void:
 	if hopping(P, dt):
 		return
 	var d := Vector2.ZERO
-	if not talking and hud.root.is_inside_tree() and not book.mirror() and not title.visible and not hud.menu.visible and not cards.on:
+	if not talking and not hud.typing() and hud.root.is_inside_tree() and not book.mirror() and not title.visible and not hud.menu.visible and not cards.on:
 		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
 			d.x -= 1.
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
@@ -1449,7 +1458,7 @@ func move_cam(dt: float, now: bool) -> void:
 		d = 0. if eye else minf(d, c.free)
 	else:
 		c.free = d
-	P.fig.root.visible = not eye
+	P.fig.root.visible = not eye and not title.nobody()
 	if eye:
 		at = P.fig.root.position + Vector3(0, 1.02 if P.act == "sit" else 1.05, 0) - Vector3(out.x, 0, out.z) * .1
 	cam.position = at + out * d
@@ -1499,6 +1508,26 @@ func labels() -> void:
 		var at: Vector3 = p.fig.root.position + Vector3(0, 1.82, 0)
 		p.tag.visible = vis and not cam.is_position_behind(at) and at.distance_to(P.fig.root.position) < 16.
 		p.tag.position = cam.unproject_position(at) - p.tag.size * Vector2(.5, 1.)
+	var map: bool = c.wide and c.o > .9
+	for w in net.mates: # the others by name, and on the map wherever they are
+		var q: Mate = net.mates[w]
+		_name(q.tag, q.here and (vis and q.fig.root.visible and q.p.distance_to(P.p) < 40. or map), q.fig.root.position + Vector3(0, 2.2 if q.fig.parts.umbrella.visible else 1.5 if q.is_.act == "sit" else 1.82, 0) if not map else shop.on_map(q.p), map)
+	if net.on():
+		_name(hud.tags[0], hud.tags[0].visible or map, P.fig.root.position + Vector3(0, 1.82, 0) if not map else shop.on_map(P.p), map)
+		if map: # friends who stand together are listed, not piled
+			var laid: Array[Rect2] = []
+			for l: Label in [hud.tags[0]] + net.mates.values().map(func(q): return q.tag):
+				if l.visible:
+					for _i in laid.size():
+						for r in laid:
+							if r.intersects(Rect2(l.position, l.size)):
+								l.position.y = r.end.y + 2.
+					laid.append(Rect2(l.position, l.size))
+	hud.bubbles_at(func(w):
+		var f: Figure = P.fig if w == me.who else net.mates[w].fig if net.mates.has(w) and net.mates[w].here else null
+		var low: bool = f != null and (P.act if w == me.who else str(net.mates[w].is_.act)) == "sit"
+		var at: Vector3 = f.root.position + Vector3(0, 1.74 if low else 2.05, 0) if f else Vector3.ZERO
+		return null if f == null or not f.root.visible or c.o > .25 or title.visible or cam.is_position_behind(at) or at.distance_to(P.fig.root.position) > 26. else cam.unproject_position(at))
 	hud.wide.visible = c.wide and c.o > .5
 	hud.icons.deco.visible = homes.mine()
 	hud.icons.deco.button_pressed = homes.deco
@@ -1511,6 +1540,11 @@ func labels() -> void:
 		hud.act.modulate = Color(1.25, 1.1, .7) if n[0] == "hook" else Color.WHITE
 
 const SHORE := 2.4 # the plaza's height, where the weather was first hung
+func _name(l: Label, yes: bool, at: Vector3, pin: bool) -> void:
+	l.visible = yes and not cam.is_position_behind(at)
+	l.position = cam.unproject_position(at) - l.size * Vector2(.5, 1.)
+	l.z_index = 5 if pin else 0
+	l.modulate = Color(1.35, .95, .7) if pin else Color.WHITE
 func tick(dt: float, now := false) -> void:
 	sky.step(dt, Vector3(c.x, 0. if shop.inside() else maxf(0., c.y - 1.55 - SHORE), c.z), c.o) # rain begins above your head on the mountain too
 	if shop.going.is_empty():
@@ -1578,6 +1612,7 @@ func tick(dt: float, now := false) -> void:
 			p.hi = 1.8
 		p.near = d < (4.4 if p.near else 3.4)
 		p.fig.update(dt, 0., "sit" if p.act == "sit" else "idle" if p.fig.feel_on else "wave" if p.hi > 0. else "idle" if p.act == "wave" else p.act, 1. if p.fig.parts.umbrella.visible or lit else 0., see, glow)
+	net.step(dt)
 	_catching(dt)
 	haul.step(dt)
 	homes.step(dt)
@@ -1623,12 +1658,13 @@ func tick(dt: float, now := false) -> void:
 	RenderingServer.global_shader_parameter_set("g_player", P.fig.root.position + Vector3(0, .8, 0))
 	RenderingServer.global_shader_parameter_set("g_cut", 1. if c.o < .15 and not indoors else 0.)
 	hud.note_step(dt, talking or book.visible)
+	hud.talk_step(dt)
 	if toast_t > 0.:
 		toast_t -= dt
 		hud.toast.visible = toast_t > 0.
 	if hint_t > 0.:
 		hint_t -= dt
-		hud.hint.visible = hint_t > 0. and not talking
+		hud.hint.visible = hint_t > 0. and not talking and not hud.typing()
 	if talking and typed < full.length():
 		var from := int(typed)
 		typed = minf(full.length(), typed + dt * 34.)
