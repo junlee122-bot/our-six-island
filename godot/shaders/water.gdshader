@@ -91,8 +91,8 @@ void fragment() {
 		if (sea > .5 && g_beam.w > .01) { // the lighthouse lays a road of light over the water, broken by every wave
 			vec2 r_ = wp.xz - g_beam.xy; float ds = length(r_), an = atan(r_.x, r_.y) - g_beam.z; an = abs(mod(an + 3.14159, 6.28318) - 3.14159);
 			float road = exp(-an * an / .011) + .16 * exp(-an * an / .09), reach = smoothstep(4., 16., ds) * exp(-ds / 95.); vec2 o = r_ / max(ds, 1.), q = vec2(dot(wp.xz, vec2(-o.y, o.x)), ds);
-			float bits = smoothstep(.55, .85, texture(waves, q / vec2(3.2, 1.5) + vec2(0., g_time * .06)).b) * .8 + smoothstep(.55, .85, texture(waves, q / vec2(1.6, .75) - vec2(0., g_time * .09)).b) * .6;
-			EMISSION += vec3(1., .80, .47) * g_beam.w * g_beam.w * (1. - .9 * smoothstep(.2, .6, g_lit)) * road * reach * (.12 + bits); }
+			float bits = smoothstep(.46, .78, texture(waves, q / vec2(6.5, 3.) + vec2(0., g_time * .06)).b) * .8 + smoothstep(.5, .8, texture(waves, q / vec2(3., 1.4) - vec2(0., g_time * .09)).b) * .6;
+			EMISSION += vec3(1., .80, .47) * g_beam.w * g_beam.w * (1. - .9 * smoothstep(.2, .6, g_lit)) * road * reach * (.42 + bits * 1.5); }
 		if (sea > .5) { // and where it ends it is the sky's own edge
 			float end = smoothstep(180., 560., off); ALBEDO *= 1. - end; EMISSION = mix(EMISSION, g_rim * mix(vec3(.80, .93, 1.), vec3(1.), low), end); }
 		ROUGHNESS = .6; SPECULAR = .1; METALLIC = 0.;

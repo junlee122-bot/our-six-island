@@ -37,6 +37,12 @@ try {
   // another friend's page never mixes in
   const c = await game('c'); await letter(c, (await owner('invite', 'minjae')).code); ok('민재', (await inside(c))?.who === 'minjae'); await go(c); await until(async () => (await k.ask('/owner/export')).books.length === 2);
   const all = (await k.ask('/owner/export')).books; ok('two friends, two pages', all.length === 2 && all.every((q) => JSON.parse(q.page).who === q.who) && (await beom(c)) === 1000 && (await beom(b)) === 7100);
-  for (const [i, g] of [a, b, c].entries()) ok(`no errors in ${'abc'[i]}: ${g.errors.slice(0, 4).join(' | ')}`, !g.errors.length);
+  // the first day, with others about: nobody sees you before you are on the pier, and it is remembered on the island
+  const d = await game('d'); await d.gd('set_meta("no_boat", false)'); await letter(d, (await owner('invite', 'dowon')).code); await until(async () => (await d.look()).title === false); await nap(1500);
+  ok('on the boat, not yet on the island', (await d.look()).state === '' && !(await c.look()).mates?.dowon && (await d.gd('story.arrival.stage')) === 'boat');
+  await d.gd('story.arrival.set("t", 8.5)'); await nap(600); for (let i = 0; i < 6; i++) await d.gd('next_line()'); s = await until(async () => { const e = (await c.look()).mates?.dowon; return e?.p[0] && e; }); ok(`on the pier, and seen there: ${s?.p}`, s && Math.hypot(s.p[0] - 13.5, s.p[1] - 34.1) < 1);
+  for (let i = 0; i < 6; i++) await d.gd('next_line()'); await nap(300); for (let i = 0; i < 4 && !(await d.gd('hud.picks.visible')); i++) { await d.gd('next_line()'); await nap(200); } await d.gd('pick(2)'); await nap(300); for (let i = 0; i < 4; i++) await d.gd('next_line()'); await d.gd('net.page.set("t", 99.0)');
+  ok('straight in, and the island knows', await until(async () => { const q = (await k.ask('/owner/export')).books.map((x) => JSON.parse(x.page)).find((x) => x.who === 'dowon'); return q?.mine.arrive === 4; }));
+  for (const [i, g] of [a, b, c, d].entries()) ok(`no errors in ${'abcd'[i]}: ${g.errors.slice(0, 4).join(' | ')}`, !g.errors.length);
 } catch (x) { k.bad++; console.log('BAD it broke off:', x); console.log(k.log.slice(-800)); }
 await k.done();

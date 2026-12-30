@@ -20,6 +20,7 @@ func _go() -> void:
 	await process_frame
 	await process_frame
 	m.G.wait = 1e6
+	m.set_meta("no_boat", true)
 	print("SAY ready")
 func key(k: int, down: bool) -> void:
 	var e := InputEventKey.new()

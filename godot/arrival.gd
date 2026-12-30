@@ -34,7 +34,7 @@ func _note(n: int) -> void:
 	main.purse.mine().arrive = maxi(at(), n)
 	main.keep()
 func due() -> bool:
-	return at() < 2
+	return at() < 2 and not main.get_meta("no_boat", false) # some checks have other things to do
 func one(w: String) -> Dictionary:
 	return main.crowd.filter(func(q): return q.who == w)[0]
 func late() -> bool:
@@ -105,10 +105,10 @@ func _board() -> void:
 		m.material_override = q[2]
 		card.add_child(m)
 	var l := Label3D.new()
-	l.text = "모시모시 섬에\n오신 걸 환영합니다"
-	l.font = main.hud.sign_font
+	l.text = "환영합니다\n모시모시 섬"
+	l.font = main.hud.ui
 	l.font_size = 64
-	l.pixel_size = .00128
+	l.pixel_size = .00195
 	l.modulate = Color("#27696f")
 	l.outline_size = 0
 	l.double_sided = false
@@ -159,10 +159,10 @@ func settle() -> void:
 		var a: float = f.root.rotation.y
 		var fwd := Vector3(sin(a), 0, cos(a))
 		var side := Vector3(-cos(a), 0, sin(a)) # his right hand
-		var hand: Vector3 = f.root.position + side * .33 + fwd * .2 + Vector3(0, lerpf(.42, .74, up) + .012 * sin(main.sky.clock * 2.6), 0)
+		var hand: Vector3 = f.root.position + side * .42 + fwd * .2 + Vector3(0, lerpf(.42, .74, up) + .012 * sin(main.sky.clock * 2.6), 0)
 		f.brace = {handR = [hand, 1.]}
-		card.position = hand + Vector3(0, lerpf(.34, .42, up), 0)
-		card.rotation = Vector3(0, a + flip, .05 * sin(main.sky.clock * 1.7))
+		card.position = hand + side * .12 + Vector3(0, lerpf(.34, .42, up), 0) # clear of his hair
+		card.basis = Basis(fwd, .16 + .04 * sin(main.sky.clock * 1.7)) * Basis(Vector3.UP, a + flip)
 
 func step(dt: float) -> void:
 	t += dt
