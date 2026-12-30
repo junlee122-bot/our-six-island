@@ -1615,10 +1615,10 @@ func move_cam(dt: float, now: bool) -> void:
 	a.dof_blur_amount = lerpf(.07, .045, o) * (1. - minf(1., sky_ * 2.6))
 	a.dof_blur_far_enabled = sky.quality < 2 and o < .5 and sky_ < .35
 	a.dof_blur_near_enabled = a.dof_blur_far_enabled
-	a.dof_blur_far_distance = d * 1.16
-	a.dof_blur_far_transition = d * .55
-	a.dof_blur_near_distance = d * .8
-	a.dof_blur_near_transition = d * .35
+	a.dof_blur_far_distance = d + 5. # whoever is near you stays clear; only the scenery behind goes soft
+	a.dof_blur_far_transition = d * .9 + 2.
+	a.dof_blur_near_distance = d * .42
+	a.dof_blur_near_transition = d * .3
 	if not room:
 		sky.sun.directional_shadow_max_distance = d + 34. + 60. * o
 

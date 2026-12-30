@@ -67,7 +67,7 @@ void fragment() {
 	if (soot > .01 && face > .5) { c = mix(c, vec3(.06, .052, .05), dabs(vec2(UV.x * .72 - .36, 1.54 - UV.y * .72)) * soot); }
 	c *= tint; c *= 1. - g_wet * .14;
 	float s = .55 * smoothstep(.55, .95, wn.y + (vn(wp * 14.) - .5) * .5) * smoothstep(.4, 1., g_snow);
-	ALBEDO = mix(c, vec3(.88, .92, .96), s * .5); ROUGHNESS = mix(rough, .3, g_wet * .5); SPECULAR = .35; SSS_STRENGTH = soft;
+	ALBEDO = mix(c, vec3(.88, .92, .96), s * .5); ROUGHNESS = mix(rough, .3, g_wet * .5); SPECULAR = .35; SSS_STRENGTH = soft * (1. - face); // that softness is a blur over the finished picture: on a face it smears the eyes
 	// Skin keeps a little of its own light, so noses and fringes never cut hard shadows across a face.
 	BACKLIGHT = c * lift; EMISSION = c * lift * (1. - .85 * g_glow);
 }
