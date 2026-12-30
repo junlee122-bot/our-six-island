@@ -180,6 +180,7 @@ func _go() -> void:
 	ok("newer: %s" % said(), first_page() == "trouble" and said().contains("더 새로운") and not said().contains("처음부터") and not said().contains("바로 전 기록으로"))
 	close()
 	ok("newer: not a letter touched", text(BOOK) == newer and m.me.who == "hohyeon")
+	_later()
 	# the lights went out while it was being written
 	wipe()
 	put(BOOK, whole)
@@ -210,6 +211,56 @@ func _go() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(DIR))
 	print("asked ", asked, " problems ", bad)
 	quit(int(bad > 0))
+## A page from a game that knows more than this one: nothing of it may be lost by passing through here, and nothing may double.
+func _later() -> void:
+	var o := Purse.fresh()
+	o.beom = 777
+	o.bag = [{k = "apple", n = 2, cm = 0.}, {k = "moon_melon", n = 3, cm = 0.}]
+	o.own = ["top:t_not_yet", "hair:h_not_yet"]
+	o.known = ["moon_melon"]
+	o.best = {sun_fish = 90.}
+	o.yard = [["merry_go", 1., 2., 3.]]
+	o.crops = [["moon_melon", 1., 2., 3, true]]
+	o.bond = {sodam = {n = 40, met = 1, story = {done = 2}}, mongeul = {n = 30, dreams = 4}}
+	o.post = {day = 5, box = [{w = "sodam", k = "w1", d = 3}]}
+	o.home.put = [["stool", 0, 0., 0., 0.], ["moon_bed", 0, 1., 1., 0.]]
+	o.home.box = {moon_lamp = 2}
+	o.home.own.wall = ["w_moon"]
+	o.home.cellar = {jam = 3}
+	o.farm = {fields = [1, 2, 3]}
+	var book := {v = 1, been = true, me = {who = "hohyeon"}, all = {hohyeon = o}, museum = {moon_shell = "minjae"}, cards = {n = 0, season = "", l = {}, f = {}}, town = {level = 3}}
+	var plain := func(d) -> String: return JSON.stringify(Pages._plain(JSON.parse_string(JSON.stringify(d))), "", true)
+	var at := DIR + "/later.json"
+	put(at, JSON.stringify(book))
+	var p := Purse.new()
+	ok("a newer game's page opens", p.open(at) == "ok" and p.all.hohyeon.beom == 777)
+	var m: Dictionary = p.all.hohyeon
+	ok("what is not known here is not used", m.bag.size() == 1 and m.own.is_empty() and not m.bond.has("sodam") and m.home.put.size() == 1 and p.museum.is_empty())
+	var l: Dictionary = m.later
+	ok("and is laid aside", l.bag[0].n == 3 and l.own.size() == 2 and l.known.size() == 1 and l.best.sun_fish == 90. and l.yard.size() == 1 and l.crops.size() == 1 and l.bond.sodam.story.done == 2 and l.bond.mongeul.dreams == 4 and l.post.box.size() == 1 and l.home.put.size() == 1 and l.home.box.moon_lamp == 2 and l.home.own.wall == ["w_moon"] and l.home.cellar.jam == 3 and l.farm.fields.size() == 3 and p.later.museum.moon_shell == "minjae" and p.later.town.level == 3)
+	var first: String = plain.call([p.all, p.later])
+	for i in 5: # opened and shut in this game, day after day
+		p.save(at)
+		p = Purse.new()
+		p.open(at)
+	ok("five days later there is neither more nor less of it", plain.call([p.all, p.later]) == first)
+	# and the day this game does know them: they come out of there by themselves
+	var d := Purse.fresh()
+	d.bag = [{k = "shell", n = 1, cm = 0.}]
+	d.later = {bag = [{k = "apple", n = 2, cm = 0.}], own = ["top:hohyeon"], bond = {mongeul = {n = 30}}, home = {box = {stool = 1}}}
+	put(at, JSON.stringify({v = 1, been = true, me = {who = "minjae"}, all = {minjae = d}, museum = {}, cards = {}, later = {museum = {apple = "minjae"}}}))
+	p = Purse.new()
+	p.open(at)
+	m = p.all.minjae
+	ok("what is known by now is there again", m.bag.size() == 2 and m.bag[1].n == 2 and m.own == ["top:hohyeon"] and m.bond.mongeul.n == 30 and m.home.box.stool == 1 and p.museum.apple == "minjae" and not m.has("later") and p.later.is_empty())
+	var full := Purse.fresh()
+	full.bag = range(Purse.POCKETS).map(func(_i): return {k = "apple", n = 20, cm = 0.})
+	full.later = {bag = [{k = "shell", n = 4, cm = 0.}]}
+	put(at, JSON.stringify({v = 1, all = {minjae = full}}))
+	p = Purse.new()
+	p.open(at)
+	ok("with a full bag it waits", p.all.minjae.bag.size() == Purse.POCKETS and p.all.minjae.later.bag[0].n == 4)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(at))
 func _key(k: int) -> InputEventKey:
 	var e := InputEventKey.new()
 	e.physical_keycode = k

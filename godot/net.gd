@@ -9,6 +9,8 @@ const DAYS := 3600. # a day of the island is an hour
 var main: Node3D
 var url := ""
 var build := ""
+var stage := "" # which island this game was made for: "test", "main"; "" or "solo" is a game for one alone
+var astray := false # made for an island, and its address is missing: it does not quietly turn into a game for one
 var key := ""
 var who := "" # as the server says, never as this computer thinks
 var ws: WebSocketPeer
@@ -35,9 +37,11 @@ func setup(m: Node3D) -> void:
 	if j.parse(FileAccess.get_file_as_string("res://server.json")) == OK and j.data is Dictionary:
 		url = str(j.data.get("url", ""))
 		build = str(j.data.get("build", ""))
+		stage = str(j.data.get("stage", ""))
 	if OS.has_feature("editor") and OS.get_environment("MOSHI_URL"): # trying it out on this computer
 		url = OS.get_environment("MOSHI_URL")
 	if not (url.begins_with("https://") or url.begins_with("http://127.0.0.1:")) or not main.kept(): # a key is never sent in the open
+		astray = stage in ["test", "main"] and main.kept()
 		url = ""
 	url = url.trim_suffix("/")
 	if url:

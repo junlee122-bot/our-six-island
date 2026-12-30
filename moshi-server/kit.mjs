@@ -12,17 +12,17 @@ export async function kit(from, godot = '') {
   me.ok = (what, yes) => { me.asked++; if (!yes) { me.bad++; console.log('BAD', what); } };
   const end = () => { for (const k of kids) try { process.kill(-k.pid, 'SIGKILL'); } catch { /* gone */ } };
   for (const s of ['SIGTERM', 'SIGINT', 'exit']) process.on(s, () => { end(); if (s !== 'exit') process.exit(1); });
-  me.serve = async () => {
-    me.server = spawn('node_modules/.bin/wrangler', ['dev', '--config', 'moshi-server/wrangler.jsonc', '--port', String(port), '--ip', '127.0.0.1', '--inspector-port', String(port + 500), '--persist-to', dir, '--var', `OWNER_KEY:${OWNER}`, '--show-interactive-dev-session=false', '--log-level', 'warn'], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
+  me.serve = async (from = '.') => { // `from`: a checkout of another day, to see an older server with today's games
+    me.server = spawn('node_modules/.bin/wrangler', ['dev', '--config', join(from, 'moshi-server/wrangler.jsonc'), '--port', String(port), '--ip', '127.0.0.1', '--inspector-port', String(port + 500), '--persist-to', dir, '--var', `OWNER_KEY:${OWNER}`, '--show-interactive-dev-session=false', '--log-level', 'warn'], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
     kids.push(me.server); me.server.stdout.on('data', (d) => (me.log += d)); me.server.stderr.on('data', (d) => (me.log += d));
     await until(async () => { try { return (await fetch(url + '/health')).ok; } catch { return false; } }, 30000);
   };
   me.kill = () => process.kill(-me.server.pid, 'SIGKILL');
   me.ask = async (path, body, key = OWNER) => { const r = await fetch(url + path, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', 'x-moshi': '1' }, body: body && JSON.stringify(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
   me.owner = (path, who, more) => me.ask(`/owner/${path}`, { who, ...more });
-  me.game = async (name) => {
+  me.game = async (name, from = '.') => {
   const orders = join(dir, name + '.orders'); await writeFile(orders, '');
-  const g = spawn(godot, ['--headless', '--path', 'godot', '--script', 'check_net.gd'], { detached: true, env: { ...process.env, XDG_DATA_HOME: join(dir, 'home'), MOSHI_URL: url, MOSHI_AS: name, MOSHI_ORDERS: orders } }), g_ = { errors: [], ready: false }, waits = new Map(); kids.push(g);
+  const g = spawn(godot, ['--headless', '--path', join(from, 'godot'), '--script', 'check_net.gd'], { detached: true, env: { ...process.env, XDG_DATA_HOME: join(dir, 'home'), MOSHI_URL: url, MOSHI_AS: name, MOSHI_ORDERS: orders } }), g_ = { errors: [], ready: false }, waits = new Map(); kids.push(g);
   let rest = '', n = 0;
   const hear = (d) => { const l = (rest + d).split('\n'); rest = l.pop(); for (const s of l) { if (s === 'SAY ready') g_.ready = true; else if (s.startsWith('SAY ')) { const o = JSON.parse(s.slice(4)); waits.get(o.n)?.(o); } else if (/SCRIPT ERROR|Parse Error/.test(s)) g_.errors.push(s); else if (/^\s+at: .*\.gd:/.test(s)) g_.errors.push(s); } };
   g.stdout.on('data', hear); g.stderr.on('data', hear);

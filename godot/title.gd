@@ -63,6 +63,10 @@ func setup(m: Node3D) -> void:
 	if main.kept():
 		v.add_child(_button("지난 기록 보기", func(): go("past")))
 	v.add_child(_button("돌아가기", func(): go("list")))
+	var made: Label = main.hud._label(Label.new(), 17, Color("#a39480"), Color(0, 0, 0, 0)) # so that a friend can say which one they have
+	made.text = "판 %s%s" % [main.net.build, {"test": " · 시험 섬"}.get(main.net.stage, "")]
+	made.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(made)
 	_low(setting, -56)
 	trouble.add_theme_stylebox_override("panel", Hud.flat(Hud.CREAM, 26, Vector2(42, 32)))
 	_low(trouble, -56)
@@ -220,7 +224,9 @@ func go(s: String) -> void:
 		for q in list.get_children():
 			list.remove_child(q)
 			q.queue_free()
-		if main.net.url:
+		if main.net.astray:
+			list.add_child(_note("이 판에는 섬 주소가 빠져 있어요. 보내 준 친구에게 새 파일을 받아 주세요."))
+		elif main.net.url:
 			list.add_child(_button("%s, 섬으로" % main.NAMES[main.me.who], _knock, true) if main.net.key else _button("초대 코드로 들어가기", func(): go("code"), true))
 		elif new_here:
 			list.add_child(_button("섬으로 들어가기", func(): go("who"), true))
@@ -232,12 +238,14 @@ func go(s: String) -> void:
 		two.add_child(_button("끝내기", main.bye, false, 183.))
 		list.add_child(two)
 		if main.net.newest and main.net.newest != main.net.build:
-			var l: Label = main.hud._label(Label.new(), 19, Color.WHITE, Color(.05, .16, .18, .6))
-			l.text = "새 판이 나왔어요. 받아 두면 다음부터 새 모습이에요."
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			list.add_child(l)
+			list.add_child(_note("새 판이 나왔어요. 받아 두면 다음부터 새 모습이에요."))
 	name_.queue_redraw()
 	fill.queue_redraw()
+func _note(s: String) -> Label:
+	var l: Label = main.hud._label(Label.new(), 19, Color.WHITE, Color(.05, .16, .18, .6))
+	l.text = s
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
 func input(e: InputEvent) -> void:
 	var hit: bool = (e is InputEventKey or e is InputEventMouseButton or e is InputEventJoypadButton) and e.is_pressed() and not e.is_echo()
 	if not hit:

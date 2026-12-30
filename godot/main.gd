@@ -1908,6 +1908,12 @@ func _process(raw: float) -> void:
 			slow = 0.
 			quality(sky.quality + 1)
 
+## What was made but never came to be shown goes too. A release build trips over things left lying about when it shuts.
+func _exit_tree() -> void:
+	for n in [hud.card, hud.card2, hud.gained, hud.peep_, hud.gift_, hud.line_in, hud.talk_log, hud.here, title.code]:
+		if is_instance_valid(n) and n.get_parent() == null:
+			n.free()
+
 ## The window's own cross also sends you to bed first. Pressed again it closes at once.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and kept():

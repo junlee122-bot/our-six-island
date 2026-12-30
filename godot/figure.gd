@@ -136,6 +136,7 @@ static func friend(who: String, props: Node3D) -> Figure:
 		f.parts[a] = p
 	f.parts.scarf.position = Vector3(0, -.13, .01)
 	f.dress({hair = who, head = who, glasses = who, top = who, bottom = who, shoes = who})
+	props.free() # only the four things in their hands and round their neck were wanted; the rest of the model would lie about for ever
 	return f
 
 ## Trousers under someone else's top: the waist drawn in and pulled up so no gap or edge shows.

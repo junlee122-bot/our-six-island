@@ -5,7 +5,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
-import { as_, hear, tidy } from './src/words.ts';
+import { FRIENDS, as_, hear, tidy } from './src/words.ts';
+import { health, keep, nights, prune } from './src/copies.ts';
 import { newCode, readCode, spoken } from './src/keys.ts';
 
 const slow = process.argv.includes('--slow'), port = 8800 + Math.floor(Math.random() * 100), at = `http://127.0.0.1:${port}`, OWNER = 'an-owner-key-for-this-check-only', dir = await mkdtemp(join(tmpdir(), 'moshi-'));
@@ -23,6 +24,21 @@ ok('only what is known is passed on', JSON.stringify(as_({ act: 'sit', evil: 'x'
 const many = new Set(Array.from({ length: 5000 }, newCode));
 ok('codes differ and read back', many.size === 5000 && [...many].every((c) => readCode(spoken(c).toLowerCase()) === c && readCode(` ${c} `) === c));
 ok('no code from nonsense', [null, 7, '', 'AAAA', '0000-0000-0000', 'A'.repeat(50)].every((c) => readCode(c) === null));
+
+// ---- the nights' copies, in a box made of nothing
+{
+  const DAY = 86_400_000, t0 = Date.UTC(2026, 0, 1, 20, 20), box = (o = {}) => { const m = new Map(); let now = t0; return { m, at: (t) => { now = t; }, put: async (k, v, q) => { if (o.full) throw new Error('full'); m.set(k, { key: k, v: o.spoils ? v.slice(1) : v, size: v.length, uploaded: new Date(now), customMetadata: q.customMetadata }); }, get: async (k) => { const q = m.get(k); return q ? { ...q, text: async () => q.v } : null; }, head: async (k) => m.get(k) ?? null, delete: async (l) => { for (const k of [l].flat()) m.delete(k); }, list: async ({ prefix, cursor = '0' }) => { const l = [...m.keys()].filter((k) => k.startsWith(prefix)).sort(), n = Number(cursor); return { objects: l.slice(n, n + 25).map((k) => m.get(k)), truncated: n + 25 < l.length, cursor: String(n + 25) }; } }; };
+  const isle = (n) => JSON.stringify({ moshi: 1, at: 1, invites: [], keys: [], olds: [], days: [], writes: [], books: FRIENDS.slice(0, n).map((who) => ({ who, rev: 1, at: 1, id: 'x', page: JSON.stringify({ who, v: 1, mine: { beom: 5 } }) })) }), name = (t) => `nightly/${new Date(t + 9 * 3600_000).toISOString().slice(0, 10)}`;
+  const b = box(); await keep(b, 'by-hand/2025-01-01T000000', isle(9)); let t = t0;
+  for (let i = 0; i < 95; i++, t += DAY) { b.at(t); await keep(b, name(t), isle(9)); await prune(b, t); }
+  const h = await health(b, t - DAY + 3600_000); ok(`ninety-five nights: two months are kept, ${h.count}`, h.count === 61 && h.wrong === '' && h.books === 9 && h.last === `${name(t - DAY)}.json`);
+  ok('a night was missed: late', (await health(b, t + 3 * 3600_000)).wrong === 'late');
+  await prune(b, t + 400 * DAY); ok('whatever happens the newest thirty stay, and what was made by hand', (await nights(b)).length === 30 && b.m.has('by-hand/2025-01-01T000000.json'));
+  b.at(t); await keep(b, name(t), isle(8)); ok('fewer friends than the night before', (await health(b, t)).wrong === 'fewer');
+  const fails = async (o, s) => { try { await keep(box(o), 'nightly/2026-01-01', s); return false; } catch { return true; } };
+  ok('a full box, a spoilt copy and half an island are no copies', await fails({ full: true }, isle(1)) && await fails({ spoils: true }, isle(1)) && await fails({}, '{"moshi":1}'));
+  ok('without a box the owner is told', (await health(undefined, 0)).wrong === 'no bucket');
+}
 
 // ---- the server
 let log = ''; const extra = [];
@@ -123,7 +139,12 @@ try {
   ok('the owner sees how the line is', j3.how?.ms === 41.234 && j3.how.again === 2 && j3.book.rev === 5 && l3.today.in > 5 && l3.today.clash >= 5 && b.of('how').length === 0); f3.ws.close();
 
   // ---- a copy of everything, and a new island out of it
-  ok('a copy into the bucket', /^by-hand\/\d{4}/.test((await call('/owner/backup', { key: OWNER, body: { who: 'all' } })).name ?? ''));
+  const hand = await call('/owner/backup', { key: OWNER, body: { who: 'all' } }); ok('a copy into the bucket, read back', /^by-hand\/\d{4}/.test(hand.name ?? '') && hand.books === 1 && hand.size > 1000);
+  // what the owner's other tools on their own computer read; more may be added, nothing may go
+  const o = await call('/owner/friends', { key: OWNER }), has = (q, l) => l.every((k) => k in q);
+  ok('the shape the owner’s tools know', has(o, ['friends', 'today', 'days', 'build', 'bucket', 'size']) && o.friends.length === 9 && o.friends.every((f) => has(f, ['who', 'name', 'here', 'computers', 'seen', 'invited', 'book']) && has(f.book, ['rev', 'at'])));
+  const inv = await call('/owner/invite', { key: OWNER, body: { who: 'yuchan' } }); ok('and an invitation’s', has(inv, ['who', 'name', 'code', 'days']) && /^[A-Z0-9]{4}(-[A-Z0-9]{4}){2}$/.test(inv.code) && inv.days === 14);
+  ok('no night yet, and the owner is told so', o.backup.wrong === 'none yet' && o.backup.count === 0);
   const { status: st, ...copy } = await call('/owner/export', { key: OWNER }); ok('and one to take away', st === 200 && copy.books.length === 1 && copy.keys.length >= 3 && !JSON.stringify(copy).includes(other.key));
   ok('not by strangers', (await call('/owner/export', { key: other.key })).status === 401);
   const dir2 = await mkdtemp(`${tmpdir()}/moshi-`), port2 = port + 100, at2 = at.replace(port, port2), child2 = serve(port2, dir2); extra.push([child2, dir2]);
@@ -144,7 +165,11 @@ try {
   for (let i = 0; i < 6; i++) last = await call('/owner/friends', { key: `wrong-owner-key-${i}` });
   ok('the owner’s door the same', last.status === 429 && (await call('/owner/friends', { key: OWNER })).status === 429);
 
-  ok('a night’s copy', (await fetch(`${at}/__scheduled?cron=20+20+*+*+*`)).status === 200);
+// ---- the nights
+  const night = async (at_, t) => (await fetch(`${at_}/__scheduled?cron=20+20+*+*+*${t ? `&time=${t}` : ''}`)).status === 200, DAY_ = 86_400_000;
+  await call('/health'); ok('a night’s copy', await night(at)); const told = async (at_) => (await call('/owner/friends', { key: OWNER }, at_)).backup;
+  const h1 = await told(at2); ok('the other island has none', h1.wrong === 'none yet');
+  await night(at2); const h2 = await told(at2); ok(`and then one: ${h2.last}, ${h2.books} books`, h2.count === 1 && h2.wrong === '' && h2.books === 1 && /^nightly\/\d{4}-\d\d-\d\d\.json$/.test(h2.last));
   if (slow) {
     // one friend stays silent, as a computer whose plug was pulled; the other says "ping" as the game does
     b.send('ping'); const beat = setInterval(() => b.send('ping'), 8_000), f = await walk(back.key), n = b.of('gone').length, t = Date.now();

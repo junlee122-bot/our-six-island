@@ -1,9 +1,13 @@
 # 모시모시 섬(범타듀밸리2)의 서버를 올린다. 단추를 눌러야만 돈다: 푸시로는 절대 돌지 않는다.
 # 옛 웹 게임의 서버(deploy-worker.yml)와는 이름도, 저장도, 비밀도 다르다.
 #
-# 필요한 비밀: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID (이미 있는 것),
-#   MOSHI_OWNER_KEY (진짜 섬의 운영자 열쇠), MOSHI_OWNER_KEY_TEST (시험 섬의 것). 둘 다 24자 이상.
-# 먼저 만들어 둘 것: R2 상자 moshi-backup, moshi-backup-test.
+# 올리는 일은 moshi-server/deploy.mjs가 한다: 살펴보고, 백업하고, 올리고, 기록이 그대로인지 보고, 이상하면 되돌린다.
+# 운영자 열쇠는 바꾸지 않는다. 한 번도 올린 적 없는 섬을 처음 열 때(first)만 넣는다.
+#
+# 필요한 비밀: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID (이미 있는 것)
+#   시험 섬: MOSHI_URL_TEST(주소), MOSHI_OWNER_KEY_TEST(서버에 이미 들어 있는 것과 같은 열쇠)
+#   진짜 섬: MOSHI_URL_MAIN, MOSHI_OWNER_KEY. 비어 있으면 멈춘다. 다른 섬의 것을 대신 쓰지 않는다.
+# 먼저 만들어 둘 것: R2 상자 moshi-backup, moshi-backup-test(만들었음).
 name: Moshi island server
 
 on:
@@ -18,6 +22,18 @@ on:
         description: '진짜 섬(main)이면 "진짜"라고 적어 주세요'
         type: string
         default: ''
+      go:
+        description: '정말 올리기 (끄면 살펴보기만 해요)'
+        type: boolean
+        default: false
+      build:
+        description: '새 게임을 나눠 줬다면 그 판 이름. 비우면 지금 그대로'
+        type: string
+        default: ''
+      first:
+        description: '한 번도 올린 적 없는 섬을 처음 여는 것'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,16 +65,28 @@ jobs:
         run: node --experimental-strip-types --no-warnings moshi-server/check.mjs
       - name: Nine at once, a bad line, a fall
         run: node moshi-server/crowd.mjs 10
-      - name: Deploy
+      - name: The way up itself, against a stand-in
+        run: node moshi-server/check_deploy.mjs
+      - name: Look, copy, go up, look again
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          OWNER_KEY: ${{ inputs.island == 'main' && secrets.MOSHI_OWNER_KEY || secrets.MOSHI_OWNER_KEY_TEST }}
-        # Values go through stdin only: never on the command line, in files or in logs.
+          # Each island's own, under its own name; the other's are not even in the room.
+          MOSHI_URL_TEST: ${{ inputs.island == 'test' && secrets.MOSHI_URL_TEST || '' }}
+          MOSHI_OWNER_KEY_TEST: ${{ inputs.island == 'test' && secrets.MOSHI_OWNER_KEY_TEST || '' }}
+          MOSHI_URL_MAIN: ${{ inputs.island == 'main' && secrets.MOSHI_URL_MAIN || '' }}
+          MOSHI_OWNER_KEY: ${{ inputs.island == 'main' && secrets.MOSHI_OWNER_KEY || '' }}
+          GO: ${{ inputs.go }}
+          BUILD: ${{ inputs.build }}
+          FIRST: ${{ inputs.first }}
+        # Values go through the surroundings and stdin only: never on the command line, in files or in logs.
         run: |
-          if [ "${#OWNER_KEY}" -lt 24 ]; then echo "::error::운영자 열쇠가 없거나 24자보다 짧아요."; exit 1; fi
-          CLOUDFLARE_ACCOUNT_ID="$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | grep -oiE '[0-9a-f]{32}' | head -1)"
+          CLOUDFLARE_ACCOUNT_ID="$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | grep -oiE '[0-9a-f]{32}' | head -1 || true)"
           CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::error::Cloudflare 비밀이 비어 있어요."; exit 1; fi
           export CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN
-          npx wrangler deploy --config moshi-server/wrangler.jsonc --env "$ISLAND"
-          printf '%s' "$OWNER_KEY" | npx wrangler secret put OWNER_KEY --config moshi-server/wrangler.jsonc --env "$ISLAND"
+          set -- "$ISLAND"
+          if [ "$GO" = true ]; then set -- "$@" --go; fi
+          if [ "$FIRST" = true ]; then set -- "$@" --first; fi
+          if [ -n "$BUILD" ]; then set -- "$@" --build "$BUILD"; fi
+          node moshi-server/deploy.mjs "$@"

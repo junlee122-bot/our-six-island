@@ -2,10 +2,11 @@
 // walk and what they say, and keeping each friend's page. What is said is passed on and forgotten.
 import { DurableObject } from 'cloudflare:workers';
 import { Books, LONGEST, dump, putBack, sound, whole } from './books.ts';
+import { health, keep } from './copies.ts';
 import { bearer, newCode, newKey, print, readCode, same, spoken } from './keys.ts';
 import { FRIENDS, NAMES, OLDEST, VERSION, hear, isFriend, type As, type At, type How, type Wear, type Who } from './words.ts';
 
-export interface Env { ISLAND: DurableObjectNamespace<Island>; OWNER_KEY?: string; STAGE?: string; BUILD?: string; BACKUPS?: R2Bucket }
+export interface Env { ISLAND: DurableObjectNamespace<Island>; OWNER_KEY?: string; STAGE?: string; BUILD?: string; COMMIT?: string; BACKUPS?: R2Bucket }
 
 /** What an open line remembers of its friend, so that the object may sleep between messages. */
 type Line = { who: Who; key: string; at?: At; as?: As; wear?: Wear; how?: How; n: number; since: number };
@@ -127,14 +128,15 @@ export class Island extends DurableObject<Env> {
     if (path === '/owner/friends') {
       const day = new Date(now + 9 * 3_600_000).toISOString().slice(0, 10), days = this.sql.exec<{ day: string; k: string; n: number }>('SELECT day, k, n FROM days WHERE day > ? ORDER BY day DESC', new Date(now - 14 * DAY).toISOString().slice(0, 10)).toArray();
       const keys = this.sql.exec<{ who: string; n: number; seen: number }>('SELECT who, COUNT(*) AS n, MAX(seen) AS seen FROM keys GROUP BY who').toArray(), asked = this.sql.exec<{ who: string }>('SELECT DISTINCT who FROM invites').toArray().map((r) => r.who);
-      return Response.json({ friends: FRIENDS.map((who) => ({ who, name: NAMES[who], here: this.lines(who).length > 0, computers: keys.find((k) => k.who === who)?.n ?? 0, seen: keys.find((k) => k.who === who)?.seen ?? 0, invited: asked.includes(who), how: this.lines(who).map((ws) => this.line(ws)?.how)[0], book: this.books.when(who) })), today: Object.fromEntries(days.filter((d) => d.day === day).map((d) => [d.k, d.n])), days, build: this.env.BUILD ?? '', bucket: !!this.env.BACKUPS, size: this.sql.databaseSize });
+      return Response.json({ friends: FRIENDS.map((who) => ({ who, name: NAMES[who], here: this.lines(who).length > 0, computers: keys.find((k) => k.who === who)?.n ?? 0, seen: keys.find((k) => k.who === who)?.seen ?? 0, invited: asked.includes(who), how: this.lines(who).map((ws) => this.line(ws)?.how)[0], book: this.books.when(who) })), today: Object.fromEntries(days.filter((d) => d.day === day).map((d) => [d.k, d.n])), days, build: this.env.BUILD ?? '', bucket: !!this.env.BACKUPS, backup: await health(this.env.BACKUPS, now), commit: this.env.COMMIT ?? '', size: this.sql.databaseSize });
     }
     if (path === '/owner/export') return new Response(dump(this.sql), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
     if (path === '/owner/backup') {
       if (!this.env.BACKUPS) return no(501, 'no bucket');
-      const name = `by-hand/${new Date(now).toISOString().slice(0, 19).replace(/:/g, '')}.json`;
-      await this.env.BACKUPS.put(name, dump(this.sql));
-      return Response.json({ name });
+      try {
+        const c = await keep(this.env.BACKUPS, `by-hand/${new Date(now).toISOString().slice(0, 19).replace(/:/g, '')}`, dump(this.sql));
+        return Response.json({ name: c.name, size: c.size, books: c.books });
+      } catch (e) { console.error('the copy was not kept:', e instanceof Error ? e.message : e); return no(500, 'the copy was not kept'); }
     }
     if (path === '/owner/import') {
       const why = whole(body.copy);

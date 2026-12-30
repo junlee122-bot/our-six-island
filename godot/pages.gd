@@ -40,7 +40,10 @@ func _leave_word() -> void:
 
 # ---- what is written
 func now() -> Dictionary:
-	return {who = main.me.who, v = Purse.V, me = main.me, mine = main.purse.mine(), museum = main.purse.museum, cards = main.purse.cards}
+	var p := {who = main.me.who, v = Purse.V, me = main.me, mine = main.purse.mine(), museum = main.purse.museum, cards = main.purse.cards}
+	if main.purse.later: # of a newer game
+		p.later = main.purse.later
+	return p
 ## The same words for the same page, whoever wrote the numbers down. Which day somebody last looked at the letter box or the shore is no change by itself.
 static func fingerprint(p: Dictionary) -> String:
 	var j := JSON.new()
@@ -116,6 +119,9 @@ func take(p: Dictionary, r: int) -> bool:
 	Shelf.lay_by(path, "before-island")
 	var book: Dictionary = {v = Purse.V, been = true, me = p.get("me", {}), all = main.purse.all.duplicate(true), museum = p.get("museum", {}), cards = p.get("cards", {})}
 	book.all[main.me.who] = p.mine
+	for k in p: # and what a newer game added to it, "later" too
+		if not k in ["who", "mine"] and not book.has(k):
+			book[k] = p[k]
 	if Purse.sound(JSON.parse_string(JSON.stringify(book))) != "ok" or not Shelf.write(path, book, Purse.sound):
 		return false
 	main.reread()

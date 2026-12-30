@@ -6,7 +6,6 @@ var main: Node3D
 var who := ""
 var fig: Figure
 var tag: Label
-var props: Node3D
 var p := Vector2.ZERO
 var y := 0.
 var a := 0.
@@ -28,7 +27,7 @@ var on := 0.
 func _init(m: Node3D, w: String) -> void:
 	main = m
 	who = w
-	props = (load("res://people/me.scn") as PackedScene).instantiate()
+	var props := (load("res://people/me.scn") as PackedScene).instantiate()
 	main.isle.dress(props, true)
 	fig = Figure.friend(w, props)
 	main.add_child(fig.root)
@@ -97,7 +96,6 @@ func free_() -> void:
 			n.queue_free()
 	main.hud.hush(who)
 	fig.root.queue_free()
-	props.queue_free()
 	tag.queue_free()
 
 func see(m: Dictionary) -> void:

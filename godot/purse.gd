@@ -162,6 +162,7 @@ static func _four(d: int) -> Array:
 const V := 1
 var me := {} # who this computer belongs to and what they wear
 var been := false # they have said who they are and gone in
+var later := {} # of the whole book: what a newer game wrote and this one does not know. Each friend's own is in mine().later
 var shut := "" # why nothing may be written now: "reading", "broken", "newer"
 func clear() -> void:
 	all = {}
@@ -170,8 +171,38 @@ func clear() -> void:
 	last = []
 	me = {}
 	been = false
+	later = {}
 func save(path: String) -> bool:
-	return Shelf.write(path, {v = V, been = been, me = me, all = all, museum = museum, cards = cards}, sound)
+	var d := {v = V, been = been, me = me, all = all, museum = museum, cards = cards}
+	if later:
+		d.later = later
+	return Shelf.write(path, d, sound)
+## Friends do not all have the newest game on the same day, and a page goes from one computer to another. What this game does not
+## know is not used, but it is kept under "later" and handed on, so that an older game never rubs out what a newer one wrote.
+static func _beyond(raw: Dictionary, got: Dictionary) -> Dictionary: # of the page as it lay there, what did not come in
+	var o := {}
+	for k in raw:
+		if str(k) == "later":
+			continue
+		if not got.has(k):
+			o[k] = raw[k]
+		elif raw[k] is Dictionary and got[k] is Dictionary:
+			var more := _beyond(raw[k], got[k])
+			if more:
+				o[k] = more
+	return o
+static func _give(to: Dictionary, back: Dictionary) -> void: # it is tried again every time: perhaps this game knows it by now
+	for k in back:
+		if not to.has(k):
+			to[k] = back[k]
+		elif to[k] is Dictionary and back[k] is Dictionary:
+			_give(to[k], back[k])
+		elif to[k] is Array and back[k] is Array:
+			to[k] = to[k] + back[k]
+static func _lay(to: Dictionary, path: Array, q) -> void: # one thing out of a list
+	for k in path.slice(0, -1):
+		to = to.get_or_add(k, {})
+	to.get_or_add(path[-1], []).append(q)
 ## Whether a page can be trusted. Only its shape: things and clothes that are no longer made are simply left out below.
 static func sound(d) -> String:
 	if not d is Dictionary or not (d.get("v", 1) is float or d.get("v", 1) is int):
@@ -196,6 +227,8 @@ func open(path: String) -> String:
 	if leaf.state != "ok":
 		return leaf.state
 	var d: Dictionary = leaf.page
+	if d.get("later") is Dictionary:
+		_give(d, d.later)
 	me = d.get("me", {})
 	been = is_same(d.get("been"), true)
 	if d.get("museum") is Dictionary:
@@ -215,34 +248,52 @@ func open(path: String) -> String:
 			continue
 		var m := fresh()
 		var o: Dictionary = d.all[w]
+		if o.get("later") is Dictionary:
+			_give(o, o.later)
+		var aside := {}
 		m.beom = maxi(0, int(o.get("beom", START)))
 		for q in o.get("bag", []):
 			if q is Dictionary and not Goods.about(str(q.get("k"))).is_empty() and m.bag.size() < POCKETS and int(q.get("n", 0)) > 0:
 				m.bag.append({k = q.k, n = clampi(int(q.n), 1, PILE), cm = float(q.get("cm", 0.))})
+			elif q is Dictionary and q.get("k") is String and int(q.get("n", 0)) > 0:
+				_lay(aside, ["bag"], q)
 		for k in o.get("own", []): # clothes that were renamed since then are left out
 			var p := str(k).split(":")
+			var n_: int = m.own.size()
 			if p.size() == 2 and Salon.PRICE.has(p[0]) and Salon.known(p[0], p[1]):
 				m.own.append(k)
 			if p.size() == 2 and FIRST.has(p[0]) and (Figure.rail().has(p[1]) or p[1] in ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan", "chaerin"]):
 				m.own.append(k)
+			if m.own.size() == n_ and k is String:
+				_lay(aside, ["own"], k)
 		for k in o.get("best", {}):
 			if Fish.KINDS.has(k):
 				m.best[k] = float(o.best[k])
 		for k in o.get("known", []):
 			if not Goods.about(str(k)).is_empty():
 				m.known.append(k)
+			elif k is String:
+				_lay(aside, ["known"], k)
 		var f = o.get("found")
 		if f is Array and f.size() == 2 and f[1] is Array:
 			m.found = [int(f[0]), f[1].map(func(v): return int(v))]
 		for q in o.get("yard", []): # where their things were left
 			if q is Array and q.size() == 4 and Haul.KINDS.has(str(q[0])) and (q[1] is float or q[1] is int) and (q[2] is float or q[2] is int) and (q[3] is float or q[3] is int):
 				m.yard.append([str(q[0]), float(q[1]), float(q[2]), float(q[3])])
+			elif q is Array and q.size() >= 4 and q[0] is String and not Haul.KINDS.has(q[0]):
+				_lay(aside, ["yard"], q)
 		for q in o.get("crops", []):
 			if q is Array and q.size() == 5 and Play.CROPS.has(str(q[0])) and m.crops.size() < Play.PLOTS and (q[1] is float or q[1] is int) and (q[2] is float or q[2] is int):
 				m.crops.append([str(q[0]), float(q[1]), float(q[2]), int(q[3]), bool(q[4])])
+			elif q is Array and q.size() >= 5 and q[0] is String:
+				_lay(aside, ["crops"], q)
 		m.arrive = clampi(int(o.arrive), 0, 4) if o.get("arrive") is float or o.get("arrive") is int else 3 if been else 0 # who was here before there was a boat has long arrived
 		m.bond = Bond.clean(o.get("bond"))
 		m.post = Bond.clean_post(o.get("post"))
+		if o.get("post") is Dictionary and o.post.get("box") is Array:
+			for q in o.post.box: # a letter from somebody who has not come here yet
+				if q is Dictionary and q.get("w") is String and not Talk.WORDS.has(q.w):
+					_lay(aside, ["post", "box"], q)
 		if o.get("yodongi") is Dictionary: # 민재's: that they have met, and who has said what about it
 			var was: Dictionary = o.yodongi
 			m.yodongi = {v = 1, met = is_same(was.get("met"), true), talk = {}, doors = int(was.doors) if was.get("doors") is float or was.get("doors") is int else 0}
@@ -267,16 +318,26 @@ func open(path: String) -> String:
 				for q in y.put:
 					if q is Array and q.size() == 5 and Haul.KINDS.has(str(q[0])) and q.slice(1).all(func(v): return v is float or v is int):
 						m.home.put.append([str(q[0]), int(q[1]), float(q[2]), float(q[3]), float(q[4])])
+					elif q is Array and q.size() >= 5 and q[0] is String and not Haul.KINDS.has(q[0]):
+						_lay(aside, ["home", "put"], q)
 			for q in Homes.LOOKS:
 				var got = y.own.get(q) if y.get("own") is Dictionary else null
 				if got is Array:
 					m.home.own[q] = Homes.LOOKS[q].keys().filter(func(k): return k in got)
+					for k in got:
+						if k is String and not Homes.LOOKS[q].has(k):
+							_lay(aside, ["home", "own", q], k)
 				var on := str(y.look.get(q, "")) if y.get("look") is Dictionary else ""
 				m.home.look[q] = on if on in m.home.own[q] else ""
 		var e = o.get("dug")
 		if e is Array and e.size() == 2 and e[1] is Array:
 			m.dug = [int(e[0]), e[1].map(func(v): return int(v))]
+		var more := _beyond(o, m)
+		_give(more, aside)
+		if more:
+			m.later = more
 		all[w] = m
+	later = _beyond(d, {v = 1, been = 1, me = 1, all = 1, museum = museum, cards = 1})
 	return "ok"
 ## The only friend anything has ever happened to, or "".
 func only() -> String:
