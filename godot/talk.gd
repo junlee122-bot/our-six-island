@@ -104,6 +104,8 @@ static func by(d, sky: Atmosphere) -> Array:
 	return d if d is Array else d.get(sky.weather, d.get(sky.time, d.any))
 ## The first words. Some know a face the first time they see it.
 static var met := {}
+static func new_to(who: String, you: String) -> bool: # they still owe you their own first words
+	return WORDS[who].has("first") and WORDS[who].first.has(you) and not met.has(who + you)
 static func open(who: String, you: String, sky: Atmosphere) -> Array:
 	var w: Dictionary = WORDS[who]
 	if w.has("first") and w.first.has(you) and not met.has(who + you):

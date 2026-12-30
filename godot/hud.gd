@@ -141,6 +141,18 @@ class Icon extends Button:
 				draw_polyline([c + Vector2(-9, -14), c + Vector2(-9, 13)], i, w, true)
 				draw_polyline([c + Vector2(-9, 1), c + Vector2(10, 1), c + Vector2(10, 13)], i, w, true)
 				draw_line(c + Vector2(-9, -11), c + Vector2(-9, -2), i, 5., true)
+			"ride": # its head from the side: a blunt nose, three crests, an eye and the round cheek
+				for q in [[-2, -8, -9, -20, 6, -10], [-8, -5, -18, -13, -3, -9], [-11, 1, -21, -4, -8, -5]]:
+					draw_colored_polygon(PackedVector2Array([c + Vector2(q[0], q[1]), c + Vector2(q[2], q[3]), c + Vector2(q[4], q[5])]), i)
+				var pts := PackedVector2Array()
+				for q in [[-12, 14], [-13, 4], [-10, -4], [-3, -9], [6, -9], [14, -5], [18, 0], [17, 4], [11, 7], [3, 9], [0, 14]]:
+					pts.append(c + Vector2(q[0], q[1]))
+				draw_colored_polygon(pts, i)
+				pts.append(pts[0])
+				draw_polyline(pts, i, 2., true)
+				var hole := TEAL if button_pressed else CREAM
+				draw_circle(c + Vector2(5, -3), 2.8, hole, true, -1., true)
+				draw_circle(c + Vector2(-4, 3), 3.8, hole, true, -1., true)
 			"menu":
 				for q in [-8., 0., 8.]:
 					draw_line(c + Vector2(-12, q), c + Vector2(12, q), i, w + .4, true)
@@ -301,7 +313,7 @@ func _tap(k: String) -> void:
 	elif k == "menu":
 		menu_called.emit()
 	else:
-		did.emit({deco = "deco", bag = "bag", closet = "wardrobe", mood = "feel"}[k])
+		did.emit({ride = "ride", deco = "deco", bag = "bag", closet = "wardrobe", mood = "feel"}[k])
 ## Rows with the name on the left and the choices on the right, all starting on the same line. The first screen has them too.
 func prefer(k: String, q) -> void:
 	Prefs.put(k, q, keeps)
@@ -437,6 +449,43 @@ func bubble(who: String, s: String) -> void:
 	l.visible = false
 	root.add_child(l)
 	sheets[who] = l
+## The first time the two meet: whose present it is, and what to do now. No lines puts it away.
+var gift_ := PanelContainer.new()
+func gift(lines: Array, picked: Callable) -> void:
+	for q in gift_.get_children():
+		gift_.remove_child(q)
+		q.queue_free()
+	gift_.visible = not lines.is_empty()
+	if lines.is_empty():
+		return
+	if gift_.get_parent() == null:
+		var b := flat(CREAM, 26, Vector2(34, 24))
+		b.shadow_color = Color(.1, .07, .03, .25)
+		b.shadow_size = 12
+		gift_.add_theme_stylebox_override("panel", b)
+		gift_.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP) # up here it covers neither of the two
+		gift_.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		gift_.offset_top = 84
+		root.add_child(gift_)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	gift_.add_child(v)
+	for i in lines.size():
+		var l := _label(Label.new(), 25 if i == 0 else 19, INK_ if i == 0 else TEAL, Color(0, 0, 0, 0))
+		l.text = lines[i]
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 640.
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 14)
+	v.add_child(h)
+	for o in [["올라타기   H", true], ["조금 더 보기", false]]:
+		var b := _btn(Button.new(), o[0], TEAL if o[1] else PAPER, CREAM if o[1] else INK_, 22)
+		b.pressed.connect(func(): picked.call(o[1]))
+		h.add_child(b)
+	gift_.reset_size()
 func hush(who: String) -> void:
 	if sheets.has(who):
 		sheets[who].queue_free()
@@ -518,12 +567,13 @@ func _init() -> void:
 	br.offset_left = -26
 	br.offset_bottom = -16
 	root.add_child(br)
-	for o in [["deco", "꾸미기", "B"], ["bag", "가방", "Tab"], ["closet", "옷장", "C"], ["mood", "마음", "F"], ["map", "지도", "M"], ["menu", "메뉴", "Esc"]]:
+	for o in [["ride", "요동이", "H"], ["deco", "꾸미기", "B"], ["bag", "가방", "Tab"], ["closet", "옷장", "C"], ["mood", "마음", "F"], ["map", "지도", "M"], ["menu", "메뉴", "Esc"]]:
 		var b := Icon.new(o[0], o[1], o[2], ui)
 		b.pressed.connect(_tap.bind(o[0]))
 		br.add_child(b)
 		icons[o[0]] = b
 	icons.deco.visible = false
+	icons.ride.visible = false
 	_btn(wide, "가까이 보기   M", CREAM, INK_, 24)
 	wide.pressed.connect(func(): wide_toggled.emit())
 	_center(wide, -28)

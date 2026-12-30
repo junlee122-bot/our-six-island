@@ -107,6 +107,7 @@ func night(then: Callable) -> void:
 		after = Callable()
 		f.call()
 		return
+	main.ride.away()
 	var safe: bool = main.keep()
 	after = then
 	bye = 0.

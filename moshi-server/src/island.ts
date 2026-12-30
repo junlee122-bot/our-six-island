@@ -120,7 +120,7 @@ export class Island extends DurableObject<Env> {
     if (line.n < 0) return this.close(ws, NOISY, 'too much at once');
     const m = typeof raw === 'string' ? hear(raw) : null;
     if (m?.t === 'at') line.at = m.at;
-    if (m?.t === 'as') line.as = m.as;
+    if (m?.t === 'as') { if (m.as.act === 'ride' && line.who !== 'minjae') m.as.act = 'idle'; line.as = m.as; } // 요동이 carries 민재 and nobody else
     if (m?.t === 'wear') line.wear = m.wear;
     ws.serializeAttachment(line);
     if (m) this.tell({ ...m, who: line.who }, line.who);

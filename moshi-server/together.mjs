@@ -64,6 +64,9 @@ try {
   await a.gd('feel("laugh")'); ok('a laugh', await seen(b, 'minjae', (e) => e.feel)); await nap(300);
   await a.gd('doing("tea")'); ok('a cup of tea', await seen(b, 'minjae', (e) => e.cup)); await a.gd('doing("sip")'); ok('and a sip', await seen(b, 'minjae', (e) => e.clip === 'sip')); await nap(2600); await a.gd('doing("sip")'); ok('and one more', await seen(b, 'minjae', (e) => e.clip === 'sip')); await a.gd('set("tea", 0)');
   await nap(3000); await a.gd('doing("dance")'); ok('a dance', await seen(b, 'minjae', (e) => e.act === 'dance')); await a.gd('stop()');
+  await a.gd('ride.notes().set("met", true)'); await a.gd('doing("ride")'); await b.gd('doing("ride")');
+  ok('민재 comes riding, and is seen up there', await seen(b, 'minjae', (e) => e.act === 'ride' && e.beast && e.high > 0.4)); ok('it carries nobody else', (await b.gd('ride.step')) === '' && (await b.gd('ride.busy()')) === false);
+  await nap(900); await a.gd('doing("ride")'); ok('and down again', await seen(b, 'minjae', (e) => e.act === 'idle' && !e.beast && e.high < 0.1));
   await a.gd('me.set("top", "hohyeon")'); await a.gd('put_on(me)'); ok('another coat', await seen(b, 'minjae', (e) => e.wears.top === 'hohyeon'));
   await a.gd('me.set("hair", "h_cloud")'); await a.gd('put_on(me)'); ok('another hair', await seen(b, 'minjae', (e) => e.wears.hair === 'h_cloud'));
   await a.gd('go(Vector2(13.4, 36.8))'); await a.gd('doing("fish")'); ok('fishing, with a rod', await seen(b, 'minjae', (e) => e.act === 'fish' && (e.rod || !e.seen))); await b.gd('go(Vector2(13.4, 33.0))'); ok('and the rod is seen', await seen(b, 'minjae', (e) => e.seen && e.rod)); await a.gd('stop()'); ok('and put away', await seen(b, 'minjae', (e) => !e.rod)); await a.gd('go(Vector2(1.0, 5.4))'); await b.gd('go(Vector2(3.0, 6.0))');

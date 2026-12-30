@@ -340,6 +340,7 @@ const SITS := {
 	out = {h = .12, leg = -1.5, knee = .08, out = .2, roll = 0., aL = Vector3(.62, 0, .16), f = -.05, lean = -.2, nod = .12, lay = 0.},
 	snug = {h = .1, leg = -.15, knee = .03, out = .05, roll = 0., aL = Vector3(-.05, 0, .16), f = -.12, lean = .03, nod = .1, lay = 1.}, # under a quilt, flat on the back, arms down at the sides
 	bedup = {h = .13, leg = -1.5, knee = .06, out = .1, roll = 0., aL = Vector3(-.5, 0, .1), f = -.5, lean = .06, nod = .02, lay = 0.}, # sitting up in it, legs still inside
+	ride = {h = .075, leg = -.95, knee = 1.15, out = .85, roll = 0., aL = Vector3(-.95, 0, .02), f = -.5, lean = .1, nod = -.03, lay = 0.}, # on 요동이: hands and feet are put where they belong by _brace
 	lie = {h = .17, leg = -.32, knee = .06, out = .07, roll = 0., aL = Vector3(-.74, -.64, -.42), f = -.49, lean = .16, nod = .1, lay = 1.}, # on the back, one arm for a pillow, one knee up
 }
 ## How each friend likes to sit on the ground.
@@ -519,6 +520,38 @@ static func _in(x: float, a: float, b: float, c: float, d: float) -> float:
 func sk_turn() -> void:
 	if sk:
 		sk.rotation.y = spin
+## Hands and feet that hold on to something: where each belongs in the world, and how firmly it is there.
+var brace := {} # handL, handR, footL, footR: [place, 0..1]
+var brace_way := Basis.IDENTITY # which way what they hold on to is facing
+func _brace() -> void:
+	var inv := sk.global_transform.affine_inverse()
+	for k in brace:
+		var firm: float = brace[k][1]
+		if firm < .002:
+			continue
+		var s: String = k.right(1)
+		var side := 1. if s == "L" else -1.
+		var hand: bool = k.begins_with("hand")
+		var a: int = bone[("arm" if hand else "leg") + s]
+		var b: int = bone[("fore" if hand else "shin") + s]
+		var l1 := sk.get_bone_pose_position(b).length()
+		var l2: float = sk.get_bone_pose_position(bone["hand" + s]).length() + .03 if hand else .2
+		var carrier := sk.get_bone_global_pose(sk.get_bone_parent(a))
+		var from := carrier * sk.get_bone_pose_position(a)
+		var d: Vector3 = inv * (brace[k][0] as Vector3) - from
+		var far := clampf(d.length(), absf(l1 - l2) + .01, (l1 + l2) * .998)
+		d = d.normalized()
+		var out := inv.basis * brace_way * (Vector3(side * .8, -.75, -.25) if hand else Vector3(side * .75, .35, .8)) # elbows down and out, knees up and out
+		out = (out - d * out.dot(d)).normalized()
+		var x := (l1 * l1 - l2 * l2 + far * far) / (2. * far)
+		var mid := d * x + out * sqrt(maxf(0., l1 * l1 - x * x))
+		var d1 := mid.normalized()
+		var d2 := (d * far - mid).normalized()
+		var hinge := (d2.cross(d1) if hand else d1.cross(d2)).normalized()
+		var b1 := Basis(hinge, -d1, hinge.cross(-d1))
+		var b2 := Basis(hinge, -d2, hinge.cross(-d2))
+		sk.set_bone_pose_rotation(a, sk.get_bone_pose_rotation(a).slerp((carrier.basis.orthonormalized().inverse() * b1).get_rotation_quaternion(), firm))
+		sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b).slerp((b1.inverse() * b2).get_rotation_quaternion(), firm))
 ## Where a hand is, or the middle between the two.
 func palm(side := "") -> Vector3:
 	if side:
@@ -696,6 +729,8 @@ func _follow(dt: float) -> void:
 func update(dt: float, speed: float, act: String, hold: float, look_y: float, glow: float) -> int:
 	dusk = glow
 	_carry.call_deferred(act)
+	if act == "ride":
+		act = "sit"
 	t += dt
 	var f := 1. - exp(-dt * 10.)
 	v = lerpf(v, speed, 1. - exp(-dt * 12.))
@@ -1417,6 +1452,8 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	_rot("chest", lean + br * .008, -tw)
 	look = lerpf(look, clampf(look_y, -1., 1.), 1. - exp(-dt * 6.))
 	_rot("head", hx - lean * .7 + br * .012, clampf(look + tw * .4 + turn_head + seek * .5, -1.25, 1.25), hz + sin(t * .7) * .02)
+	if brace:
+		_brace()
 	_follow(dt)
 	if sk:
 		if tool or prop:

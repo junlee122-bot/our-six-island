@@ -203,6 +203,9 @@ static func _ok(p: Vector2, q: Vector2, y: float, r: float) -> bool:
 		var g := maxf(p.distance_to(q), .02)
 		if (ny - y) / g > 1.5 and ny - y > .08 and not (ny - y < .34 and stair(q.x, q.y)):
 			return false
+	return not solid(q, r)
+## Something that cannot be walked through, wherever the ground may be.
+static func solid(q: Vector2, r: float) -> bool:
 	for c in hash.get(Vector2i(floori(q.x / 4.), floori(q.y / 4.)), []):
 		var dx: float = q.x - c[0]
 		var dz: float = q.y - c[1]
@@ -210,10 +213,10 @@ static func _ok(p: Vector2, q: Vector2, y: float, r: float) -> bool:
 			var cs := cos(c[4])
 			var sn := sin(c[4])
 			if absf(dx * cs - dz * sn) < c[2] + r and absf(dx * sn + dz * cs) < c[3] + r:
-				return false
+				return true
 		elif dx * dx + dz * dz < (c[2] + r) * (c[2] + r):
-			return false
-	return true
+			return true
+	return false
 
 static func slide(p: Vector2, q: Vector2, y: float, r := .3) -> Vector2:
 	if _ok(p, q, y, r):

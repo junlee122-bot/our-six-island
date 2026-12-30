@@ -62,6 +62,10 @@ func _init() -> void:
 		quit()
 		return
 	DirAccess.make_dir_recursive_absolute("res://baked")
+	if "beasts" in OS.get_cmdline_user_args(): # only 요동이: `-- beasts`
+		beasts()
+		quit()
+		return
 	if "goods" in OS.get_cmdline_user_args(): # only what can be picked up: `-- goods`
 		goods()
 		quit()
@@ -148,6 +152,7 @@ func _init() -> void:
 			r.set_meta("cape", texture("p%d.png" % int(j.cape)))
 		save(r, "res://people/%s.scn" % who)
 	friends()
+	beasts()
 	sway()
 	leans()
 	quit()
@@ -225,6 +230,38 @@ func friends() -> void:
 	var t := FileAccess.open("res://people/friends.json", FileAccess.WRITE)
 	t.store_string(JSON.stringify(o, "", false)) # keep the joints in order: the meshes count on it
 	t.close()
+
+## 요동이: one skin on its own bones. Red marks the eyes, blue the cheeks; the joints travel with the mesh.
+func beasts() -> void:
+	var at := "res://raw/beasts/yodongi"
+	if not FileAccess.file_exists(at + ".json"):
+		return # the finished one is already in beasts/
+	var f: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(at + ".json"))
+	var d := FileAccess.get_file_as_bytes(at + ".bin")
+	var v := int(f.v)
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = d.slice(0, v * 12).to_vector3_array()
+	a[Mesh.ARRAY_NORMAL] = d.slice(v * 12, v * 24).to_vector3_array()
+	a[Mesh.ARRAY_TEX_UV] = d.slice(v * 24, v * 32).to_vector2_array()
+	a[Mesh.ARRAY_COLOR] = d.slice(v * 32, v * 48).to_color_array()
+	a[Mesh.ARRAY_BONES] = d.slice(v * 48, v * 64).to_int32_array()
+	a[Mesh.ARRAY_WEIGHTS] = d.slice(v * 64, v * 80).to_float32_array()
+	var ix := d.slice(v * 80).to_int32_array()
+	for i in range(0, ix.size(), 3):
+		var t := ix[i + 1]
+		ix[i + 1] = ix[i + 2]
+		ix[i + 2] = t
+	a[Mesh.ARRAY_INDEX] = ix
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)
+	im.generate_lods(60., 25., [])
+	var m := im.get_mesh()
+	m.set_meta("tex", packed("beasts/yodongi.png", "head"))
+	f.erase("v")
+	m.set_meta("info", f)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://beasts"))
+	print("beasts ", ResourceSaver.save(m, "res://beasts/yodongi.res", ResourceSaver.FLAG_COMPRESS))
 
 ## A picture as the graphics card keeps it, small versions and all: a quarter or an eighth of the room it took unpacked, and quicker to open.
 ## Skin and hair, where a soft shade would show steps, get the finer kind.

@@ -196,7 +196,7 @@ func open(path: String) -> String:
 		return leaf.state
 	var d: Dictionary = leaf.page
 	me = d.get("me", {})
-	been = d.get("been") == true
+	been = is_same(d.get("been"), true)
 	if d.get("museum") is Dictionary:
 		for k in d.museum:
 			if not Goods.about(str(k)).is_empty() and d.museum[k] is String:
@@ -239,6 +239,17 @@ func open(path: String) -> String:
 		for q in o.get("crops", []):
 			if q is Array and q.size() == 5 and Play.CROPS.has(str(q[0])) and m.crops.size() < Play.PLOTS and (q[1] is float or q[1] is int) and (q[2] is float or q[2] is int):
 				m.crops.append([str(q[0]), float(q[1]), float(q[2]), int(q[3]), bool(q[4])])
+		if o.get("yodongi") is Dictionary: # 민재's: that they have met, and who has said what about it
+			var was: Dictionary = o.yodongi
+			m.yodongi = {v = 1, met = is_same(was.get("met"), true), talk = {}}
+			if was.get("talk") is Dictionary:
+				for k in was.talk:
+					if Ride.WORDS.has(str(k)) and was.talk[k] is Dictionary:
+						var r := {met = is_same(was.talk[k].get("met"), true)}
+						for q in ["line", "signal", "spot"]:
+							if was.talk[k].get(q) is float or was.talk[k].get(q) is int:
+								r[q] = int(was.talk[k][q])
+						m.yodongi.talk[str(k)] = r
 		var y = o.get("home")
 		if y is Dictionary: # what is no longer made is left out; there is always the first bed
 			m.home.size = clampi(int(y.get("size", 0)), 0, 2)

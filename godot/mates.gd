@@ -20,6 +20,8 @@ var arms: Node3D # what they carry
 var here := false # we know where they are
 var rod: MeshInstance3D # and its line, while they fish
 var line: MeshInstance3D
+var beast: Yodongi # 민재 comes riding
+var on := 0.
 
 func _init(m: Node3D, w: String) -> void:
 	main = m
@@ -33,6 +35,24 @@ func _init(m: Node3D, w: String) -> void:
 		fig.parts[q].visible = false
 	tag = main.hud.add_tag(main.NAMES[w])
 	tag.visible = false
+## In the saddle: what they send is where they sit; what carries them stands on the ground below.
+func _ride(dt: float, yes: bool) -> void:
+	if beast == null:
+		beast = Yodongi.new()
+		beast.under = func(x: float, z: float) -> float: return Place.walk_y(x, z)
+		main.add_child(beast)
+	on = move_toward(on, 1. if yes else 0., dt / .35)
+	beast.fade(1. - on)
+	beast.position = Vector3(p.x, Place.walk_y(p.x, p.y), p.y) if yes else beast.position
+	beast.rotation.y = a if yes else beast.rotation.y
+	beast.step(dt, v if yes else 0.)
+	if yes:
+		fig.pose = "ride"
+		var s := beast.seat()
+		fig.root.position = s.origin
+		Ride.hold(fig, beast, on, on)
+	else:
+		fig.brace = {}
 ## A rod in the right hand, bent to where the float lies.
 func _rod(on: bool) -> void:
 	if on and rod == null:
@@ -70,7 +90,7 @@ static func _lay(n: MeshInstance3D, from: Vector3, to: Vector3) -> void:
 	n.position = (from + to) * .5
 	n.basis = Basis(Quaternion(Vector3.UP, d.normalized())) * Basis.from_scale(Vector3(1, d.length() / (n.mesh as CylinderMesh).height, 1))
 func free_() -> void:
-	for n in [rod, line, arms]:
+	for n in [rod, line, arms, beast]:
 		if n:
 			n.queue_free()
 	main.hud.hush(who)
@@ -143,6 +163,8 @@ func step(dt: float) -> void:
 	r.visible = here and p.distance_to(main.P.p) < (30. if inside else 200.) and (p.x > Place.ROOMS_AT) == (main.P.p.x > Place.ROOMS_AT)
 	if arms:
 		arms.visible = r.visible
+	if beast:
+		beast.visible = r.visible and on > .01
 	if not r.visible:
 		_rod(false)
 		return
@@ -169,7 +191,9 @@ func step(dt: float) -> void:
 	talks = maxf(0., talks - dt)
 	fig.say = 1 if talks > 0. else 0
 	var to: Vector2 = main.P.p - p
-	fig.update(dt, v, act, 1. if pt.umbrella.visible else 0., angle_difference(a, atan2(to.x, to.y)) if to.length() < 3.4 and act == "idle" and v < .3 else 0., 0. if inside else main.sky.glow)
+	if act == "ride" or on > .01:
+		_ride(dt, act == "ride")
+	fig.update(dt, 0. if act == "ride" else v, act, 1. if pt.umbrella.visible else 0., angle_difference(a, atan2(to.x, to.y)) if to.length() < 3.4 and act == "idle" and v < .3 else 0., 0. if inside else main.sky.glow)
 	_rod(act == "fish")
 	if arms:
 		arms.global_transform = main.haul.in_arms(fig, Haul.KINDS[is_.carry], 0.)

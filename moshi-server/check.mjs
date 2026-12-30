@@ -75,6 +75,8 @@ try {
   ok('whoever comes later sees them as they are', c.got[0].friends.length === 2 && seen.at.p[0] === 1 && seen.as.pose === 'chair' && seen.wear.top === 'jaemin' && !('text' in seen));
   a.send('ping'); await nap(100); ok('a sign of life is answered', a.pong);
 
+  b.send({ t: 'as', as: { act: 'ride' } }); a.send({ t: 'as', as: { act: 'ride' } }); await nap(150); ok('민재 is seen riding, and nobody else is', a.of('as').at(-1)?.as.act === 'ride' && b.of('as').at(-1)?.as.act === 'idle'); b.send({ t: 'as', as: { act: 'idle' } });
+
   // ---- coming and going
   const a2 = await walk(yuha.key); await until(() => a.told === 4001);
   ok('one friend, one body', a.told === 4001 && b.of('gone').length === 0 && b.of('came').filter((m) => m.who === 'jaemin').length === 1);

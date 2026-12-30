@@ -60,7 +60,7 @@ func _do(q: Dictionary) -> void:
 			var o := {who = m.me.who, step = m.title.step, title = m.title.visible, state = m.net.state, p = [m.P.p.x, m.P.p.y], y = m.P.fig.root.position.y, act = m.P.act, sky = [m.sky.time, m.sky.weather], log = m.hud.talk_log.get_children().map(func(c): return c.text), here = m.hud.here.get_children().map(func(c): return c.text), why = m.title.trouble.find_children("*", "Label", true, false).map(func(c): return c.text), mates = {}}
 			for w in m.net.mates:
 				var e: Mate = m.net.mates[w]
-				o.mates[w] = {p = [e.p.x, e.p.y], y = e.y, a = e.a, v = e.v, act = e.is_.act, pose = e.fig.pose, clip = e.fig.clip, feel = e.fig.feel_on, cup = e.fig.cup != null, seen = e.fig.root.visible, wears = e.fig.wears, arms = e.arms != null, rod = e.rod != null and e.rod.visible}
+				o.mates[w] = {p = [e.p.x, e.p.y], y = e.y, a = e.a, v = e.v, act = e.is_.act, pose = e.fig.pose, clip = e.fig.clip, feel = e.fig.feel_on, cup = e.fig.cup != null, seen = e.fig.root.visible, wears = e.fig.wears, arms = e.arms != null, rod = e.rod != null and e.rod.visible, beast = e.beast != null and e.beast.visible, high = e.fig.root.position.y - Place.walk_y(e.p.x, e.p.y)}
 			print("SAY ", JSON.stringify({n = q.n, got = o}))
 		"quit":
 			m.net.leave()

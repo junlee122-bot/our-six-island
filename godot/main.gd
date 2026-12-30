@@ -291,6 +291,9 @@ func _lay_all() -> void:
 
 ## Takes the notebook out, or stands you before the mirror.
 func open_book(mode: String) -> void:
+	if ride.busy() and not talking:
+		toast("H를 눌러 먼저 내려요")
+		return
 	if haul.busy():
 		toast("두 손이 차 있어요")
 		return
@@ -391,6 +394,7 @@ var nap := Nap.new()
 var cards := CardTable.new()
 var title := Title.new()
 var net := Net.new()
+var ride := Ride.new()
 func _extras() -> void:
 	shop.setup(self) # the rooms first: some live in them
 	add_child(shop)
@@ -415,6 +419,8 @@ func _extras() -> void:
 	play.lay()
 	add_child(net)
 	net.setup(self)
+	add_child(ride)
+	ride.setup(self)
 	hud.alone(net.url == "")
 	hud.spoke.connect(net.say)
 	title.setup(self)
@@ -469,6 +475,7 @@ func choose(t: String, w: String, now := false) -> void:
 	hud.mark("time", sky.time)
 	hud.mark("weather", sky.weather)
 func go(to: Vector2) -> void:
+	ride.away()
 	c.zoom = 13.5 if (to.x > Place.ROOMS_AT) != (P.p.x > Place.ROOMS_AT) else c.zoom
 	haul.cancel()
 	play.wet = false
@@ -535,6 +542,14 @@ func neighbour(at := P.p, reach := 2.1) -> Dictionary:
 	return o
 
 func nearest() -> Array:
+	if ride.busy():
+		if not ride.on():
+			return []
+		var who := neighbour(P.p, 2.9)
+		var door := shop.door_near(P.p, 2.)
+		if door and not (who and who.p.distance_to(P.p) < door.p.distance_to(P.p)) and shop.open_now(door.id):
+			return ["enter", "내려서 " + Shop.about(door.id).name + "에 들어가기"]
+		return ["talk", Talk.with(who.name) + " 말하기"] if who else []
 	if P.act == "fish":
 		return sea.button()
 	var o := play.offer()
@@ -604,6 +619,8 @@ func sneak_key() -> bool:
 	return Input.is_physical_key_pressed(KEY_CTRL) or sneak_
 var sneak_ := false # held down by a test
 func stop() -> void:
+	if ride.busy():
+		return
 	if play.wet or not play.dip.is_empty():
 		return
 	play.leave()
@@ -749,8 +766,28 @@ func doing(k: String) -> void:
 	begin()
 	if talking or not shop.going.is_empty():
 		return
-	if k.begins_with("feel-"):
+	if k.begins_with("feel-") and not ride.busy():
 		feel(k.substr(5))
+		return
+	if k == "ride":
+		ride.call_()
+		return
+	if ride.busy(): # hands are on the handle: talk, greet each other, or get down first
+		match k:
+			"act":
+				var n := nearest()
+				if n:
+					doing(n[0])
+			"talk":
+				talk()
+			"enter":
+				ride.down(func(): doing("enter"))
+			"wave":
+				ride.greet()
+			"stop":
+				pass
+			_:
+				toast("H를 눌러 먼저 내려요")
 		return
 	if k == "feel":
 		hud.moods.visible = not hud.moods.visible
@@ -1009,6 +1046,16 @@ func choices() -> void:
 func pick(i: int) -> void:
 	var asks := Talk.asks(mate.who)
 	var ask: Array = asks[i]
+	if ride.on() and (ask[1] is String or ask.size() > 2): # this takes both hands, or both feet
+		var with := mate
+		end_talk()
+		ride.down(func():
+			talk_to(with)
+			say = []
+			typed = full.length()
+			choices()
+			pick(i))
+		return
 	if ask[1] is String: # the counter
 		open_book(ask[1])
 		return
@@ -1039,19 +1086,25 @@ func talk_to(n: Dictionary) -> void:
 	mate.fig.feel_on = false
 	stop()
 	P.goal = null
-	face(P, mate.p)
+	if not ride.on():
+		face(P, mate.p)
 	if mate.who == "gabung":
 		G.goal = null
 		face(G, P.p)
 	hud.speaker(mate.who, mate.name, Talk.asks(mate.who))
+	hud.hush(mate.who) # what they called out is over
 	hud.box.visible = true
 	for b in hud.bars:
 		b.visible = false
-	var first: Array = Talk.open(mate.who, me.who, sky)
+	var seen: String = "" if Talk.new_to(mate.who, me.who) or cards.soot > 0. and not mate.who in cards.told else ride.word(mate.who)
+	var first: Array = [seen] if seen else Talk.open(mate.who, me.who, sky)
 	if cards.soot > 0. and not mate.who in cards.told: # one word about your face, once from each
 		cards.told.append(mate.who)
 		first = [CardTable.SEEN.get(mate.who, "…얼굴에 뭐 묻었어요. 이마랑, 볼이랑, 음, 전부요.")] + first
-	show_lines(first, choices)
+	show_lines(first, func():
+		if seen:
+			ride.heard()
+		choices())
 func end_talk() -> void:
 	talking = false
 	carry.drop()
@@ -1106,6 +1159,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				doing("rest")
 			KEY_Z:
 				doing("swim")
+			KEY_H:
+				doing("ride")
 			KEY_B:
 				doing("deco")
 			KEY_T:
@@ -1133,6 +1188,10 @@ func _unhandled_input(e: InputEvent) -> void:
 					hud.moods.visible = false
 				elif c.wide:
 					c.wide = false
+				elif ride.step in ["come", "meet"]:
+					ride.go()
+				elif ride.step == "up":
+					ride.back_off()
 				else:
 					call_menu()
 			KEY_M:
@@ -1161,7 +1220,7 @@ func _unhandled_input(e: InputEvent) -> void:
 						var q := Vector2(hit.x, hit.z)
 						P.gt = 0.
 						P.goal = q
-						P.near = .12
+						P.near = .6 if ride.on() else .12
 						P.then = ""
 						var way_in := shop.door_near(q, 1.5) if not shop.inside() else {}
 						if way_in: # up to the door and in
@@ -1171,7 +1230,7 @@ func _unhandled_input(e: InputEvent) -> void:
 						var to := neighbour(q, 1.1)
 						if to:
 							P.goal = to.p
-							P.near = 1.5
+							P.near = 2.6 if ride.on() else 1.5
 							P.then = "talk"
 				held = false
 	elif e is InputEventMouseMotion and (held and not sea.busy() or e.button_mask & MOUSE_BUTTON_MASK_RIGHT): # the right button looks about even with a line out
@@ -1237,6 +1296,12 @@ func _steps(dt: float) -> void:
 			stop()
 		if P.fig.clip in ["sip", "set", "shake", "hide"] and not play.wet:
 			P.fig.clip = ""
+	if ride.step in ["up", "off"]:
+		if d != Vector2.ZERO:
+			ride.back_off()
+		return
+	if ride.step == "come" and d != Vector2.ZERO:
+		ride.go()
 	if P.act == "push":
 		if haul.shoving(d, dt):
 			turn(P, dt, 12.)
@@ -1247,13 +1312,16 @@ func _steps(dt: float) -> void:
 		run = run or e.length() > 5.
 		if e.length() < P.near or P.gt > 9.:
 			P.goal = null
-			if P.then == "talk" and e.length() < 2.2:
+			if P.then == "talk" and e.length() < 2.9:
 				talk()
 			elif P.then == "enter" and e.length() < 1.6:
 				doing("enter")
 			P.then = ""
 		else:
 			d = e.normalized()
+	if ride.on():
+		ride.steer(d, run, dt)
+		return
 	if play.wet or not play.dip.is_empty():
 		play.paddle(d, run, dt)
 		turn(P, dt, 5.)
@@ -1359,6 +1427,12 @@ func move_gab(dt: float) -> void:
 	else:
 		turn(G, dt, 7.)
 
+func paw(q: Vector2, a: float) -> void: # two at a time, as 요동이 puts them down
+	for side in [-.3, .3]:
+		var e: Vector2 = q + Vector2(cos(a), -sin(a)) * side
+		prints.multimesh.set_instance_transform(pi_ % 240, Transform3D(Basis(Vector3.UP, a).scaled_local(Vector3(1.5, 1, 1.1)), Vector3(e.x, Place.walk_y(e.x, e.y) + .08, e.y)))
+		pi_ += 1
+	prints.multimesh.visible_instance_count = mini(pi_, 240)
 func footstep(o: Body, s: float) -> void:
 	if sky.snow < .55 or shop.inside():
 		return
@@ -1382,6 +1456,7 @@ func move_cam(dt: float, now: bool) -> void:
 	c.over = lerpf(c.over, 1. if c.wide or not started else 0., k.call(1.7))
 	c.talk = lerpf(c.talk, 1. if talking else 0., k.call(3.4))
 	c.dist = lerpf(c.dist, c.zoom, k.call(7.))
+	c.far = lerpf(c.get("far", 0.), 1.4 + 1.6 * clampf(P.v / Ride.FULL, 0., 1.) if ride.on() else 0., k.call(2.5)) # a little further back for the two of them
 	c.fish = lerpf(c.fish, 1. if P.act == "fish" else 0., k.call(3.))
 	c.show = lerpf(c.show, 1. if sea.phase == "show" or sea.phase == "land" and sea.t > .7 else 0., k.call(4.2))
 	c.mirror = lerpf(c.mirror, 1. if book.mirror() else 0., k.call(4.2))
@@ -1404,7 +1479,7 @@ func move_cam(dt: float, now: bool) -> void:
 		to.x = b.x + clampf(to.x - b.x, -2.2 - 1.2 * q, 2.2 + 1.2 * q) # not too much of what lies beyond the walls
 		c.x = lerpf(c.x, to.x, k.call(5.)) if absf(c.x - to.x) < 20. else to.x
 		c.z = lerpf(c.z, to.y, k.call(5.)) if absf(c.x - to.x) < 20. else to.y
-	c.y = lerpf(c.y, (Place.walk_y(P.p.x, P.p.y) if now else P.fig.root.position.y) + 1.55 - 1.05 * q - .9 * c.fish, k.call(6.))
+	c.y = lerpf(c.y, (Place.walk_y(P.p.x, P.p.y) if now else P.fig.root.position.y) + 1.55 - 1.05 * q - .9 * c.fish - (.62 if ride.busy() else 0.), k.call(6.))
 	var g := by - P.p
 	var ty := clampf(atan2(g.y, -g.x) if g.x < 0. else atan2(-g.y, g.x), -1., 1.)
 	if room and talking:
@@ -1422,7 +1497,7 @@ func move_cam(dt: float, now: bool) -> void:
 	c.up = lerpf(c.up, 0. if talking or c.show > .5 else smoothstep(.2, -.16, c.pitch), k.call(6.))
 	var sky_: float = c.up * (1. - o) * (1. - c.show) * (1. - q)
 	var pit := lerpf(maxf(lerpf(maxf(c.pitch, .07), .24, q), minf(c.lift, lerpf(1.28, .42, q)) * smoothstep(.16, .34, maxf(c.pitch, q))), OVER[1], o)
-	var d := lerpf(lerpf(lerpf(c.dist, 8.2, q), 5.2 - 1.1 * c.near, c.show), OVER[2] * clampf(1.72 / asp, 1., 4.), o)
+	var d := lerpf(lerpf(lerpf(c.dist + c.far, 8.2 + c.far * .5, q), 5.2 - 1.1 * c.near, c.show), OVER[2] * clampf(1.72 / asp, 1., 4.), o)
 	cam.far = 760. if o < .01 else maxf(760., d + 420.) # in a tall window the island is far off
 	if room:
 		pit = lerpf(maxf(c.pitch, .02) + .05, .34, q)
@@ -1524,12 +1599,14 @@ func labels() -> void:
 								l.position.y = r.end.y + 2.
 					laid.append(Rect2(l.position, l.size))
 	hud.bubbles_at(func(w):
-		var f: Figure = P.fig if w == me.who else net.mates[w].fig if net.mates.has(w) and net.mates[w].here else null
-		var low: bool = f != null and (P.act if w == me.who else str(net.mates[w].is_.act)) == "sit"
+		var f: Figure = P.fig if w == me.who else net.mates[w].fig if net.mates.has(w) and net.mates[w].here else null if net.mates.has(w) else body_of(w)
+		var low: bool = f != null and (P.act if w == me.who else str(net.mates[w].is_.act) if net.mates.has(w) else "idle") == "sit"
 		var at: Vector3 = f.root.position + Vector3(0, 1.74 if low else 2.05, 0) if f else Vector3.ZERO
 		return null if f == null or not f.root.visible or c.o > .25 or title.visible or cam.is_position_behind(at) or at.distance_to(P.fig.root.position) > 26. else cam.unproject_position(at))
 	hud.wide.visible = c.wide and c.o > .5
 	hud.icons.deco.visible = homes.mine()
+	hud.icons.ride.visible = ride.mine() and not shop.inside()
+	hud.icons.ride.button_pressed = ride.on()
 	hud.icons.deco.button_pressed = homes.deco
 	hud.icons.map.visible = not shop.inside()
 	hud.tell(sky.time, sky.weather, purse.mine().beom)
@@ -1560,7 +1637,7 @@ func tick(dt: float, now := false) -> void:
 	move_gab(dt)
 	var pt := P.fig.parts
 	pt.scarf.visible = cold
-	pt.umbrella.visible = pours and not P.act in ["fish", "eat", "dance", "sit", "lean", "push", "haul", "work", "tune", "swim"] and not haul.busy() and tea == 0 and P.fig.tool_k == ""
+	pt.umbrella.visible = pours and not P.act in ["fish", "eat", "dance", "sit", "lean", "push", "haul", "work", "tune", "swim", "ride"] and not haul.busy() and tea == 0 and P.fig.tool_k == ""
 	pt.rod.visible = false
 	sea.step(dt)
 	_spin(dt)
@@ -1588,9 +1665,13 @@ func tick(dt: float, now := false) -> void:
 		o.fig.climb = flight.up.dot(Vector2(sin(o.a), cos(o.a))) if flight else 0.
 		o.fig.rung = flight.u if flight else 0.
 		r.rotation.y = o.a + (TAU * smoothstep(0., 1., spin) if o == P else 0.)
+	ride.run(dt)
+	ride.carry(dt)
+	if ride.busy():
+		P.fig.climb = 0.
 	var near := P.p.distance_to(G.p) < 3.4
 	var look := func(o: Body, q: Body) -> float: return angle_difference(o.a, atan2(q.p.x - o.p.x, q.p.y - o.p.y)) if near and o.act == "idle" else 0.
-	var a := P.fig.update(dt, P.stride, P.act, 1. if pt.umbrella.visible else 0., look.call(P, G), glow)
+	var a := P.fig.update(dt, 0. if ride.busy() else P.stride, P.act, 1. if pt.umbrella.visible else 0., ride.gaze() if ride.busy() else look.call(P, G), glow)
 	var b := G.fig.update(dt, G.v, "dance" if G.act == "spin" else G.act, 0. if G.act in ["dance", "spin"] or sky.glow < .25 else .55 if G.v > .5 else 1., look.call(G, P), sky.glow)
 	for p in crowd:
 		var d := P.p.distance_to(Vector2(p.fig.root.position.x, p.fig.root.position.z))
