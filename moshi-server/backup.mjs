@@ -3,6 +3,7 @@
 //   node moshi-server/backup.mjs try  <file>                    a rehearsal: put it back on a server on this computer and compare
 //   node moshi-server/backup.mjs back <address> <file> [--over] put it back for real; without --over only onto an empty island
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 
@@ -20,8 +21,8 @@ const inside = (here, dir) => { const r = relative(here, dir); return !r || (!r.
 if (what === 'save' && a && b) {
   if (!key) out('MOSHI_OWNER_KEY가 비어 있어요.');
   const dir = resolve(b), here = resolve(fileURLToPath(new URL('..', import.meta.url))); if (inside(here, dir)) out('이 저장소는 공개라서 여기에는 저장하지 않아요. 다른 폴더를 적어 주세요.');
-  const o = await ask(a, '/owner/export', key), file = join(dir, `moshi-${new Date(o.at + 9 * 3600e3).toISOString().slice(0, 16).replace(':', '')}.json`);
-  await mkdir(dir, { recursive: true }); await writeFile(file, JSON.stringify(o), { mode: 0o600 }); await chmod(file, 0o600); console.log(`${file}\n${names(o)}`); const mb = Buffer.byteLength(JSON.stringify(o)) / 1048576; if (mb > 18) console.log(`사본이 ${mb.toFixed(0)}MB예요. 24MB를 넘으면 한 번에 되돌려 놓을 수 없어요. 개발자에게 알려 주세요.`);
+  const o = await ask(a, '/owner/export', key), file = join(dir, `moshi-${new Date(o.at + 9 * 3600e3).toISOString().slice(0, 19).replace(/:/g, '')}-${randomBytes(3).toString('hex')}.json`);
+  await mkdir(dir, { recursive: true }); await writeFile(file, JSON.stringify(o), { mode: 0o600, flag: 'wx' }); await chmod(file, 0o600); console.log(`${file}\n${names(o)}`); const mb = Buffer.byteLength(JSON.stringify(o)) / 1048576; if (mb > 18) console.log(`사본이 ${mb.toFixed(0)}MB예요. 24MB를 넘으면 한 번에 되돌려 놓을 수 없어요. 개발자에게 알려 주세요.`);
 } else if (what === 'try' && a) {
   const o = JSON.parse(await readFile(a, 'utf8')), { OWNER, kit } = await import('./kit.mjs'), k = await kit(); await k.serve();
   const put = await k.ask('/owner/import', { copy: o }), got = await k.ask('/owner/export'); k.ok(`받아들임: ${put.status} ${put.error ?? ''}`, put.status === 200 && OWNER); for (const t of tables(o)) k.ok(`${t}: ${o[t].length}줄, 한 글자도 다르지 않음`, got.status === 200 && lines(got, t) === lines(o, t)); console.log(names(o)); await k.done();

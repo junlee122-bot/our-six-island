@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import WebSocket from 'ws';
 import { FRIENDS, as_, hear, tidy } from './src/words.ts';
 import { failed, health, keep, nights, prune, vouch } from './src/copies.ts';
+import { DatabaseSync } from 'node:sqlite';
+import { TABLES, dump, putBack, whole } from './src/books.ts';
 import { newCode, readCode, spoken } from './src/keys.ts';
 
 const slow = process.argv.includes('--slow'), port = 8800 + Math.floor(Math.random() * 100), at = `http://127.0.0.1:${port}`, OWNER = 'an-owner-key-for-this-check-only', dir = await mkdtemp(join(tmpdir(), 'moshi-'));
@@ -63,10 +65,39 @@ ok('no code from nonsense', [null, 7, '', 'AAAA', '0000-0000-0000', 'A'.repeat(5
     s.at(t0 + 100 * DAY); await keep(s, name(t0 + 100 * DAY), isle(9)); await prune(s, t0 + 100 * DAY + 1); ok('a hundred days later not one of them is thrown out unseen', [0, 1, 2, 3, 4].every((d) => s.m.has(n(d))));
     const v = await vouch(s, t0 + 101 * DAY, 3), w = await vouch(s, t0 + 101 * DAY); ok(`the whole ones are found: ${v.good.concat(w.good)}`, [...new Set(v.good.concat(w.good))].sort().join() === [n(0), n(1)].join() && v.left === 2);
     ok('and the others named, with why', w.doubtful.map((q) => q.why).join() === 'no invites,not what was written,breaks off');
-    const h1 = await health(s, t0 + 100 * DAY + HOUR_); ok('now they count', h1.count === 3 && h1.unsure === 3 && h1.wrong === ''); ok('and not a letter in them has changed', [...before].every(([k, q]) => s.m.get(k).v === q));
+    const h1 = await health(s, t0 + 100 * DAY + HOUR_); ok('now they count', h1.count === 3 && h1.unsure === 0 && h1.broken === 3 && h1.shape === 1 && h1.wrong === ''); ok('and not a letter in them has changed', [...before].every(([k, q]) => s.m.get(k).v === q));
     await prune(s, t0 + 200 * DAY); ok('old, but fewer than thirty nights: all stay', [0, 1, 2, 3, 4].every((d) => s.m.has(n(d)))); ok('looked through twice changes nothing', (await vouch(s, t0 + 101 * DAY)).good.length === 0);
     for (let d = 101; d < 140; d++) { s.at(t0 + d * DAY); await keep(s, name(t0 + d * DAY), isle(9)); await keep(s, name(t0 + d * DAY), isle(9)); } await prune(s, t0 + 200 * DAY); const l = await nights(s);
     ok(`with enough newer nights the old proved ones go, the doubtful stay: ${l.length}`, !s.m.has(n(0)) && !s.m.has(n(1)) && !s.m.has('proved/' + n(1)) && [2, 3, 4].every((d) => s.m.has(n(d))) && new Set(l.map((q) => q.name.slice(8, 18))).size === 30 && l.length === 60);
+  }
+  { // twenty that are no good, the newest, and one good one behind them; and once they have been looked at, their turn comes round again
+    const s = box(), lay = (d, v) => { s.at(t0 + d * DAY); return s.put(`${name(t0 + d * DAY)}.json`, v, {}); }, late = t0 + 40 * DAY; for (let d = 1; d <= 45; d++) await lay(d % 45, d === 45 ? isle(9) : '{"moshi":1');
+    const v = []; for (let i = 0; i < 4; i++) v.push(await vouch(s, late + i * DAY + 10 * DAY)); ok(`the good one behind the bad ones is reached: ${v.map((q) => [q.good.length, q.doubtful.length, q.left])}`, v[2].good.length === 1 && v.map((q) => q.left).join() === '25,5,0,0');
+    const all = new Set(v.flatMap((q) => q.doubtful.map((o) => o.name))); ok(`nobody is passed over: ${all.size}`, all.size === 44); const [mended] = v[0].doubtful; s.m.get(mended.name).v = isle(9); s.m.get(mended.name).size = isle(9).length; let again = 0; for (let i = 0; i < 3; i++) again += (await vouch(s, late + (20 + i) * DAY)).good.length; ok('one that could not be read then and can now is found later', again === 1 && !s.m.has('doubt/' + mended.name));
+  }
+  { // slips that say nothing, half, or something of another copy
+    const { createHash } = await import('node:crypto'), sha = (x) => createHash('sha256').update(x).digest('hex'), v = isle(7).slice(0, 90), right = { form: '2', sha: sha(v), size: String(v.length), books: '7' };
+    for (const [what, meta] of [['empty', {}], ['none', undefined], ['no sum', { ...right, sha: '' }], ['no size', { ...right, size: '' }], ['another size', { ...right, size: '91' }], ['nobody in it', { ...right, books: '' }], ['less than nobody', { ...right, books: '-1' }], ['older', { ...right, form: '1' }], ['words for a number', { ...right, size: 'ninety' }]]) {
+      const s = box(), k = name(t0) + '.json'; await s.put(k, v, {}); await s.put('proved/' + k, '{}', { customMetadata: meta }); const h0 = await health(s, t0 + DAY), w = await vouch(s, t0 + DAY);
+      for (let d = 60; d < 95; d++) { s.at(t0 + d * DAY); await keep(s, name(t0 + d * DAY), isle(9)); } await prune(s, t0 + 300 * DAY); ok(`a slip that is ${what}: does not count, is looked at, and the copy stays`, h0.count === 0 && w.doubtful.length === 1 && s.m.has(k));
+    }
+    const s = box(), k = name(t0) + '.json'; await s.put(k, v, {}); await s.put('proved/' + k, '{}', { customMetadata: { ...right, sha: sha('something else') } }); for (let d = 60; d < 95; d++) { s.at(t0 + d * DAY); await keep(s, name(t0 + d * DAY), isle(9)); }
+    await prune(s, t0 + 300 * DAY); ok('a slip that looks right and is not: found out before anything is thrown away', s.m.has(k) && !s.m.has('proved/' + k) && s.m.has('doubt/' + k)); ok('the newest thirty are there whatever happens', (await nights(s)).length === 30);
+  }
+  { // nine yesterday, eight this morning, and eight again: still told
+    const s = box(); s.at(t0); await keep(s, name(t0), isle(9)); const w = []; for (const n of [8, 8, 9]) { s.at(t0 + DAY + w.length * 60_000); await keep(s, name(t0 + DAY), isle(n)); w.push((await health(s, t0 + DAY + HOUR_)).wrong); } ok(`fewer than the day before, tried again: ${w}`, w.join() === 'fewer,fewer,');
+    const o = box(); for (const n of [9, 8]) { o.at(t0 + (9 - n) * 60_000); await keep(o, name(t0), isle(n)); } ok('fewer than this morning', (await health(o, t0 + HOUR_)).wrong === 'fewer');
+  }
+  { // whatever is said to be whole can be put back, and comes out again letter for letter; whatever cannot be put back is never said to be whole
+    const db = new DatabaseSync(':memory:'), sql = { exec: (q, ...a) => { const s = db.prepare(q), l = /^select/i.test(q) ? s.all(...a) : (s.run(...a), []); return { toArray: () => l, one: () => l[0] }; } };
+    db.exec(TABLES); db.exec('CREATE TABLE invites (code TEXT PRIMARY KEY, who TEXT NOT NULL, until INTEGER NOT NULL); CREATE TABLE keys (key TEXT PRIMARY KEY, who TEXT NOT NULL, made INTEGER NOT NULL, seen INTEGER NOT NULL); CREATE TABLE days (day TEXT NOT NULL, k TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, k));');
+    const page = (who, beom) => JSON.stringify({ who, v: 1, mine: { beom } }), full = () => ({ moshi: 1, at: 7, invites: [{ code: 'a', who: 'dowon', until: 9 }, { code: 'b', who: 'dowon', until: 9 }], keys: [{ key: 'k', who: 'dowon', made: 1, seen: 2 }, { key: 'l', who: 'minseo', made: 1, seen: 2 }], books: FRIENDS.map((who, i) => ({ who, rev: 3 + i, at: 5, id: 'w' + i, page: page(who, i) })), olds: [1, 2].flatMap((rev) => ['dowon', 'minseo'].map((who) => ({ who, rev, at: rev, page: page(who, 1) }))), days: [{ day: '2026-01-01', k: 'in', n: 3 }, { day: '2026-01-02', k: 'in', n: 3 }], writes: [{ id: 'w1', who: 'dowon', rev: 1 }, { id: 'w2', who: 'dowon', rev: 2 }] });
+    const same = (a, b) => Object.keys(full()).filter((t) => Array.isArray(a[t])).every((t) => JSON.stringify(a[t].map((r) => JSON.stringify(Object.entries(r).sort())).sort()) === JSON.stringify(b[t].map((r) => JSON.stringify(Object.entries(r).sort())).sort()));
+    const tried = (d) => { db.exec('BEGIN'); try { putBack(sql, d); return same(JSON.parse(dump(sql, 7)), d); } catch { return false; } finally { db.exec('ROLLBACK'); } };
+    ok('a full copy is whole and comes back the same', whole(full()) === '' && tried(full()));
+    let lost = 0, held = 0, turned = 0, seed = 5; const r = (n) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n, junk = [null, undefined, 1.5, NaN, '', '9', 'dowon', -1, 0, 2 ** 60, [], {}, true, 'a\0b'];
+    for (let i = 0; i < 4000; i++) { const d = full(), ts = Object.keys(d).filter((t) => Array.isArray(d[t])), t = ts[r(ts.length)], l = d[t], row = l[r(l.length)], c = Object.keys(row)[r(Object.keys(row).length)]; [() => l.push({ ...row }), () => { row[c] = junk[r(junk.length)]; }, () => { delete row[c]; }, () => { row[c] = l[r(l.length)][c]; }, () => l.splice(r(l.length), 1), () => { delete d[t]; }, () => { d[t] = junk[r(junk.length)]; }][r(7)](); const said = whole(d) === ''; let text; try { text = JSON.parse(JSON.stringify(d)); } catch { continue; } if (said && !tried(text)) lost++; else if (said) held++; else turned++; }
+    ok(`four thousand spoilt copies: ${held} can be put back and are the same, ${turned} are turned away, ${lost} would have broken`, lost === 0 && held > 300 && turned > 1500); ok('what a newer island kept is not lost without a word', whole({ ...full(), pairs: [] }).startsWith('a newer')); db.close();
   }
   ok('without a box the owner is told', (await health(undefined, 0)).wrong === 'no bucket');
 }
@@ -131,7 +162,7 @@ try {
   b.send({ t: 'as', as: { act: 'ride' } }); a.send({ t: 'as', as: { act: 'ride' } }); await nap(150); ok('민재 is seen riding, and nobody else is', a.of('as').at(-1)?.as.act === 'ride' && b.of('as').at(-1)?.as.act === 'idle'); b.send({ t: 'as', as: { act: 'idle' } });
 
   // ---- coming and going
-  const a2 = await walk(yuha.key); await until(() => a.told === 4001);
+  const a2 = await walk(yuha.key); await until(() => a.told === 4001 && b.of('came').some((m) => m.who === 'jaemin'));
   ok('one friend, one body', a.told === 4001 && b.of('gone').length === 0 && b.of('came').filter((m) => m.who === 'jaemin').length === 1);
   a2.ws.close(); await until(() => b.of('gone').length); ok('gone is heard once', b.of('gone').length === 1 && b.of('gone')[0].who === 'jaemin');
   const a3 = await walk(yuha.key); a3.ws.terminate(); await until(() => b.of('gone').length > 1); ok('a broken line too', b.of('gone').length === 2);

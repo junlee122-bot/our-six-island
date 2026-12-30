@@ -59,6 +59,7 @@ export class Books {
 
 /** Everything the island knows, as one text; and back again, all or nothing. */
 const KEEP: Record<string, string[]> = { invites: ['code', 'who', 'until'], keys: ['key', 'who', 'made', 'seen'], books: ['who', 'rev', 'at', 'id', 'page'], olds: ['who', 'rev', 'at', 'page'], days: ['day', 'k', 'n'], writes: ['id', 'who', 'rev'] };
+const NUMBERS = ['until', 'made', 'seen', 'rev', 'at', 'n'], ONCE: Record<string, string[]> = { invites: ['code'], keys: ['key'], books: ['who'], olds: ['who', 'rev'], days: ['day', 'k'], writes: ['id'] }; // as the tables have it: what is no number there, and what may not be there twice
 export function dump(sql: SqlStorage, now = Date.now()): string {
   return JSON.stringify({ moshi: 1, at: now, ...Object.fromEntries(Object.entries(KEEP).map(([t, c]) => [t, sql.exec(`SELECT ${c.join(', ')} FROM ${t}`).toArray()])) });
 }
@@ -68,11 +69,16 @@ export const bare = (sql: SqlStorage): boolean => ['books', 'olds', 'keys', 'inv
 export function whole(d: unknown): string {
   const o = d as Record<string, unknown> | null;
   if (!o || typeof o !== 'object' || o.moshi !== 1) return 'not a copy of the island';
+  const more = Object.keys(o).find((t) => Array.isArray(o[t]) && !KEEP[t]);
+  if (more) return `a newer island's copy: ${more.slice(0, 20)}`; // to put it back here would lose that without a word
   for (const [t, cols] of Object.entries(KEEP)) {
-    const rows = o[t];
+    const rows = o[t], seen = new Set<string>();
     if (!Array.isArray(rows)) return `no ${t}`;
     for (const r of rows as Record<string, unknown>[]) {
-      if (!r || cols.some((c) => typeof r[c] !== 'string' && typeof r[c] !== 'number')) return `a broken line in ${t}`;
+      if (!r || cols.some((c) => (NUMBERS.includes(c) ? !Number.isSafeInteger(r[c]) : typeof r[c] !== 'string'))) return `a broken line in ${t}`;
+      const own = JSON.stringify(ONCE[t].map((c) => r[c]));
+      if (seen.has(own)) return `the same line twice in ${t}`;
+      seen.add(own);
       if ('who' in r && !isFriend(r.who)) return `a stranger in ${t}`;
       if (t === 'books' || t === 'olds') try { if (!sound(JSON.parse(String(r.page)), r.who as Who)) return `a broken page in ${t}`; } catch { return `a broken page in ${t}`; }
     }
