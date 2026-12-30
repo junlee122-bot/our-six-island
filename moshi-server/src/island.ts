@@ -2,7 +2,7 @@
 // walk and what they say, and keeping each friend's page. What is said is passed on and forgotten.
 import { DurableObject } from 'cloudflare:workers';
 import { Books, LONGEST, bare, dump, putBack, sound, whole } from './books.ts';
-import { health, keep } from './copies.ts';
+import { health, keep, vouch } from './copies.ts';
 import { home } from './homes.ts';
 import { bearer, newCode, newKey, print, readCode, same, spoken } from './keys.ts';
 import { FRIENDS, NAMES, OLDEST, VERSION, hear, isFriend, type As, type At, type How, type Wear, type Who } from './words.ts';
@@ -148,6 +148,7 @@ export class Island extends DurableObject<Env> {
         return Response.json({ name: c.name, size: c.size, books: c.books });
       } catch (e) { console.error('the copy was not kept:', e instanceof Error ? e.message : e); return no(500, 'the copy was not kept'); }
     }
+    if (path === '/owner/vouch') return this.env.BACKUPS ? Response.json(await vouch(this.env.BACKUPS, now)) : no(501, 'no bucket');
     if (path === '/owner/import') {
       const why = whole(body.copy);
       if (why) return no(400, why);

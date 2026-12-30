@@ -3,14 +3,14 @@
 import { page } from './owner.ts';
 import { bearer } from './keys.ts';
 import { VERSION } from './words.ts';
-import { failed, keep, prune } from './copies.ts';
+import { failed, keep, prune, vouch } from './copies.ts';
 import type { Env } from './island.ts';
 export { Island } from './island.ts';
 
 // Only the very first call decides where the island lives, and it never moves again: near Seoul and Tokyo.
 const PLACE = 'apac-ne' as DurableObjectLocationHint;
 const the = (env: Env) => env.ISLAND.get(env.ISLAND.idFromName('moshi'), { locationHint: PLACE });
-const WITH_KEY = ['/hello', '/walk', '/book', '/homes'], OWNERS = ['/owner/friends', '/owner/invite', '/owner/cut', '/owner/olds', '/owner/turn', '/owner/backup', '/owner/export', '/owner/import'];
+const WITH_KEY = ['/hello', '/walk', '/book', '/homes'], OWNERS = ['/owner/friends', '/owner/invite', '/owner/cut', '/owner/olds', '/owner/turn', '/owner/backup', '/owner/vouch', '/owner/export', '/owner/import'];
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -34,6 +34,8 @@ export default {
       if (n === 3) { await failed(env.BACKUPS, Date.now(), e instanceof Error ? e.message : String(e)); throw e; }
       await new Promise((r) => setTimeout(r, n * 5000));
     }
+    const seen = await vouch(env.BACKUPS, event.scheduledTime); // what an older island left is looked through before anything is thrown out
+    if (seen.good.length + seen.doubtful.length) console.log(`older copies: ${seen.good.length} are whole, ${seen.doubtful.length} are not and stay as they are, ${seen.left} to go`);
     const gone = await prune(env.BACKUPS, event.scheduledTime);
     console.log(`the night's copy is kept; ${gone} old ones thrown out`);
   },
