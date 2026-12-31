@@ -432,6 +432,7 @@ var renew := Renew.new()
 var feast: Feast
 var shared: Shared
 var hearth: Hearth
+var spring: Spring
 var news: News
 var tea := 0 # sips left in your cup
 var sipped := true # this one has been drunk
@@ -480,6 +481,7 @@ func _extras() -> void:
 	shared = Shared.new(self)
 	feast = Feast.new(self)
 	hearth = Hearth.new(self)
+	spring = Spring.new(self)
 	add_child(net)
 	net.setup(self)
 	ledger = Ledger.new(self)
@@ -701,7 +703,7 @@ func nearest() -> Array:
 		return ["talk", Talk.with(n.name) + " 말하기"]
 	if way_in:
 		return ["enter", story.nests.label(way_in.id) if Nests.HOST.has(way_in.id) else Shop.about(way_in.id).name + ("에 들어가기" if shop.open_now(way_in.id) else "은 해가 지면 열려요" + ("" if Year.till(self, "dusk") < 0. else " · " + Year.long(Year.till(self, "dusk"))))]
-	var word := (feast.offer() if feast.offer() else news.offer()) if not play.at_work() else [] # after everybody and every door: something new never takes an old thing's place
+	var word := (feast.offer() if feast.offer() else spring.offer() if spring.offer() else news.offer()) if not play.at_work() else [] # after everybody and every door: something new never takes an old thing's place
 	if word:
 		return word
 	o = play.offer_near()
@@ -1072,6 +1074,8 @@ func doing(k: String) -> void:
 			feast.pressed()
 		"hearth_":
 			hearth.pressed()
+		"spring":
+			spring.pressed()
 		"eat":
 			stop()
 			face(P, P.p * 2. - cart)
@@ -1963,6 +1967,7 @@ func tick(dt: float, now := false) -> void:
 	news.step(dt)
 	feast.step(dt)
 	hearth.step(dt)
+	spring.step(dt)
 	renew.step(dt)
 	_catching(dt)
 	haul.step(dt)

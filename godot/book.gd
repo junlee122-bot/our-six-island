@@ -178,6 +178,8 @@ func draw_all() -> void:
 		FolkPages.mail(self)
 	elif mode in ["diary", "hall"]:
 		YearPage.draw(self)
+	elif mode == "fold":
+		FoldPage.draw(self)
 	elif mode == "signs":
 		SignPage.draw(self)
 	elif mode in ["bag", "sell", "gift"]:

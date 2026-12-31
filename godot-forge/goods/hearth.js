@@ -33,3 +33,18 @@ export const HEARTH = {
   /** A slate on two legs, for what was in the pot and how many bowls. The front looks to +z, leaning back a little. */
   hallslate(b) { for (const s of [-1, 1]) { b.add(box(0.035, 0.86, 0.03, 0.01), NUT, { p: [s * 0.27, 0.43, 0], r: [-0.14, 0, 0] }); b.add(box(0.03, 0.8, 0.025, 0.01), NUT, { p: [s * 0.27, 0.4, -0.16], r: [0.2, 0, 0] }); } b.add(box(0.58, 0.5, 0.022, 0.012, 2), OAK, { p: [0, 0.58, -0.012], r: [-0.14, 0, 0] }); b.add(box(0.5, 0.42, 0.012, 0.006), '#46554f', { p: [0, 0.582, 0.0025], r: [-0.14, 0, 0] }); b.add(cap(0.008, 0.045, 6).rotateZ(PI / 2), SNOW, { p: [0.16, 0.345, 0.055] }); b.add(box(0.4, 0.016, 0.05, 0.006), NUT, { p: [0, 0.33, 0.05] }); },
 };
+/** Two poles and a line under the cherry trees, a mat with petals on it, and what is hung up there (godot/spring.gd). */
+export const SPRING = {
+  linepole(b) { b.add(cyl(0.035, 0.045, 2.08, 14), NUT, { p: [0, 1.04, 0] }).add(ball(0.055, 14, 10), BRASS, { p: [0, 2.1, 0] }, 'metal').add(cyl(0.13, 0.17, 0.07, 22), '#b9ab98', { p: [0, 0.035, 0] }); b.add(new T.TorusGeometry(0.045, 0.012, 7, 18).rotateX(PI / 2), '#8a6f58', { p: [0, 1.98, 0] }); b.add(sweep([[0.03, 1.95, 0.04], [0.06, 1.8, 0.06], [0.03, 1.66, 0.05]], 0.012, { n: 8 }), '#f2a6b8'); b.add(sweep([[-0.02, 1.95, 0.045], [-0.06, 1.84, 0.065], [-0.07, 1.74, 0.06]], 0.012, { n: 8 }), '#f2a6b8'); },
+  /** Its upper edge at the origin, where the pegs hold it. */
+  hanky(b) { b.add(box(0.47, 0.47, 0.006, 0.01, 2), '#fffaf1', { p: [0, -0.255, 0] }); for (const [x, y, w, h] of [[0, -0.03, 0.45, 0.012], [0, -0.48, 0.45, 0.012], [-0.225, -0.255, 0.012, 0.45], [0.225, -0.255, 0.012, 0.45]]) b.add(box(w, h, 0.009, 0.003), '#ecb9c1', { p: [x, y, 0] }); for (const s of [-1, 1]) b.add(box(0.018, 0.075, 0.03, 0.005), OAK, { p: [s * 0.17, -0.012, 0] }); },
+  wingbody(b) { b.add(ball(0.013, 12, 10), '#6b5141', { s: [1, 5.6, 1] }); for (const s of [-1, 1]) { b.add(sweep([[0, 0.066, 0], [s * 0.014, 0.1, 0.002], [s * 0.034, 0.122, 0.004]], 0.0024, { n: 8 }), '#6b5141'); b.add(ball(0.0055, 8, 6), '#6b5141', { p: [s * 0.035, 0.123, 0.004] }); } },
+  foldmat(b) {
+    b.add(box(2.1, 0.022, 1.45, 0.01, 2), '#dfe6cf', { p: [0, 0.012, 0] }); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) b.add(box(2.1, 0.004, 0.05, 0.001), i ? '#f2a6b8' : '#fffaf1', { p: [0, 0.024, s * (0.6 - i * 0.1)] });
+    b.add(box(0.74, 0.05, 0.44, 0.02, 2), OAK, { p: [0, 0.19, -0.1] }); for (const [x, z] of [[-0.3, 0.06], [0.3, 0.06], [-0.3, -0.26], [0.3, -0.26]]) b.add(cyl(0.02, 0.016, 0.17, 10), NUT, { p: [x, 0.09, z] });
+    b.add(box(0.3, 0.01, 0.3, 0.004), '#fffaf1', { p: [-0.13, 0.221, -0.1], r: [0, 0.12, 0] }); for (let i = 0; i < 4; i++) b.add(box(0.17, 0.012, 0.17, 0.005), ['#fffaf1', '#fbe3e4', '#fffaf1', '#eef0d8'][i], { p: [-0.72, 0.032 + i * 0.013, 0.15], r: [0, 0.2 + i * 0.05, 0] });
+    b.add(lathe([[0, 0], [0.1, 0], [0.135, 0.07], [0.125, 0.07], [0.095, 0.015], [0, 0.015]], 28), STRAW, { p: [0.2, 0.215, -0.1] }); const C = ['#f6b3c4', '#f29fb8', '#f2c14a', '#a493da', '#93bd6c']; for (let i = 0; i < 46; i++) { const a = i * 2.4, r = 0.1 * Math.sqrt((i % 23) / 23); b.add(ball(0.02, 7, 5), C[i % 5 === 0 ? 1 : i % 5], { p: [0.2 + Math.cos(a) * r, 0.255 + 0.02 * ((i * 0.37) % 1) + (i > 23 ? 0.012 : 0), -0.1 + Math.sin(a) * r], s: [1, 0.24, 0.72], r: [Math.sin(i) * 0.5, a, Math.cos(i * 2) * 0.5] }); }
+    for (let i = 0; i < 15; i++) { const a = i * 2.4, r = 0.3 + 0.5 * ((i * 0.61) % 1); b.add(ball(0.022, 7, 5), C[i % 2], { p: [Math.cos(a) * r * 1.2, 0.03, 0.15 + Math.sin(a) * r * 0.6], s: [1, 0.14, 0.7], r: [0, a, 0] }); }
+    for (const s of [-1, 1]) b.add(ball(0.2, 20, 10), s < 0 ? '#f2a6b8' : '#8fb3c9', { p: [s * 0.42, 0.075, 0.42], s: [1, 0.3, 1] });
+  },
+};

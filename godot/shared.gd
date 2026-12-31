@@ -61,7 +61,7 @@ func hear(o, fresh := false) -> void:
 	if fresh:
 		return
 	for id in books:
-		for w in books[id]:
+		for w in books[id] if id.begins_with("born-") else {}:
 			if books_.has(id) and not books_[id].has(w):
 				came.emit("born", id, w, books[id][w])
 	for kind in rounds:
@@ -77,6 +77,8 @@ static func clean(o) -> Dictionary:
 		for id in o:
 			if o[id] is Dictionary and o[id].get("v") is String and o[id].get("with") is Array:
 				l[str(id)] = {v = o[id].v, with = o[id].with.filter(func(w): return w is String)}
+				if Shared._whole(o[id].get("day")):
+					l[str(id)].day = int(o[id].day)
 	return l
 ## Into your own page goes what you had a part in, and with whom; those who join you later are added while the evening lasts.
 func _mine() -> void:
@@ -92,7 +94,7 @@ func _mine() -> void:
 		if r.deeds.get(q.id) != o:
 			r.deeds[q.id] = o
 			changed = true
-	for id in books: # your own book as it stands, and that you wrote in another's
+	for id in books.keys().filter(func(i): return i.begins_with("born-")): # your own book as it stands, and that you wrote in another's
 		var l: Dictionary = books[id]
 		var o := {}
 		if id.get_slice("-", 2) == main.me.who:
