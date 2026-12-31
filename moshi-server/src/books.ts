@@ -4,7 +4,7 @@
 import { COLUMNS, KEYS, TABLES as HOMES, wrong } from './ledger.ts';
 import { COLUMNS as DEEDS, KEYS as DEED, TABLES as DID, wrong as odd } from './shared.ts';
 import { COLUMNS as TOWNS, KEYS as TOWN, TABLES as MET, wrong as amiss } from './town.ts';
-import { COLUMNS as POSTS, KEYS as POST, NUMBERS as SAID, TABLES as MAIL, wrong as torn } from './post.ts';
+import { COLUMNS as POSTS, KEYS as POST, TABLES as MAIL, wrong as torn } from './post.ts';
 import { isFriend, type Who } from './words.ts';
 
 export const LONGEST = 256 * 1024; // a page, in letters; a full one today is about 20 thousand
@@ -68,7 +68,9 @@ export class Books {
 /** Everything the island knows, as one text; and back again, all or nothing. */
 const KEEP: Record<string, string[]> = { invites: ['code', 'who', 'until'], keys: ['key', 'who', 'made', 'seen'], books: ['who', 'rev', 'at', 'id', 'page'], olds: ['who', 'rev', 'at', 'page'], days: ['day', 'k', 'n'], writes: ['id', 'who', 'rev'], ...COLUMNS, ...DEEDS, ...POSTS, ...TOWNS };
 const NEW: Record<string, string[]> = { ...COLUMNS, ...DEEDS, ...POSTS, ...TOWNS }; // what an island may well have nothing of
-const NUMBERS = ['until', 'made', 'seen', 'rev', 'at', 'n', 'came', 'r', 'i', 'yes', 'no', ...SAID], ONCE: Record<string, string[]> = { invites: ['code'], keys: ['key'], books: ['who'], olds: ['who', 'rev'], days: ['day', 'k'], writes: ['id'], ...KEYS, ...DEED, ...POST, ...TOWN }; // as the tables have it: what is no number there, and what may not be there twice
+// Which of them are numbers is read from the tables themselves: `yes` is a count in one of them and words in another.
+const NUMBERS: Record<string, string[]> = { invites: ['until'], keys: ['made', 'seen'], days: ['n'], ...Object.fromEntries([...TABLES.matchAll(/TABLE IF NOT EXISTS (\w+) \((.*)\);/g)].map((m) => [m[1], [...m[2].matchAll(/(\w+) INTEGER/g)].map((c) => c[1])])) };
+const ONCE: Record<string, string[]> = { invites: ['code'], keys: ['key'], books: ['who'], olds: ['who', 'rev'], days: ['day', 'k'], writes: ['id'], ...KEYS, ...DEED, ...POST, ...TOWN }; // as the tables have it: what is no number there, and what may not be there twice
 export function dump(sql: SqlStorage, now = Date.now()): string {
   // An island without a book of homes says nothing of one: its copies are what they always were, and an older server can read them.
   return JSON.stringify({ moshi: 1, at: now, ...Object.fromEntries(Object.entries(KEEP).map(([t, c]) => [t, sql.exec(`SELECT ${c.join(', ')} FROM ${t}`).toArray()] as const).filter(([t, l]) => l.length || !NEW[t])) });
@@ -85,7 +87,7 @@ export function whole(d: unknown): string {
     const rows = o[t] === undefined && NEW[t] ? [] : o[t], seen = new Set<string>();
     if (!Array.isArray(rows)) return `no ${t}`;
     for (const r of rows as Record<string, unknown>[]) {
-      if (!r || cols.some((c) => (NUMBERS.includes(c) || (c === 'day' && t !== 'days') ? !Number.isSafeInteger(r[c]) : typeof r[c] !== 'string'))) return `a broken line in ${t}`;
+      if (!r || cols.some((c) => (NUMBERS[t].includes(c) ? !Number.isSafeInteger(r[c]) : typeof r[c] !== 'string'))) return `a broken line in ${t}`;
       const own = JSON.stringify(ONCE[t].map((c) => r[c]));
       if (seen.has(own)) return `the same line twice in ${t}`;
       seen.add(own);

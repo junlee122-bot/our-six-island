@@ -10,7 +10,6 @@ export const TABLES = `CREATE TABLE IF NOT EXISTS boxes (who TEXT PRIMARY KEY, a
   CREATE TABLE IF NOT EXISTS letters (id TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL, paper TEXT NOT NULL, words TEXT NOT NULL, may INTEGER NOT NULL, at INTEGER NOT NULL, watch TEXT NOT NULL, aloud INTEGER NOT NULL, PRIMARY KEY (id, who));`;
 export const COLUMNS: Record<string, string[]> = { boxes: ['who', 'at'], drafts: ['id', 'who', 'n', 'paper', 'words', 'may', 'yes'], letters: ['id', 'who', 'n', 'paper', 'words', 'may', 'at', 'watch', 'aloud'] };
 export const KEYS: Record<string, string[]> = { boxes: ['who'], drafts: ['id', 'who'], letters: ['id', 'who'] };
-export const NUMBERS = ['may', 'aloud'];
 export const WORDS = 60; // the longest a letter may be
 
 type Draft = { id: string; who: Who; n: number; paper: string; words: string; may: number; yes: string };
