@@ -1495,7 +1495,7 @@ func _steps(dt: float) -> void:
 	if hopping(P, dt):
 		return
 	var d := Vector2.ZERO
-	if not talking and not hud.typing() and hud.root.is_inside_tree() and not book.mirror() and not title.visible and not hud.menu.visible and not cards.on and not yut.on:
+	if not talking and not hud.typing() and hud.root.is_inside_tree() and not book.mirror() and not title.visible and not hud.menu.visible and not cards.on and not yut.on and story.beam.boat == null:
 		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
 			d.x -= 1.
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
@@ -1596,7 +1596,9 @@ func move_gab(dt: float) -> void:
 	G.wait -= dt
 	var d := P.p.distance_to(G.p)
 	var sp := 0.
-	if talking and mate.who == "gabung":
+	if G.act == "sit": # on his bench, for as long as the story keeps him there
+		pass
+	elif talking and mate.who == "gabung":
 		face(G, P.p)
 	elif G.reply > 0.:
 		G.reply -= dt
@@ -1803,6 +1805,7 @@ func move_cam(dt: float, now: bool) -> void:
 	a.dof_blur_near_distance = d * .42
 	a.dof_blur_near_transition = d * .3
 	story.arrival.look(cam)
+	story.beam.look(cam)
 	if not room:
 		sky.sun.directional_shadow_max_distance = d + 34. + 60. * o
 
@@ -1922,7 +1925,7 @@ func tick(dt: float, now := false) -> void:
 	var near := P.p.distance_to(G.p) < 3.4
 	var look := func(o: Body, q: Body) -> float: return angle_difference(o.a, atan2(q.p.x - o.p.x, q.p.y - o.p.y)) if near and o.act == "idle" else 0.
 	var a := P.fig.update(dt, 0. if ride.busy() else P.stride, P.act, 1. if pt.umbrella.visible else 0., ride.gaze() if ride.busy() else look.call(P, G), glow)
-	var b := G.fig.update(dt, G.v, "dance" if G.act == "spin" else G.act, 0. if G.act in ["dance", "spin"] or sky.glow < .25 else .55 if G.v > .5 else 1., look.call(G, P), sky.glow)
+	var b := G.fig.update(dt, G.v, "dance" if G.act == "spin" else G.act, 0. if G.act in ["dance", "spin", "sit"] or sky.glow < .25 else .55 if G.v > .5 else 1., look.call(G, P), sky.glow)
 	for p in crowd:
 		var d := P.p.distance_to(Vector2(p.fig.root.position.x, p.fig.root.position.z))
 		p.fig.root.visible = d <= (30. if indoors else 200.)
@@ -1990,6 +1993,7 @@ func tick(dt: float, now := false) -> void:
 	hud.where_t = maxf(0., hud.where_t - dt)
 	hud.where.modulate.a = clampf(minf(hud.where_t, 3.2 - hud.where_t) * 2.5, 0., 1.) if not talking and not book.visible and not title.visible and story.arrival.eye < .3 else 0.
 	story.arrival.settle()
+	story.beam.settle()
 	RenderingServer.global_shader_parameter_set("g_player", P.fig.root.position + Vector3(0, .8, 0))
 	RenderingServer.global_shader_parameter_set("g_cut", 1. if c.o < .15 and not indoors else 0.)
 	hud.note_step(dt, talking or book.visible)

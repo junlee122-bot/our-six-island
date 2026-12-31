@@ -89,6 +89,9 @@ func _sail() -> void:
 	boat.position = FAR_
 	if main.me.who == "minjae":
 		return _ferry()
+	hull(boat)
+## The little one with the sail that lies at the pier: once more, for whoever goes out in it.
+func hull(into: Node3D) -> void:
 	var seen := []
 	for n in main.isle.root.get_children():
 		if n is MultiMeshInstance3D and n.get_meta("n", "") == "sail" and not n.get_meta("k") in seen:
@@ -99,7 +102,7 @@ func _sail() -> void:
 			main.isle.dress(m)
 			m.scale = Vector3.ONE * 1.45
 			m.rotation.y = PI
-			boat.add_child(m)
+			into.add_child(m)
 ## 민재's: with the face of his 요동이 on the bow. It is a carving; the real one comes when he calls, and nobody has met him by this.
 func _ferry() -> void:
 	var n := Goods.make("ferry")
