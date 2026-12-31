@@ -1,6 +1,8 @@
 // node godot-forge/release/check_build.mjs : does the tool that makes the game to hand out stop when it should? With a stand-in for Godot and for the game; nothing real is made.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { within } from './where.mjs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +23,12 @@ const w = JSON.parse(fs.readFileSync(path.join(at, 'want.json'))); console.log('
     const zip = l.some((f) => f.endsWith('.zip')), page = l.some((f) => f.endsWith('made.json'));
     ok(`${ill || (made ? 'all is well' : 'it does not shut well')}: ${made ? 'made' : 'nothing to hand out'}`, (r.status === 0) === made && zip === made && page === made, `${r.status} ${l.join()} ${(r.stdout + r.stderr).slice(-300)}`);
   }
+  { const out = join(dir, 'twice'), make = (...x) => spawnSync(process.execPath, [join(here, 'build.mjs'), godot, '--for', 'solo', '--dirty', '--out', out, ...x], { encoding: 'utf8', env: { ...process.env, ILL: '', MOSHI_EXIT_CHECK: good } }), a = make('--seq', '5'), one = readdirSync(out)[0], page = readFileSync(join(out, one, 'made.json'), 'utf8'), b = make('--seq', '5');
+    ok('what was made once is never made over', a.status === 0 && b.status === 1 && /이미 만든 판/.test(b.stderr) && readFileSync(join(out, one, 'made.json'), 'utf8') === page && readdirSync(out).length === 1, b.stdout + b.stderr); const e = make('--seq', '6'); ok('another number has a place of its own, and the first stays', e.status === 0 && readdirSync(out).length === 2 && readFileSync(join(out, one, 'made.json'), 'utf8') === page, readdirSync(out).join());
+    const f = spawnSync(process.execPath, [join(here, 'build.mjs'), godot, '--for', 'solo', '--dirty', '--out', join(here, 'x')], { encoding: 'utf8' }); ok('not into this repository', f.status === 1 && /공개/.test(f.stderr)); }
+  // ---- where things lie: as Windows writes it, and through links
+  { const W = path.win32, really = (f) => W.resolve(f), R = 'C:\\games\\모시'; for (const [f, yes] of [[R, true], [R + '\\build\\k.pem', true], ['c:\\GAMES\\모시\\k.pem', true], [R + '/release/k.pem', true], ['C:\\games\\모시-열쇠\\k.pem', false], ['C:\\games\\k.pem', false], ['D:\\games\\모시\\k.pem', false], [R + '\\..k\\k.pem', true]]) ok(`${f}: ${yes ? 'inside' : 'outside'}`, within(R, f, W, really) === yes);
+    const repo = join(dir, 'repo'), far = join(dir, 'far'); mkdirSync(repo); mkdirSync(far); symlinkSync(repo, join(far, 'link')); symlinkSync(far, join(repo, 'out')); for (const [f, yes] of [[join(far, 'k.pem'), false], [join(far, 'link/k.pem'), true], [join(far, 'link/not/yet/k.pem'), true], [join(repo, 'out/k.pem'), true]]) ok(`by a link: ${f.slice(dir.length)}`, within(repo, f) === yes); }
   // ---- the tool that plays it and shuts it
   const game = (name, body) => { mkdirSync(join(dir, name)); return script(join(name, 'game.cjs'), `const fs = require('fs'), a = process.argv.slice(2), log = a[a.indexOf('--log-file') + 1], first = a.includes('--quit-after');\n${body}`); };
   const run = (exe) => spawnSync(process.execPath, [join(here, 'exit.mjs'), exe, '--times', '1'], { encoding: 'utf8' });

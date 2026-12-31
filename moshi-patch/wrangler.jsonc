@@ -1,0 +1,16 @@
+// 새 판 꾸러미가 놓이는 비공개 창고. 섬 서버(moshi-server/)와 이름, 상자, 권한이 모두 따로다. 섬의 기록이나 백업에는 닿지 않는다.
+// **아직 올린 적이 없다.** 상자도 만들지 않았다. 올리는 날은 운영자가 정한다(37장).
+// 비밀 값은 여기 적지 않는다: 섬 서버와 똑같은 PASS_KEY 하나(32자 이상, 시험과 정식은 서로 다르게)를 `wrangler secret put PASS_KEY`로 양쪽에 넣는다.
+// 넣기 전에는 아무에게도 열리지 않는다.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "moshi-patch-local",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-05-01",
+  "vars": { "STAGE": "local" },
+  "r2_buckets": [{ "binding": "PARCELS", "bucket_name": "moshi-patch-local" }],
+  "env": {
+    "test": { "name": "moshi-patch-test", "vars": { "STAGE": "test" }, "r2_buckets": [{ "binding": "PARCELS", "bucket_name": "moshi-patch-test" }] },
+    "main": { "name": "moshi-patch", "vars": { "STAGE": "main" }, "r2_buckets": [{ "binding": "PARCELS", "bucket_name": "moshi-patch-main" }] }
+  }
+}

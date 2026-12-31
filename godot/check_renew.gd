@@ -194,6 +194,101 @@ func _init() -> void:
 	R.begun = false
 	R.going = false
 	m.going = false
-	m._bars_back()
+	m.nap.give_up()
+	secs(8.)
+	ok("nothing of the bed is left over", m.nap.step in ["", "up"] and not m.nap.held and not m.nap.off.is_valid() and m.nap.dark.modulate.a < .05)
+	# ---- you change your mind
+	var key := func(k: int, down: bool) -> void:
+		var e := InputEventKey.new()
+		e.keycode = k
+		e.physical_keycode = k
+		e.pressed = down
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+	var free := func(what: String) -> void:
+		ok("%s: not begun, and not still going" % what, not R.begun and not R.going and not m.going)
+		if m.book.visible:
+			m.book.close()
+		at(Vector2(1., 6.5))
+		secs(50.)
+		ok("%s: not asked again at once" % what, not R.card.visible)
+		secs(20.)
+		ok("%s: but in a minute" % what, R.card.visible)
+	for at_ in [.3, 1.2, 2.5, 4.]: # in the dark on the way home, climbing in, asleep, almost gone
+		R.later = 0.
+		at(Vector2(1., 6.5))
+		R.begin()
+		secs(at_)
+		if m.nap.step == "home":
+			secs(.5)
+		key.call(KEY_W, true)
+		secs(.3)
+		key.call(KEY_W, false)
+		secs(1.)
+		await free.call("a step after %s s" % at_)
+	# the island takes its time (a page that is still on its way)
+	m.net.who = m.me.who
+	m.net.key = "x".repeat(43)
+	var slow := func() -> void:
+		m.net.page = Pages.new(m.net)
+		m.net.page.busy = true
+		m.net.page.mark = Pages.fingerprint(m.net.page.now())
+	var asleep := func() -> void:
+		slow.call()
+		R.later = 0.
+		at(Vector2(1., 6.5))
+		R.begin()
+		for i in 300:
+			m.tick(.05)
+			if m.nap.held:
+				break
+		ok("you sleep on while it is on its way", m.nap.held and m.nap.step == "asleep" and R.going and not R.begun)
+		secs(2.)
+		await create_timer(.3).timeout
+		ok("and go on sleeping", m.nap.held and not R.begun)
+	var landed := func() -> void:
+		m.net.page.mark = Pages.fingerprint(m.net.page.now())
+		m.net.page.owed = false
+		m.net.page.busy = false
+		await create_timer(.6).timeout
+	await asleep.call()
+	await landed.call()
+	ok("it has arrived: anew", R.begun and m.going)
+	R.begun = false
+	R.going = false
+	m.going = false
+	m.nap.give_up()
+	secs(8.)
+	for how in ["a step", "the bag", "the menu", "a short tap"]:
+		await asleep.call()
+		match how:
+			"a step":
+				key.call(KEY_W, true)
+				secs(.4)
+				key.call(KEY_W, false)
+			"the bag":
+				m.open_book("bag")
+				m.tick(.05)
+			"the menu":
+				m.hud.menu.visible = true
+				m.tick(.05)
+				m.hud.menu.visible = false
+			"a short tap":
+				key.call(KEY_W, true)
+				m.tick(.05)
+				key.call(KEY_W, false)
+				m.tick(.05)
+		ok("%s: awake at once, and the light with you" % how, not m.nap.held and m.nap.step != "asleep")
+		ok("%s: what was on its way is left alone" % how, m.net.page.busy)
+		await landed.call()
+		await free.call(how + " while it waited")
+	await asleep.call()
+	var gone := [0]
+	m.nap.night(func(): gone[0] += 1)
+	secs(4.)
+	ok("to shut it instead goes before: it shuts, and does not begin anew", gone[0] == 1 and not R.begun and not R.going)
+	m.net.key = ""
+
+	m.net.page = null
 	print("asked %d problems %d" % [asked, bad])
 	quit(int(bad > 0))

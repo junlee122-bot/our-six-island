@@ -14,7 +14,7 @@
 // half of the key, and never the other. Without the two it is a game as before, that fetches nothing. keep/ is for patch.mjs and is not handed out. Afterwards the pack is opened and looked through, and on Windows
 // the game is started, played and shut a few times (exit.mjs).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +22,7 @@ import { createPublicKey } from 'node:crypto';
 import { sha } from './list.mjs';
 import { entries } from './pck.mjs';
 import { machines, unzip, zip } from './zip.mjs';
+import { within } from './where.mjs';
 
 // Where each one keeps its saves. These names never change again: whoever renames one takes everybody's island away.
 // The test one is called after the first build that was handed out, and stays so in every later test build.
@@ -41,8 +42,9 @@ if (!Number.isSafeInteger(seq) || seq < 0 || !/^\d+\.\d+\.\d+$/.test(show)) stop
 const TRY = process.platform === 'win32' ? '' : process.env.MOSHI_EXIT_CHECK ?? ''; // check_build.mjs puts a stand-in here; on Windows it is always the real one
 const git = (...x) => execFileSync('git', x, { cwd: root, encoding: 'utf8' }).trim(), dirty = git('status', '--porcelain', '--', 'godot') !== '';
 if (dirty && !has('--dirty')) stop('godot에 아직 커밋하지 않은 것이 있어요. 나눠 준 판이 어느 소스인지 알 수 있게 먼저 커밋해 주세요 (시험이면 --dirty).');
-const commit = git('rev-parse', '--short', 'HEAD') + (dirty ? '-dirty' : ''), name = `${isle}-${commit}`, out = resolve(opt('--out') ?? join(root, '..', 'moshi-out'), `${name}-${platform}`);
-if ((out + '/').startsWith(root + '/') || out.startsWith(root + '\\')) stop('이 저장소는 공개라서 여기에는 만들지 않아요. --out으로 다른 폴더를 적어 주세요.');
+const commit = git('rev-parse', '--short', 'HEAD') + (dirty ? '-dirty' : ''), name = `${isle}-${commit}`, done = resolve(opt('--out') ?? join(root, '..', 'moshi-out'), `${name}-${seq}-${platform}`), out = done + '.making';
+if (existsSync(done)) stop(`이미 만든 판이에요: ${done}. 나눠 준 판의 폴더는 다음 꾸러미의 바탕이라 지우거나 덮어쓰지 않아요. 새로 만들려면 --seq를 올리거나 --out으로 다른 곳을 적어 주세요.`);
+if (within(root, done)) stop('이 저장소는 공개라서 여기에는 만들지 않아요. --out으로 다른 폴더를 적어 주세요.');
 
 // ---- the island's address
 const URL_ = isle === 'solo' ? '' : (process.env[`MOSHI_URL_${isle.toUpperCase()}`] ?? '').trim().replace(/\/+$/, '');
@@ -130,15 +132,16 @@ func _init() -> void:
   if (bad) stop('이 판은 나눠 주지 마세요.');
 
   // ---- started and shut, where that can be done
-  if (mac) { /* only on a Mac */ } else if (process.platform === 'win32' || TRY) ok('it plays and shuts well', spawnSync(process.execPath, [TRY || join(root, 'godot-forge/release/exit.mjs'), exe, '--times', '2'], { stdio: 'inherit' }).status === 0);
+  const tried = !mac && (process.platform === 'win32' || TRY); if (tried) ok('it plays and shuts well', spawnSync(process.execPath, [TRY || join(root, 'godot-forge/release/exit.mjs'), exe, '--times', '2'], { stdio: 'inherit' }).status === 0);
   if (bad) stop('켜고 끄기에서 문제가 있어요. 압축 파일을 만들지 않았으니 나눠 주지 마세요.');
-  else console.log('  --   윈도우에서 켜고 끄기: 여기서는 못 해요. 윈도우에서 node godot-forge/release/exit.mjs <exe>');
+  if (!tried) console.log(mac ? '  --   켜고 끄기: 맥에서만 볼 수 있어요. 여기서는 안 봤어요.' : '  --   윈도우에서 켜고 끄기: 여기서는 못 해요. 윈도우에서 node godot-forge/release/exit.mjs <exe>');
 
   // ---- wrapped up: the game and one page, nothing else
   const page = ['범타듀밸리2' + (isle === 'test' ? ' 시험판' : ''), '', mac ? '1. 압축을 풀고 범타듀밸리2 앱을 응용 프로그램 폴더에 넣은 뒤 켜요. 시험판이라 애플의 확인이 없어서 막힐 수 있어요. 그때는 운영자에게 알려 주세요.' : `1. 압축을 풀고 ${NAMES[isle][0]}를 켜요. "Windows의 PC 보호"가 뜨면 추가 정보 → 실행을 눌러요.`, ...(isle === 'solo' ? [] : ['2. 받은 초대 코드를 한 번만 넣어요. 다음부터는 컴퓨터가 기억해요. 코드는 다른 사람에게 알려 주지 마세요.']), `${isle === 'solo' ? 2 : 3}. ${PATCH ? '다음부터는 켤 때 새 소식을 저절로 받아요. 파일을 다시 받을 일은 거의 없어요.' : '새 판을 받으면 예전 파일을 지우고 새 파일을 켜면 돼요.'} 기록은 따로 저장되어 그대로 있어요.`, '', `판 이름: ${name}`, ''].join('\r\n');
   if (mac) writeFileSync(join(out, '읽어 주세요.txt'), '\ufeff' + page); else zip(join(out, `${NAMES[isle][1]}-Windows.zip`), [[NAMES[isle][0], raw], ['읽어 주세요.txt', Buffer.from('\ufeff' + page)]]);
-  writeFileSync(join(out, 'made.json'), JSON.stringify({ name, isle, commit, platform, base, seq, show, host: Number(readFileSync(join(game, 'boot/patch.gd'), 'utf8').match(/^const HOST := (\d+)/m)?.[1]), keys: pubs, lay: Object.fromEntries(['project.godot', 'export_presets.cfg'].map((f) => [f, readFileSync(join(copy, f), 'utf8')])), // the address is only in the pack itself
+  writeFileSync(join(out, 'made.json'), JSON.stringify({ name, isle, commit, platform, base, seq, show, host: Number(readFileSync(join(game, 'boot/patch.gd'), 'utf8').match(/^const HOST := (\d+)/m)?.[1]), keys: pubs, pack: existsSync(pack) ? sha(readFileSync(pack)) : '', files: Object.fromEntries(readdirSync(out).filter((f) => statSync(join(out, f)).isFile()).map((f) => [f, sha(readFileSync(join(out, f)))])), lay: Object.fromEntries(['project.godot', 'export_presets.cfg'].map((f) => [f, readFileSync(join(copy, f), 'utf8')])), // the address is only in the pack itself
     saves: SAVES[isle] || 'app_userdata/범타듀밸리2', template: has('--debug') ? 'debug' : 'release', size: statSync(exe).size, at: new Date().toISOString() }, null, 1));
-  console.log(bad ? '문제가 있어요.' : `다 됐어요: ${out}${isle === 'solo' ? '' : `\n나눠 준 뒤에는 서버에 이 이름을 알려 주세요: node moshi-server/deploy.mjs ${isle} --go --build ${name}`}`);
+  if (!bad) renameSync(out, done); // only now, whole, under its own name: and from here on nobody touches it any more
+  console.log(bad ? '문제가 있어요.' : `다 됐어요: ${done}\n이 폴더를 통째로 잘 두세요. 여기서 시작한 친구에게 보낼 꾸러미는 이 폴더가 있어야 만들 수 있어요.${isle === 'solo' ? '' : `\n나눠 준 뒤에는 서버에 이 이름을 알려 주세요: node moshi-server/deploy.mjs ${isle} --go --build ${name}`}`);
 } finally { rmSync(work, { recursive: true, force: true }); }
 process.exit(bad ? 1 : 0);

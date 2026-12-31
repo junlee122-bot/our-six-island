@@ -13,10 +13,11 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TARGETS, list, seal, sha, unseal } from './list.mjs';
+import { within } from './where.mjs';
 import { entries, read, write } from './pck.mjs';
 const [what, ...a] = process.argv.slice(2), opt = (k) => (a.includes(k) ? a[a.indexOf(k) + 1] : undefined), has = (k) => a.includes(k), stop = (s) => { console.error('멈춤: ' + s); process.exit(1); };
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url))), game = join(root, 'godot'), shelf = opt('--shelf') && resolve(opt('--shelf')), idOf = (stage, pem) => `${stage}-${sha(Buffer.from(createPublicKey(pem).export({ type: 'spki', format: 'pem' }))).slice(0, 12)}`;
-if (!shelf || (shelf + '/').startsWith(root + '/')) stop('--shelf에 저장소 밖의 폴더를 적어 주세요.');
+if (!shelf || within(root, shelf)) stop('--shelf에 저장소 밖의 폴더를 적어 주세요.');
 const put = (f, s) => { writeFileSync(f + '.new', s); renameSync(f + '.new', f); };
 /** What a game would find: every parcel for both kinds is there, as long and with the content the list says. */
 function whole(stage, channel, pub) {
@@ -36,8 +37,9 @@ if (what === 'check' || what === 'all') {
   } catch (x) { stop(x.message); }
 } else if (what === 'make') {
   const godot = a[0] && resolve(a[0]), seq = Number(opt('--seq')), show = opt('--show'), news = opt('--news') ?? '', keyFile = opt('--key'), dirs = (opt('--base') ?? '').split(',').filter(Boolean).map((d) => resolve(d)), over = opt('--with') && resolve(opt('--with'));
-  if (!godot || !existsSync(godot) || !dirs.length || !keyFile) stop('위의 쓰는 법을 봐 주세요.'); if ((resolve(keyFile) + '/').startsWith(root + '/')) stop('비밀 열쇠가 저장소 안에 있어요. 이 저장소는 공개예요. 밖으로 옮겨 주세요.');
+  if (!godot || !existsSync(godot) || !dirs.length || !keyFile) stop('위의 쓰는 법을 봐 주세요.'); if (within(root, keyFile)) stop('비밀 열쇠가 저장소 안에 있어요. 이 저장소는 공개예요. 밖으로 옮겨 주세요.'); if (within(shelf, keyFile) || dirs.some((d) => within(d, keyFile))) stop('비밀 열쇠가 나눠 줄 파일과 같은 폴더에 있어요. 따로 두세요.');
   if (execFileSync('git', ['status', '--porcelain', '--', 'godot'], { cwd: root, encoding: 'utf8' }).trim() && !has('--dirty')) stop('godot에 아직 커밋하지 않은 것이 있어요.');
+  for (const d of dirs) { const m = JSON.parse(readFileSync(join(d, 'made.json'), 'utf8')), b = join(d, 'keep/base.pck'); if (!existsSync(b) || sha(readFileSync(b)) !== m.pack) stop(`바탕이 만들 때와 달라요: ${d}. 나눠 준 그 판의 폴더가 있어야 해요.`); }
   const pem = readFileSync(keyFile, 'utf8'), pub = createPublicKey(pem).export({ type: 'spki', format: 'pem' }), bases = dirs.map((d) => ({ d, ...JSON.parse(readFileSync(join(d, 'made.json'), 'utf8')) })), stage = bases[0].isle, id = idOf(stage, pub);
   if (bases.some((b) => b.isle !== stage || b.commit !== bases[0].commit || b.seq !== bases[0].seq)) stop('바탕이 되는 판들이 서로 다른 섬이나 다른 소스의 것이에요.');
   if (TARGETS.some((t) => !bases.some((b) => b.platform === t))) stop(`두 기기의 바탕이 모두 있어야 해요: ${TARGETS.filter((t) => !bases.some((b) => b.platform === t)).join(', ')}이 없어요.`);

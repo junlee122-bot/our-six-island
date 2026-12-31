@@ -39,7 +39,11 @@ func _ready() -> void:
 			return
 	if p.able() and (DisplayServer.get_name() != "headless" or OS.get_environment("MOSHI_BOOT") == "ask"):
 		await _news()
-	if not p.lay(using):
+	var how := p.lay(using)
+	if how == "unwritten": # nothing of it lies there yet: this computer writes nothing down just now, so what is known to be good is played, once and quietly
+		using = p.proven()
+		how = p.lay(using)
+	if how != "":
 		_again()
 		return
 	_play()
@@ -66,9 +70,11 @@ func _news() -> void:
 		using = o
 	else:
 		p.said = why
-		if why in ["content", "size", "room"]: # said aloud; the game that is here is whole
+		if why == "": # all here, but nothing could be written down about it
+			why = "file"
+		if why in ["content", "size", "room", "file"]: # said aloud; the game that is here is whole
 			head = "새 소식을 다 받지 못했어요"
-			line = "저장 공간이 모자라요. 자리를 비우면 다음에 다시 받아요." if why == "room" else "받은 것이 온전하지 않아서 쓰지 않았어요. 다음에 다시 받아요."
+			line = {room = "저장 공간이 모자라요. 자리를 비우면 다음에 다시 받아요.", file = "받은 파일을 마무리하지 못했어요. 지금 판으로 들어가고, 다음에 켤 때 이어서 할게요."}.get(why, "받은 것이 온전하지 않아서 쓰지 않았어요. 다음에 다시 받아요.")
 			_offer([["지금 판으로 들어가기", "go"]])
 			get_tree().create_timer(6.).timeout.connect(func(): picked.emit("go"), CONNECT_ONE_SHOT) # read or not, nobody is kept waiting at the door
 			await picked
@@ -85,14 +91,24 @@ func _play() -> void:
 	Engine.set_meta("patch", {p = p, now = using})
 	for i in 3 if DisplayServer.get_name() != "headless" else 1:
 		await get_tree().process_frame
-	var s: PackedScene = load(MAIN)
+	var g: Script = load("res://main.gd") if ResourceLoader.exists("res://main.gd") else null
+	var s: PackedScene = load(MAIN) if g and g.can_instantiate() else null
 	if s == null: # what was laid over it does not hold: the count goes on, and the next start knows
 		_again()
 		return
 	get_tree().change_scene_to_packed(s)
 ## This process is of no use any more. A new one begins by itself; it is told nothing, for it finds everything written down.
 func _again() -> void:
-	OS.set_restart_on_exit(true, PackedStringArray())
+	if not p.fell(using): # it has been tried, or it could not even be written down: no more doors that open and shut by themselves
+		head = "섬을 펼치지 못했어요"
+		line = "기록은 그대로 있어요. 게임을 끄고 한 번만 다시 켜 주세요. 또 이러면 보내 준 친구에게 알려 주세요."
+		part = -1.
+		_offer([["끝내기", "bye"]])
+		if DisplayServer.get_name() != "headless":
+			await picked
+		get_tree().quit()
+		return
+	OS.set_restart_on_exit(true, PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://")]) if OS.has_feature("editor") else PackedStringArray()) # the checks have to find their way back
 	get_tree().quit()
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:

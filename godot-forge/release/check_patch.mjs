@@ -4,6 +4,7 @@
 // this computer is neither of them.
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,17 +15,23 @@ const godot = resolve(process.argv[2]), root = resolve(fileURLToPath(new URL('..
 let bad = 0, asked = 0; const ok = (what, yes, more = '') => { asked++; if (!yes) { bad++; console.log('PROBLEM', what, more); } };
 const store = join(dir, 'shelf'), mine = practice(), other = practice(), FAR = 4_000_000_000; mkdirSync(join(store, 'test/packs'), { recursive: true });
 const sh = await shelf(store);
+/** The island, as far as the first screen asks it anything: a pass for a key it knows. */
+const door = { keys: { 'a-key-of-this-computer': 'pass-1' }, asked: 0 }; { const s = createServer((q, r) => { const p = q.url === '/pass' && q.method === 'POST' && door.keys[(q.headers.authorization ?? '').slice(7)]; door.asked++; r.writeHead(p ? 200 : 401, { 'content-type': 'application/json' }); r.end(JSON.stringify(p ? { pass: p, until: Date.now() / 1000 + 3600 } : {})); }); await new Promise((d) => s.listen(0, '127.0.0.1', d)); door.url = `http://127.0.0.1:${s.address().port}`; door.stop = () => { s.closeAllConnections(); s.close(); }; }
 function project(target) {
   const p = join(dir, target); mkdirSync(join(p, 'fonts'), { recursive: true }); cpSync(join(root, 'godot/boot'), join(p, 'boot'), { recursive: true });
   for (const f of ['YeonSung.ttf', 'GothicA1-Bold.ttf']) cpSync(join(root, 'godot/fonts', f), join(p, 'fonts', f));
   writeFileSync(join(p, 'project.godot'), `config_version=5\n[application]\nconfig/name="patch-check"\nrun/main_scene="res://boot/boot.tscn"\nconfig/features=PackedStringArray("4.8")\n`);
-  writeFileSync(join(p, 'server.json'), JSON.stringify({ url: '', build: 'x', stage: 'test', patch: sh.url })); writeFileSync(join(p, 'boot/base.json'), JSON.stringify({ target, base: `base-${target}` }));
+  writeFileSync(join(p, 'server.json'), JSON.stringify({ url: door.url, build: 'x', stage: 'test', patch: sh.url })); writeFileSync(join(p, 'boot/base.json'), JSON.stringify({ target, base: `base-${target}` }));
   writeFileSync(join(p, 'boot/keys.json'), JSON.stringify({ test: [{ id: 'practice', pem: mine.publicKey }], main: [] })); writeFileSync(join(p, 'news.json'), '{"word":"spring"}');
   writeFileSync(join(p, 'main.gd'), `extends Node
 func _ready() -> void:
 	var m: Dictionary = Engine.get_meta("patch")
 	var word: String = JSON.parse_string(FileAccess.get_file_as_string("res://news.json")).word
-	print("GAME ", JSON.stringify({word = word, seq = m.now.get("list", {}).get("seq", 0), said = m.p.said, code = load("res://extra.gd").new().say() if ResourceLoader.exists("res://extra.gd") else ""}))
+	var told := JSON.stringify({word = word, seq = m.now.get("list", {}).get("seq", 0), said = m.p.said, code = load("res://extra.gd").new().say() if ResourceLoader.exists("res://extra.gd") else ""})
+	print("GAME ", told)
+	var f := FileAccess.open("user://told.txt", FileAccess.WRITE)
+	f.store_string(told)
+	f.close()
 	if word == "falls":
 		OS.kill(OS.get_process_id())
 	m.p.arrived(m.now)
@@ -33,16 +40,19 @@ func _ready() -> void:
   writeFileSync(join(p, 'main.tscn'), '[gd_scene load_steps=2 format=3]\n[ext_resource type="Script" path="res://main.gd" id="1"]\n[node name="Main" type="Node"]\nscript = ExtResource("1")\n');
   return p;
 }
-const run = (p, home, args = [], env = {}) => new Promise((done) => {
-  mkdirSync(home, { recursive: true }); const k = spawn(godot, ['--headless', '--path', p, ...args], { env: { ...process.env, XDG_DATA_HOME: home, MOSHI_BOOT: 'ask', ...env } }); let s = ''; k.stdout.on('data', (d) => (s += d)); k.stderr.on('data', (d) => (s += d));
-  const t = setTimeout(() => k.kill('SIGKILL'), 45000); k.on('close', (code) => { clearTimeout(t); const g = /^GAME (.*)$/m.exec(s); done({ ...(g ? JSON.parse(g[1]) : {}), exit: code, s, odd: s.split('\n').filter((l) => /SCRIPT ERROR|Parse Error/.test(l)) }); });
+/** On Windows a game that begins anew by itself no longer speaks to whoever started the first one: what it has written down is read then. */
+const run = async (p, home, late = false) => { const f = () => join(place(home), 'told.txt'); try { unlinkSync(f()); } catch { /* the first time */ } const r = await once(p, home); for (let i = 0; late && r.word === undefined && i < 300 && !r.late; i++) { await new Promise((d) => setTimeout(d, 100)); try { Object.assign(r, JSON.parse(readFileSync(f(), 'utf8')), { late: true }); } catch { /* not yet */ } } if (r.late) await new Promise((d) => setTimeout(d, 1500)); return r; };
+const once = (p, home, args = [], env = {}) => new Promise((done) => {
+  mkdirSync(home, { recursive: true }); const k = spawn(godot, ['--headless', '--path', p, ...args], { env: { ...process.env, XDG_DATA_HOME: home, APPDATA: home, LOCALAPPDATA: home, MOSHI_BOOT: 'ask', ...env } }); let s = ''; k.stdout.on('data', (d) => (s += d)); k.stderr.on('data', (d) => (s += d));
+  const t = setTimeout(() => k.kill('SIGKILL'), 45000); k.on('close', (code) => { clearTimeout(t); const g = /^GAME (.*)$/m.exec(s); done({ ...(g ? JSON.parse(g[1]) : {}), exit: code, s, starts: (s.match(/^Godot Engine v/gm) ?? []).length, odd: s.split('\n').filter((l) => /SCRIPT ERROR|Parse Error/.test(l)) }); });
 });
 const lay = (b) => { const id = sha(b); writeFileSync(join(store, 'test/packs', id + '.pck'), b); return { sha256: id, bytes: b.length }; };
 const out = (seq, packs, { key = mine, change = {}, raw, channel = 'all', id = 'practice' } = {}) => writeFileSync(join(store, `test/${channel}.json`), seal(raw ?? list({ stage: 'test', seq, show: `0.4.${seq}`, news: '우체국 앞에 작은 우편함이 생겼어요', expires: FAR, targets: Object.fromEntries(TARGETS.map((t) => [t, { host: 1, base: `base-${t}`, packs: packs[t] ?? packs, ...change }])) }), id, key.privateKey));
 const news = (word, more = {}) => write({ 'news.json': Buffer.from(JSON.stringify({ word })), ...more });
-const user = (home) => { const d = join(home, 'godot/app_userdata/patch-check/patch/test'); return { d, files: existsSync(d) ? readdirSync(d) : [], state: () => JSON.parse(readFileSync(join(d, 'state.json'), 'utf8')) }; };
+const place = (home) => join(home, readdirSync(home).find((q) => q.toLowerCase() === 'godot') ?? 'godot', 'app_userdata/patch-check'); // Windows writes it with a capital
+const user = (home, more = '') => { const d = join(place(home), 'patch/test' + more); return { d, files: existsSync(d) ? readdirSync(d) : [], state: () => JSON.parse(readFileSync(join(d, 'state.json'), 'utf8')) }; };
 try {
-  const P = Object.fromEntries(TARGETS.map((t) => [t, project(t)])); for (const t of TARGETS) await run(P[t], join(dir, 'im'), ['--import']);
+  const P = Object.fromEntries(TARGETS.map((t) => [t, project(t)])); for (const t of TARGETS) await once(P[t], join(dir, 'im'), ['--import']);
   const parts = {
     async both() { for (const t of TARGETS) { const p = P[t], home = join(dir, 'h-' + t);
       rmSync(join(store, 'test/all.json'), { force: true }); let r = await run(p, home); ok(`${t}: nothing out yet, the game as it is`, r.word === 'spring' && r.seq === 0 && r.exit === 0 && !r.odd.length, r.s.slice(-600));
@@ -69,9 +79,19 @@ try {
       const n = sh.asked.length; r = await run(p, home); ok('and it is not fetched again either', r.word === 'summer' && !sh.asked.slice(n).some((q) => q.includes('packs'))); out(43, [lay(news('mended'))]); r = await run(p, home); ok('the mended one, under a higher number, comes in', r.word === 'mended' && r.seq === 43);
       const u = user(home), f = u.files.find((q) => q.startsWith(JSON.parse(unseal(u.state().good, 'practice', mine.publicKey).raw).targets['win-x64'].packs[0].sha256)) ?? readdirSync(u.d).find((q) => q.endsWith('.pck')); for (const q of readdirSync(u.d)) if (q.endsWith('.pck')) writeFileSync(join(u.d, q), 'spoiled'); sh.ill = 'down'; r = await run(p, home); ok(`what lies here is looked at every time (${!!f}): spoiled, so the bare game`, r.word === 'spring' && r.seq === 0); sh.ill = ''; r = await run(p, home); ok('and fetched anew', r.word === 'mended');
       writeFileSync(join(u.d, 'state.json'), '{"good": 5, "bad": "x", "seen": []'); r = await run(p, home); ok('a spoiled note of it is no more than a new start', r.word === 'mended' && !r.odd.length); const s = u.state(); writeFileSync(join(u.d, 'state.json'), JSON.stringify({ ...s, good: s.good.replace(/"m":"..../, '"m":"AAAA') })); sh.ill = 'down'; r = await run(p, home); ok('a list changed by hand on this computer is not believed', r.word === 'spring'); sh.ill = ''; },
-    async owner() { const p = P['win-x64'], home = join(dir, 'owner'), base = join(home, 'godot/app_userdata/patch-check/patch'); out(41, [lay(news('summer'))]); out(42, [lay(news('trial'))], { channel: 'trial' }); let r = await run(p, home); ok('everybody: not yet', r.word === 'summer'); mkdirSync(base, { recursive: true }); writeFileSync(join(base, 'trial-test'), ''); r = await run(p, home); ok('the owner: first', r.word === 'trial'); unlinkSync(join(base, 'trial-test')); rmSync(join(store, 'test/trial.json'));
+    async hands() { const p = P['win-x64'], home = join(dir, 'hands'), broken = { 'main.gd': Buffer.from('extends Node\nfunc _ready( -> nothing\n') }; out(41, [lay(news('summer'))]); let r = await run(p, home); ok('41', r.word === 'summer' && r.starts === 1);
+      const u = user(home), wall = join(u.d, 'state.json.new'); out(42, [lay(news('autumn'))]); mkdirSync(wall); r = await run(p, home); ok(`nothing can be written down: the one that is known to be good, once: ${r.word}, ${r.starts}`, r.word === 'summer' && r.seq === 41 && r.starts === 1, r.s.slice(-500)); rmSync(wall, { recursive: true }); r = await run(p, home); ok('and when it can again, the new one', r.word === 'autumn' && r.seq === 42);
+      out(43, [lay(news('winter'))]); r = await run(p, home); ok('43', r.seq === 43); { const s = u.state(); writeFileSync(join(u.d, 'state.json'), JSON.stringify({ ...s, next: s.good, good: '' })); } mkdirSync(wall); sh.ill = 'down'; r = await run(p, home); ok(`one that waits, and nothing can be written: the bare game, once: ${r.word}, ${r.starts}`, r.word === 'spring' && r.starts === 1 && r.exit === 0); rmSync(wall, { recursive: true }); r = await run(p, home); ok('it was not thrown away for that', r.word === 'winter'); sh.ill = '';
+      out(44, [lay(news('broken', broken))]); r = await run(p, home, true); ok(`a game that cannot even be read: given up by itself, and the one before is played: ${r.word}, ${r.starts} starts`, r.word === 'winter' && r.seq === 43 && (r.starts === 3 || r.late), r.s.slice(-900)); r = await run(p, home); ok('and is not tried again the next day', r.word === 'winter' && r.starts === 1);
+      { const s = u.state(); writeFileSync(join(u.d, 'state.json'), JSON.stringify({ ...s, good: readFileSync(join(store, 'test/all.json'), 'utf8'), bad: [], next: '' })); lay(news('broken', broken)); } sh.ill = 'down'; for (const q of readdirSync(join(store, 'test/packs'))) if (!existsSync(join(u.d, q))) cpSync(join(store, 'test/packs', q), join(u.d, q)); r = await run(p, home, true); ok(`even one it was sure of: ${r.word}, ${r.starts} starts`, r.word === 'spring' && (r.starts === 3 || r.late)); sh.ill = ''; },
+    async pass() { const p = P['mac-universal'], home = join(dir, 'pass'), key = (k, url = door.url) => writeFileSync(join(place(home), 'key.json'), JSON.stringify({ url, who: 'minjae', key: k })), none = async (what) => { door.asked = 0; const r = await run(p, home); ok(`${what}: ${r.word} ${r.said}`, r.word === 'spring' && r.said === 'pass' && r.exit === 0 && r.starts === 1, r.s.slice(-400)); };
+      out(41, [lay(news('summer'))]); sh.pass = 'pass-1'; await none('a shut shelf, and nobody we know: the game as it is'); ok('and the island was not asked', door.asked === 0); key('a-key-of-another'); await none('a key the island does not know'); key('a-key-of-this-computer', 'https://elsewhere.invalid'); await none('a key for another island is shown to nobody'); ok('not even to this one', door.asked === 0); key('two\r\nlines'); await none('a key that is none'); ok('is not sent', door.asked === 0);
+      key('a-key-of-this-computer'); let r = await run(p, home); ok(`with the key of this computer: ${r.word}`, r.word === 'summer' && r.seq === 41); sh.asked.length = 0; r = await run(p, home); ok('the next day: only the list', r.word === 'summer' && !sh.asked.some((q) => q.includes('packs')));
+      out(42, [lay(news('autumn', { 'big.bin': Buffer.alloc(18 << 20, 'x') }))]); sh.asked.length = 0; { const t = setInterval(() => { if (sh.asked.filter((q) => q.includes('packs')).length > 1) { sh.pass = 'pass-2'; clearInterval(t); } }, 5); sh.pass = 'pass-1'; door.keys['a-key-of-this-computer'] = 'pass-1'; const w = setInterval(() => { if (sh.pass === 'pass-2') { door.keys['a-key-of-this-computer'] = 'pass-2'; clearInterval(w); } }, 1); r = await run(p, home); clearInterval(t); clearInterval(w); } const l = sh.asked.filter((q) => q.includes('packs')).map((q) => +q.split(' ')[1].split('-')[0]); ok(`its hour is over in the middle: a new one, and on from where it was: ${r.word}, ${l.map((n) => n >> 20)}`, r.word === 'autumn' && l.filter((n) => n === 0).length === 1, r.s.slice(-500));
+      const h2 = join(dir, 'letter'); await run(p, h2); const at = join(place(h2), 'patch/pass-test.json'); sh.pass = 'for-a-letter'; writeFileSync(at, JSON.stringify({ pass: 'for-a-letter', until: 5 })); r = await run(p, h2); ok('one that was laid here for a letter, long ago: no', r.word === 'spring'); writeFileSync(at, JSON.stringify({ pass: 'for-a-letter', until: Date.now() / 1000 + 600 })); r = await run(p, h2); ok(`one that is still good: ${r.word}`, r.word === 'autumn'); ok('and it does not stay lying about', !existsSync(at)); sh.pass = ''; },
+    async owner() { const p = P['win-x64'], home = join(dir, 'owner'), base = () => join(place(home), 'patch'); out(41, [lay(news('summer'))]); out(42, [lay(news('trial'))], { channel: 'trial' }); let r = await run(p, home); ok('everybody: not yet', r.word === 'summer'); mkdirSync(base(), { recursive: true }); writeFileSync(join(base(), 'trial-test'), ''); r = await run(p, home); ok('the owner: first', r.word === 'trial'); unlinkSync(join(base(), 'trial-test')); r = await run(p, home); ok(`no longer the owner's: what everybody has, though its number is lower: ${r.word}`, r.word === 'summer' && r.seq === 41); out(42, [lay(news('for all'))]); r = await run(p, home); ok('and the 42 that everybody gets, though the trial of that number was another', r.word === 'for all' && r.seq === 42); rmSync(join(store, 'test/trial.json'));
       let threw = ''; try { list({ stage: 'test', seq: 9, show: '0.9', expires: FAR, targets: { 'win-x64': { host: 1, base: 'b', packs: [] } } }); } catch (x) { threw = x.message; } ok(`a list without the Mac cannot be made: ${threw}`, /mac/.test(threw)); },
   };
   for (const k of only ? [only] : Object.keys(parts)) await parts[k]();
-} catch (x) { bad++; console.log('PROBLEM it broke off:', x); } finally { await sh.stop(); rmSync(dir, { recursive: true, force: true }); }
+} catch (x) { bad++; console.log('PROBLEM it broke off:', x); } finally { await sh.stop(); door.stop(); rmSync(dir, { recursive: true, force: true }); }
 console.log(`asked ${asked} problems ${bad}`); process.exit(bad ? 1 : 0);

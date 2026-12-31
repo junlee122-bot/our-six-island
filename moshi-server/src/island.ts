@@ -5,11 +5,12 @@ import { Books, LONGEST, bare, dump, putBack, sound, whole } from './books.ts';
 import { health, keep, vouch } from './copies.ts';
 import { home } from './homes.ts';
 import { Ledger } from './ledger.ts';
+import { give, long } from './pass.ts';
 import { Release } from './release.ts';
 import { bearer, newCode, newKey, print, readCode, same, spoken } from './keys.ts';
 import { FRIENDS, NAMES, VERSION, hear, isFriend, type As, type At, type How, type Wear, type Who } from './words.ts';
 
-export interface Env { ISLAND: DurableObjectNamespace<Island>; OWNER_KEY?: string; STAGE?: string; BUILD?: string; COMMIT?: string; BACKUPS?: R2Bucket; ISLE?: string }
+export interface Env { ISLAND: DurableObjectNamespace<Island>; OWNER_KEY?: string; STAGE?: string; BUILD?: string; COMMIT?: string; BACKUPS?: R2Bucket; ISLE?: string; PASS_KEY?: string }
 
 /** What an open line remembers of its friend, so that the object may sleep between messages. */
 type Line = { who: Who; key: string; at?: At; as?: As; wear?: Wear; how?: How; n: number; since: number };
@@ -50,6 +51,7 @@ export class Island extends DurableObject<Env> {
     if (text === null) return no(413, 'too long');
     let body: Record<string, unknown> = {};
     if (text) try { const v = JSON.parse(text); if (v && typeof v === 'object') body = v; } catch { /* nothing in it */ }
+    if (pathname === '/pass') return this.pass(req, body, no); // for every game, and the oldest most of all
     // Whether this game is still good comes before everything else: a letter is not opened by one that cannot come in with it.
     if (!pathname.startsWith('/owner/')) { const old = this.release.refuse(req, pathname, this.ledger.few(), Date.now()); if (old) return no(426, 'too old', old); }
     if (pathname === '/join') return this.join(req, body, no);
@@ -117,6 +119,21 @@ export class Island extends DurableObject<Env> {
   dump(): string { return dump(this.sql); }
 
   // ---- coming in
+  /** For whoever needs a newer game before they may come in: a word for fetching it. For the key of a computer that has one; or for a letter, which is only
+   *  looked at and stays as shut as it was. A wrong letter counts as one at the door. */
+  async pass(req: Request, body: Record<string, unknown>, no: (status: number, error: string, more?: object) => Response): Promise<Response> {
+    if (!long(this.env.PASS_KEY)) return no(404, 'nothing here');
+    const key = bearer(req);
+    if (key) {
+      if (!isFriend(this.sql.exec<{ who: string }>('SELECT who FROM keys WHERE key = ?', await print('key', key)).toArray()[0]?.who)) return no(401, 'no such key');
+    } else {
+      const from = await print('from', req.headers.get('cf-connecting-ip') ?? 'near'), wait = this.resting(from), code = readCode(body.code);
+      if (wait) return no(429, 'rest a while', { wait });
+      const row = code ? this.sql.exec<{ who: string; until: number }>('SELECT who, until FROM invites WHERE code = ?', await print('code', code)).toArray()[0] : undefined;
+      if (!row || row.until < Date.now() || !isFriend(row.who)) { this.wrong(from); return no(404, 'no such invitation', { wait: this.resting(from) }); }
+    }
+    return Response.json(await give(this.env.PASS_KEY, this.env.STAGE ?? '', Date.now()));
+  }
   async join(req: Request, body: Record<string, unknown>, no: (status: number, error: string, more?: object) => Response): Promise<Response> {
     const from = await print('from', req.headers.get('cf-connecting-ip') ?? 'near'), wait = this.resting(from);
     if (wait) return no(429, 'rest a while', { wait });

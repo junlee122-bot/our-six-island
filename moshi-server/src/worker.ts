@@ -17,11 +17,11 @@ export default {
     const { pathname } = new URL(req.url), no = (status: number, error: string) => Response.json({ error }, { status });
     if (req.method === 'GET' && pathname === '/owner') return page(env.STAGE ?? '');
     if (req.method === 'GET' && pathname === '/health') return Response.json({ ok: true, v: VERSION, stage: env.STAGE ?? '', build: env.BUILD ?? '', commit: env.COMMIT ?? '' }); // does not wake the island
-    if (pathname !== '/join' && !WITH_KEY.includes(pathname) && !OWNERS.includes(pathname)) return no(404, 'nothing here');
+    if (!['/join', '/pass'].includes(pathname) && !WITH_KEY.includes(pathname) && !OWNERS.includes(pathname)) return no(404, 'nothing here');
     // A browser always says where it comes from; the game never does. Only the owner's own page may ask from a browser.
     const from = req.headers.get('origin');
     if (from && from !== new URL(req.url).origin) return no(403, 'not from there');
-    if (WITH_KEY.includes(pathname) && bearer(req).length !== 43) return no(401, 'no such key'); // knockers without any key never reach the island
+    if ((WITH_KEY.includes(pathname) || pathname === '/pass' && req.headers.has('authorization')) && bearer(req).length !== 43) return no(401, 'no such key'); // knockers without any key never reach the island
     try { return await the(env).fetch(req); } catch (e) { console.error('the island did not answer', e instanceof Error ? e.message : e); return no(503, 'the island is resting'); }
   },
   /** Every night, 05:20 in Seoul: a copy into the bucket, read back and compared; only then are the oldest thrown out.

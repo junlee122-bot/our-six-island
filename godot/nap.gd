@@ -14,6 +14,8 @@ var body := 0.
 var tip := .4 # how far down it looks: into the face of one who lies, across to one who sits
 var near := 0. # how close the camera comes
 var after := Callable() # what comes once you are asleep: the first page, or the end
+var off := Callable() # somebody waits beside the bed: what comes if you get up after all. With it you stay asleep until give_up()
+var held := false # `after` has been called, and you sleep on while things are brought to their end
 var bye := 0.
 var dark := ColorRect.new()
 var word := Label.new()
@@ -101,7 +103,15 @@ func morning() -> bool:
 	main.P.fig.clip = "sleep"
 	return true
 ## Home to bed from wherever you are, and then `then`.
-func night(then: Callable) -> void:
+func night(then: Callable, off_ := Callable()) -> void:
+	if off.is_valid(): # something else after all: the one who waited goes home, and you sleep on
+		var o := off
+		off = Callable()
+		held = false
+		after = then
+		bye = minf(bye, 2.4)
+		o.call()
+		return
 	if after.is_valid(): # asked twice: at once
 		var f := after
 		after = Callable()
@@ -110,6 +120,8 @@ func night(then: Callable) -> void:
 	main.ride.away()
 	var safe: bool = main.keep()
 	after = then
+	off = off_
+	held = false
 	bye = 0.
 	_bars(false)
 	word.text = "잘 자요, %s.\n%s" % [main.NAMES[main.me.who], "오늘 한 일은 모두 적어 두었어요." if safe else "그런데 오늘 한 일을 적지 못했어요. 걸으면 다시 깨요."]
@@ -156,14 +168,40 @@ func _bars(on: bool) -> void:
 func leave() -> void: # on your feet, however it came about
 	if step == "":
 		return
-	if after.is_valid() and step != "home": # you walked off: not going after all
+	if after.is_valid() and (step != "home" or held): # you walked off: not going after all
 		after = Callable()
+		held = false
+		var o := off
+		off = Callable()
+		if o.is_valid():
+			o.call()
 		word.modulate.a = 0.
 		_bars(true)
 		main.toast("그럼 조금 더 놀아요")
 	step = ""
 	if main.P.fig.clip in ["tuck", "sleep", "toss", "yawn", "rub", "stretch"]:
 		main.P.fig.clip = ""
+## Nothing came of it: whoever waited says so, and you wake.
+func give_up() -> void:
+	if not held:
+		return
+	after = Callable()
+	off = Callable()
+	held = false
+	word.modulate.a = 0.
+	_bars(true)
+	if step == "home":
+		step = ""
+		dark.modulate.a = 1. # and it lifts
+	else:
+		rise()
+## You sleep, and it has been said to whoever waits. The words change; the rest is as it was.
+func _hold() -> void:
+	held = true
+	word.text = "기록을 섬에 맞추고 있어요.\n걸으면 다시 깨요."
+	after.call()
+func _busy() -> bool: # anything but lying still
+	return main.book.visible or main.talking or main.hud.menu.visible or main.title.visible or step == "home" and main.P.v > .1
 func over() -> void: # the room is gone
 	leave()
 	bed = {}
@@ -179,11 +217,17 @@ func run(dt: float) -> void:
 	var goal := top
 	var pace := 5.
 	match step:
+		"home" when held: # no bed to lie in: one stands in the dark for so long
+			dark.modulate.a = 1.
+			word.modulate.a = move_toward(word.modulate.a, 1., dt * 2.)
 		"home":
 			dark.modulate.a = smoothstep(0., .45, t)
 			if t > .5:
 				if not _home(): # no bed to go to
-					_end()
+					if off.is_valid():
+						_hold()
+					else:
+						_end()
 				return
 		"in":
 			if t < .9:
@@ -205,12 +249,18 @@ func run(dt: float) -> void:
 		"asleep":
 			goal = UP
 			_clip("sleep")
-			if after.is_valid():
+			if held:
+				word.modulate.a = move_toward(word.modulate.a, 1., dt * 2.)
+				dark.modulate.a = move_toward(dark.modulate.a, .82, dt * 2.)
+			elif after.is_valid():
 				bye += dt
 				word.modulate.a = smoothstep(.2, .8, bye) * (1. - smoothstep(3.1, 3.6, bye))
 				dark.modulate.a = maxf(dark.modulate.a, smoothstep(2.4, 3.6, bye))
 				if bye > 3.8:
-					_end()
+					if off.is_valid():
+						_hold()
+					else:
+						_end()
 					return
 		"stir": # asleep; turns this way and that; a yawn; up on the seat of the trousers; the eyes; and the arms as high as they go
 			if t < 1.5:
@@ -241,6 +291,9 @@ func run(dt: float) -> void:
 			if q:
 				goal = OFF if t < .1 else q.made # and made again behind you
 				pace = 2.2
+	if held and _busy(): # you have thought of something else: that comes first
+		main.P.act = "idle" if main.P.act == "sit" else main.P.act
+		leave()
 	if step == "":
 		near = lerpf(near, 0., 1. - exp(-dt * 2.4))
 	else:

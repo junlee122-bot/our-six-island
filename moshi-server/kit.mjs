@@ -17,7 +17,7 @@ export async function kit(godot = '') {
   for (const s of ['SIGTERM', 'SIGINT', 'exit']) process.on(s, () => { end(); if (s !== 'exit') process.exit(1); });
   me.few = false; // an island that begins with eight neighbours (ledger.ts)
   me.serve = async (from = '.') => { // `from`: a checkout of another day, to see an older server with today's games
-    me.server = spawn('node_modules/.bin/wrangler', ['dev', '--config', join(from, 'moshi-server/wrangler.jsonc'), '--port', String(port), '--ip', '127.0.0.1', '--inspector-port', String(eye), '--persist-to', dir, '--var', `OWNER_KEY:${OWNER}`, ...(me.few ? ['--var', 'ISLE:few'] : []), '--show-interactive-dev-session=false', '--log-level', 'warn'], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
+    me.server = spawn('node_modules/.bin/wrangler', ['dev', '--config', join(from, 'moshi-server/wrangler.jsonc'), '--port', String(port), '--ip', '127.0.0.1', '--inspector-port', String(eye), '--persist-to', dir, '--var', `OWNER_KEY:${OWNER}`, ...(me.few ? ['--var', 'ISLE:few'] : []), ...(me.more ?? []), '--show-interactive-dev-session=false', '--log-level', 'warn'], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
     kids.push(me.server); me.server.stdout.on('data', (d) => (me.log += d)); me.server.stderr.on('data', (d) => (me.log += d));
     await until(async () => { try { return (await fetch(url + '/health')).ok; } catch { return false; } }, 30000);
   };

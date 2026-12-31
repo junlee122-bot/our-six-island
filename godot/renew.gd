@@ -23,6 +23,7 @@ func setup(m: Node3D) -> void:
 		var o: Dictionary = Engine.get_meta("patch")
 		p = o.p if o.p.able() else null
 		now_ = o.now
+		whole = p != null and p.said in ["host", "base"] # the first screen has asked already
 	card.visible = false
 ## The number of the release that is being played, for the island. The base itself has one too.
 static func seq() -> int:
@@ -120,22 +121,36 @@ func put_off() -> void: # the next time the game is started it is there by itsel
 	card.visible = false
 
 # ---- anew
+## You lie in your own bed until it is done (nap.gd: `held`). Whatever you do meanwhile, a step, the bag, a word, wakes you, and then nothing begins anew:
+## what is on its way to the island goes on its way, and in a minute, when your hands are free again, the card is there once more.
+var round_ := 0 # each time it is begun or called off; an answer to an earlier one means nothing any more
 func begin() -> void:
 	if going or ready_.is_empty():
 		return
 	card.visible = false
 	going = true
-	main.nap.night(_over)
+	round_ += 1
+	why = ""
+	main.nap.night(_over, _off)
+func _off() -> void:
+	round_ += 1
+	going = false
+	quiet = 0.
+	later = 60.
 ## You sleep. Nothing new can begin now; what was begun is brought to its end.
 func _over() -> void:
-	why = await settle()
+	var mine := round_
+	var w := await settle()
+	if round_ != mine: # you got up
+		return
+	why = w
 	if why == "":
 		main.going = true
 		anew()
 		return
 	going = false
 	later = 60.
-	main._bars_back()
+	main.nap.give_up()
 	main.toast(why)
 func anew() -> void: # a new process, told nothing: a word behind the name would make a game that keeps nothing (main.kept)
 	begun = true
@@ -151,6 +166,7 @@ func settle() -> String:
 		return "이 컴퓨터에 기록을 적지 못했어요. 저장 공간을 확인해 주세요. 지금 판으로 계속 놀 수 있어요"
 	if main.net.key and not main.net.again():
 		return "초대 정보를 아직 이 기기에 저장하지 못했어요. 저장된 다음에 다시 열게요"
+	var mine := round_
 	var until := Time.get_ticks_msec() + 20000
 	if main.net.page:
 		main.net.page.elsewhere = false # that was a while ago: ask once more
@@ -165,4 +181,6 @@ func settle() -> String:
 		if left == "owed":
 			main.net.page.write()
 		await get_tree().create_timer(.25).timeout
+		if round_ != mine:
+			return ""
 	return ""

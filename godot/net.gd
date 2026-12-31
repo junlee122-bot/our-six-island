@@ -95,7 +95,7 @@ func ask(path: String, method: int, body: String, then: Callable) -> void: # the
 		var j := JSON.new()
 		then.call(code, j.data if j.parse(raw.get_string_from_utf8()) == OK and j.data is Dictionary else {}))
 	var h := ["X-Moshi: %d" % V, "X-Moshi-Seq: %d" % seq, "Content-Type: application/json"]
-	if key and path != "/join":
+	if key and not path in ["/join", "/pass"]:
 		h.append("Authorization: Bearer " + key)
 	if q.request(url + path, h, method, body) != OK:
 		q.queue_free()
@@ -110,6 +110,12 @@ func join(code: String, then: Callable) -> void:
 			again() # at once a second time: often something else only had its hand on the folder
 			then.call("ok", 0)
 		else:
+			if st == 426 and main.renew.p: # the letter is still shut; with it the first screen may at least fetch the new game
+				ask("/pass", HTTPClient.METHOD_POST, JSON.stringify({code = code}), func(s2, q):
+					if s2 == 200 and q.get("pass") is String and q.get("until") is float:
+						main.renew.p.lay_pass(q.pass, q.until)
+					then.call("old", 0))
+				return
 			then.call("no" if st == 404 else "wait" if st == 429 else "old" if st == 426 else "far", ceili(float(o.get("wait", 0)) / 60.)))
 ## Is the key still good, and whose is it? then("ok" | "code" | "old" | "far")
 func knock(then: Callable) -> void:
