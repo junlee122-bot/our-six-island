@@ -406,8 +406,9 @@ func shut_line() -> void:
 	if line_in.visible:
 		line_in.visible = false
 		line_in.release_focus()
+var field: LineEdit # one on a page of the book
 func typing() -> bool:
-	return line_in.visible
+	return line_in.visible or is_instance_valid(field) and field.is_inside_tree() and field.has_focus()
 ## Names of those who are here; null when not walking together, with a word on why.
 func friends(names, why := "") -> void:
 	if not together:

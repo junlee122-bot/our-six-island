@@ -186,6 +186,8 @@ func draw_all() -> void:
 		YearPage.draw(self)
 	elif mode == "name":
 		NamePage.draw(self)
+	elif mode == "letter":
+		LetterPage.draw(self)
 	elif mode == "lights":
 		LightsPage.draw(self)
 	elif mode == "paper":

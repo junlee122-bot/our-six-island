@@ -221,7 +221,10 @@ static func mail(b: Book) -> void:
 	var p := b._sheet(Rect2(130, 70, 1340, 760))
 	fold(p)
 	var l: Array = bond.post().box.duplicate()
+	l.append_array(b.main.letters.box().map(func(q): return {w = "", k = "", d = q.day, read = q.read, one = q}))
 	l.reverse() # the newest on top
+	if b.main.letters.box():
+		l = _late(l)
 	b._words(p, "편지", Rect2(48, 34, 300, 60), 46, Book.INK, false, true)
 	b._words(p, "%d통 모았어요" % l.size() if l else "", Rect2(324, 56, 300, 32), 21, Book.SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	b._press(p, "×", Rect2(1262, 24, 52, 52), b.close)
@@ -240,9 +243,18 @@ static func mail(b: Book) -> void:
 	for i in l.size():
 		var q: Dictionary = l[i]
 		var c := b._cell(col, Rect2(0, 0, 588, 92), i == b.sel, func(): read(b, q, i))
-		portrait(c, q.w, Rect2(12, 6, 72, 80))
-		b._words(c, b.main.hud.NAMES_.get(q.w, q.w), Rect2(100, 12, 300, 32), 23)
-		var s: String = bond.letter(q)[0]
+		if q.has("one"): # of a friend, or of yourself a year ago
+			var m := LetterPage.Mark.new()
+			m.v = q.one.v
+			m.whole = true
+			m.position = Vector2(12, 6)
+			m.size = Vector2(72, 80)
+			m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			c.add_child(m)
+		else:
+			portrait(c, q.w, Rect2(12, 6, 72, 80))
+		b._words(c, b.main.hud.NAMES_.get(q.w, q.w) if not q.has("one") else "%d년의 나" % q.one.year if q.one.has("year") else b.main.NAMES[q.one.from], Rect2(100, 12, 300, 32), 23)
+		var s: String = q.one.s if q.has("one") else bond.letter(q)[0]
 		var o := b._words(c, s if q.read else "아직 뜯지 않은 편지", Rect2(100, 48, 440, 28), 19, Book.SOFT if q.read else CORAL)
 		o.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		o.size = Vector2(440, 28)
@@ -257,7 +269,18 @@ static func mail(b: Book) -> void:
 static func ago(d: int) -> String:
 	var n := Purse.day() - d
 	return "오늘" if n <= 0 else "어제" if n == 1 else "%d일 전" % n
+## The newest day first; within a day as they were.
+static func _late(l: Array) -> Array:
+	var o := []
+	for d in l.reduce(func(a, q): return a if q.d in a else a + [q.d], []):
+		o.append(d)
+	o.sort()
+	o.reverse()
+	return o.reduce(func(a, d): return a + l.filter(func(q): return q.d == d), [])
 static func read(b: Book, q: Dictionary, i: int) -> void:
+	if q.has("one"):
+		LetterPage.to_read(b.main, q.one.id)
+		return
 	b.sel = i
 	if not q.read:
 		q.read = true
@@ -312,7 +335,7 @@ static func paper(b: Book, p: Control, q: Dictionary) -> void:
 					b.draw_all(), true)
 		else:
 			b._words(c, "함께 온 것   " + it[1] + ("   (집 창고에 있어요)" if cushion(q) else ""), Rect2(20, 16, 520, 32), 21)
-	if str(q.k).begins_with("note"): # a note asks for nothing
+	if str(q.k).begins_with("note") or str(q.k).begins_with("fold-"): # a note asks for nothing, and this is an answer itself
 		return
 	if int(q.re) >= 0:
 		b._words(p, "내 답장   “%s”" % Bond.ANSWERS[int(q.re)], Rect2(716, 568, 560, 40), 23, Book.BLUE, true)

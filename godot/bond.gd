@@ -154,7 +154,7 @@ func opening(who: String) -> Dictionary:
 			if v:
 				o = {key = v[0], l = v[1]}
 		if o.is_empty() and main.hearth:
-			var v: Array = main.hearth.opening(who) + main.spring.opening(who) + main.lights.opening(who) + main.harvest.opening(who)
+			var v: Array = main.hearth.opening(who) + main.spring.opening(who) + main.lights.opening(who) + main.harvest.opening(who) + main.letters.opening(who)
 			if v:
 				o = {key = v[0], l = v[1]}
 		if o.is_empty() and main.story:
@@ -288,6 +288,7 @@ func morning() -> int:
 	if int(b.day) >= 0 and today - int(b.day) >= AGAIN: # the island has not seen you for a week or more
 		b.back = today
 	b.day = today
+	var answers: int = main.letters.morning() if main.letters else 0 # to what you sent in December; over and above the others
 	var notes: int = main.story.morning() if main.story else 0 # a note takes a letter's place in the morning's post
 	most -= notes
 	var l: Array = all().keys().filter(func(w): return said.has(w) and next_letter(w) != "")
@@ -296,10 +297,12 @@ func morning() -> int:
 		var k := next_letter(w)
 		b.box.append({w = w, k = k, d = today, read = false, re = -1, v = wording(w, k)}) # what it says is settled the day it is written
 		of(w).post = today
-	return mini(l.size(), most) + notes
+	return mini(l.size(), most) + notes + answers
 func unread() -> int:
-	return post().box.filter(func(q): return not q.read).size()
+	return post().box.filter(func(q): return not q.read).size() + (main.letters.unread() if main.letters else 0)
 func letter(q: Dictionary) -> Array: # [what it says, what is with it]
+	if str(q.k).begins_with("fold-"):
+		return [Letters.REPLY.get(q.w, ""), ""]
 	if str(q.k).begins_with("note"):
 		return [main.story.note(q.w, int(str(q.k).trim_prefix("note"))), ""]
 	var l: Dictionary = wrote["nasera-hohyeon"] if q.w == "nasera" and main.me.who == "hohyeon" and wrote["nasera-hohyeon"].has(q.k) else wrote[q.w]

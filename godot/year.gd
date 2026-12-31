@@ -9,7 +9,7 @@ const MOON := {
 const FEASTS := [["설날", "한 해가 새로 열려요. 만나면 새해 인사부터 해요."], ["정월대보름", "한 해의 첫 보름달이 떠요."], ["단오", "여름이 문턱까지 왔어요."], ["추석", "달이 가장 둥근 밤이에요."]]
 const SEASON := ["겨울", "봄", "여름", "가을"]
 ## What the island does together. The days are the server's (shared.gd); each comes in here with the thing itself.
-const TOGETHER := {name = ["이름이 긴 채소", "가게 뒤 풀밭. 채소를 그리고 이름을 지어요. 아무 때나 와도 돼요."], lights = ["한 박자 늦는 바다", "낚시 기록소 앞. 낮 12시 50분, 밤 8시 50분, 9시 50분에 불꽃이 떠요."], wing = ["손수건 나비", "광장 옆 벚나무 아래. 꽃잎을 손수건에 접어요. 아무 때나 와도 돼요."], soup = ["화롯가 수프", "저녁 8시 50분, 회관 화덕. 낮에는 냄비에 한 조각씩 보태요."]}
+const TOGETHER := {fold = ["모서리를 열어 봐", "우체국 옆 선반. 이웃과 친구, 내년의 나에게 편지를 접어요. 아무 때나 와도 돼요."], name = ["이름이 긴 채소", "가게 뒤 풀밭. 채소를 그리고 이름을 지어요. 아무 때나 와도 돼요."], lights = ["한 박자 늦는 바다", "낚시 기록소 앞. 낮 12시 50분, 밤 8시 50분, 9시 50분에 불꽃이 떠요."], wing = ["손수건 나비", "광장 옆 벚나무 아래. 꽃잎을 손수건에 접어요. 아무 때나 와도 돼요."], soup = ["화롯가 수프", "저녁 8시 50분, 회관 화덕. 낮에는 냄비에 한 조각씩 보태요."]}
 static func season(month: int) -> int:
 	return (month % 12) / 3
 
@@ -91,6 +91,18 @@ static func own(d: int, main: Node3D) -> Array:
 		if id.begins_with("soup-%d-" % d):
 			var q: Dictionary = deeds[id]
 			l.append({k = "heart", t = "화롯가 수프", s = {warm = "%s 함께 먹었어요" % Talk.with(", ".join(q.with.map(func(w): return main.NAMES.get(w, w)))) if q.with else "화덕 앞에서 한 그릇 먹었어요", kept = "남겨 둔 한 그릇을 먹었어요", helped = "수프를 거들었어요"}.get(q.v, "")})
+	var folded: Dictionary = main.letters.book() if main.letters else {}
+	if folded:
+		var to: Array = []
+		for y in folded.to:
+			to.append_array(folded.to[y].keys().filter(func(w): return int(folded.to[y][w].day) == d))
+		if to:
+			l.append({k = "heart", t = "모서리를 열어 봐", s = "%s에게 편지를 부쳤어요." % ", ".join(to.slice(0, 5).map(func(w): return _name(main, w))) if to.size() < 6 else "이웃 %d명에게 편지를 부쳤어요." % to.size()})
+		if folded.next.values().any(func(q): return int(q.day) == d):
+			l.append({k = "heart", t = "내년의 나에게", s = "편지 한 통을 맡겼어요."})
+		var came: Array = folded.got.values().filter(func(q): return int(q.day) == d).map(func(q): return main.NAMES.get(q.from, q.from))
+		if came:
+			l.append({k = "heart", t = "모서리를 열어 봐", s = "%s 편지를 바꿨어요." % Talk.with(", ".join(came))})
 	var saw: Array = deeds.keys().filter(func(id): return id.begins_with("lights-%d-" % d)) # however many of that day
 	if saw:
 		var with := []

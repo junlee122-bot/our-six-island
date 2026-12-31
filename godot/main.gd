@@ -435,6 +435,7 @@ var hearth: Hearth
 var spring: Spring
 var lights: Lights
 var harvest: Harvest
+var letters: Letters
 var news: News
 var tea := 0 # sips left in your cup
 var sipped := true # this one has been drunk
@@ -486,6 +487,8 @@ func _extras() -> void:
 	spring = Spring.new(self)
 	lights = Lights.new(self)
 	harvest = Harvest.new(self)
+	letters = Letters.new(self)
+	letters.changed.connect(func(): LetterPage.heard(book))
 	add_child(net)
 	net.setup(self)
 	ledger = Ledger.new(self)
@@ -707,7 +710,7 @@ func nearest() -> Array:
 		return ["talk", Talk.with(n.name) + " 말하기"]
 	if way_in:
 		return ["enter", story.nests.label(way_in.id) if Nests.HOST.has(way_in.id) else Shop.about(way_in.id).name + ("에 들어가기" if shop.open_now(way_in.id) else "은 해가 지면 열려요" + ("" if Year.till(self, "dusk") < 0. else " · " + Year.long(Year.till(self, "dusk"))))]
-	var word := (feast.offer() if feast.offer() else spring.offer() if spring.offer() else lights.offer() if lights.offer() else harvest.offer() if harvest.offer() else news.offer()) if not play.at_work() else [] # after everybody and every door: something new never takes an old thing's place
+	var word := (feast.offer() if feast.offer() else spring.offer() if spring.offer() else lights.offer() if lights.offer() else harvest.offer() if harvest.offer() else letters.offer() if letters.offer() else news.offer()) if not play.at_work() else [] # after everybody and every door: something new never takes an old thing's place
 	if word:
 		return word
 	o = play.offer_near()
@@ -1084,6 +1087,8 @@ func doing(k: String) -> void:
 			lights.pressed()
 		"name":
 			harvest.pressed()
+		"letter", "letter_see":
+			letters.pressed(k)
 		"eat":
 			stop()
 			face(P, P.p * 2. - cart)
@@ -1254,7 +1259,7 @@ func offer() -> void:
 	shown = asks_of(mate.who)
 	hud.offers(shown)
 func asks_of(who: String) -> Array:
-	return story.asks(who) + harvest.asks(who) + Talk.asks(who)
+	return story.asks(who) + harvest.asks(who) + letters.asks(who) + Talk.asks(who)
 func pick(i: int) -> void:
 	if story.picked(i):
 		return
@@ -1292,6 +1297,9 @@ func pick(i: int) -> void:
 		return
 	if ask[1] is String and str(ask[1]).begins_with("name_"):
 		harvest.answer(ask[1])
+		return
+	if ask[1] is String and str(ask[1]).begins_with("fold_"):
+		letters.answer(ask[1])
 		return
 	if ask[1] is String: # the counter
 		open_book(ask[1])
@@ -1987,6 +1995,7 @@ func tick(dt: float, now := false) -> void:
 	spring.step(dt)
 	lights.step(dt)
 	harvest.step(dt)
+	letters.step(dt)
 	renew.step(dt)
 	_catching(dt)
 	haul.step(dt)
