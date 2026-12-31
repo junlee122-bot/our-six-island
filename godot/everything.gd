@@ -24,7 +24,10 @@ func parcel(m: Node3D) -> void:
 	var tree := get_tree()
 	var stay := int(OS.get_environment("MOSHI_STAY"))
 	var card := OS.get_environment("MOSHI_LETTER")
-	if card and m.net.key == "":
+	if m.net.key:
+		m.title._knock()
+		await _until(func(): return not m.title.visible, 90.)
+	elif card:
 		m.title.go("code")
 		m.title.code.text = card
 		m.title._enter_code()
@@ -32,6 +35,9 @@ func parcel(m: Node3D) -> void:
 	if not m.started or m.title.visible:
 		m.begin()
 	m.story.stop()
+	if m.net.key and m.net.state == "": # the boat was sent away before it had landed
+		m.net.walk()
+	m.shop.going = {} # nor on the way to bed
 	m.go(Vector2(17., -6.6))
 	m.face(m.P, Vector2(17.9, -8.35))
 	if OS.get_environment("MOSHI_MARK"): # something of one's own, to see that it is still there afterwards
