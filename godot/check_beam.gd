@@ -139,6 +139,10 @@ func play(pick: int, quit := -1, how := "") -> void:
 				m.doing("story")
 				presses += 1
 				idle = 0.
+## `-- tell gabung`, `-- leave lux`, `-- light`: a part of it, so that they can be run side by side. Nothing: all of it.
+func part(q: String) -> bool:
+	var l := OS.get_cmdline_user_args()
+	return l.is_empty() or q in l
 func signal_() -> Array: # how long each darkness is, watched from the island
 	var l: Array = []
 	var was := false
@@ -163,7 +167,7 @@ func _init() -> void:
 	b = m.bond
 	B = st.beam
 	st.stop()
-	for w in Beam.WHO:
+	for w in Beam.WHO.filter(func(q): return part("tell") and part(q)):
 		for k: int in Beam.TITLES[w]:
 			var i: int = Bond.STEPS.find(k)
 			for pick in 2:
@@ -197,7 +201,7 @@ func _init() -> void:
 				ok("%s: and only for who was there" % name_, B.things.is_empty())
 			ok("%s %d: two answers, two tales" % [w, k], said.get("%s %d/0" % [w, k]) != said.get("%s %d/1" % [w, k]))
 	# leaving
-	for w in Beam.WHO:
+	for w in Beam.WHO.filter(func(q): return part("leave") and part(q)):
 		for k: int in Beam.TITLES[w]:
 			var turn := 0
 			for how in ["walk", "bed", "friend", "night"]:
@@ -216,6 +220,10 @@ func _init() -> void:
 						continue # it has not so many things to press: played out
 					ok("%s %d left at %d by %s: nothing is written down, nothing left: %s" % [w, k, quit, how, [st.running(), B.things.size(), had, m.talking, B.place, m.sky.scene, m.sky.scene_sky]], not st.running() and not st.rec(w).picks.has(str(k)) and B.things.size() == had and not body(w).get("secret", false) and B.place == null and m.sky.scene == "" and m.sky.scene_sky == "")
 					m.end_talk()
+	if not part("light"):
+		print("asked %d problems %d" % [asked, bad])
+		quit(int(bad > 0))
+		return
 	# not where it is not played
 	for q in [["gabung", "day"], ["lux", "night"]]:
 		m.become("minseo")

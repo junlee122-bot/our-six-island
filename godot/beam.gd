@@ -53,6 +53,9 @@ var boat: Node3D # while the two of you are out in it
 var sail := 0. # how far, 0 to 1
 var sail_to := 0.
 var aft := 0. # the camera looks back past you, to the light
+var view := [] # [from, to] while it is told from somewhere nearer
+var eye := 0.
+var near := []
 var moved := false # he has been taken from his rounds
 var place = null # where the two of you have gone from the room it began in: another room, or a spot outside. null: nowhere
 var greeted := -1 # the day of the last night on which it blinked for you
@@ -179,6 +182,7 @@ func _out(k: String, p: Vector2, a: float) -> Node3D: # under the sky
 	return n
 ## 가붕 set down somewhere, and he stays there until he is let go.
 func _put(p: Vector2, a: float) -> void:
+	view = []
 	var G = main.G
 	moved = true
 	G.p = p
@@ -191,6 +195,7 @@ func _put(p: Vector2, a: float) -> void:
 	G.fig.root.position = Vector3(p.x, Place.walk_y(p.x, p.y), p.y)
 	G.fig.root.rotation.y = a
 func _let_go() -> void:
+	view = []
 	if not moved:
 		return
 	moved = false
@@ -223,6 +228,8 @@ func _bench(who_: int, lie := false) -> void: # 0: you, 1: him
 	f.brace = {}
 	f.give_prop(null)
 	main.G.act = "sit"
+	if not lie: # from by the great lens: both faces, and the sea
+		view = [s.tales._in("lens", Vector3(.75, 1.75, 2.)), s.tales._in("lens", Vector3(-2.7, .82, 1.05))]
 func _up() -> void:
 	var f: Figure = main.G.fig
 	f.pose = "chair"
@@ -254,6 +261,8 @@ func _end(r: int, a: int) -> void:
 	s.seeds.dim_to = 0.
 	main.sky.scene_sky = ""
 	place = null
+	view = []
+	eye = 0.
 	s._finish(r, a)
 	_let_go()
 func _at(room: String, p: Vector2, r: float) -> Callable:
@@ -809,6 +818,14 @@ func settle() -> void:
 		both[i].rotation.y = boat.rotation.y + PI + (PI * aft if s.mode != "ask" else 0.) + [.5, -.55][i] * (1. - aft)
 func look(cam: Camera3D) -> void:
 	if boat == null:
+		eye = move_toward(eye, 1. if view else 0., main.get_process_delta_time() * 1.4)
+		if view:
+			near = view
+		if eye > 0.:
+			var u := smoothstep(0., 1., eye)
+			cam.transform = cam.transform.interpolate_with(Transform3D(Basis.looking_at(near[1] - near[0]), near[0]), u)
+			cam.fov = lerpf(cam.fov, 40., u)
+			main.sky.cam_attr.dof_blur_amount *= 1. - .8 * u
 		return
 	var b: Vector3 = boat.position
 	var fore := (OUT[1] - OUT[0] as Vector2).normalized()
