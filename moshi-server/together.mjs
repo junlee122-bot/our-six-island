@@ -2,6 +2,7 @@
 import { KEY, inside, kit, letter, nap, near, until } from './kit.mjs';
 
 const k = await kit(process.argv[2]), { ok, owner, game, serve } = k, { A, D, X, ENTER, W } = KEY;
+k.more = ['--var', 'STAGE:local', '--var', `CLOCK:${Date.UTC(2027, 2, 3, 5, 1) - Date.now()}`]; // the island's hour has just begun: it is day for half an hour, whenever this is run
 try {
   await serve();
   const codeA = (await owner('invite', 'minjae')).code, codeB = (await owner('invite', 'jaemin')).code;
