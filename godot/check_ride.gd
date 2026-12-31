@@ -1,5 +1,6 @@
 extends SceneTree
 ## godot --headless --path godot --script check_ride.gd : 요동이 comes to 민재 and to nobody else, carries him, and always sets him down where he can walk on
+##   (-- tight: only the narrow places)
 var bad := 0
 var asked := 0
 var turns := 0
@@ -85,9 +86,9 @@ func _go() -> void:
 		print("asked ", asked, " problems ", bad)
 		quit(int(bad > 0))
 		return
-	for k in ["others", "meeting", "in_time", "speed", "miku", "outdoors", "indoors", "bridges", "stairs", "ashore", "doors", "elsewhere", "kept", "mashing"]:
+	for k in ["others", "meeting", "in_time", "speed", "miku", "outdoors", "indoors", "bridges", "stairs", "ashore", "doors", "elsewhere", "kept", "tight", "mashing"]:
 		call(k)
-	ok("all fourteen parts came to their end: %d" % through, through == 14)
+	ok("all fifteen parts came to their end: %d" % through, through == 15)
 	print("asked ", asked, " problems ", bad)
 	quit(int(bad > 0))
 
@@ -167,11 +168,15 @@ func speed() -> void:
 		return
 	for hz in [30., 60., 120.]:
 		for fast in [false, true]:
-			at(from)
-			if not up():
-				ok("up at the long run: " + r.step, false)
-				continue
-			var way = clear_run(m.P.p, 38.)
+			var way = null
+			for go in 8: # neighbours walk about now (days.gd): with one of them just there, it comes to your other side
+				at(from)
+				if up():
+					way = clear_run(m.P.p, 38.)
+				if way != null:
+					break
+				r.away()
+				pass_(4.)
 			if way == null:
 				ok("the run is clear from the saddle too", false)
 				continue
@@ -681,6 +686,65 @@ func kept() -> void:
 		ok("nonsense there harms nothing else: %s" % [junk], q.open(f) == "ok" and q.all.minjae.beom == beom and not q.all.minjae.get("yodongi", {}).get("met", false))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	through += 1
+
+## Wherever it comes to stand, it can also set off with somebody on its back. The first spot is one where it once could not: called from beside a post,
+## it stood half inside it, and no key moved it until 민재 got down again (found by hand in a review of f20fbaf).
+func tight() -> void:
+	at(Vector2(2.852125, 11.50509), PI)
+	ok("by the post: up", up())
+	var p: Vector2 = m.P.p
+	ok("and room for all of it: %s" % p, Place.stand(p, Ride.BODY))
+	for i in 8:
+		m.P.p = p
+		m.P.a = r.a
+		m.P.want = r.a
+		m.P.v = 0.
+		face(Vector2.from_angle(i * TAU / 8.))
+		key(KEY_W, true)
+		pass_(.7)
+		key(KEY_W, false)
+		ok("off that way, %d: %.2f m" % [i, m.P.p.distance_to(p)], m.P.p.distance_to(p) > .3)
+		pass_(.5)
+	tap(KEY_H)
+	pass_(2.)
+	ok("and down again beside it", not r.on() and Place.stand(m.P.p, .3))
+	r.away()
+	# and all over the island: everywhere it would come to
+	seed(11)
+	var asks := 0
+	var none := 0
+	var stuck := []
+	var cells: Array = Place.hash.keys().filter(func(c): return c.x * 4. < Place.ROOMS_AT and Place.hash[c])
+	for i in 9000:
+		var q := Vector2(randf_range(-112., 78.), randf_range(-52., 56.))
+		if i % 3: # most of them close to something
+			var l: Array = Place.hash[cells[randi() % cells.size()]]
+			var c: Array = l[randi() % l.size()]
+			q = Vector2(c[0], c[1]) + Vector2.from_angle(randf() * TAU) * (float(c[2]) + randf_range(.35, 1.6))
+		if q.x > Place.ROOMS_AT or not Place.stand(q, .3) or Place.span(q.x, q.y) or Place.stair(q.x, q.y):
+			continue
+		m.P.p = q
+		m.P.a = randf() * TAU
+		var o: Dictionary = r._room()
+		if o.is_empty():
+			none += 1
+			continue
+		asks += 1
+		if not _gets_away(o.p):
+			stuck.append(o.p)
+	ok("of %d places where it came (%d where it said there is no room) it can leave each: %d not, %s" % [asks, none, stuck.size(), stuck.slice(0, 3)], asks > 2500 and stuck.is_empty())
+	at(Vector2(1., 5.4))
+	through += 1
+## Two metres off, by the same steps the keys take.
+func _gets_away(from: Vector2) -> bool:
+	for i in 16:
+		var way := Vector2.from_angle(i * TAU / 16.)
+		var q := from
+		for j in 34:
+			q = r._next(q, way, .1)
+		if q.distance_to(from) > 2.:
+			return true
+	return false
 
 func mashing() -> void:
 	seed(7)

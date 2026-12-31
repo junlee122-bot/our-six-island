@@ -135,6 +135,8 @@ func _someone(q: Vector2, r: float) -> bool: # a resident or a friend stands the
 		return true
 	return main.net.mates.values().any(func(o): return o.here and q.distance_to(o.p) < r)
 func _fits(q: Vector2, way: Vector2) -> bool:
+	if not Place.stand(q, BODY): # the five below are its length, a little apart; this is where it moves from, and as wide as it is when it moves
+		return false
 	var h := Place.walk_y(q.x, q.y)
 	if absf(h - Place.walk_y(main.P.p.x, main.P.p.y)) > .3:
 		return false
