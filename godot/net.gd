@@ -444,6 +444,10 @@ func seen() -> Dictionary:
 		o.tool = f.tool_k
 	if P.act == "eat" and f.food != "bun":
 		o.food = f.food
+	if f.clip in ["chop", "stir"] and main.play.stove.dish:
+		o.pot = main.play.stove.dish
+	elif f.clip == "dine" and main.meal.eating:
+		o.pot = main.meal.eating.k
 	if main.haul.carrying():
 		o.carry = main.haul.hold.it.k
 	if main.play.wet:

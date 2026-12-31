@@ -88,6 +88,8 @@ static func own(d: int, main: Node3D) -> Array:
 				l.append({k = "heart", t = "이름이 긴 채소", s = "%s의 채소에 ‘%s’ 한 단어를 이었어요." % [main.NAMES.get(whose, whose), LongName.WORDS[int(deeds[id].v)]]})
 		if id.begins_with("wing-") and int(deeds[id].get("day", -1)) == d:
 			l.append({k = "heart", t = "손수건 나비", s = "%s 한쪽씩 놓아 접었어요." % Talk.with(main.NAMES.get(deeds[id].with[0].get_slice(":", 0), "")) if deeds[id].with else "꽃잎을 놓고 손수건을 접었어요."})
+		if (id.begins_with("meal-") or id.begins_with("plate-")) and int(deeds[id].get("day", -1)) == d and Meal.said(main, deeds[id]):
+			l.append(Meal.said(main, deeds[id]))
 		if id.begins_with("soup-%d-" % d):
 			var q: Dictionary = deeds[id]
 			l.append({k = "heart", t = "화롯가 수프", s = {warm = "%s 함께 먹었어요" % Talk.with(", ".join(q.with.map(func(w): return main.NAMES.get(w, w)))) if q.with else "화덕 앞에서 한 그릇 먹었어요", kept = "남겨 둔 한 그릇을 먹었어요", helped = "수프를 거들었어요"}.get(q.v, "")})

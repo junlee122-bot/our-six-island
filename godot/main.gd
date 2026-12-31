@@ -429,6 +429,7 @@ var renew := Renew.new()
 var feast: Feast
 var shared: Shared
 var hearth: Hearth
+var meal: Meal
 var spring: Spring
 var lights: Lights
 var harvest: Harvest
@@ -482,6 +483,7 @@ func _extras() -> void:
 	news = News.new(self)
 	shared = Shared.new(self)
 	feast = Feast.new(self)
+	meal = Meal.new(self)
 	hearth = Hearth.new(self)
 	spring = Spring.new(self)
 	lights = Lights.new(self)
@@ -690,6 +692,8 @@ func nearest() -> Array:
 		return story.offer()
 	if P.act == "sit" and tea == 0 and hearth.offer(true):
 		return hearth.offer(true)
+	if P.act == "sit" and tea == 0 and meal.seated() and meal.offer():
+		return meal.offer()
 	if P.act in ["sit", "lean"]:
 		return ["sip", "한 모금 마시기"] if tea > 0 and nap.step == "" else ["stop", "일어나기" if P.act == "sit" else "그만 기대기"]
 	if P.act in ["pick", "haul"]:
@@ -716,7 +720,7 @@ func nearest() -> Array:
 		return ["talk", Talk.with(n.name) + " 말하기"]
 	if way_in:
 		return ["enter", story.nests.label(way_in.id) if Nests.HOST.has(way_in.id) else Shop.about(way_in.id).name + ("에 들어가기" if shop.open_now(way_in.id) else "은 해가 지면 열려요" + ("" if Year.till(self, "dusk") < 0. else " · " + Year.long(Year.till(self, "dusk"))))]
-	var word := (feast.offer() if feast.offer() else spring.offer() if spring.offer() else lights.offer() if lights.offer() else harvest.offer() if harvest.offer() else letters.offer() if letters.offer() else morrow.offer() if morrow.offer() else story.days.town.offer() if story.days.town.offer() else news.offer()) if not play.at_work() else [] # after everybody and every door: something new never takes an old thing's place
+	var word := (feast.offer() if feast.offer() else spring.offer() if spring.offer() else lights.offer() if lights.offer() else harvest.offer() if harvest.offer() else letters.offer() if letters.offer() else meal.offer() if meal.offer() else morrow.offer() if morrow.offer() else story.days.town.offer() if story.days.town.offer() else news.offer()) if not play.at_work() else [] # after everybody and every door: something new never takes an old thing's place
 	if word:
 		return word
 	o = play.offer_near()
@@ -1091,6 +1095,8 @@ func doing(k: String) -> void:
 			story.days.town.pressed()
 		"hearth_":
 			hearth.pressed()
+		"meal":
+			meal.pressed()
 		"spring":
 			spring.pressed()
 		"lights":
@@ -2018,6 +2024,7 @@ func tick(dt: float, now := false) -> void:
 	news.step(dt)
 	feast.step(dt)
 	hearth.step(dt)
+	meal.step(dt)
 	spring.step(dt)
 	lights.step(dt)
 	harvest.step(dt)

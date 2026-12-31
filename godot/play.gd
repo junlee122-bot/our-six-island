@@ -107,7 +107,8 @@ func offer_near() -> Array:
 	if at_("workbench"):
 		return ["craft", _recipe(CRAFT, "만들기")]
 	if at_("kitchen"):
-		return ["cook", _recipe(COOK, "끓이기")]
+		var q: Dictionary = main.meal.choice()
+		return ["cook", main.meal.line(q) if q else _recipe(COOK, "끓이기")]
 	if at_("rack"):
 		return ["take_tune", TUNES.values()[pick_n % 3] + " 들기   R 다른 악기"]
 	if at_("mat"):
@@ -149,7 +150,7 @@ func dishes(of: Dictionary) -> Array:
 	return l
 func dish(of: Dictionary) -> Array:
 	var l := dishes(of)
-	return l[pick_n % l.size()]
+	return l[main.meal.index() if of == COOK else pick_n % l.size()]
 ## The only one of its kind that you have, and the museum has none yet.
 func dear(k: String) -> bool:
 	return Fish.KINDS.has(k) and have(k) == 1 and not main.purse.museum.has(k)
@@ -164,6 +165,9 @@ func _recipe(of: Dictionary, verb: String) -> String:
 ## R turns to the next of whatever is offered.
 func other() -> bool:
 	if main.shop.inside() and main.nearest() and main.nearest()[0] == "craft":
+		pick_n += 1
+		return true
+	if main.meal.offer() and main.meal.choices().size() > 1 and (main.nearest() + [""])[0] == "meal":
 		pick_n += 1
 		return true
 	var o := offer_near()
@@ -202,7 +206,11 @@ func doing(k: String) -> bool:
 				main.purse.mine().beom -= CROPS[c].price
 				gain("seed_" + c)
 		"craft": make_(CRAFT, "workbench", ["hammer", "hammer"])
-		"cook": make_(COOK, "kitchen", ["chop", "stir"])
+		"cook":
+			if main.meal.choice():
+				main.meal.act()
+			else:
+				make_(COOK, "kitchen", ["chop", "stir"])
 		"take_tune":
 			main.stop_quiet()
 			tune = TUNES.keys()[pick_n % 3]

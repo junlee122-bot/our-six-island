@@ -39,6 +39,7 @@ func hear(o, fresh := false) -> void:
 	was = {}
 	books = {}
 	if not o is Dictionary:
+		main.meal.hear(null, fresh)
 		return
 	if o.get("plan") is Dictionary:
 		for k in o.plan:
@@ -58,6 +59,7 @@ func hear(o, fresh := false) -> void:
 		for k in o.books:
 			if o.books[k] is Dictionary:
 				books[k] = _names(o.books[k])
+	main.meal.hear(o.get("meals"), fresh)
 	_mine()
 	if fresh:
 		return

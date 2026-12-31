@@ -54,6 +54,7 @@ func board(k: String, with := "") -> void:
 	dish = k
 	side = with
 	cuts = 0
+	rest = LEFT
 	var c: String = CUT.get(k, "carrot")
 	stump = _put("board" + c, BOARD + Vector3(-.115 if c != "apple" else .0, 0, 0), PI if c != "apple" else 0.)
 	if with:
@@ -100,19 +101,35 @@ func step(dt: float) -> void:
 		here.append([main.net.mates[w].fig, main.net.mates[w].p])
 	var k := Vector2(at.position.x, at.position.z)
 	var hot := false
+	var busy := false
+	for w in main.net.mates: # what a friend cuts and stirs is to be seen from here too
+		var m = main.net.mates[w]
+		if m.fig.clip in ["chop", "stir"] and Goods.MORE.has(m.is_.get("pot")) and m.p.distance_to(k) < 1.6 and not mine.clip in ["chop", "stir"]:
+			var cuts_: bool = m.fig.clip == "chop"
+			if dish != m.is_.pot or cuts_ != (stump != null):
+				if cuts_:
+					board(m.is_.pot, Meal.beside(m.is_.pot))
+				else:
+					pot(m.is_.pot)
+			if cuts_:
+				slice(int((m.fig.clip_t - .13) / .2))
+			else:
+				cook(m.fig.clip_t / Figure.clips().stir.t, dt)
+			break
 	for q in here:
 		var f: Figure = q[0]
 		var on: bool = f.clip in ["chop", "stir"] and k.distance_to(q[1]) < 1.6
 		hot = hot or on and f.clip == "stir"
+		busy = busy or on
 		f.step_in = lerpf(f.step_in, NEAR if on else 0., 1. - exp(-dt * 8.))
-	if rest > 0. and dish and done:
-		if not hot:
+	if rest > 0. and dish:
+		if not busy:
 			rest -= dt
 			if rest <= 0.:
 				clear()
 				return
 		steam += dt
-		if steam > (.09 if hot else .3) and main.P.p.distance_to(k) < 14.:
+		if done and steam > (.09 if hot else .3) and main.P.p.distance_to(k) < 14.:
 			steam = 0.
 			var b := Feel.ball(randf_range(.009, .018), "#ffffff", true)
 			main.play.add_child(b)

@@ -349,6 +349,9 @@ func open(path: String) -> String:
 			var kept := (Feast.clean(o.get(k)) if k == "feast" else Shared.clean(o.get(k)))
 			if kept:
 				m[k] = kept
+		var lent_ := Meal.clean(o.get("lent")) # laid by for a dish with others, and not yet settled (meal.gd)
+		if lent_:
+			m.lent = lent_
 		var kept_ := Letters.clean(o.get("fold")) # what was written and what came, in December
 		if kept_:
 			m.fold = kept_
