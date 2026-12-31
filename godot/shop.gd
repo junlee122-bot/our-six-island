@@ -321,6 +321,7 @@ func watchman(now := false) -> void:
 	var at := Vector2(3.6, 4.6) if to == "" else base(to) + (Vector2(1.0, -1.1) if to == "light" else Vector2(1.45, .2))
 	if now or main.P.p.distance_to(G.p) > 32. and main.P.p.distance_to(at) > 32.:
 		G.post = to
+		G.errand = {}
 		G.home = -.25 if to == "light" else -.5
 		G.p = at
 		G.goal = null

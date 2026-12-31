@@ -352,6 +352,9 @@ func open(path: String) -> String:
 		var kept_ := Letters.clean(o.get("fold")) # what was written and what came, in December
 		if kept_:
 			m.fold = kept_
+		var town_ := _town(o.get("town")) # what you saw between the residents, and, played alone, all that has been
+		if town_:
+			m.town = town_
 		var more := _beyond(o, m)
 		_give(more, aside)
 		if more:
@@ -359,6 +362,19 @@ func open(path: String) -> String:
 		all[w] = m
 	later = _beyond(d, {v = 1, been = 1, me = 1, all = 1, museum = museum, cards = 1})
 	return "ok"
+static func _town(o) -> Dictionary:
+	if not o is Dictionary or o.is_empty():
+		return {}
+	var q := {}
+	if o.has("r"):
+		q = Town.clean(o)
+	for k in ["saw", "helped"]:
+		if o.get(k) is Dictionary:
+			q[k] = {}
+			for i in o[k]:
+				if o[k][i] is float or o[k][i] is int:
+					q[k][str(i)] = int(o[k][i])
+	return q
 ## The only friend anything has ever happened to, or "".
 func only() -> String:
 	var l := all.keys().filter(touched)

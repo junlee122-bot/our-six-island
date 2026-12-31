@@ -23,6 +23,7 @@ class Body:
 	var gt := 0.
 	var post := "" # the room they keep, or nothing
 	var home := 0. # which way they stand there
+	var errand := {} # {to, way}: off the square for a while (town.gd)
 const LAPS := [Vector2(5.2, 4.4), Vector2(6.6, -4), Vector2(1, -7.6), Vector2(-6, -5), Vector2(-6.6, 3), Vector2(-1, 7.4), Vector2(15, 0.5), Vector2(24, -0.8)]
 var P := Body.new()
 var G := Body.new()
@@ -705,6 +706,9 @@ func nearest() -> Array:
 	var way_in := shop.door_near(P.p)
 	if way_in and n and way_in.p.distance_to(P.p) < n.p.distance_to(P.p) and Nests.room_of(n.who) != way_in.id: # no knocking while they stand beside you # right at the door, whoever stands beside it
 		n = {}
+	var left: String = story.days.town.at()
+	if left and n and story.days.town.helps(left) and story.days.town.props[left].p.distance_to(P.p) < n.p.distance_to(P.p): # what waits for your hand just this once
+		return story.days.town.offer()
 	var i: int = carry.near(P.p, .8 if n else 1.1)
 	if i >= 0:
 		return ["pick", Goods.about(carry.lying[i].get_meta("k")).name + " 줍기"]
@@ -712,7 +716,7 @@ func nearest() -> Array:
 		return ["talk", Talk.with(n.name) + " 말하기"]
 	if way_in:
 		return ["enter", story.nests.label(way_in.id) if Nests.HOST.has(way_in.id) else Shop.about(way_in.id).name + ("에 들어가기" if shop.open_now(way_in.id) else "은 해가 지면 열려요" + ("" if Year.till(self, "dusk") < 0. else " · " + Year.long(Year.till(self, "dusk"))))]
-	var word := (feast.offer() if feast.offer() else spring.offer() if spring.offer() else lights.offer() if lights.offer() else harvest.offer() if harvest.offer() else letters.offer() if letters.offer() else morrow.offer() if morrow.offer() else news.offer()) if not play.at_work() else [] # after everybody and every door: something new never takes an old thing's place
+	var word := (feast.offer() if feast.offer() else spring.offer() if spring.offer() else lights.offer() if lights.offer() else harvest.offer() if harvest.offer() else letters.offer() if letters.offer() else morrow.offer() if morrow.offer() else story.days.town.offer() if story.days.town.offer() else news.offer()) if not play.at_work() else [] # after everybody and every door: something new never takes an old thing's place
 	if word:
 		return word
 	o = play.offer_near()
@@ -1083,6 +1087,8 @@ func doing(k: String) -> void:
 			feast.pressed()
 		"morrow":
 			morrow.pressed()
+		"across":
+			story.days.town.pressed()
 		"hearth_":
 			hearth.pressed()
 		"spring":
@@ -1648,7 +1654,11 @@ func move_gab(dt: float) -> void:
 	G.wait -= dt
 	var d := P.p.distance_to(G.p)
 	var sp := 0.
-	if G.act == "sit": # on his bench, for as long as the story keeps him there
+	if G.errand and not (talking and mate.who == "gabung"):
+		G.reply = 0.
+		G.goal = null
+		sp = 1.45 if G.errand.way.size() > 1 else 0.
+	elif G.act == "sit": # on his bench, for as long as the story keeps him there
 		pass
 	elif talking and mate.who == "gabung":
 		face(G, P.p)
@@ -1702,7 +1712,7 @@ func move_gab(dt: float) -> void:
 			if r == G.p:
 				G.stuck += dt
 			G.p = r
-	elif d < 3.2 and G.act == "idle":
+	elif d < 3.2 and G.act == "idle" and G.errand.is_empty():
 		face(G, P.p)
 	G.v = lerpf(G.v, sp, 1. - exp(-dt * 8.))
 	if G.act == "spin":

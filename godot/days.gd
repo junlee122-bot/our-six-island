@@ -8,7 +8,8 @@ const PIER := Vector2(12.7, 36.8) # where you step across to the boat
 const BERTH := Vector3(12.6, 0., 39.9)
 const SEA := Vector3(13.7, 0., 78.)
 const DECK := [Vector2(.35, 1.1), Vector2(-.35, .5), Vector2(.4, -.2), Vector2(-.4, -.9), Vector2(.3, -1.5)] # on the boat, from its middle
-const START := [110., 1000.] # seconds into the day: the two things of today
+const START := [110., 620., 1130.] # seconds into the day: the two things of today, and what the residents have between themselves (town.gd). As in moshi-server/src/town.ts
+const LAP := Vector2(5.2, 4.4) # where 가붕 leaves the square
 const LAST := 1980. # as long as the day is on the island's clock; played alone the day has no end, and it begins anew
 const STAY := 150. # at each stop
 
@@ -42,6 +43,7 @@ static var WAYS := {}
 var main: Node3D
 var s: Story
 var going := {} # who -> {k, to, legs, i, u, wait}: on their way
+var town: Town
 var beat := 0. # since the day began, when there is no island's clock
 var was := "" # the hour a moment ago
 var boat: Node3D
@@ -55,6 +57,7 @@ var gate := {} # doors that stand open a moment
 func _init(story: Story) -> void:
 	s = story
 	main = s.main
+	town = Town.new(self)
 	if WAYS.is_empty() and FileAccess.file_exists("res://words/ways.json"):
 		WAYS = JSON.parse_string(FileAccess.get_file_as_string("res://words/ways.json"))
 
@@ -92,8 +95,10 @@ func since() -> float:
 	return fposmod(main.net.now(), Net.DAYS) if main.net.url else fposmod(beat, LAST)
 ## Which stop they are at, or on the way to, now; "" when they are at work like every day.
 func stop(who: String) -> String:
-	if main.sky.time != "day" or not SOLO.has(who) or main.harvest == null:
+	if main.sky.time != "day" or main.harvest == null:
 		return ""
+	if not SOLO.has(who):
+		return town.stop(who)
 	var f := fair(who)
 	if f:
 		return f.id
@@ -104,15 +109,23 @@ func stop(who: String) -> String:
 			if u < START[i] or main.sky.weather != "clear" and who in ["muzan", "mongeul"]:
 				return ""
 			if l[i].has("pair"):
-				return "p%d.%d" % [PAIRS.find(l[i].pair), l[i].pair.who.find(who)] if u < START[i] + 420. else ""
+				if u < START[i] + 420.:
+					return "p%d.%d" % [PAIRS.find(l[i].pair), l[i].pair.who.find(who)]
+				break
 			var n := int((u - START[i]) / (STAY + 60.))
-			return "%s.%d" % [who, n] if n < 2 else ""
-	return ""
+			if n < 2:
+				return "%s.%d" % [who, n]
+			break
+	return town.stop(who)
 ## For Nests.where: a stop is a place like any other. Somebody who has a chapter for you is where the chapter is.
 func place(who: String) -> String:
 	var k := stop(who)
+	if k.begins_with("@"):
+		return "out:" + k
 	return "" if k == "" or s.running() and s.who == who or s.ready(who) or who == "mongeul" and (s.coda(who) or s.hung or s.visit.stage or s.visit.wants()) else "out:" + k
 static func spot(k: String) -> Array: # [where, which way]
+	if k.begins_with("out:@"):
+		return Town.spot(k.trim_prefix("out:"))
 	var q := k.trim_prefix("out:").split(".")
 	if q[0].begins_with("p") and q[0].substr(1).is_valid_int():
 		var p: Dictionary = PAIRS[int(q[0].substr(1))]
@@ -449,6 +462,7 @@ func step(dt: float) -> void:
 		if gate[k].t > 1.5:
 			gate[k].n.queue_free()
 			gate.erase(k)
+	town.step(dt)
 	_overhear()
 ## What you hear when you come by.
 func _overhear() -> void:
@@ -456,7 +470,7 @@ func _overhear() -> void:
 		return
 	for q in main.crowd:
 		var k: String = q.get("node", "")
-		if not k.begins_with("out:") or going.has(q.who) or q.p.distance_to(main.P.p) > 7.:
+		if not k.begins_with("out:") or k.begins_with("out:@") or going.has(q.who) or q.p.distance_to(main.P.p) > 7.:
 			continue
 		var n := k.trim_prefix("out:").split(".")
 		var now := Time.get_ticks_msec() * .001
@@ -477,7 +491,7 @@ func _overhear() -> void:
 ## For Bond.opening: what they are out for, once.
 func opening(who: String) -> Array:
 	var k: String = s.nests.body(who).get("node", "") if main.crowd.any(func(q): return q.who == who) else ""
-	if not k.begins_with("out:") or going.has(who) or int(main.bond.of(who).said.get("out", -1)) == Purse.day():
+	if not k.begins_with("out:") or k.begins_with("out:@") or going.has(who) or int(main.bond.of(who).said.get("out", -1)) == Purse.day():
 		return []
 	return ["out", (_fair(k) if _fair(k) else SOLO[who]).talk]
 ## Where they are, for the notebook.

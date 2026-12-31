@@ -62,6 +62,10 @@ func go() -> void:
 	for i in Days.PAIRS.size():
 		for j in 2:
 			ends["out:p%d.%d" % [i, j]] = Vector2(Days.PAIRS[i].at[j][0], Days.PAIRS[i].at[j][1])
+	for k in Town.PLACES:
+		for j in 2:
+			ends["out:@%s.%d" % [k, j]] = Vector2(Town.PLACES[k].at[j][0], Town.PLACES[k].at[j][1])
+	nodes.lap = Days.LAP
 	for k in ends:
 		if not Place.stand(ends[k], .32):
 			var q := Place.free_near(ends[k])
@@ -69,6 +73,18 @@ func go() -> void:
 			ends[k] = q
 		nodes[k] = ends[k]
 	var want := {} # every way somebody may have to go
+	for j in 2: # from one place where two meet to the next
+		var o := Town.PLACES.keys().map(func(q): return "out:@%s.%d" % [q, j])
+		for x in o.size():
+			want["lap>" + o[x]] = true
+			for y in range(x + 1, o.size()):
+				want[o[x] + ">" + o[y]] = true
+	for v in m.VILLAGERS:
+		if Cast.temper(v[0]).has("back") and not Cast.row(v[0]).get("counter", false):
+			for k in {Days.node(v[0], "", "day"): 1, Days.node(v[0], Nests.WORK.get(v[0], "")): 1}.merged({charong = {"door:tea": 1}, shanks = {"door:tavern": 1}, ttukkang = {"door:mend": 1}, danchu = {"pier": 1}, naru = {"pier": 1}}.get(v[0], {})):
+				for q in Town.PLACES:
+					for j in 2:
+						want[k + ">out:@%s.%d" % [q, j]] = true
 	for v in m.VILLAGERS:
 		var w: String = v[0]
 		var l := {}
