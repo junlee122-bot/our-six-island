@@ -24,6 +24,9 @@ const DUET_AFTER := {40: ["어제저녁에도 잔은 둘이었습니다. 이번�
 	56: ["그 칸은 아직 비어 있습니다. 어제보다 덜 비어 보입니다.", "‘같이 그림’ 밑에 날짜를 적으려다가, 언제부터인지 몰라서 그만두었습니다."],
 	72: ["답장을 한 통 더 썼습니다. 이번에는 바로 부쳤습니다. 까닭은 여전히 적지 않았습니다.", "‘또’를 사전에서 찾아보았습니다. 뜻이 여섯 가지였습니다. 어느 것도 아니라고 적어 보냈습니다."],
 	100: ["어제는 맑았는데 우산을 들고 나갔습니다. 하나만요.", "말씀을 안 하셨는데, 들은 것 같았습니다. 적지는 않았습니다."]}
+## In the last chapter she comes back, once, to what he answered on the pier. Whoever gave no answer there hears of none.
+const PIER := {0: "부두에서, 처음 뵙는 것 같다고 하셨지요. 맞는 말씀이라 그대로 적어 두었습니다. …그 줄만 자꾸 다시 읽었습니다.",
+	1: "부두에서, 같은 생각을 하셨다고 했지요. 그 대답은 적지 못했습니다. …적으면 제가 먼저 여쭌 까닭도 적어야 해서요."}
 ## Where each is begun: in her shop while it is open, or by night in the room behind it.
 const ROOM := {14: "seed", 30: "ward", 45: "seed", 60: "ward", 100: "ward"}
 const DUET_ROOM := {40: "seed", 48: "seed", 56: "ward", 72: "seed", 100: "seed"}
@@ -49,6 +52,8 @@ var where = null # where the two of you have gone from the room it began in
 var gust := 0. # the wind at the panes
 var gust_t := 0.
 var sheet: Sheet
+var cover := false # under the umbrella of the last of their chapters, not each under their own
+var share := 0. # how far it is held over to you
 ## Set by whoever keeps what people are to each other, once there is such a thing: 호현 is with somebody else, or the two have been and have parted.
 ## Then the fourth and the fifth end as friends do. What was played before stays as it was.
 var apart := false
@@ -107,6 +112,7 @@ func stop() -> void:
 	where = null
 	gust = 0.
 	main.sky.scene_sky = ""
+	_fold()
 	if sheet:
 		sheet.queue_free()
 		sheet = null
@@ -128,6 +134,41 @@ func thing(name: String, k := "", at := Vector3.ZERO, a := 0., size := 1.) -> No
 	n.scale = Vector3.ONE * size
 	things[name] = n
 	return n
+## Oiled paper, and big enough for two. It goes where the hand goes: held over oneself until you are there, and then over both.
+const GRIP := .8 # how high the hand is
+func _open() -> void:
+	cover = true
+	share = 0.
+	thing("umbrella", "oilumbrella", Vector3.ZERO, .3, 1.3)
+func _fold() -> void:
+	for f in [body().fig, main.P.fig] if cover and not main.crowd.is_empty() else []:
+		f.brace.erase("handR")
+	cover = false
+	s.beside = false
+	thing("umbrella")
+	thing("umbrella2")
+func _hold(dt: float) -> void:
+	var q := body()
+	var over := {umbrella = [q.fig, q.p], umbrella2 = [main.P.fig, main.P.p]}
+	share = move_toward(share, 1. if s.beside and not apart and main.P.p.distance_to(q.p) < .9 else 0., dt * .8)
+	for k in over:
+		if not things.has(k):
+			continue
+		var f: Figure = over[k][0]
+		var a: float = f.root.rotation.y
+		var ahead := Vector3(sin(a), 0., cos(a))
+		var right := Vector3(-cos(a), 0., sin(a))
+		var hand_ := f.root.global_position + right * .19 + ahead * .17
+		if k == "umbrella":
+			hand_ = hand_.lerp(Vector3(lerpf(q.p.x, main.P.p.x, .42), hand_.y, lerpf(q.p.y, main.P.p.y, .42)) + ahead * .17, smoothstep(0., 1., share))
+		hand_.y += GRIP
+		things[k].position = hand_ - Vector3(0., .02, 0.)
+		f.brace.handR = [hand_, 1.]
+## Her body turned so far, and no further when she speaks.
+func _stance(a: float) -> void:
+	s.beside = true
+	s.her().home = a
+
 ## It grows dark, `f` happens, and it grows light again somewhere or some time else.
 func veil(what: String, f: Callable) -> void:
 	s.quiet()
@@ -472,8 +513,7 @@ func _part(r: int, a: int) -> void:
 	dim_to = 1.
 	await s.until(func(): return dim >= 1.)
 	dim_to = 0.
-	thing("umbrella")
-	thing("umbrella2")
+	_fold()
 	where = null
 	main.sky.scene_sky = ""
 	s._finish(r, a)
@@ -561,21 +601,22 @@ func _rain(r: int) -> void:
 	var p := at + Vector2(-.1, 1.15)
 	await veil("감나무 아래", func():
 		_out(p, 0., "dusk", "rain")
-		main.P.p = p + Vector2(-1.5, .9) # a few steps off still
+		if apart: # room for one more over each
+			s._stand(s.her(), p + Vector2(1.18, 0.), 0.)
+		main.P.p = Place.free_near(p + Vector2(-1.5, .9)) # a few steps off still
 		main.sky.rain = 1.
-		thing("umbrella", "oilumbrella", Vector3(p.x + (.31 if not apart else .72), Place.walk_y(p.x, p.y) + .78, p.y + .1), .3)
-		if apart:
-			thing("umbrella2", "oilumbrella", Vector3(p.x - .3, Place.walk_y(p.x, p.y) + .78, p.y + .1), 1.1))
+		_open())
 	s.turn_to(main.P.p)
 	s.call_out("이쪽입니다." if not apart else "이것을 쓰십시오.")
 	s.shut()
 	await s.press("우산 아래로 들어가기" if not apart else "우산 받아 들기")
 	s.quiet()
+	if apart:
+		thing("umbrella2", "oilumbrella", Vector3.ZERO, 1.1, 1.3)
 	main.glide(p)
-	main.P.want = 0.
-	s.turn_to(p + Vector2(.62, 6.))
-	await s.wait(1.2)
-	await s.wait(2.6)
+	main.P.want = .16 if not apart else .3
+	_stance(-.36 if not apart else -.5)
+	await s.wait(3.8)
 	var a := 0
 	if apart:
 		await s.say(["많이 컸습니다. 제가 드릴 때는 무릎까지였습니다."])
@@ -583,8 +624,8 @@ func _rain(r: int) -> void:
 		await s.wait(1.4)
 		main.sky.scene_sky = "clear"
 		await s.wait(2.4)
-		thing("umbrella")
-		thing("umbrella2")
+		_fold()
+		s.beside = true
 		await s.say(["호현 씨, 여기 보십시오. 심은 날은 적혀 있는데, 첫 열매를 본 날이 비어 있습니다."])
 		a = await s.ask("그럼 오늘 날짜는 내가 쓸게.", "같이 쓰자.")
 		await s.say(["부탁드립니다. 저는 그 밑에 한 줄만 더 적겠습니다."])
@@ -592,7 +633,10 @@ func _rain(r: int) -> void:
 		await s.wait(3.4)
 		await _part(r, a)
 		return
-	await s.say(["까닭을 찾는 일은 그만두었습니다. 전생이 있다면 묻고 싶은 것이 하나 있었는데, 그것도 그만두었습니다.", "물어보면 대답해 주실 것 같아서입니다. 대답을 들으면… 제가 이 거리를 못 지킬 것 같아서입니다."])
+	var pier := int(main.bond.of(WHO).get("pier", -1)) # what you said on the first day, when she had asked where it was that you had met
+	if PIER.has(pier):
+		await s.say([PIER[pier]])
+	await s.say(["까닭을 찾는 일은 그만두었습니다. " + ("그날 여쭌 것도, 다시 여쭙지 않겠습니다." if PIER.has(pier) else "여쭙고 싶은 것이 하나 있었는데, 그것도 그만두었습니다."), "물어보면 대답해 주실 것 같아서입니다. 대답을 들으면… 제가 이 거리를 못 지킬 것 같아서입니다."])
 	s.quiet()
 	await s.wait(1.4)
 	main.sky.scene_sky = "clear"
@@ -614,13 +658,19 @@ func _rain(r: int) -> void:
 	main.hud.note("둘의 장부", "비. 우산 하나. 불편하지 않았음.")
 	await s.wait(3.6)
 	await s.say(["다음 줄은 비워 두었습니다. 하루에 한 줄입니다. 빠뜨리셔도 됩니다.", "기다리는 일이라면 익숙합니다. …아닙니다. 방금 말은 지우겠습니다."])
-	thing("umbrella")
 	await _part(r, a)
 func tree_at() -> Vector2:
-	for p in TREE:
-		if Place.stand(p, .7) and not main.haul.all.any(func(it): return not it.has("room") and it.p.distance_to(p) < 1.3):
-			return p
-	return TREE[0]
+	var o: Dictionary = s.rec(WHO) if s.has(WHO) else {}
+	if o.has("tree"): # where it was planted. Nothing that is put down beside it afterwards moves it
+		return TREE[o.tree]
+	var at := 0
+	for i in TREE.size():
+		if Place.stand(TREE[i], .7) and not main.haul.all.any(func(it): return not it.has("room") and it.p.distance_to(TREE[i]) < 1.3):
+			at = i
+			break
+	if o and int(o.done) >= 1:
+		o.tree = at
+	return TREE[at]
 
 # ---- what stays, for the one who was there
 var trunk = null
@@ -685,6 +735,8 @@ func step(dt: float) -> void:
 		var n: Node3D = things.wheel
 		n.set_meta("turn", n.get_meta("turn") + dt * (6.5 if gust > 0. else 1.6))
 		n.basis = Basis(Vector3.UP, .35) * Basis(Vector3(0, 0, 1), n.get_meta("turn")) * Basis.from_scale(Vector3.ONE * 1.1)
+	if cover:
+		_hold(dt)
 	if hand and s.running():
 		var q := s.her()
 		var a: float = q.fig.root.rotation.y

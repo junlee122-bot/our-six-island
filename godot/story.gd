@@ -150,6 +150,8 @@ static func clean(o, way := "story") -> Dictionary:
 			if o.get(k) is float or o.get(k) is int:
 				s[k] = int(o[k])
 		s.done = clampi(s.done, 0, steps(way).size())
+		if (o.get("tree") is float or o.get("tree") is int) and way == "duet":
+			s.tree = clampi(int(o.tree), 0, Seeds.TREE.size() - 1)
 		for k in ["seat", "coda", "thread", "came"]:
 			if is_same(o.get(k), true):
 				s[k] = true
@@ -314,6 +316,7 @@ func say(l: Array) -> void:
 		await press("이어서 듣기")
 var offered := 2
 var eyes := false # turned to something that is not you
+var beside := false # side by side with you: the head turns to you when they speak, the feet do not
 func ask(a: String, b: String, c := "") -> int:
 	while true:
 		_box()
@@ -346,7 +349,7 @@ func shut() -> void:
 	main.end_talk()
 ## Looking at what is in their hands, and not at you: only while nothing is being said, and only if they were turned to it.
 func busy_with(w: String) -> bool:
-	return eyes and running() and who == w and not main.hud.box.visible
+	return running() and who == w and (beside or eyes and not main.hud.box.visible)
 ## Only looking, nothing to press.
 func quiet() -> void:
 	main.mate = her()

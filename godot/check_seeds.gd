@@ -108,11 +108,16 @@ func play(pick: int, quit := -1, how := "") -> void:
 					m.next_line()
 					idle = 0.
 			"ask":
+				if st.step_ == 100 and S.cover:
+					rain("under it")
 				ok("two answers at %d: %s" % [st.step_, labels()], labels().size() == 2)
 				heard.append_array(labels())
 				m.pick(pick)
 				idle = 0.
 			"press":
+				if st.prompt.begins_with("우산"):
+					secs(.4)
+					rain("waiting")
 				if presses == quit:
 					match how:
 						"walk": at(Vector2(0, 12))
@@ -143,7 +148,22 @@ func play(pick: int, quit := -1, how := "") -> void:
 					st.stop()
 					return
 				idle = 0.
+## Under the umbrella: by the tree itself, one over both of you, or one each, held by a hand, and nobody's own opened above it.
+func rain(when: String) -> void:
+	var t: Vector3 = S.things.tree.position
+	ok("%s: it is that tree and no other spot: %s" % [when, S.where], S.where != null and Vector2(t.x, t.z).distance_to(S.where - Vector2(-.1, 1.15)) < .01)
+	var own := [m.P.fig, her().fig].filter(func(f): return f.parts.umbrella.visible).size()
+	var up := ["umbrella", "umbrella2"].filter(func(k): return S.things.has(k))
+	ok("%s: umbrellas %s, and %d of their own" % [when, up, own], own == 0 and up.size() == (2 if S.apart and when == "under it" else 1))
+	for k in up:
+		var f: Figure = her().fig if k == "umbrella" else m.P.fig
+		var n: Node3D = S.things[k]
+		var h := f.palm("R")
+		ok("%s: %s is in a hand: %.2f off" % [when, k, Vector2(h.x - n.position.x, h.z - n.position.z).length()], Vector2(h.x - n.position.x, h.z - n.position.z).length() < .09 and h.y > n.position.y - .15 and h.y < n.position.y + .3)
+		for o in [m.P, her()] if up.size() == 1 and when == "under it" else []:
+			ok("%s: it reaches over both" % when, Vector2(o.p.x - n.position.x, o.p.y - n.position.z).length() < .6)
 func clean_(what: String) -> void:
+	ok("%s: no umbrella is held on to" % what, not S.cover and not st.beside and not m.P.fig.brace.has("handR") and not her().fig.brace.has("handR"))
 	ok("%s: nothing is left hanging %s" % [what, [her().get("secret", false), m.sky.scene, m.sky.scene_sky, S.hand, S.where, S.sheet, m.P.fig.cup, m.P.fig.prop, S.gust, st.tales.eye_to]], not her().get("secret", false) and m.sky.scene == "" and m.sky.scene_sky == "" and not S.hand and S.where == null and S.sheet == null and m.P.fig.cup == null and m.P.fig.prop == null and S.gust == 0. and st.tales.eye_to == 0.)
 	for n in ["bags", "unsent", "page", "umbrella", "umbrella2"]:
 		ok("%s: no %s lying about" % [what, n], not S.things.has(n))
@@ -205,6 +225,23 @@ func _init() -> void:
 			if i >= 1:
 				var p := S.tree_at()
 				ok("it stands in the yard, and one can walk round it", m.haul.in_yard("hohyeon", p) and range(8).filter(func(a): return Place.stand(p + Vector2.from_angle(a * TAU / 8.) * .9, .28)).size() >= 6)
+		# what he said on the pier, once, at the very end; and nothing where nothing was said
+		for said_ in [0, 1, 2, -1]:
+			before(4, 0)
+			if said_ >= 0:
+				b.of("nasera").pier = said_
+			ok("the last opens", start(100))
+			play(said_ % 2 if said_ >= 0 else 0)
+			var l: Array = Seeds.PIER.keys().filter(func(k): return heard.has(Seeds.PIER[k]))
+			ok("answered %d on the pier: she comes back to %s" % [said_, l], l == ([said_] if said_ in [0, 1] else []))
+			ok("and asks no more: %s" % [said_], heard.any(func(q): return "까닭을 찾는 일은" in q and ("그날 여쭌" in q) == (said_ in [0, 1])))
+		before(1, 0)
+		var root_: Vector2 = S.tree_at()
+		m.haul.all.append({k = "crate", who = "hohyeon", p = root_ + Vector2(1.1, 0.), a = 0., n = null})
+		S.lay()
+		ok("a crate put down beside it does not move the tree", S.tree_at() == root_ and Vector2(S.things.tree.position.x, S.things.tree.position.z) == root_)
+		m.haul.all.pop_back()
+		ok("and it is known where it stands after the book is read again", Story.clean(JSON.parse_string(JSON.stringify(st.rec("nasera"))), "duet").tree == Seeds.TREE.find(root_) and not Story.clean({tree = 2}, "story").has("tree") and Story.clean({tree = 99}, "duet").tree < Seeds.TREE.size())
 		# as friends, should there be somebody else by then
 		S.apart = true
 		for k in [3, 4]:

@@ -1887,7 +1887,7 @@ func tick(dt: float, now := false) -> void:
 	move_gab(dt)
 	var pt := P.fig.parts
 	pt.scarf.visible = cold
-	pt.umbrella.visible = pours and not P.act in ["fish", "eat", "dance", "sit", "lean", "push", "haul", "work", "tune", "swim", "ride"] and not haul.busy() and tea == 0 and P.fig.tool_k == ""
+	pt.umbrella.visible = pours and not story.seeds.cover and not P.act in ["fish", "eat", "dance", "sit", "lean", "push", "haul", "work", "tune", "swim", "ride"] and not haul.busy() and tea == 0 and P.fig.tool_k == ""
 	pt.rod.visible = false
 	sea.step(dt)
 	_spin(dt)
@@ -1933,7 +1933,7 @@ func tick(dt: float, now := false) -> void:
 		var see: float = angle_difference(p.fig.root.rotation.y, atan2(P.p.x - p.fig.root.position.x, P.p.y - p.fig.root.position.z)) if d < 3.6 else 0.
 		p.fig.parts.scarf.visible = cold
 		var lit: bool = Figure.LANTERNS.has(p.who) and glow > .25
-		p.fig.parts.umbrella.visible = pours and p.act != "dance" and not Figure.LANTERNS.has(p.who)
+		p.fig.parts.umbrella.visible = pours and not (story.seeds.cover and p.who == Seeds.WHO) and p.act != "dance" and not Figure.LANTERNS.has(p.who)
 		var home: float = p.home if p.act == "sit" else atan2(P.p.x - p.p.x, P.p.y - p.p.y) if talking and mate.who == p.who and not story.visit.view and not story.busy_with(p.who) else p.home
 		if care.has(p.who) and p.act != "sit":
 			home = atan2(P.p.x - p.p.x, P.p.y - p.p.y)

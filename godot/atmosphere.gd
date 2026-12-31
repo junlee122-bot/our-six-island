@@ -382,6 +382,7 @@ func step(dt: float, focus: Vector3, far := 0.) -> void:
 		if on:
 			l.set_meta("on", minf(1., float(l.get_meta("on", 0.)) + dt * 2.5))
 			l.light_energy = l.get_meta("e") * 1.9 * glow * glow * (1. - .35 * snow) * l.get_meta("on")
+			l.light_specular = lerpf(.15, .012, wet) # in a puddle it is a shimmer, not a fire standing in the grass
 		l.visible = on and glow > .02
 	beam.rotation = Vector3(-.045, clock * .35, 0)
 	beam.light_energy = 14. * glow * glow * flick
