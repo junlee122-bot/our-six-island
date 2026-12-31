@@ -110,6 +110,7 @@ godot --headless --path godot --script check_exit.gd  # 이것저것 하고 끄�
 node godot-forge/release/build.mjs <고도> --for solo|test|main --platform win-x64|mac-universal   # 나눠 줄 판. 주소는 환경 변수로만
 node godot-forge/release/patch.mjs make|check|all ...  # 꾸러미를 시험에, 확인한 뒤 모두에게 (쓰는 법은 파일 맨 위)
 node godot-forge/release/check_patch.mjs <고도>       # 첫 화면: 서명, 거짓 목록, 이상한 꾸러미, 끊긴 줄, 쓰러진 판
+node godot-forge/release/packs.mjs <고도> <윈도우 폴더>,<맥 폴더> --shelf <폴더>  # 두 기기의 내용물이 저마다 제 꾸러미를 받는지
 node godot-forge/release/rehearse.mjs <만든 폴더> ... # 완성된 게임으로 받기, 다시 열기, 옛 판과 만나기 (가짜 배포)
 godot --headless --path godot --script check_renew.gd  # 게임 안: 새 소품과 글, 공지와 모임, 바쁠 때 안 묻기
 node --experimental-strip-types --no-warnings moshi-server/check_release.mjs  # 섬 서버의 판 확인
