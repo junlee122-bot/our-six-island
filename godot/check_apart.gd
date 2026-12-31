@@ -175,8 +175,11 @@ func _go() -> void:
 			break
 	m.net._hear(JSON.stringify({t = "came", who = "dowon"}))
 	m.net.mates.dowon.see({"who": "dowon", "at": {p = [4., 2., 6., 0., 0.], s = 1.}, "as": {act = "idle", off = true}})
+	var seen := false
 	for i in 30:
 		m.net.mates.dowon.step(.05)
+		seen = seen or m.net.mates.dowon.fig.root.visible
+	ok("somebody already in a story is not seen for a moment at the middle of the island", not seen)
 	ok("who comes late does not see a ghost", not m.net.mates.dowon.fig.root.visible and not m.net.mates.dowon.here)
 	# two stories at once: 민재 has his own
 	before("nasera", 0)
@@ -195,5 +198,7 @@ func _go() -> void:
 	ok("afterwards they are there", f.fig.root.visible)
 	done()
 func done() -> void:
+	if net:
+		net.free()
 	print("asked %d problems %d" % [asked, bad])
 	quit(1 if bad else 0)

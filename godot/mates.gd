@@ -136,6 +136,8 @@ func _do(o: Dictionary) -> void:
 	is_ = o
 	if (o.get("off") == true) != off:
 		off = not off
+		if off and not here: # already away when we first hear of them: there is no goodbye to show, and no place to show it at
+			veil = 1.
 		here = here and not off
 		steps = []
 		hold = 0. if off else .3
