@@ -2,12 +2,17 @@ class_name Beam extends RefCounted
 ## The chapters of the brother and the sister: 가붕 at his light, 럭스 at her counter (design paper 18). What is not in TITLES yet is written
 ## there, line for line, and waits. The words are here; the steps they are made of are in story.gd.
 const WHO := ["gabung", "lux"]
-const TITLES := {gabung = {14: "세 번 깜빡"}, lux = {14: "첫 손님 값", 30: "저울의 비밀", 45: "진짜 무게", 60: "오빠 몰래"}}
-const ROOM := {gabung = {14: "lens"}, lux = {14: "harbor", 30: "harbor", 45: "harbor", 60: "glint"}}
-const NOTES := {gabung = {14: "밤에 등대 꼭대기로 와라! 계단은 백서른두 칸이다! 네 신호를 하나 정해야겠다!"}, lux = {14: "오늘 첫 손님 하러 오실래요? 벌써 네 분 다녀가셨지만요! 낮에 기록소에 있을게요!", 30: "저울 한번 봐 주실래요? 고장은 아니에요! 고장보다 조금 부끄러운 거예요! 낮에 기록소로요!",
+const TITLES := {gabung = {14: "세 번 깜빡", 30: "큰 목소리", 60: "꺼진 불"}, lux = {14: "첫 손님 값", 30: "저울의 비밀", 45: "진짜 무게", 60: "오빠 몰래"}}
+const ROOM := {gabung = {14: "lens", 30: "", 45: "lens", 60: "light", 100: "lens"}, lux = {14: "harbor", 30: "harbor", 45: "harbor", 60: "glint"}}
+const NOTES := {gabung = {14: "밤에 등대 꼭대기로 와라! 계단은 백서른두 칸이다! 네 신호를 하나 정해야겠다!", 30: "내일이나 모레, 방파제에서 목소리를 재겠다! 해 있을 때 광장에서 나를 잡아라! 목은 쉬게 해 둬라!",
+	45: "밤을 새 보겠나! 재미는 없다! 국은 있다! 밤에 꼭대기로 와라!", 60: "해 질 녘에 등대 1층으로 와라. 보여 줄 쪽이 하나 있다.", 100: "오늘 밤에 올 수 있나. 부탁이 있다. 크게 말할 일은 아니다."}, lux = {14: "오늘 첫 손님 하러 오실래요? 벌써 네 분 다녀가셨지만요! 낮에 기록소에 있을게요!", 30: "저울 한번 봐 주실래요? 고장은 아니에요! 고장보다 조금 부끄러운 거예요! 낮에 기록소로요!",
 	45: "고백할 거 있어요! 무게 얘기예요! 제 무게 말고요! 낮에 기록소로 와요!", 60: "밤에 안쪽 구슬방으로 와 줄래요? 파는 거 없어요. 보여 드릴 게 있어서요."}}
-const COLD := {gabung = {14: "왜 꼭 세 번이야?"}, lux = {14: "오늘도 첫 손님 값이야?", 30: "저울 바늘이 왜 저기 있어?", 45: "오늘은 왜 조용해?", 60: "저기 말아 둔 종이는 뭐야?"}}
-const AFTER := {gabung = {14: ["어젯밤 네 신호를 보냈다! 짧게, 길게! 갈매기가 먼저 대답했다! 너는 대답 안 해도 된다!", "어젯밤 두 번 깜빡였다! 봤으면 됐다! 못 봤으면 잘 잔 것이니 더 됐다!"]},
+const COLD := {gabung = {14: "왜 꼭 세 번이야?", 30: "왜 그렇게 크게 말해?", 45: "밤새 혼자 있는 거야?", 60: "오늘은 목소리가 작네?", 100: "요즘 잠은 자?"}, lux = {14: "오늘도 첫 손님 값이야?", 30: "저울 바늘이 왜 저기 있어?", 45: "오늘은 왜 조용해?", 60: "저기 말아 둔 종이는 뭐야?"}}
+const AFTER := {gabung = {14: ["어젯밤 네 신호를 보냈다! 짧게, 길게! 갈매기가 먼저 대답했다! 너는 대답 안 해도 된다!", "어젯밤 두 번 깜빡였다! 봤으면 됐다! 못 봤으면 잘 잔 것이니 더 됐다!"],
+		30: ["네 목소리, 어제 부표까지 갔다! 오늘은 쉬어라! 목도 쉬는 날이 있어야 한다!", "…들리나. 시험해 본 거다. 스무 걸음 안에서는 이걸로 된다."],
+		45: ["담요를 말리는 김에 네 것도 널었다! 나란히 걸려 있으니 깃발 같더군!", "어제는 네 시에 깼다. 아무도 안 깨웠는데. 버릇이 든 모양이다."],
+		60: ["그 쪽을 다시 폈다. 한 줄이 있더군. 내 글씨가 아니라서 좋았다.", "그 쪽은 아직 비어 있다. 이제는 그냥 넘어간다. 손이 안 멈춘다."],
+		100: ["낮에 럭스가 묻더군. 얼굴이 왜 그러냐고. 잤다고 했다. 안 믿더군.", "네 시에 또 깼다. 국은 없었다. 그래도 배가 안 고팠다."]},
 	lux = {14: ["두 번째 손님 값, 벌써 세 분이 물어보셨어요! 웃음이 두 배로 들어와요. 저 부자예요!", "어제 첫 손님이었던 사람이에요! …저요! 아직도 좀 신나요."],
 		30: ["공범님! 오늘도 세 분이 기뻐하셨어요. 저울한테는 제가 잘 말해 둘게요!", "조약돌이요, 밖에 꺼내 놨더니 다들 물어봐요. 대답은 아직 못 했어요. 언젠가 할게요!"],
 		45: ["셋째 줄, 지나갈 때마다 봐요. 줄었는데 안 부끄러워요. 이상하죠?", "기뻤던 무게 쪽은요, 제가 밑줄도 그었어요. 연하게요!"],
@@ -18,6 +23,11 @@ const COUNTER := Vector2(2.75, -2.15)
 const FRONT := Vector2(2.35, -1.25) # before it, where you stand
 const BOOK := Vector3(2.42, .98, -2.2)
 const CARD := Vector3(3.596, .946, -1.586)
+const JETTY := Vector2(9.3, 35.9) # the end of the long arm of the pier, where he measures a voice
+const SEAWARD := -.45
+const POST := Vector2(7.6, 36.75)
+const DESK := Vector2(2.75, -.95) # in his room at the foot of the tower
+const LOG := Vector3(3.18, .775, -1.02)
 const SCALE := Vector3(1.86, .946, -2.36)
 const STONE := [Vector3(1.99, .95, -2.24), Vector3(2.08, .946, -2.12)] # half under it, and out beside it
 const BOARD := Vector3(-.4, 1.42, -4.12) # the third line
@@ -31,6 +41,7 @@ var s: Story
 var main: Node3D
 var keeper := {} # 가붕 is not one of the crowd: he walks by himself (main.G). This is how the story sees him
 var things: Array[Node3D] = []
+var moved := false # he has been taken from his rounds
 var place = null # where the two of you have gone from the room it began in: another room, or a spot outside. null: nowhere
 var greeted := -1 # the day of the last night on which it blinked for you
 var out_t := 0.
@@ -47,10 +58,14 @@ func him() -> Dictionary:
 	return keeper
 func here(w: String) -> bool:
 	var k: String = ROOM[w].get(s.ready(w), "")
+	if w == "gabung" and k == "": # on his rounds, by day
+		return s.ready(w) == 30 and main.G.post == "" and not main.shop.inside() and main.sky.time == "day"
 	return k != "" and main.shop.id == k and (main.G.post == k if w == "gabung" else Shop.inside_at(s.tales.body(w).p) == k)
 func begin(w: String, step_: int, r: int) -> void:
 	match "%s%d" % [w, step_]:
 		"gabung14": _three(r)
+		"gabung30": _loud(r)
+		"gabung60": _blank(r)
 		"lux14": _first(r)
 		"lux30": _kind(r)
 		"lux45": _true(r)
@@ -61,6 +76,8 @@ func _gone() -> bool:
 	return main.shop.id != (place if place is String else ROOM[s.who].get(s.step_, ""))
 func stop() -> void:
 	place = null
+	main.sky.scene_sky = ""
+	_let_go()
 	him().erase("secret")
 	main.P.fig.give_prop(null)
 	marks()
@@ -73,6 +90,12 @@ func marks() -> void:
 		_lay(["signalmine", "signaltwo"][s.pick_of("gabung", 14)], "lens", PLATE, -.6)
 	if s.pick_of("lux", 14) >= 0:
 		_lay(["pricetwice", "pricefirst"][s.pick_of("lux", 14)], "harbor", CARD, -.35, 1.15)
+	var g := s.pick_of("gabung", 30)
+	if g >= 0:
+		_out(["chalkfar", "chalknear"][g], POST, 2.9)
+	g = s.pick_of("gabung", 60)
+	if g >= 0:
+		_lay(["logline", "loggrass"][g], "light", LOG, -1.42)
 	var a := s.pick_of("lux", 30)
 	if a >= 0 or s.ready("lux") == 30:
 		_lay("scale", "harbor", SCALE, -.35, 1.1)
@@ -102,6 +125,61 @@ func _lay(k: String, room: String, p: Vector3, a: float, size := 1.) -> Node3D:
 func _by_lever() -> void: # beside it, and not in his way
 	main.glide(Shop.base("lens") + Vector2(1.16, -1.36))
 	main.face(main.P, Shop.base("lens") + LEVER)
+func _out(k: String, p: Vector2, a: float) -> Node3D: # under the sky
+	var n := Goods.make(k)
+	main.add_child(n)
+	n.position = Vector3(p.x, Place.walk_y(p.x, p.y), p.y)
+	n.rotation.y = a
+	things.append(n)
+	return n
+## 가붕 set down somewhere, and he stays there until he is let go.
+func _put(p: Vector2, a: float) -> void:
+	var G = main.G
+	moved = true
+	G.p = p
+	G.a = a
+	G.want = a
+	G.goal = null
+	G.v = 0.
+	G.act = "idle"
+	G.wait = 1e6
+	G.fig.root.position = Vector3(p.x, Place.walk_y(p.x, p.y), p.y)
+	G.fig.root.rotation.y = a
+func _let_go() -> void:
+	if not moved:
+		return
+	moved = false
+	main.G.act = "idle"
+	main.G.fig.clip = ""
+	main.G.wait = 3.
+	main.G.post = "?"
+	main.end_talk()
+	main.shop.watchman(true)
+## Both of you somewhere else. `at_`: a room, or where you stand outside.
+func _go(at_, p: Vector2, a: float, q: Vector2, b: float) -> void:
+	place = at_
+	main.shop.going = {}
+	main.go(p)
+	main.P.act = "idle"
+	main.P.goal = null
+	main.P.a = a
+	main.P.want = a
+	if s.who == "gabung":
+		_put(q, b)
+	else:
+		s._stand(s.her(), q, b)
+	main.shop.step(0.)
+## Dark for a breath, and when it is light again it is over and they have said goodbye.
+func _end(r: int, a: int) -> void:
+	s.quiet()
+	s.seeds.words.text = ""
+	s.seeds.dim_to = 1.
+	await s.until(func(): return s.seeds.dim >= 1.)
+	s.seeds.dim_to = 0.
+	main.sky.scene_sky = ""
+	place = null
+	s._finish(r, a)
+	_let_go()
 func _at(room: String, p: Vector2, r: float) -> Callable:
 	return func(): return main.P.p.distance_to(Shop.base(room) + p) < r
 
@@ -141,6 +219,89 @@ func _three(r: int) -> void:
 		await s.say(["잘 자라는 말을 내 목소리로 하면 다 깬다. 그래서 불로 한다."])
 	_lay(["signalmine", "signaltwo"][a], "lens", PLATE, -.6)
 	await s.say(["적어서 손잡이에 걸어 두겠다! 폭풍이 와도 안 잊는다! 이제 내려가라! 계단은 내려갈 때가 더 길다! 난간 잡아라!"])
+	s._finish(r, a)
+
+# ---- 가붕, 30: a voice that had to be made
+func _loud(r: int) -> void:
+	await s.say(["크게? 이게 큰 건가! 이건 보통이다! 큰 건 아직 안 들려줬다!", "따라와라! 방파제에서 들려주마!"])
+	await s.seeds.veil("비가 오는 날, 방파제", func():
+		_go(JETTY, JETTY, SEAWARD, JETTY + Vector2(1.1, .15), SEAWARD)
+		main.sky.scene_sky = "rain"
+		main.sky.rain = 1.
+		main.c.yaw = -2.2
+		main.c.pitch = .3
+		main.c.zoom = 8.)
+	await s.say(["폭풍이 오면 사람 목소리는 스무 걸음도 못 간다! 나는 마흔 걸음 간다! 세 해 연습했다!", "해 봐라! 저 부표까지다! 배에 힘 주고!"])
+	s.shut()
+	await s.press("바다에 대고 소리 지르기", func(): return main.P.p.distance_to(JETTY) < 2.6)
+	main.P.want = SEAWARD
+	main.hud.bubble(main.me.who, "어이—!")
+	await s.hands("holler")
+	main.toast("갈매기 한 마리가 부표에서 날아올랐어요")
+	await s.say(["…갈매기를 이겼다! 훌륭하다!", "왜 크게 말하냐고 물었지. 작게 말하면, 걱정하는 게 들릴까 봐서다! 이건 방파제만 안다!"])
+	var a: int = await s.ask("나도 연습할래.", "여기선 작게 말해도 들려.")
+	if a == 0:
+		await s.say(["좋다! 배에서부터다! 아니, 타는 배 말고 네 배다!"])
+		s.shut()
+		await s.press("같이 소리 지르기", func(): return main.P.p.distance_to(JETTY) < 2.6)
+		main.P.want = SEAWARD
+		main.G.fig.clip = "holler"
+		main.hud.bubble(main.me.who, "어이—!")
+		s.call_out("어어어이—!!")
+		await s.hands("holler")
+		main.G.fig.clip = ""
+		await s.say(["마흔한 걸음이다! 한 걸음은 네 몫이다! 여기 적어 두겠다!"])
+	else:
+		s.quiet()
+		await s.wait(2.4)
+		await s.say(["…들리나."])
+		s.quiet()
+		main.hud.bubble(main.me.who, "응. 들려.")
+		await s.wait(1.8)
+		await s.say(["그렇군. 여기는 스무 걸음이 안 되는군.", "…적어 두겠다. 제일 낮은 데다."])
+	_out(["chalkfar", "chalknear"][a], POST, 2.9)
+	await _end(r, a)
+
+# ---- 가붕, 60: the one day on which nothing is written
+func _blank(r: int) -> void:
+	await s.say(["작은 게 아니다. 오늘은 아끼는 거다.", "책상에 일지가 있다. 넘겨 봐라. 빈 쪽이 하나 나온다."])
+	s.shut()
+	await s.press("등대 일지 넘겨 보기", _at("light", DESK, 1.2))
+	main.face(main.P, Shop.base("light") + Vector2(LOG.x, LOG.z))
+	main.hud.note("등대 일지", "맑음. 안개. 맑음. 파도 높음. 그리고, 아무것도 안 적힌 하루.")
+	await s.hands("read")
+	await s.say(["거기다. 잊어버린 게 아니다. 적을 말이 없었다."])
+	main.hud.note("", "")
+	s.quiet()
+	await s.wait(1.4)
+	await s.say(["그날 불이 꺼졌다. 기름이 얼었다. 내 탓이 아니라고들 했다. 불은 그런 걸 안 가린다.", "럭스가 배에 있었다. 아침에 와서 ‘늦잠 잤어요?’ 했다. 그 애는 아직도 모른다."])
+	s.quiet()
+	await s.wait(1.8)
+	await s.say(["…아니, 안다. 모르는 척을 잘한다."])
+	var a: int = await s.ask("그날도 적자.", "비워 둔 채로 같이 보자.")
+	if a == 0:
+		await s.say(["뭐라고 적나. 여덟 해를 생각했는데 못 찾았다."])
+		s.shut()
+		await s.press("한 줄 적어 주기", _at("light", DESK, 1.2))
+		main.face(main.P, Shop.base("light") + Vector2(LOG.x, LOG.z))
+		await s.hands("drawer")
+		_lay("logline", "light", LOG, -1.42)
+		s.quiet()
+		main.hud.note("등대 일지", "꺼짐. 그래도 왔다.")
+		await s.wait(3.4)
+		main.hud.note("", "")
+		await s.say(["…그래. 왔다. 그 말을 못 찾았다."])
+	else:
+		s.quiet()
+		main.face(main.P, Shop.base("light") + Vector2(LOG.x, LOG.z))
+		await s.wait(3.2)
+		await s.say(["…둘이 보니까 그냥 빈칸이군. 혼자 볼 때는 구멍이었다."])
+		s.shut()
+		await s.press("마른 풀 한 줄기 끼워 두기", _at("light", DESK, 1.2))
+		main.face(main.P, Shop.base("light") + Vector2(LOG.x, LOG.z))
+		await s.hands("drawer")
+		_lay("loggrass", "light", LOG, -1.42)
+	await s.say(["국 가져가라. 식기 전에. 도시락 말고 큰 냄비 쪽이다."])
 	s._finish(r, a)
 
 # ---- 럭스, 14: what she loses on every sale, and what for

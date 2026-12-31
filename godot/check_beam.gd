@@ -73,7 +73,11 @@ func start(w: String, k := 14) -> bool:
 	m.pick(i)
 	secs(.1)
 	return st.running()
+func foot(q: Vector2) -> bool: # on the ground, on a floor, or on the planks of the pier
+	return Place.stand(q, .2) or Place.span(q.x, q.y) and Place._ok(q, q, Place.walk_y(q.x, q.y), .2)
 func spot() -> Vector2:
+	if st.press_at.call() and foot(m.P.p): # where you are will do
+		return m.P.p
 	var c: Vector2 = Shop.base(m.shop.id) if m.shop.inside() else m.P.p
 	for r in 60:
 		for a in 12:
@@ -182,7 +186,7 @@ func _init() -> void:
 				ok("%s: no other on the same day" % name_, st.ready(w) == 0)
 				secs(3.)
 				ok("%s: nothing of it is said the same day" % name_, st.after(w).is_empty())
-				ok("%s: you can walk" % name_, Place.stand(m.P.p, .2) or m.P.act != "idle")
+				ok("%s: you can walk" % name_, foot(m.P.p) or m.P.act != "idle")
 				ok("%s: and they are where the hour has them" % name_, w != "gabung" or m.G.post == {"night": "lens", "dusk": "light", "day": ""}[HOUR[w][k]] and (m.G.post == "" or Shop.inside_at(m.G.p) == m.G.post))
 				st.rec(w).day -= 1
 				ok("%s: and the next day, once" % name_, st.after(w).size() == 2 and st.after(w)[1] == Beam.AFTER[w][k][pick])
