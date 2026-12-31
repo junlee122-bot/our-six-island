@@ -422,7 +422,7 @@ func _errand(dt: float) -> void:
 
 # ---- what is left of it
 ## For everybody, from the day the chapter has been. [the thing, where, which way, by day only]
-const LEFT := {HK02 = {"HK02.1": ["acrosscup", [27.2, -38.2], .3], "HK02.3": ["acrosscups", [27.2, -38.2], .3]}, HK04 = {"HK04.3": ["acrossclack", [41.9, -2.4], -.4]}, HK01 = {"HK01.1": ["acrossbook", [7.5, 36.4], .5], "HK01.3": ["acrossboats", [7.5, 36.4], .5]}}
+const LEFT := {HK02 = {"HK02.1": ["acrosscup", [27.2, -38.2], .3], "HK02.3": ["acrosscups", [27.2, -38.2], .3]}, HK04 = {"HK04.3": ["acrossclack", [41.9, -2.4], -.4]}, HK01 = {"HK01.1": ["acrossbook", [10.2, 36.7], .2], "HK01.3": ["acrossboats", [10.2, 36.7], .2]}}
 func done(id: String) -> bool:
 	return acts.has(id) and acts[id] < r or over == "act%d" % r and play.is_empty() and _written().size() == 5 and _written()[4] == id
 func _props() -> void:

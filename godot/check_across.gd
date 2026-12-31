@@ -217,7 +217,7 @@ func meet() -> void:
 			break
 	ok("they begin", not t.play.is_empty())
 	m.talking = true
-	m.mate = {who = p.a}
+	m.mate = body(p.a)
 	await secs(1.)
 	ok("and leave off while you talk to one", t.play.is_empty() and t._written().is_empty())
 	m.talking = false
