@@ -3,7 +3,7 @@
 mkdir -p seen; { sw_vers; sysctl -n machdep.cpu.brand_string; } > seen/mac.txt; echo "MODE $MODE" >> seen/mac.txt
 ditto -x -k probe.zip $RUNNER_TEMP/p; A=$(ls -d $RUNNER_TEMP/p/*.app); B="$A/Contents/MacOS/MoshiIsland"
 printf '[autoload]\nWalk="*res://mac_walk.gd"\n' > "$A/Contents/MacOS/override.cfg"
-ARGS=(); case $MODE in metal) ;; metal-no-sdfgi) export MAC_SDFGI=off;; metal-no-fog) export MAC_FOG=off;; metal-no-sdfgi-fog) export MAC_SDFGI=off MAC_FOG=off;; metal-medium) export MAC_Q=1;; metal-medium-no-fog) export MAC_Q=1 MAC_FOG=off;; metal-low) export MAC_Q=2;; simple) ARGS=(--rendering-method gl_compatibility);; esac
+ARGS=(); case $MODE in metal) ;; metal-no-sdfgi) export MAC_SDFGI=off;; metal-check) export MAC_CHECK=on;; metal-no-fog) export MAC_FOG=off;; metal-no-sdfgi-fog) export MAC_SDFGI=off MAC_FOG=off;; metal-medium) export MAC_Q=1;; metal-medium-no-fog) export MAC_Q=1 MAC_FOG=off;; metal-low) export MAC_Q=2;; simple) ARGS=(--rendering-method gl_compatibility);; esac
 bad=0
 for n in 1 2; do
   export MAC_OUT=$PWD/seen/$n; mkdir -p $MAC_OUT

@@ -14,7 +14,7 @@ func _ready() -> void:
 	m = get_tree().current_scene
 	if not await till(func(): return m.title.step == "press", 300.):
 		return stuck("첫 화면")
-	await shot("첫 화면", true, {hangul = m.hud.sign_font.has_char("섬".unicode_at(0))})
+	await shot("첫 화면", true, {atomic = m.sky.can(), sdfgi = m.sky.env.sdfgi_enabled, fog = m.sky.env.volumetric_fog_enabled, hangul = m.hud.sign_font.has_char("섬".unicode_at(0))})
 	m.title.go("list")
 	await wait(1.)
 	var first: bool = m.title.new_here

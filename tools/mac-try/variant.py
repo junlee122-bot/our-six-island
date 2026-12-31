@@ -13,6 +13,15 @@ if "name" in what:
 if "probe" in what:
     change("atmosphere.gd", "\tset_quality(0)\n", '\tset_quality(int(OS.get_environment("MAC_Q")))\n')
     change("main.gd", "\tquality(0)\n", '\tquality(int(OS.get_environment("MAC_Q")))\n')
-    change("atmosphere.gd", "env.sdfgi_enabled = q == 0", 'env.sdfgi_enabled = q == 0 and OS.get_environment("MAC_SDFGI") != "off"')
-    change("atmosphere.gd", "env.volumetric_fog_enabled = q < 2", 'env.volumetric_fog_enabled = q < 2 and OS.get_environment("MAC_FOG") != "off"')
+    change("atmosphere.gd", "env.sdfgi_enabled = q == 0", 'env.sdfgi_enabled = q == 0 and OS.get_environment("MAC_SDFGI") != "off" and atoms()')
+    change("atmosphere.gd", "env.volumetric_fog_enabled = q < 2", 'env.volumetric_fog_enabled = q < 2 and OS.get_environment("MAC_FOG") != "off" and atoms()')
+    # 게임에 권할 고침: 두 효과가 쓰는 그림을 이 그래픽 장치가 못 만들면 그 둘만 뺀다. MAC_CHECK=on일 때만 켜서 앞뒤를 견준다
+    with open(root / "atmosphere.gd", "a") as f:
+        f.write("""
+static func can() -> bool:
+	var d := RenderingServer.get_rendering_device()
+	return d == null or d.texture_is_format_supported_for_usage(RenderingDevice.DATA_FORMAT_R32_UINT, RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_ATOMIC_BIT)
+static func atoms() -> bool:
+	return OS.get_environment("MAC_CHECK") != "on" or can()
+""")
     shutil.copy(pathlib.Path(__file__).with_name("mac_walk.gd"), root / "mac_walk.gd")
