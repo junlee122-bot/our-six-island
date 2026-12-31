@@ -8,6 +8,7 @@ var plan := {} # kind -> [first day, last day]
 var rounds := {} # kind -> [{id, day, at (seconds), did: {what: {who: how}}}], only on a day that has some
 var was := {} # kind -> the last round of yesterday
 var books := {} # "born-2027-dowon" -> {who: which line}
+var grown := [] # words that have been added to your picture since you last looked: [[who, word]]
 var asking := {}
 signal came(kind: String, k: String, who: String, v: String) # somebody did something, just now
 
@@ -64,6 +65,9 @@ func hear(o, fresh := false) -> void:
 		for w in books[id] if id.begins_with("born-") else {}:
 			if books_.has(id) and not books_[id].has(w):
 				came.emit("born", id, w, books[id][w])
+	for id in books: # a picture hung, or a word more on it: `who` is whose picture it is
+		if id.begins_with("name-") and books[id].size() > books_.get(id, {}).size():
+			came.emit("name", "word", id.get_slice("-", 2), "")
 	for kind in rounds:
 		for r in rounds[kind]:
 			var b: Array = before.get(kind, []).filter(func(q): return q.id == r.id)
@@ -110,6 +114,22 @@ func _mine() -> void:
 		elif l.has(main.me.who):
 			o = {v = "sign" + l[main.me.who], with = []}
 		if o and r.get("deeds", {}).get(id) != o:
+			if not r.has("deeds"):
+				r.deeds = {}
+			r.deeds[id] = o
+			changed = true
+	for id in books.keys().filter(func(i): return i.begins_with("name-")): # your own picture as it stands; and the word that you gave another
+		var l: Dictionary = books[id]
+		var whose: String = id.get_slice("-", 2)
+		var had: Dictionary = r.get("deeds", {}).get(id, {})
+		var o := {}
+		if whose == main.me.who and LongName.parse(l.get(whose)):
+			var p := LongName.of(whose, l)
+			o = {v = l[whose], with = p.came.slice(1).map(func(q): return "%s:%02d" % q), day = int(had.get("day", Kst.day()))}
+			grown.append_array(p.came.slice(1).filter(func(q): return not had.get("with", []).any(func(s): return s.begins_with(q[0] + ":"))))
+		elif whose != main.me.who and LongName.number(l.get(main.me.who)):
+			o = {v = l[main.me.who], with = [whose], day = int(had.get("day", Kst.day()))}
+		if o and had != o:
 			if not r.has("deeds"):
 				r.deeds = {}
 			r.deeds[id] = o

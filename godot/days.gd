@@ -45,6 +45,8 @@ var going := {} # who -> {k, to, legs, i, u, wait}: on their way
 var beat := 0. # since the day began, when there is no island's clock
 var was := "" # the hour a moment ago
 var boat: Node3D
+## Who has a place of their own while something is on for everybody: all day long, whatever else the day had in mind for them.
+const FAIR := {name = {who = "ttukkang", id = "f0.0", at = [48.7, -22.5, -.6, ""], say = ["받침은 이름 길이만큼만. 미리 대면 재미없지.", "뒤에 뭐 있는지는 나도 몰라. 돌려 봐야 알지."], talk = ["이름이 길어지면 종이가 처져. 그래서 내가 여기 있는 거야.", "당근은 두고 가도 돼. 밤새 어디 안 가. …아마."]}}
 var boat_t := 0.
 var heard := {} # what was overheard, and when
 var gate := {} # doors that stand open a moment
@@ -78,8 +80,11 @@ func since() -> float:
 	return fposmod(main.net.now(), Net.DAYS) if main.net.url else fposmod(beat, LAST)
 ## Which stop they are at, or on the way to, now; "" when they are at work like every day.
 func stop(who: String) -> String:
-	if main.sky.time != "day" or not SOLO.has(who):
+	if main.sky.time != "day" or not SOLO.has(who) or main.harvest == null:
 		return ""
+	for k in FAIR:
+		if FAIR[k].who == who and main.harvest.up():
+			return FAIR[k].id
 	var u := since()
 	var l := today(day())
 	for i in 2:
@@ -102,7 +107,7 @@ static func spot(k: String) -> Array: # [where, which way]
 		var a: Array = p.at[int(q[1])]
 		var o: Array = p.at[1 - int(q[1])]
 		return [end_of(k, Vector2(a[0], a[1])), atan2(o[0] - a[0], o[1] - a[1]), ""]
-	var t: Array = SOLO[q[0]].stops[int(q[1])]
+	var t: Array = FAIR.values()[int(q[0].substr(1))].at if q[0] in ["f0"] else SOLO[q[0]].stops[int(q[1])]
 	return [end_of(k, Vector2(t[0], t[1])), t[2], t[3]]
 static func end_of(k: String, p: Vector2) -> Vector2: # where there really is room for them, as the roads have it
 	var e = WAYS.get("ends", {}).get(k)
@@ -454,7 +459,7 @@ func _overhear() -> void:
 		else:
 			var h: Dictionary = heard.get_or_add(k, {i = 0, t = 0.})
 			if now >= h.t:
-				main.hud.bubble(q.who, SOLO[q.who].say[(int(n[1]) + h.i) % 2])
+				main.hud.bubble(q.who, (FAIR.values()[0] if n[0] == "f0" else SOLO[q.who]).say[(int(n[1]) + h.i) % 2])
 				h.i += 1
 				h.t = now + 17.
 ## For Bond.opening: what they are out for, once.
@@ -462,7 +467,7 @@ func opening(who: String) -> Array:
 	var k: String = s.nests.body(who).get("node", "") if main.crowd.any(func(q): return q.who == who) else ""
 	if not k.begins_with("out:") or going.has(who) or int(main.bond.of(who).said.get("out", -1)) == Purse.day():
 		return []
-	return ["out", SOLO[who].talk]
+	return ["out", (FAIR.values()[0] if k == "out:f0.0" else SOLO[who]).talk]
 ## Where they are, for the notebook.
 func tell(who: String) -> String:
 	if who == "gabung":

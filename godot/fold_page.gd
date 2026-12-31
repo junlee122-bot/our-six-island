@@ -46,7 +46,7 @@ static func draw(b: Book) -> void:
 			b._words(p, "걸어 두면 모두가 보고, 한쪽을 빌려 접을 수 있어요.", Rect2(742, y + 74, 540, 30), 18, Book.SOFT)
 			y += 124.
 		b._press(p, "새로 접기", Rect2(740, y, 260, 58), func(): petals = []; folded = ""; other = ""; b.draw_all()).name = "Again"
-		b._press(p, "모양 고르러 가기" if back else "그만 접기", Rect2(1020, y, 260, 58), leave.bind(b)).name = "Done"
+		b._press(p, "그림으로 돌아가기" if back == "name" else "모양 고르러 가기" if back else "그만 접기", Rect2(1020, y, 260, 58), leave.bind(b)).name = "Done"
 		return
 	b._words(p, "꽃잎 놓기", Rect2(740, 44, 480, 70), 48, Book.INK, false, true)
 	b._words(p, "왼쪽 절반에 셋에서 여덟 장. 놓은 꽃잎을 누르면 도로 집어요.", Rect2(742, 116, 560, 30), 19, Book.SOFT)
@@ -78,6 +78,11 @@ static func leave(b: Book) -> void:
 		LightsPage.pick = folded
 		b.main.spring.born = []
 		LightsPage.open(b.main)
+	elif back == "name":
+		b.main.spring.born = []
+		if folded:
+			NamePage.o.mark = folded
+		b.to("name")
 	else:
 		b.close()
 static func half_of(main: Node3D) -> String:

@@ -184,6 +184,8 @@ func draw_all() -> void:
 		FolkPages.mail(self)
 	elif mode in ["diary", "hall"]:
 		YearPage.draw(self)
+	elif mode == "name":
+		NamePage.draw(self)
 	elif mode == "lights":
 		LightsPage.draw(self)
 	elif mode == "paper":
