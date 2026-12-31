@@ -284,12 +284,12 @@ func marks() -> void:
 	plate.add_child(name)
 	if main.ledger.since(WHO) == main.ledger.day: # the morning it all came
 		var c := Goods.make("movein")
-		var at := door + across * -1.5 + way * 1.05
+		var at := door + across * -1.6 + way * -.45
 		_put(c, at, Place.walk_y(at.x, at.y), d.r)
 		Place.put_solid("movein", [at.x + across.x * .3, at.y + across.y * .3, .62, 0., 0.])
 	else:
 		Place.drop_solid("movein")
-const PLATE := .1
+const PLATE := -1.66 # against the post, two steps behind where you knock
 const MODEL := Vector2(1.62, .86)
 func _put(n: Node3D, at: Vector2, y: float, r: float) -> void:
 	main.add_child(n)

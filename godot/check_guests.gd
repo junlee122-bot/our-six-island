@@ -12,6 +12,13 @@ func ok(what: String, yes: bool) -> void:
 func secs(t: float) -> void:
 	for i in int(t / .05):
 		m.tick(.05)
+## On their own feet now (days.gd): it takes them as long as the road does. Returns the seconds.
+func until(yes: Callable, most := 200.) -> float:
+	var t := 0.
+	while not yes.call() and t < most:
+		m.tick(.05)
+		t += .05
+	return t
 func at(p: Vector2) -> void:
 	m.go(p)
 	m.P.p = p
@@ -69,18 +76,18 @@ func _init() -> void:
 	m.end_talk()
 	ok("no letter from someone who has not settled", m.bond.next_letter("danchu") == "")
 	at(Vector2(0, 5))
-	secs(3.)
-	ok("you walk off: the boat has gone", not g.here("danchu"))
+	var t := until(func(): return not g.here("danchu"))
+	ok("she goes down to the pier and away with the boat, %.0f s" % t, t > 5. and t < 200.)
 	m.choose("day", "clear", true)
-	secs(3.)
-	ok("morning: back again", g.here("danchu") and g.here("naru"))
+	t = until(func(): return g.here("danchu") and g.here("naru") and m.story.days.going.is_empty())
+	ok("morning: back again, with the first one: %.0f s" % t, t > 5. and t < 200.)
 	at(Vector2(-10, -2))
 	m.choose("dusk", "clear", true)
 	secs(4.)
 	ok("nobody appears beside you", q.p.distance_to(m.P.p) > 20. and g.body("naru").p.distance_to(m.P.p) > 20.)
 	at(Vector2(60, -40))
-	secs(3.)
-	ok("once you are away they are at their evening places", g.body("naru").p.x < 0. and q.p.x < 0.)
+	t = until(func(): return g.body("naru").p.x < 0. and q.p.x < 0. and m.story.days.going.is_empty())
+	ok("and they walk to their evening places: %.0f s" % t, t > 5. and t < 200.)
 	print("presents")
 	for w in [["naru", "wood", "love"], ["naru", "urchin", "hate"], ["danchu", "cone", "love"], ["danchu", "shell", "like"]]:
 		ok("%s, %s: %s" % [w[0], w[1], Goods.thanks(w[0], w[1], "민서")], Goods.taste(w[0], w[1]) == w[2] and Goods.thanks(w[0], w[1], "민서").length() > 5)

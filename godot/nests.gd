@@ -98,6 +98,8 @@ static func where(m: Node3D, who: String):
 	var odd := Purse.day() % 2 == 1
 	if who in m.FRIENDS:
 		return null
+	if m.story and m.story.days and m.story.days.place(who): # out on something of their own today
+		return m.story.days.place(who)
 	if m.ledger and not m.ledger.lives(who):
 		return null if Guests.is_guest(who) else _by_day(m, who, t)
 	if Guests.is_guest(who):
@@ -143,6 +145,9 @@ const WORK := {nasera = "seed", lux = "harbor", jjajang = "post", hyungman = "re
 static func spot(m: Node3D, who: String, k: String) -> Array: # [where, which way, which seat or -1]
 	if k == BOAT:
 		return [Guests.AWAY, 0., -1]
+	if k.begins_with("out:"):
+		var o: Array = Days.spot(k)
+		return [o[0], o[1], -1]
 	if k == "" and Guests.is_guest(who): # who came as a guest keeps the places they are fond of
 		var g: Array = Guests.due(who, "dusk" if m.sky.time != "day" else "day")
 		return [Vector2(g[0], g[1]), g[2], -1]

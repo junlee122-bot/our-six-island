@@ -39,6 +39,8 @@ func know(w: String, n: int, more := {}) -> Dictionary:
 func hour(t: String, sky := "clear") -> void: # everybody where they belong, with you far away
 	at(Vector2(0, 12))
 	m.choose(t, sky, true)
+	st.days.was = t # the hour begins now: nobody is out yet on something of their own (days.gd)
+	st.days.beat = 0.
 	m.shop.hours(true)
 	m.guests.step(0., true)
 	secs(.1)

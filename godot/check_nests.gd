@@ -48,9 +48,13 @@ func fresh(who: String, n_: int, day := 20001) -> void:
 func hour(t: String, w := "clear") -> void:
 	m.choose(t, w, true)
 	m.sky.time = t
+	early(t)
 	at(Vector2(0, 12))
 	m.shop.hours(true)
 	secs(.2)
+func early(t: String) -> void: # the hour begins now: nobody is out yet on something of their own (days.gd)
+	m.story.days.was = t
+	m.story.days.beat = 0.
 func body(who: String) -> Dictionary:
 	return m.crowd.filter(func(q): return q.who == who)[0]
 func room_of(who: String) -> String:
@@ -66,6 +70,7 @@ func hour_of(k: String, home := true) -> void:
 		for t in ["night", "dusk", "day"]:
 			m.sky.time = t
 			m.sky.weather = "clear"
+			early(t)
 			var w = Nests.where(m, Nests.HOST[k])
 			if (w == k) == home and not (shop_of(k) == "antique" and t == "day"):
 				hour(t)
@@ -190,8 +195,11 @@ func hours_() -> void:
 	secs(2.)
 	ok("while you look, 뚜깡 stays", body("ttukkang").p == p)
 	at(Vector2(0, 12))
-	secs(.5)
-	ok("and has gone in when you are away", room_of("ttukkang") == "mend")
+	var t := 0.
+	while room_of("ttukkang") != "mend" and t < 90.:
+		m.tick(.05)
+		t += .05
+	ok("and goes in by herself when you are away, %.0f s" % t, room_of("ttukkang") == "mend")
 	ok("nobody is there twice", m.crowd.filter(func(q): return q.who == "ttukkang").size() == 1)
 
 func _free(b: Dictionary) -> bool:

@@ -870,8 +870,8 @@ func note_step(dt: float, hide_: bool) -> void:
 	card2.visible = note_t > 0.
 	card2.modulate.a = clampf(minf(note_t * 2.5, (5.2 - note_t) * 5.), 0., 1.)
 
-func add_tag(name: String) -> Label:
-	var l := _label(Label.new(), 17, Color.WHITE, Color(.08, .13, .14, .74))
+func add_tag(name: String, loud := false) -> Label:
+	var l := _label(Label.new(), 24 if loud else 17, Color.WHITE, Color("#d9503f") if loud else Color(.08, .13, .14, .74))
 	l.text = name
 	root.add_child(l)
 	return l

@@ -320,19 +320,30 @@ func watchman(now := false) -> void:
 ## Everybody where they belong at this hour (nests.gd). Never while you are looking.
 func hours(now := false) -> void:
 	watchman(now)
+	var days: Days = main.story.days if main.story else null
 	if now:
 		coming = {}
+		if days:
+			days.clear()
 	for q in main.crowd:
 		var k = Nests.where(main, q.who)
-		if k == null or q.get("secret", false) or is_same(coming.get("q"), q) or main.yut.on and q.who == YutTable.HOST or main.talking and main.mate.get("who") == q.who or main.story and (main.story.nests.stays(q) or main.story.running() and main.story.who == q.who):
+		if k == null and Guests.is_guest(q.who): # those who only visit keep their hours as well
+			var due: Array = Guests.due(q.who, main.sky.time)
+			k = "" if due else Nests.BOAT
+		if k == null or q.has("deck") or q.get("secret", false) or is_same(coming.get("q"), q) or main.yut.on and q.who == YutTable.HOST or main.talking and main.mate.get("who") == q.who or main.story and (main.story.nests.stays(q) or main.story.running() and main.story.who == q.who):
 			continue
 		var to: Array = Nests.spot(main, q.who, k)
-		if k == Nests.BOAT:
-			if q.p != Guests.AWAY and (now or main.P.p.distance_to(q.p) > 40.):
-				main.guests.put(q, Guests.AWAY, 0.)
+		if q.p.distance_to(to[0]) < 1. and (q.act != "sit" or to[2] >= 0) or not now and days and days.going.has(q.who):
 			continue
-		if (q.p.distance_to(to[0]) > 1. or q.act == "sit" and to[2] < 0) and (now or main.P.p.distance_to(q.p) > 40. and main.P.p.distance_to(to[0]) > 40.):
-			settle(q, to, k)
+		if not now and days and days.send(q, to, k): # on their own feet
+			continue
+		if not now and (main.P.p.distance_to(q.p) < 40. or main.P.p.distance_to(to[0]) < 40.):
+			continue
+		if k == Nests.BOAT:
+			main.guests.put(q, Guests.AWAY, 0.)
+		else:
+			settle(q, to, k if ROOMS.has(k) else "")
+			Days.mark(q, Days.node(q.who, k, main.sky.time))
 func keeper_in(who: String) -> bool:
 	return main.crowd.any(func(q): return q.who == who and inside_at(q.p) == id)
 ## Somebody takes their place: behind a counter, on a seat of their own, outside.

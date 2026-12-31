@@ -3,7 +3,6 @@ class_name Guests extends RefCounted
 ## Nobody vanishes before your eyes: they wait until you are far off, indoors, or asleep. Who they are: design paper 29.
 const ALL := [["naru", "나루", {day = [8.6, 35.55, 1.5], dusk = [-13.1, .1, -1.7]}], ["danchu", "단추", {day = [40.6, -2.9, .1], dusk = [-6.5, 5.6, 1.1]}]]
 const AWAY := Vector2(0., -5000.) # on the boat
-const FAR := 27. # as far as you would notice
 var main: Node3D
 var next := 0.
 var told := false
@@ -26,8 +25,6 @@ func body(who: String) -> Dictionary:
 func here(who: String) -> bool:
 	var q := body(who)
 	return not q.is_empty() and q.p.y > AWAY.y * .5
-func seen(at: Vector2) -> bool:
-	return main.started and not main.title.visible and not main.shop.inside() and main.nap.step == "" and main.P.p.distance_to(at) < FAR
 func step(dt: float, now := false) -> void:
 	next -= dt
 	if next > 0. and not now:
@@ -39,8 +36,12 @@ func step(dt: float, now := false) -> void:
 			continue
 		var want := due(g[0], main.sky.time)
 		var to := Vector2(want[0], want[1]) if want else AWAY
-		if q.p.distance_to(to) < .01 or not now and (seen(q.p) or seen(to)):
+		if q.p.distance_to(to) < .01 or not now: # by day they walk like everybody (days.gd)
 			continue
+		q.erase("deck")
+		q.erase("node")
+		if main.story and main.story.days:
+			main.story.days.drop(q.who)
 		put(q, to, want[2] if want else 0.)
 	if not told and main.started and not main.title.visible and main.kept() and main.sky.time == "day" and not main.shop.inside() and ALL.all(func(g): return not main.bond.met(g[0])):
 		told = true

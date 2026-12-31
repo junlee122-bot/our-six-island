@@ -560,6 +560,39 @@ func look_wide() -> void:
 	begin()
 	if not shop.inside() and not talking:
 		c.wide = not c.wide
+## Somebody on the map: where they are now, wherever they go, and where they live. With `only` it says whether there is anything to show.
+var sought := ""
+var sought_tags: Array = []
+func look_at_map(who: String, only := false) -> bool:
+	var q := story.nests.body(who) if who != "gabung" else {p = G.p}
+	var away: bool = q.p.y < Guests.AWAY.y * .5
+	if only:
+		return not away or ledger.lives(who)
+	book.close()
+	sought = who
+	if sought_tags.is_empty():
+		sought_tags = [hud.add_tag("", true), hud.add_tag("", true)]
+	var met := bond.met(who)
+	sought_tags[0].text = hud.NAMES_.get(who, who) if met else "아직 모르는 이웃"
+	sought_tags[1].text = sought_tags[0].text + "의 집" if met else "불 켜진 집"
+	if not c.wide:
+		look_wide()
+	return true
+func _sought(map: bool) -> void:
+	if sought == "":
+		return
+	if not c.wide: # the map is folded: found, or not looked for any more
+		sought = ""
+		for l in sought_tags:
+			l.visible = false
+		return
+	var q := story.nests.body(sought) if sought != "gabung" else {p = G.p}
+	_name(sought_tags[0], map and q.p.y > Guests.AWAY.y * .5, shop.on_map(q.p), true)
+	sought_tags[0].modulate = Color.WHITE
+	var d: Array = shop.doors.filter(func(o): return o.id == ("light" if sought == "gabung" else Days.node(sought, Nests.room_of(sought)).trim_prefix("door:")))
+	var at: Vector3 = Vector3(d[0].p.x, 8., d[0].p.y) if d else Vector3.ZERO
+	_name(sought_tags[1], map and not d.is_empty() and ledger.lives(sought) and not (sought != "gabung" and Shop.inside_at(q.p) == Nests.room_of(sought)) and at.distance_to(shop.on_map(q.p)) > 6., at, true)
+	sought_tags[1].modulate = Color.WHITE
 func call_menu() -> void:
 	if not talking and not book.visible:
 		hud.menu.visible = not hud.menu.visible
@@ -1765,6 +1798,7 @@ func labels(dt := 0.) -> void:
 		p.tag.visible = vis and not yut.on and not story.arrival.eye > .3 and not (p.get("secret", false) and p.act == "sit" and not story.running()) and not cam.is_position_behind(at) and at.distance_to(P.fig.root.position) < 16.
 		p.tag.position = cam.unproject_position(at) - p.tag.size * Vector2(.5, 1.)
 	var map: bool = c.wide and c.o > .9
+	_sought(map)
 	for w in net.mates: # the others by name, and on the map wherever they are
 		var q: Mate = net.mates[w]
 		_name(q.tag, q.here and (vis and q.fig.root.visible and q.p.distance_to(P.p) < 40. or map and (q.p.x < Place.ROOMS_AT or Shop.inside_at(q.p) != "")), q.fig.root.position + Vector3(0, 2.2 if q.fig.parts.umbrella.visible else 1.5 if q.is_.act == "sit" else 1.82, 0) if not map else shop.on_map(q.p), map)

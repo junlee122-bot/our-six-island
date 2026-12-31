@@ -33,5 +33,10 @@ export const NARU = {
     for (const s of [-1, 1]) disc([s * 2.09, 1.74, 0], 0.44, s * PI / 2); disc([0, 5.61, 1.97], 0.36, 0); disc([0.75, 1.765, 2.0], 0.185, 0);
     b.add(ball(0.19, 20, 14), '#d9cdb2', { p: [1.6, 1.99, 2.14], s: [0.95, 1.2, 0.95] }).add(new T.TorusGeometry(0.075, 0.017, 8, 20).rotateX(PI / 2), ROPE, { p: [1.6, 2.2, 2.14] });
   },
+  /** A street door while somebody goes through: the dusk of a hall behind it, a light far in, and the leaf swung out to the left. */
+  doorway(b) {
+    const r = 0.5, sh = (g) => { const S = new T.Shape(); S.moveTo(-r - g, 0); S.lineTo(-r - g, 1.42); S.absarc(0, 1.42, r + g, PI, 0, true); S.lineTo(r + g, 0); return S; }; b.add(new T.ExtrudeGeometry(sh(0.05), { depth: 0.02, bevelEnabled: false, curveSegments: 22 }), '#6b4a33', { p: [0, 0, 0.13] }); b.add(new T.ExtrudeGeometry(sh(-0.02), { depth: 0.012, bevelEnabled: false, curveSegments: 22 }), '#4a3528', { p: [0, 0, 0.145] }); b.add(new T.ExtrudeGeometry(sh(-0.16), { depth: 0.006, bevelEnabled: false, curveSegments: 22 }), '#8a5f3a', { p: [0, 0, 0.158] }); b.add(cyl(0.12, 0.12, 0.006, 24).rotateX(PI / 2), '#ffe2a0', { p: [0.08, 1.35, 0.17] }, 'lamp');
+    const a = -1.95, c = Math.cos(a), s = Math.sin(a); b.add(box(0.96, 1.8, 0.07, 0.03, 2), '#a8744c', { p: [-r + c * 0.48, 0.92, 0.17 - s * 0.48], r: [0, a, 0] }); for (const y of [0.5, 1.36]) b.add(box(0.7, 0.62, 0.09, 0.02, 2), '#b9855a', { p: [-r + c * 0.48, y, 0.17 - s * 0.48], r: [0, a, 0] }); b.add(ball(0.04, 12, 9), YELLOW, { p: [-r + c * 0.86 + s * 0.06, 0.95, 0.17 - s * 0.86 + c * 0.06] }, 'metal');
+  },
   flagred(b) { b.add(cyl(0.0035, 0.0045, 0.17, 8), NUT, { p: [0, 0.085, 0] }).add(ball(0.007, 10, 8), YELLOW, { p: [0, 0.172, 0] }); b.add(both([[[0, 0.165, 0], [0, 0.105, 0], [0.085, 0.135, 0.006]]]), RED); },
 };

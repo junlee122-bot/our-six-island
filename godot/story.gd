@@ -48,6 +48,7 @@ var visit: Visit # an outing of its own: visit.gd
 var arrival: Arrival # the first day: arrival.gd
 var nests: Nests # where residents live: nests.gd
 var stay: Stay # 나루, who came as a guest: stay.gd
+var days: Days # how everybody gets from one place to the next, and what is on today: days.gd
 var tales: Tales # what the others have to tell: tales.gd
 var hung: Node3D # her hat on the fence, one morning
 var evening := -1 # the day whose gate has been shut before your eyes
@@ -62,6 +63,7 @@ func _init(m: Node3D, f: Flock) -> void:
 	nests = Nests.new(self)
 	tales = Tales.new(self)
 	stay = Stay.new(self)
+	days = Days.new(self)
 	marks()
 
 # ---- the record: r.story = {done, day, picks: {"14": 0 or 1}, note, seat}
@@ -915,6 +917,7 @@ func step(dt: float) -> void:
 	arrival.step(dt)
 	tales.step(dt)
 	stay.step(dt)
+	days.step(dt)
 	main.sky.mist = move_toward(main.sky.mist, mist, dt * .45)
 	for g in glints:
 		g.n.rotation.z += dt * 1.6

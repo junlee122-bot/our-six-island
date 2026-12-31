@@ -149,6 +149,10 @@ func opening(who: String) -> Dictionary:
 			var v: Array = main.story.stay.opening(who)
 			if v:
 				o = {key = v[0], l = v[1]}
+		if o.is_empty() and main.story:
+			var v: Array = main.story.days.opening(who)
+			if v:
+				o = {key = v[0], l = v[1]}
 		if o.is_empty() and main.story and main.story.nests.opening(who):
 			var v: Array = main.story.nests.opening(who)
 			o = {key = v[0], l = v[1]}

@@ -38,6 +38,7 @@ func know(w: String, n := 16, done := {}) -> void:
 	b.all()[w] = r
 func by(w: String) -> void: # to where they are, outside or in the tea house
 	at(Vector2(0, 12) if w == "ttukkang" else m.shop.mats.tea)
+	st.days.beat = 0. # nobody is out yet on something of their own (days.gd)
 	m.shop.hours(true)
 	secs(.2)
 	at(body(w).p + Vector2(-.3, 1.3))
@@ -63,6 +64,7 @@ func come(w: String, r: String) -> void:
 		open(w)
 		return
 	at(Vector2(0, 12))
+	st.days.beat = 0. # nobody is out yet on something of their own (days.gd)
 	m.shop.hours(true)
 	secs(.2)
 	at(m.shop.mats[r])
@@ -208,6 +210,7 @@ func _init() -> void:
 	ok("in the rain she waits outside", Shop.inside_at(body("ttukkang").p) == "" and st.asks("ttukkang").size() == 1)
 	m.choose("night", "clear", true)
 	at(Vector2(0, 12))
+	st.days.beat = 0. # nobody is out yet on something of their own (days.gd)
 	m.shop.hours(true)
 	ok("nobody hammers by night", st.asks("ttukkang").is_empty() and Shop.inside_at(body("ttukkang").p) == "mend")
 	m.choose("day", "clear", true)

@@ -83,6 +83,7 @@ static func folk(b: Book) -> void:
 	var known := l.filter(func(w): return bond.met(w)).size()
 	b._words(p, "이웃", Rect2(48, 34, 300, 60), 46, Book.INK, false, true)
 	b._words(p, "%d명 가운데 %d명을 만났어요" % [l.size(), known], Rect2(324, 56, 300, 32), 21, Book.SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	b._words(p, outing(b), Rect2(48, 86, 580, 24), 17, Book.SOFT)
 	b.sel = clampi(b.sel, 0, l.size() - 1)
 	for i in l.size():
 		var w: String = l[i]
@@ -102,7 +103,9 @@ static func folk(b: Book) -> void:
 	var who: String = l[b.sel]
 	if not bond.met(who):
 		b._words(p, "아직 만나지 않은 이웃", Rect2(700, 300, 610, 60), 36, Book.INK, true, true)
-		b._words(p, "섬 어딘가에서 지내고 있어요.", Rect2(700, 366, 610, 40), 23, Book.SOFT, true)
+		b._words(p, "지금 " + b.main.story.days.tell(who), Rect2(700, 366, 610, 40), 23, Book.SOFT, true)
+		if not b.main.shop.inside() and b.main.look_at_map(who, true):
+			b._press(p, "지도에서 찾기", Rect2(915, 424, 180, 50), func(): b.main.look_at_map(who))
 		b._press(p, "×", Rect2(1262, 24, 52, 52), b.close)
 		return
 	var r := bond.of(who)
@@ -111,10 +114,14 @@ static func folk(b: Book) -> void:
 	portrait(p, who, Rect2(716, 48, 208, 242))
 	b._words(p, name, Rect2(956, 60, 300, 62), 48, Book.INK, false, true)
 	b._words(p, WORK[who].trim_suffix(", 손님") if b.main.ledger.lives(who) else WORK[who], Rect2(958, 128, 340, 34), 22, Book.SOFT)
+	b._words(p, "집: " + home(b, who), Rect2(958, 156, 340, 28), 18, Book.SOFT)
 	b._words(p, Bond.NAMED[Bond.step(r.n)], Rect2(958, 184, 340, 40), 29, CORAL)
 	bar(p, int(r.n), Rect2(958, 232, 330, 14))
 	b._press(p, "간단히 보기" if full else "사이 자세히", Rect2(954, 256, 176, 44), func(): full = not full; b.draw_all())
-	var y := 326.
+	if not b.main.shop.inside() and b.main.look_at_map(who, true): # the map is for out of doors
+		b._press(p, "지도에서 찾기", Rect2(1140, 256, 164, 44), func(): b.main.look_at_map(who))
+	b._words(p, "지금 " + b.main.story.days.tell(who), Rect2(714, 303, 590, 30), 20, CORAL)
+	var y := 342.
 	var today := Purse.day()
 	if full:
 		var next: int = Bond.STEPS.filter(func(s): return s > int(r.n)).front() if int(r.n) < Bond.FULL else -1
@@ -157,6 +164,21 @@ static func tick(b: Book, p: Control, r: Rect2, on: bool, s: String) -> void:
 			c.draw_polyline([Vector2(6.5, 17), Vector2(10.5, 21.5), Vector2(17.5, 12.5)], Color.WHITE, 2.8, true))
 	p.add_child(c)
 	b._words(p, s, Rect2(r.position + Vector2(32, 0), r.size), 21, Book.INK if on else Book.SOFT)
+## Where they live, as you would tell somebody the way.
+static func home(b: Book, who: String) -> String:
+	if who == "gabung":
+		return "소라 등대"
+	if not b.main.ledger.lives(who):
+		return "아직 섬에 집이 없어요"
+	var k := Nests.room_of(who)
+	return Shop.about(Nests.INNER[k][0]).name + " 안쪽" if Nests.INNER.has(k) else {mend = "대장간 안쪽", den = "곰 온천 안쪽", loft = "목장 다락방", dock = "연꽃못 가는 길", prow = "동쪽 끝 뱃머리 집"}.get(k, "%s 둥근 집" % "서쪽 길가" if k == "plum" else {note = "북서쪽 길가", plate = "동쪽 길 끝", album = "솔숲 길가"}.get(k, "섬 어딘가"))
+## Who has something of their own on today. Nobody is named whom you have not met.
+static func outing(b: Book) -> String:
+	if b.main.sky.time != "day":
+		return ""
+	var l: Array = b.main.story.days.out_today()
+	var met: Array = l.filter(func(w): return b.main.bond.met(w)).map(func(w): return b.main.hud.NAMES_.get(w, w))
+	return "오늘은 낯선 얼굴이 나들이를 한대요" if met.is_empty() else "오늘 나들이하는 이웃: " + ", ".join(met) + (" 그리고 아직 모르는 이웃" if met.size() < l.size() else "")
 ## How far along, with a small mark at each step. No number.
 static func bar(p: Control, n: int, r: Rect2) -> void:
 	var c := Control.new()
