@@ -3,11 +3,12 @@
 // a parcel that does not start is given up after the second time, and the one before is played. The same for both targets: only the names differ here,
 // this computer is neither of them.
 import { spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { twin } from './where.mjs';
 import { write } from './pck.mjs';
 import { TARGETS, list, practice, seal, sha, unseal } from './list.mjs';
 import { shelf } from './shelf.mjs';
@@ -18,8 +19,8 @@ const sh = await shelf(store);
 /** The island, as far as the first screen asks it anything: a pass for a key it knows. */
 const door = { keys: { 'a-key-of-this-computer': 'pass-1' }, asked: 0 }; { const s = createServer((q, r) => { const p = q.url === '/pass' && q.method === 'POST' && door.keys[(q.headers.authorization ?? '').slice(7)]; door.asked++; r.writeHead(p ? 200 : 401, { 'content-type': 'application/json' }); r.end(JSON.stringify(p ? { pass: p, until: Date.now() / 1000 + 3600 } : {})); }); await new Promise((d) => s.listen(0, '127.0.0.1', d)); door.url = `http://127.0.0.1:${s.address().port}`; door.stop = () => { s.closeAllConnections(); s.close(); }; }
 function project(target) {
-  const p = join(dir, target); mkdirSync(join(p, 'fonts'), { recursive: true }); cpSync(join(root, 'godot/boot'), join(p, 'boot'), { recursive: true });
-  for (const f of ['YeonSung.ttf', 'GothicA1-Bold.ttf']) cpSync(join(root, 'godot/fonts', f), join(p, 'fonts', f));
+  const p = join(dir, target); mkdirSync(join(p, 'fonts'), { recursive: true }); twin(join(root, 'godot/boot'), join(p, 'boot'));
+  for (const f of ['YeonSung.ttf', 'GothicA1-Bold.ttf']) twin(join(root, 'godot/fonts', f), join(p, 'fonts', f));
   writeFileSync(join(p, 'project.godot'), `config_version=5\n[application]\nconfig/name="patch-check"\nrun/main_scene="res://boot/boot.tscn"\nconfig/features=PackedStringArray("4.8")\n`);
   writeFileSync(join(p, 'server.json'), JSON.stringify({ url: door.url, build: 'x', stage: 'test', patch: sh.url })); writeFileSync(join(p, 'boot/base.json'), JSON.stringify({ target, base: `base-${target}` }));
   writeFileSync(join(p, 'boot/keys.json'), JSON.stringify({ test: [{ id: 'practice', pem: mine.publicKey }], main: [] })); writeFileSync(join(p, 'news.json'), '{"word":"spring"}');
@@ -83,7 +84,7 @@ try {
       const u = user(home), wall = join(u.d, 'state.json.new'); out(42, [lay(news('autumn'))]); mkdirSync(wall); r = await run(p, home); ok(`nothing can be written down: the one that is known to be good, once: ${r.word}, ${r.starts}`, r.word === 'summer' && r.seq === 41 && r.starts === 1, r.s.slice(-500)); rmSync(wall, { recursive: true }); r = await run(p, home); ok('and when it can again, the new one', r.word === 'autumn' && r.seq === 42);
       out(43, [lay(news('winter'))]); r = await run(p, home); ok('43', r.seq === 43); { const s = u.state(); writeFileSync(join(u.d, 'state.json'), JSON.stringify({ ...s, next: s.good, good: '' })); } mkdirSync(wall); sh.ill = 'down'; r = await run(p, home); ok(`one that waits, and nothing can be written: the bare game, once: ${r.word}, ${r.starts}`, r.word === 'spring' && r.starts === 1 && r.exit === 0); rmSync(wall, { recursive: true }); r = await run(p, home); ok('it was not thrown away for that', r.word === 'winter'); sh.ill = '';
       out(44, [lay(news('broken', broken))]); r = await run(p, home, true); ok(`a game that cannot even be read: given up by itself, and the one before is played: ${r.word}, ${r.starts} starts`, r.word === 'winter' && r.seq === 43 && (r.starts === 3 || r.late), r.s.slice(-900)); r = await run(p, home); ok('and is not tried again the next day', r.word === 'winter' && r.starts === 1);
-      { const s = u.state(); writeFileSync(join(u.d, 'state.json'), JSON.stringify({ ...s, good: readFileSync(join(store, 'test/all.json'), 'utf8'), bad: [], next: '' })); lay(news('broken', broken)); } sh.ill = 'down'; for (const q of readdirSync(join(store, 'test/packs'))) if (!existsSync(join(u.d, q))) cpSync(join(store, 'test/packs', q), join(u.d, q)); r = await run(p, home, true); ok(`even one it was sure of: ${r.word}, ${r.starts} starts`, r.word === 'spring' && (r.starts === 3 || r.late)); sh.ill = ''; },
+      { const s = u.state(); writeFileSync(join(u.d, 'state.json'), JSON.stringify({ ...s, good: readFileSync(join(store, 'test/all.json'), 'utf8'), bad: [], next: '' })); lay(news('broken', broken)); } sh.ill = 'down'; for (const q of readdirSync(join(store, 'test/packs'))) if (!existsSync(join(u.d, q))) copy(join(store, 'test/packs', q), join(u.d, q)); r = await run(p, home, true); ok(`even one it was sure of: ${r.word}, ${r.starts} starts`, r.word === 'spring' && (r.starts === 3 || r.late)); sh.ill = ''; },
     async pass() { const p = P['mac-universal'], home = join(dir, 'pass'), key = (k, url = door.url) => writeFileSync(join(place(home), 'key.json'), JSON.stringify({ url, who: 'minjae', key: k })), none = async (what) => { door.asked = 0; const r = await run(p, home); ok(`${what}: ${r.word} ${r.said}`, r.word === 'spring' && r.said === 'pass' && r.exit === 0 && r.starts === 1, r.s.slice(-400)); };
       out(41, [lay(news('summer'))]); sh.pass = 'pass-1'; await none('a shut shelf, and nobody we know: the game as it is'); ok('and the island was not asked', door.asked === 0); key('a-key-of-another'); await none('a key the island does not know'); key('a-key-of-this-computer', 'https://elsewhere.invalid'); await none('a key for another island is shown to nobody'); ok('not even to this one', door.asked === 0); key('two\r\nlines'); await none('a key that is none'); ok('is not sent', door.asked === 0);
       key('a-key-of-this-computer'); let r = await run(p, home); ok(`with the key of this computer: ${r.word}`, r.word === 'summer' && r.seq === 41); sh.asked.length = 0; r = await run(p, home); ok('the next day: only the list', r.word === 'summer' && !sh.asked.some((q) => q.includes('packs')));

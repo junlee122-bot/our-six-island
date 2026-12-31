@@ -3,14 +3,15 @@
 // themselves, the windows and the sound are not looked at by this; that needs a real one of each.
 //   node godot-forge/release/packs.mjs <godot> <build folder>,<build folder> --shelf <folder with a trial on it>
 import { spawn } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { twin } from './where.mjs';
 import { read } from './pck.mjs';
 import { shelf } from './shelf.mjs';
 const [godot, dirs, ...a] = process.argv.slice(2), work = mkdtempSync(join(tmpdir(), 'moshi-packs-')), hall = join(work, 'shelf'), exe = join(work, 'godot'); let asked = 0, bad = 0;
 const ok = (what, yes) => { asked++; if (!yes) bad++; console.log(yes ? '  ok   ' : 'PROBLEM', what); };
-cpSync(resolve(a[a.indexOf('--shelf') + 1]), hall, { recursive: true }); copyFileSync(resolve(godot), exe); writeFileSync(join(work, 'override.cfg'), '[autoload]\nWalk="*res://everything.gd"\n'); let s = null;
+twin(resolve(a[a.indexOf('--shelf') + 1]), hall); copyFileSync(resolve(godot), exe); writeFileSync(join(work, 'override.cfg'), '[autoload]\nWalk="*res://everything.gd"\n'); let s = null;
 const run = (d, home) => new Promise((done) => { mkdirSync(home, { recursive: true }); const facts = join(work, 'facts'); rmSync(facts, { force: true }); copyFileSync(join(d, 'keep/base.pck'), join(work, 'godot.pck')); /* beside the program and under its name, as a game that was handed out finds it: only then is override.cfg read */ const k = spawn(exe, ['--headless'], { cwd: work, env: { ...process.env, XDG_DATA_HOME: home, MOSHI_BOOT: 'ask', MOSHI_FACTS: facts } }); let said = ''; k.stdout.on('data', (x) => (said += x)); k.stderr.on('data', (x) => (said += x)); const t = setTimeout(() => k.kill('SIGKILL'), 120000); k.on('close', () => { clearTimeout(t); done({ ...(existsSync(facts) ? JSON.parse(readFileSync(facts, 'utf8').split('\n')[0]) : {}), said }); }); });
 try {
   for (const d of dirs.split(',').map((x) => resolve(x))) {

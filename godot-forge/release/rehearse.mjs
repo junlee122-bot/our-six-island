@@ -2,19 +2,20 @@
 //   node godot-forge/release/rehearse.mjs <build folder of build.mjs --dirty> --shelf <folder with a trial on it> --pub <public key file> [--shots <folder>] [--private]
 // The build must have been made for addresses of this computer (127.0.0.1); a game that knows a real island is not touched. The saves lie in a folder that is thrown away.
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { twin } from './where.mjs';
 import { read } from './pck.mjs';
 import { shelf } from './shelf.mjs';
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url))), a = process.argv.slice(2), opt = (k) => (a.includes(k) ? a[a.indexOf(k) + 1] : undefined), dir = resolve(a[0] ?? ''), OWNER = 'an-owner-key-for-this-check-only', nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (f, ms) => { const t = Date.now(); let v; do { v = await f(); if (v) return v; await nap(200); } while (Date.now() - t < ms); return v; };
 let asked = 0, bad = 0; const ok = (what, yes) => { asked++; if (!yes) bad++; console.log(yes ? '  ok   ' : 'PROBLEM', what); };
 const made = JSON.parse(readFileSync(join(dir, 'made.json'), 'utf8')), at = JSON.parse(read(readFileSync(join(dir, 'keep/base.pck')), 'server.json')), here = /^http:\/\/127\.0\.0\.1:(\d+)$/; if (!here.test(at.url) || !here.test(at.patch)) throw Error('이 판은 진짜 주소를 알고 있어요. 연습에는 이 컴퓨터의 주소로 만든 판만 써요.');
-const work = mkdtempSync(join(tmpdir(), 'moshi-rehearsal-')), hall = join(work, 'shelf'), play = join(work, '범타듀밸리2 시험판') /* a name such as friends have */; cpSync(resolve(opt('--shelf')), hall, { recursive: true }); rmSync(join(hall, made.isle, 'all.json'), { force: true }); mkdirSync(play);
-const exe = readdirSync(dir).find((f) => f.endsWith('.exe') || f.endsWith('.x86_64')); cpSync(join(dir, exe), join(play, exe)); writeFileSync(join(play, 'override.cfg'), '[autoload]\nWalk="*res://everything.gd"\n' + (process.platform === 'linux' ? '[display]\nwindow/size/window_width_override=480\nwindow/size/window_height_override=270\n[rendering]\nscaling_3d/scale=0.5\nanti_aliasing/quality/msaa_3d=0\nlights_and_shadows/directional_shadow/size=512\n' : '')); // without a graphics card every picture takes long: small ones, then
+const work = mkdtempSync(join(tmpdir(), 'moshi-rehearsal-')), hall = join(work, 'shelf'), play = join(work, '범타듀밸리2 시험판') /* a name such as friends have */; twin(resolve(opt('--shelf')), hall); rmSync(join(hall, made.isle, 'all.json'), { force: true }); mkdirSync(play);
+const exe = readdirSync(dir).find((f) => f.endsWith('.exe') || f.endsWith('.x86_64')); twin(join(dir, exe), join(play, exe)); writeFileSync(join(play, 'override.cfg'), '[autoload]\nWalk="*res://everything.gd"\n' + (process.platform === 'linux' ? '[display]\nwindow/size/window_width_override=480\nwindow/size/window_height_override=270\n[rendering]\nscaling_3d/scale=0.5\nanti_aliasing/quality/msaa_3d=0\nlights_and_shadows/directional_shadow/size=512\n' : '')); // without a graphics card every picture takes long: small ones, then
 const kids = [], end = () => { for (const k of kids) if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(k.pid), '/t', '/f']); else try { process.kill(-k.pid, 'SIGKILL'); } catch { /* gone */ } }; process.on('exit', end); process.on('SIGTERM', () => process.exit(1)); process.on('SIGINT', () => process.exit(1));
 // --private: the parcels lie in the real private place (moshi-patch/), run here, and the pretended shelf only stands before it, to be able to fall over
 const SECRET = a.includes('--private') ? randomBytes(32).toString('base64url') : '', box = join(work, 'box'), port2 = 18791, laid = (c) => { if (SECRET) { const r = spawnSync(process.execPath, [join(root, 'moshi-patch/put.mjs'), hall, made.isle, c, '--local', box], { encoding: 'utf8' }); ok(`laid in the private place: ${c} ${(r.stdout + r.stderr).trim().split('\n').at(-1)}`, r.status === 0); } };

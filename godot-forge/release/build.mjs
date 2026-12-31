@@ -15,7 +15,7 @@
 // half of the key, and never the other. Without the two it is a game as before, that fetches nothing. keep/ is for patch.mjs and is not handed out. Afterwards the pack is opened and looked through, and on Windows
 // the game is started, played and shut a few times (exit.mjs).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { get } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
@@ -24,7 +24,7 @@ import { createPublicKey } from 'node:crypto';
 import { sha } from './list.mjs';
 import { entries } from './pck.mjs';
 import { machines, unzip, zip } from './zip.mjs';
-import { within } from './where.mjs';
+import { twin, within } from './where.mjs';
 import { home } from './lan.mjs';
 
 // Where each one keeps its saves. These names never change again: whoever renames one takes everybody's island away.
@@ -83,12 +83,12 @@ if (PATCH) {
 // ---- a copy, with its own settings
 const lack = BAKED.filter((f) => !existsSync(join(game, f)));
 if (lack.length) stop(`구워 둔 것이 빠졌어요: ${lack.join(', ')}. godot/README.md의 순서대로 먼저 구워 주세요.`);
-const work = mkdtempSync(join(tmpdir(), 'moshi-build-')), copy = join(work, 'godot');
+const work = mkdtempSync(join(tmpdir(), 'moshi-build-')), copy = join(work, 'godot'); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1)); process.on('exit', () => rmSync(work, { recursive: true, force: true })); // however it ends: it is four hundred megabytes
 const run = (args, dir = copy) => { const r = spawnSync(godot, ['--headless', '--path', dir, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 }); return { code: r.status, out: (r.stdout ?? '') + (r.stderr ?? '') }; };
 let bad = 0; const ok = (what, yes, more = '') => { if (!yes) bad++; console.log(yes ? '  ok   ' : 'PROBLEM', what, yes ? '' : more); };
 try {
   console.log(`${name} 만드는 중`);
-  cpSync(game, copy, { recursive: true, filter: (f) => !/^(raw|build)([\\/]|$)/.test(relative(game, f)) });
+  twin(game, copy, (f) => !/^(raw|build)([\\/]|$)/.test(relative(game, f)));
   writeFileSync(join(copy, 'server.json'), JSON.stringify({ url: URL_, build: name, stage: isle, patch: PATCH }));
   const base = `${platform}-${name}-${seq}${dirty ? `-${Date.now().toString(36)}` : ''}`; writeFileSync(join(copy, 'boot/base.json'), JSON.stringify({ target: platform, base, seq, show })); writeFileSync(join(copy, 'boot/keys.json'), JSON.stringify({ test: [], main: [], [isle]: pubs }));
   const p = join(copy, 'project.godot'), at = '[application]\n'; let s = readFileSync(p, 'utf8').replace(/\r\n/g, '\n');

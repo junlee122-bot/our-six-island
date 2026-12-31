@@ -7,13 +7,13 @@
 // The private key is read from the file named and goes nowhere: not into the parcel, the list, the shelf or what is said here.
 // It never goes back to a lower number. To take something back, make the older things anew under a higher one.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createPublicKey } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TARGETS, list, seal, sha, unseal } from './list.mjs';
-import { within } from './where.mjs';
+import { twin, within } from './where.mjs';
 import { entries, read, write } from './pck.mjs';
 const [what, ...a] = process.argv.slice(2), opt = (k) => (a.includes(k) ? a[a.indexOf(k) + 1] : undefined), has = (k) => a.includes(k), stop = (s) => { console.error('멈춤: ' + s); process.exit(1); };
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url))), game = join(root, 'godot'), shelf = opt('--shelf') && resolve(opt('--shelf')), idOf = (stage, pem) => `${stage}-${sha(Buffer.from(createPublicKey(pem).export({ type: 'spki', format: 'pem' }))).slice(0, 12)}`;
@@ -47,9 +47,9 @@ if (what === 'check' || what === 'all') {
   const NEVER = JSON.parse(readFileSync(join(game, 'boot/patch.gd'), 'utf8').match(/^const NEVER := (\[.*\])$/m)[1]), LOOSE = JSON.parse(readFileSync(join(game, 'boot/patch.gd'), 'utf8').match(/^const LOOSE := (\[.*\])$/m)[1]), BOOT = /^\.godot\/exported\/.*-boot\.scn$/ /* the first screen is written anew at every export, though nothing in it has changed */, targets = {}, laid = []; mkdirSync(join(shelf, stage, 'packs'), { recursive: true });
   const boot = execFileSync('git', ['diff', '--stat', bases[0].commit.replace('-dirty', ''), '--', 'godot/boot', 'godot/project.godot', 'godot/fonts'], { cwd: root, encoding: 'utf8' }).trim(); if (boot && !has('--dirty')) stop('첫 화면이나 프로젝트 설정, 글꼴이 바탕과 달라요. 그건 새 설치 파일로만 나갈 수 있어요.\n' + boot);
   for (const b of bases) {
-    const work = mkdtempSync(join(tmpdir(), 'moshi-parcel-')), copy = join(work, 'godot'), base = join(b.d, 'keep/base.pck'), at = join(work, 'parcel.pck');
+    const work = mkdtempSync(join(tmpdir(), 'moshi-parcel-')), copy = join(work, 'godot'), base = join(b.d, 'keep/base.pck'), at = join(work, 'parcel.pck'); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1)); process.on('exit', () => rmSync(work, { recursive: true, force: true }));
     try {
-      console.log(`${b.platform} 꾸러미를 만드는 중`); cpSync(game, copy, { recursive: true, filter: (f) => !/^(raw|build)([\\/]|$)/.test(relative(game, f)) }); if (over) cpSync(over, copy, { recursive: true });
+      console.log(`${b.platform} 꾸러미를 만드는 중`); twin(game, copy, (f) => !/^(raw|build)([\\/]|$)/.test(relative(game, f))); if (over) twin(over, copy);
       const old = readFileSync(base); for (const f of ['server.json', 'boot/base.json', 'boot/keys.json', ...(entries(old).some((q) => q.name === 'practice.crt') ? ['practice.crt'] : [])]) writeFileSync(join(copy, f), read(old, f)); for (const [f, t] of Object.entries(b.lay)) writeFileSync(join(copy, f), t); // word for word what that game has
       const run = (args) => { const r = spawnSync(godot, ['--headless', '--path', copy, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 }), s = (r.stdout ?? '') + (r.stderr ?? ''); if (r.status !== 0 || /SCRIPT ERROR|Parse Error|Failed loading/.test(s)) stop(`고도가 멈췄어요:\n${s.split('\n').filter((l) => /ERROR|Error|Failed/.test(l)).slice(0, 6).join('\n')}`); };
       run(['--import']); run(['--export-patch', { 'win-x64': 'Windows', 'mac-universal': 'macOS', 'linux-x64': 'Linux' }[b.platform], at, '--patches', base]);
