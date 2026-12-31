@@ -9,6 +9,7 @@ import { give, long } from './pass.ts';
 import { Post } from './post.ts';
 import { Release } from './release.ts';
 import { Shared } from './shared.ts';
+import { Town } from './town.ts';
 import { bearer, newCode, newKey, print, readCode, same, spoken } from './keys.ts';
 import { FRIENDS, NAMES, VERSION, hear, isFriend, type As, type At, type How, type Wear, type Who } from './words.ts';
 
@@ -32,6 +33,7 @@ export class Island extends DurableObject<Env> {
   ledger = new Ledger(this.sql);
   release = new Release(this.sql);
   shared = new Shared(this.sql);
+  town = new Town(this.sql);
   post = new Post(this.sql);
   /** What o'clock it is. Only on an island of one's own computer may a check set the clock forward or back. */
   now(): number { return Date.now() + (this.env.STAGE === 'local' ? Number(this.env.CLOCK ?? 0) || 0 : 0); }
@@ -86,6 +88,12 @@ export class Island extends DurableObject<Env> {
       if (JSON.stringify(shared) !== before) this.tell({ t: 'shared', shared, turn: ++this.turn });
       return why ? no(409, why, { shared, turn: this.turn }) : Response.json({ shared, turn: this.turn });
     }
+    if (pathname === '/town') { // two of the residents have met: said by whoever stands on the island and nobody else
+      if (!this.lines(row.who).length) return no(409, 'not here');
+      const at = this.now(), before = JSON.stringify(this.town.state(at)), why = this.ctx.storage.transactionSync(() => this.town.do(body, at)), town = this.town.state(at);
+      if (JSON.stringify(town) !== before) this.tell({ t: 'town', town, turn: ++this.turn });
+      return why ? no(409, why, { town, turn: this.turn }) : Response.json({ town, turn: this.turn });
+    }
     if (pathname === '/post') { // letters between two friends: each is told their own side of it, and nobody else anything
       if (!this.lines(row.who).length) return no(409, 'not here');
       const at = this.now(), who = row.who, here = FRIENDS.filter((w) => this.lines(w).length), was = here.map((w) => JSON.stringify(this.post.state(w, at)));
@@ -104,7 +112,7 @@ export class Island extends DurableObject<Env> {
     this.ctx.acceptWebSocket(ours, [row.who]);
     ours.serializeAttachment(line);
     this.sql.exec('UPDATE keys SET seen = ? WHERE key = ?', now, key);
-    ours.send(JSON.stringify({ t: 'here', you: row.who, v: VERSION, now: this.now(), turn: this.turn, isle: this.ledger.state(now), shared: this.shared.state(this.now()), post: this.post.state(row.who, this.now()), release: this.release.rule(), live: this.release.live(), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
+    ours.send(JSON.stringify({ t: 'here', you: row.who, v: VERSION, now: this.now(), turn: this.turn, isle: this.ledger.state(now), shared: this.shared.state(this.now()), town: this.town.state(this.now()), post: this.post.state(row.who, this.now()), release: this.release.rule(), live: this.release.live(), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
     this.tell({ t: 'came', who: row.who }, row.who);
     this.count('in');
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + LOOK);
