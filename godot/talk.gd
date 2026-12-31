@@ -103,10 +103,16 @@ const WORDS := {
 		rain = ["저기 빨간 반달 지나가요! 제가 기운 우산이에요."], snow = ["우산님 어깨 좀 털어 드릴게요. 톡톡."],
 		dusk = ["그늘이 길어졌어요. 들어오세요, 자리 많아요."], night = ["이제 마지막 배로 가야 해요. 조심히 들어가세요."], any = ["제 소매 끝 좀 잡아 주실래요? 우산에 딸려 가게 생겨서요."]},
 	asks = [["지금 뭐 해?", {dusk = ["벤치님께 그늘을 놔 드리는 중이에요. 이쪽이 좋을까요, 저쪽이 좋을까요?"], night = ["남은 실을 재우고 있어요. 내일 또 일하셔야 하니까요."], any = ["우산살을 하나씩 튕겨 봐요. 소리가 낮은 분이 아프신 분이에요."]}], ["우산 좀 봐 줘", ["살 하나가 살짝 삐치셨네요. 톡.", "됐어요. 이제 기분 푸셨대요."]], ["낚시 좋아해?", ["낚싯대님은 우산이 되다 만 분 같아요. 앗, 이건 비밀이에요."]], ["또 봐", ["네, 또 봬요. 우산님도 인사하셨어요. 보셨어요?"]]]}}
+## Whoever has no page of their own here yet: how they are gives them something to say.
+static func of(who: String) -> Dictionary:
+	if WORDS.has(who):
+		return WORDS[who]
+	var t: Dictionary = Cast.temper(who)
+	return Cast.row(who).get("talk", {open = {any = [t.get("offer", Cast.plain(who, "hello"))], night = [Cast.plain(who, "night")]}, asks = [["지금 뭐 해?", [t.get("offer", Cast.plain(who, "again"))]], ["또 봐", [Cast.plain(who, "bye")]]]})
 ## What a shopkeeper offers before the talk: [what you say, which page of the notebook opens].
 const COUNTER := {thresh = [["물건 팔기", "sell"], ["구경하기", "goods"]], makima = [["옷 입어 보기", "clothes"]], gwen = [["머리 하기", "salon"]], valkyrie = [["가구, 이불, 벽지 사기", "furniture"]], hyungman = [["집 넓히기", "house"]], bongmison = [["집 넓히기", "house"]]}
 static func asks(who: String) -> Array:
-	var l: Array = WORDS[who].asks
+	var l: Array = of(who).asks
 	return COUNTER.get(who, []) + l.slice(0, -1) + [["선물하기", "gift"]] + l.slice(-1)
 static func by(d, sky: Atmosphere) -> Array:
 	return d if d is Array else d.get(sky.weather, d.get(sky.time, d.any))

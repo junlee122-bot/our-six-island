@@ -87,7 +87,7 @@ func _go() -> void:
 		var o := FoldPaper.parse("s%d" % i)
 		ok("corner %d is shut until the end" % i, FoldPaper.at(o, FoldPaper.LAST - .05).filter(func(e): return e[1].is_equal_approx(FoldPaper.OUT) or e[1].is_equal_approx(FoldPaper.OUT.darkened(.035))).size() == 1)
 	ok("their lines fit", FoldPaper.LINES.values().all(func(l): return l.size() == 3 and l.all(func(s): return s.length() <= 30)) and LetterPage.NEXT.size() == 3)
-	ok("everybody answers", Talk.WORDS.keys().all(func(w): return Letters.REPLY.has(w) and Letters.REPLY[w].length() <= 110) and Letters.REPLY.size() == Talk.WORDS.size())
+	ok("everybody answers", Cast.ids().all(func(w): return Letters.REPLY.has(w) and Letters.REPLY[w].length() <= 110) and Letters.REPLY.size() == Talk.WORDS.size())
 	# ---- the save
 	ok("nonsense in the save is nothing", Letters.clean(null).is_empty() and Letters.clean({to = 3, next = [1], got = {a = {v = "s0"}}, draft = {dowon = {v = "z", s = "a"}}}).is_empty())
 	var good := {to = {"2027": {charong = {v = "s0", s = "안녕", day = 5, back = true}}}, next = {"2027": {v = "g1", s = "안녕", day = 5, out = false, read = false}}, got = {x = {v = "b1", s = "ㄱ", day = 4, from = "dowon", read = true, may = false}}, draft = {dowon = {v = "s0", s = "ㄴ", day = 4, may = true}}}

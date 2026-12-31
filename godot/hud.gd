@@ -576,7 +576,8 @@ func peep(who: String, place: String, at: Vector3) -> void:
 	frame.custom_minimum_size = Vector2(150, 138)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(frame)
-	var t: Texture2D = load("res://people/portrait-%s.webp" % who)
+	var at_ := "res://people/portrait-%s.webp" % who
+	var t: Texture2D = load(at_) if ResourceLoader.exists(at_) else ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGBA8)) # no picture of them yet
 	var p := TextureRect.new()
 	p.texture = t
 	p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -1041,4 +1042,4 @@ func face(who: String, k: String, close := false) -> void:
 	var at := Faces.path(who, Faces.on.get(who, ""), k, close)
 	if at != shown:
 		shown = at
-		pic.texture = load(at)
+		pic.texture = load(at) if at else null

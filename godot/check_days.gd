@@ -268,7 +268,7 @@ func today() -> void:
 			m.choose(t, "clear", true)
 			m.shop.hours(true)
 			m.guests.step(0., true)
-			for v in FolkPages.WORK:
+			for v in Cast.ids():
 				var s_: String = d.tell(v)
 				ok("%s, %s: %s" % [v, t, s_], s_ != "" and (s_.ends_with("요")) and not s_.begins_with("에"))
 				var seen: bool = v == "gabung" or body(v).p.y > -2000.

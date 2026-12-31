@@ -110,7 +110,7 @@ func _init() -> void:
 	m.title.visible = false
 	m.started = true
 	var b: Bond = m.bond
-	var all: Array = FolkPages.WORK.keys().filter(func(w): return not Guests.is_guest(w))
+	var all: Array = Cast.ids().filter(func(w): return not Guests.is_guest(w))
 	print("words")
 	ok("twenty-two, each with words, letters, work and a name", all.size() == 22 and all.all(func(w): return Bond.said.has(w) and Bond.wrote.has(w) and Talk.WORDS.has(w) and m.hud.NAMES_.has(w)))
 	for w in all:
@@ -119,7 +119,7 @@ func _init() -> void:
 		for k in ["0", "14", "30", "60", "100"]:
 			ok("%s writes at %s, with something in the envelope" % [w, k], Bond.wrote[w].has(k) and Bond.wrote[w][k][0].length() > 8 and Bond.wrote[w][k][1] != "")
 	for g in Guests.ALL: # they have no house, so no letters and no word about an answer
-		ok("%s, a guest, has words and work" % g[0], Bond.said.has(g[0]) and Talk.WORDS.has(g[0]) and m.hud.NAMES_.has(g[0]) and FolkPages.WORK.has(g[0]) and not Bond.wrote.has(g[0]))
+		ok("%s, a guest, has words and work" % g[0], Bond.said.has(g[0]) and Talk.WORDS.has(g[0]) and m.hud.NAMES_.has(g[0]) and Cast.has(g[0]) and not Bond.wrote.has(g[0]))
 		for k in ["morning", "day", "dusk", "night", "rain", "snow", "spring", "joke", "hello", "long", "heart", "other", "fish", "yard", "play", "14", "30", "60", "100", "bye"]:
 			ok("%s has something for %s" % [g[0], k], b._line(g[0], k).length() > 3)
 	for k in Bond.INSIDE:
@@ -278,7 +278,7 @@ func _init() -> void:
 	step(100)
 	ok("gone", not m.flag.visible)
 	m.book.turn("folk")
-	for i in FolkPages.WORK.size():
+	for i in Cast.ids().size():
 		m.book.sel = i
 		m.book.draw_all()
 	FolkPages.full = true

@@ -76,7 +76,7 @@ func _init(isle: Island, who: String, o: Dictionary) -> void:
 
 ## A friend: head and hair are their own; clothes may come from anyone's shelf.
 static var kit: Dictionary
-static func friend(who: String, props: Node3D) -> Figure:
+static func _kit() -> void:
 	if kit.is_empty():
 		kit = JSON.parse_string(FileAccess.get_file_as_string("res://people/friends.json"))
 		var real: Array = kit.people.keys()
@@ -85,6 +85,11 @@ static func friend(who: String, props: Node3D) -> Figure:
 			if not q in real:
 				kit.stand[q] = real[kit.stand.size() % real.size()]
 				kit.people[q] = kit.people[kit.stand[q]]
+static func known(who: String) -> bool:
+	_kit()
+	return kit.people.has(who)
+static func friend(who: String, props: Node3D) -> Figure:
+	_kit()
 	if not kit.has("legs"): # one pair of legs serves everyone, tinted to the wearer
 		kit.legs = "body" if kit.people.has("body") else ""
 		for q in kit.people:

@@ -485,6 +485,8 @@ func tell(who: String) -> String:
 	if who == "gabung":
 		return {day = "광장 둘레를 돌고 있어요", dusk = "등대에 불을 켜러 갔어요", night = "등대 꼭대기에 있어요"}[main.sky.time]
 	var q: Dictionary = s.nests.body(who)
+	if q.is_empty():
+		return "섬에 없어요"
 	if going.has(who) and going[who].stage != "wait":
 		var g: Dictionary = going[who]
 		return "부두로 가는 길이에요" if g.k == Nests.BOAT else "집에 가는 길이에요" if g.k == Nests.room_of(who) and g.k else "%s 가는 길이에요" % _to(Shop.ROOMS[g.k].name) if Shop.ROOMS.has(g.k) else "%s 가는 길이에요" % _to(Place.region(g.to[0]))

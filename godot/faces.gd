@@ -25,7 +25,9 @@ static func path(who: String, c: String, k: String, close := false) -> String:
 	if not (k in OPEN or close and k in CLOSE):
 		k = "calm"
 	var at := "res://people/face-%s-%s-%s.webp" % [who, "winter" if warm(who, c) else "day", k]
-	return at if ResourceLoader.exists(at) else "res://people/portrait-%s.webp" % who
+	if not ResourceLoader.exists(at):
+		at = "res://people/portrait-%s.webp" % who
+	return at if ResourceLoader.exists(at) else ""
 ## [the feeling a line asks for by name or "", the line without it]
 static func named(l: String) -> Array:
 	if l.begins_with("{"):

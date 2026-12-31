@@ -36,7 +36,7 @@ static func taste(who: String, k: String) -> String:
 static func thanks(who: String, k: String, you: String) -> String:
 	if said.is_empty():
 		said = JSON.parse_string(FileAccess.get_file_as_string("res://goods/said.json"))
-	return str(said[who][taste(who, k)]).replace("{me}", you)
+	return str(said.get(who, {}).get(taste(who, k), Cast.plain(who, taste(who, k)))).replace("{me}", you)
 
 ## A thing to hold, about its own size; a fish is as long as an arm at most.
 static func make(k: String, bare := false) -> Node3D:

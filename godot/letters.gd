@@ -84,7 +84,7 @@ func _put(path: Array, q) -> void:
 
 # ---- to somebody who lives here, and to yourself in a year
 func folk() -> Array:
-	return Talk.WORDS.keys().filter(func(w): return main.bond.met(w))
+	return Cast.ids().filter(func(w): return main.bond.met(w))
 func wrote(w: String, y := 0) -> Dictionary:
 	return book().to.get(str(y if y else Kst.date().year), {}).get(w, {})
 func to_folk(w: String, v: String, s: String) -> bool:

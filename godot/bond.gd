@@ -120,7 +120,7 @@ func _line(who: String, k: String) -> String:
 	if main.story and main.story.stay.line(who, k):
 		return main.story.stay.line(who, k)
 	var i := wording(who, "line" + k)
-	return str(before[who]["line" + k][i][2] if i >= 0 else said[who].get(k, "")).replace("{me}", me())
+	return str(before[who]["line" + k][i][2] if i >= 0 else said.get(who, {}).get(k, Cast.plain(who, k))).replace("{me}", me())
 func _lately(r: Dictionary, k: String) -> bool:
 	return r.said.has(k) and Purse.day() - int(r.said[k]) < AGAIN
 ## The opening of a talk: {l: lines, key}. In turn: the first time ever; something that has just changed between you; a long time;
@@ -128,7 +128,7 @@ func _lately(r: Dictionary, k: String) -> bool:
 func opening(who: String) -> Dictionary:
 	var r := of(who)
 	var sky: Atmosphere = main.sky
-	var w: Dictionary = Talk.WORDS[who]
+	var w: Dictionary = Talk.of(who)
 	var o := {}
 	if w.has("first") and w.first.has(main.me.who) and not r.said.has("known"):
 		o = {key = "known", l = w.first[main.me.who]}
@@ -209,7 +209,7 @@ func pool(who: String) -> Array:
 		l.append("yard")
 	if int(r.n) >= 30:
 		l.append("heart")
-	for i in said[who].get("more", []).size():
+	for i in said.get(who, {}).get("more", []).size():
 		l.append("more%d" % i)
 	return l
 ## Something else was said instead, about 요동이 or the soot on your face; the day's greeting still counts.
@@ -349,7 +349,7 @@ static func clean(o) -> Dictionary:
 	if o is Dictionary:
 		for w in o:
 			var q = o[w]
-			if not Talk.WORDS.has(str(w)) or not q is Dictionary:
+			if not Cast.has(str(w)) or not q is Dictionary:
 				continue
 			var r := fresh()
 			for k in ["n", "met", "last", "day", "up", "hi", "gift", "post", "pier"]:
@@ -391,6 +391,6 @@ static func clean_post(o) -> Dictionary:
 			p.back = int(o.back)
 		if o.get("box") is Array:
 			for q in o.box:
-				if q is Dictionary and Talk.WORDS.has(str(q.get("w"))) and q.get("k") is String and (q.get("d") is float or q.get("d") is int):
+				if q is Dictionary and Cast.has(str(q.get("w"))) and q.get("k") is String and (q.get("d") is float or q.get("d") is int):
 					p.box.append({w = q.w, k = q.k, d = int(q.d), read = is_same(q.get("read"), true), re = int(q.re) if q.get("re") is float or q.get("re") is int else -1, out = is_same(q.get("out"), true), v = int(q.v) if q.get("v") is float or q.get("v") is int else -1})
 	return p

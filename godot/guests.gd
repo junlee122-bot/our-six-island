@@ -1,7 +1,9 @@
 class_name Guests extends RefCounted
 ## Those who only visit: they come with the morning boat, stand somewhere else at dusk, and go home with the last one.
 ## Nobody vanishes before your eyes: they wait until you are far off, indoors, or asleep. Who they are: design paper 29.
-const ALL := [["naru", "나루", {day = [8.6, 35.55, 1.5], dusk = [-13.1, .1, -1.7]}], ["danchu", "단추", {day = [40.6, -2.9, .1], dusk = [-6.5, 5.6, 1.1]}]]
+static var ALL: Array:
+	get:
+		return Cast.guests()
 const AWAY := Vector2(0., -5000.) # on the boat
 var main: Node3D
 var next := 0.
@@ -10,7 +12,7 @@ var told := false
 func _init(m: Node3D) -> void:
 	main = m
 static func is_guest(who: String) -> bool:
-	return ALL.any(func(g): return g[0] == who)
+	return Cast.guest(who)
 ## Where they mean to be at this hour: [x, z, which way], or nothing at night.
 static func due(who: String, time: String) -> Array:
 	for g in ALL:

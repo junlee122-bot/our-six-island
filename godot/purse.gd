@@ -305,7 +305,7 @@ func open(path: String) -> String:
 		m.post = Bond.clean_post(o.get("post"))
 		if o.get("post") is Dictionary and o.post.get("box") is Array:
 			for q in o.post.box: # a letter from somebody who has not come here yet
-				if q is Dictionary and q.get("w") is String and not Talk.WORDS.has(q.w):
+				if q is Dictionary and q.get("w") is String and not Cast.has(q.w):
 					_lay(aside, ["post", "box"], q)
 		if o.get("yodongi") is Dictionary: # 민재's: that they have met, and who has said what about it
 			var was: Dictionary = o.yodongi

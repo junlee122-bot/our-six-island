@@ -1,10 +1,8 @@
 class_name FolkPages extends RefCounted
 ## Two pages of the notebook: the neighbours and how close you are, and the letters that have come.
-const WORK := {gabung = "등대지기", nasera = "씨앗과 묘목", lux = "낚시 기록소", fortune = "항구 배 선장", jjajang = "우체부", hyungman = "집 넓히기 상담", beatrice = "박물관장", shanks = "허풍 주점 주인",
-	frieren = "빵집 사장", thresh = "등불 잡화점", gwen = "미용실 원장", muzan = "밤 골동품", valkyrie = "목공방", lumi = "무대 가수", jeong = "화투판 진행", bongmison = "집 꾸미기 상담", volibas = "온천지기, 순찰",
-	himmel = "빵집 일꾼", makima = "보송 옷집", charong = "날개 찻집", ttukkang = "대장간", mongeul = "목장", naru = "부두 수리공, 손님", danchu = "우산 수선가, 손님"}
 const TABS := [["bag", "가방"], ["folk", "이웃"], ["mail", "편지"], ["diary", "수첩"]]
 const CORAL := Color("#e8705f")
+const SHEET := 24 # faces on one sheet
 static var full := false # the number itself, only when asked for
 
 ## Paper tabs sticking out over the top of the notebook.
@@ -56,7 +54,8 @@ static func plate(b: Book, p: Control, r: Rect2, c: Color, rad: int) -> Panel:
 	return d
 static func portrait(p: Control, who: String, r: Rect2) -> TextureRect:
 	var t := TextureRect.new()
-	t.texture = load("res://people/portrait-%s.webp" % who)
+	var at := "res://people/portrait-%s.webp" % who
+	t.texture = load(at) if ResourceLoader.exists(at) else null # a name will do
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -67,12 +66,15 @@ static func portrait(p: Control, who: String, r: Rect2) -> TextureRect:
 	return t
 ## Those you know first, the nearest first; then the ones still to be met.
 static func order(b: Book) -> Array:
-	var l: Array = WORK.keys()
+	var l: Array = Cast.ids()
+	var at := {}
+	for i in l.size():
+		at[l[i]] = i
 	var bond: Bond = b.main.bond
 	l.sort_custom(func(x, y):
 		var kx: int = int(bond.of(x).n) if bond.met(x) else -1
 		var ky: int = int(bond.of(y).n) if bond.met(y) else -1
-		return kx > ky if kx != ky else WORK.keys().find(x) < WORK.keys().find(y))
+		return kx > ky if kx != ky else at[x] < at[y])
 	return l
 
 static func folk(b: Book) -> void:
@@ -85,10 +87,17 @@ static func folk(b: Book) -> void:
 	b._words(p, "%d명 가운데 %d명을 만났어요" % [l.size(), known], Rect2(324, 56, 300, 32), 21, Book.SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	b._words(p, outing(b), Rect2(48, 86, 580, 24), 17, Book.SOFT)
 	b.sel = clampi(b.sel, 0, l.size() - 1)
-	for i in l.size():
-		var w: String = l[i]
+	var leaf := b.sel / SHEET # as many sheets as it takes
+	if l.size() > SHEET:
+		var of_ := ceili(l.size() / float(SHEET))
+		b._press(p, "‹", Rect2(172, 44, 40, 40), func(): b.sel = maxi(0, leaf - 1) * SHEET; b.draw_all(), false, leaf > 0)
+		b._words(p, "%d / %d" % [leaf + 1, of_], Rect2(214, 50, 64, 30), 19, Book.SOFT, true)
+		b._press(p, "›", Rect2(280, 44, 40, 40), func(): b.sel = mini(of_ - 1, leaf + 1) * SHEET; b.draw_all(), false, leaf < of_ - 1)
+	for n in range(leaf * SHEET, mini(l.size(), (leaf + 1) * SHEET)):
+		var i := n % SHEET
+		var w: String = l[n]
 		var met: bool = bond.met(w)
-		var c := b._cell(p, Rect2(44 + (i % 6) * 98, 112 + (i / 6) * 150, 90, 140), i == b.sel, func(): b.sel = i; b.draw_all())
+		var c := b._cell(p, Rect2(44 + (i % 6) * 98, 112 + (i / 6) * 150, 90, 140), n == b.sel, func(): b.sel = n; b.draw_all())
 		if met:
 			portrait(c, w, Rect2(5, 6, 80, 88))
 			bar(c, int(bond.of(w).n), Rect2(13, 122, 64, 8))
@@ -113,7 +122,7 @@ static func folk(b: Book) -> void:
 	plate(b, p, Rect2(710, 44, 220, 250), Book.CELL, 28)
 	portrait(p, who, Rect2(716, 48, 208, 242))
 	b._words(p, name, Rect2(956, 60, 300, 62), 48, Book.INK, false, true)
-	b._words(p, WORK[who].trim_suffix(", 손님") if b.main.ledger.lives(who) else WORK[who], Rect2(958, 128, 340, 34), 22, Book.SOFT)
+	b._words(p, Cast.work(who).trim_suffix(", 손님") if b.main.ledger.lives(who) else Cast.work(who), Rect2(958, 128, 340, 34), 22, Book.SOFT)
 	b._words(p, "집: " + home(b, who), Rect2(958, 156, 340, 28), 18, Book.SOFT)
 	b._words(p, Bond.NAMED[Bond.step(r.n)], Rect2(958, 184, 340, 40), 29, CORAL)
 	bar(p, int(r.n), Rect2(958, 232, 330, 14))

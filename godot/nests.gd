@@ -86,7 +86,10 @@ static func people(k: String) -> Array:
 func welcome(who: String) -> bool: # whoever of them likes you, likes you for both
 	return people(room_of(who)).any(func(w): return main.bond.met(w) and int(main.bond.of(w).n) >= FROM)
 func body(who: String) -> Dictionary:
-	return main.crowd.filter(func(q): return q.who == who)[0]
+	for q in main.crowd:
+		if q.who == who:
+			return q
+	return {} # known, but not here in the flesh
 func host(k: String) -> Dictionary:
 	return body(HOST[k])
 
