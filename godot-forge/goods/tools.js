@@ -40,5 +40,14 @@ export const TOOLS = {
   crack(b) { // the ground split in a star
     for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.3, L = 0.16 + (i % 3) * 0.05; b.add(sweep([[Math.cos(a) * 0.02, 0.006, Math.sin(a) * 0.02], [Math.cos(a + 0.2) * L * 0.5, 0.008, Math.sin(a + 0.2) * L * 0.5], [Math.cos(a - 0.05) * L, 0.004, Math.sin(a - 0.05) * L]], (t) => 0.017 * (1 - t * 0.85), { n: 5, ry: 0.5 }), '#4d3626'); } b.add(ball(0.05, 12, 6), '#4d3626', { p: [0, 0.004, 0], s: [1, 0.2, 1] }); for (let i = 0; i < 5; i++) b.add(blob(0.022, 1, 0.2), '#8a6a4c', { p: [Math.cos(i * 1.3 + 1) * 0.13, 0.012, Math.sin(i * 1.3 + 1) * 0.13] }); },
   bed(b) { b.add(blob(0.17, 3, 0.12, 1.1), '#7a5a40', { p: [0, 0.012, 0], s: [1.05, 0.3, 0.95] }); for (let i = 0; i < 7; i++) b.add(blob(0.022, 1, 0.2), i % 2 ? '#6b4d36' : '#8a694c', { p: [Math.cos(i * 0.9) * 0.14, 0.028, Math.sin(i * 0.9) * 0.13] }); },
+  /** The everyday umbrella, held in the left hand out by the shoulder: y 0 is the grip and z is ahead. A head here is wider than an arm is long,
+   *  so the stick goes up past it, leaning out a little, and the top sits back over whoever is under it. The numbers go with Figure.friend's pose. */
+  brolly(b) {
+    const up = (h) => [0.18 * h, h, 0.087 * h], hub = [-0.23, 0, -0.12], [x, y, z] = up(-0.24);
+    b.add(sweep([up(-0.12), up(0.5), up(1.02)], 0.011, { n: 10 }), '#e9e4da');
+    b.add(sweep([up(-0.05), up(-0.14), up(-0.2), [x - 0.006, y, z + 0.02], [x - 0.01, y - 0.004, z + 0.055], [x - 0.01, y + 0.034, z + 0.075]], 0.017, { n: 10 }), '#8a5a36');
+    const g = lathe([[0.01, 0.97], [0.2, 0.93], [0.4, 0.82], [0.56, 0.64], [0.55, 0.63], [0.38, 0.79], [0.2, 0.9], [0.01, 0.94]], 8); g.computeVertexNormals();
+    b.add(g, '#e8b23a', { p: [hub[0], 0.28, hub[2]], s: [1.14, 1, 1.14] }); b.add(ball(0.025, 12, 9), '#c8402f', { p: [hub[0], 1.26, hub[2]] });
+  },
 };
 void tri;

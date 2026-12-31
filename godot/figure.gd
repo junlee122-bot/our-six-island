@@ -95,7 +95,7 @@ static func friend(who: String, props: Node3D) -> Figure:
 		for q in kit.people:
 			if kit.legs == "" and "legs" in kit.people[q].slots:
 				kit.legs = q
-	var f := Figure.new(null, who, {leg = kit.joints.hips[1], seat = .48, size = 1.05, right = false, pose = Vector3(-.9, 0, -.42), fore = -1.35})
+	var f := Figure.new(null, who, {leg = kit.joints.hips[1], seat = .48, size = 1.05, right = false, pose = Vector3(-1.1, 0, .68), fore = -.25}) # out by the shoulder: the stick of an umbrella goes up beside the head, not through it
 	f.root = Node3D.new()
 	f.sk = Skeleton3D.new()
 	f.root.add_child(f.sk)
@@ -137,6 +137,10 @@ static func friend(who: String, props: Node3D) -> Figure:
 		var p := props.find_child("part_" + a, true, false) as Node3D
 		p.get_parent().remove_child(p)
 		p.owner = null
+		if a == "umbrella":
+			for c in p.get_children():
+				c.free()
+			p.add_child(Goods.make("brolly"))
 		hold.add_child(p)
 		f.parts[a] = p
 	f.parts.scarf.position = Vector3(0, -.13, .01)
@@ -1369,8 +1373,8 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 				var o := .5 + .5 * cos(Feel.clock / Feel.BEAT * TAU)
 				l1 = H.open.lerp(H.shut, pow(o, 1.6))
 				r1 = l1
-				if w.hold > .3 and not hold_right: # under an umbrella: the free hand pats the one that holds it, and the head nods along
-					r1 = l1.lerp(H.clasp.lerp(H.heart, .4 * (1. - o)), w.hold)
+				if w.hold > .3 and not hold_right: # under an umbrella: the free hand pats their own chest, and the head nods along
+					r1 = l1.lerp(H.heart.lerp(H.belly, .3 * (1. - o)), w.hold)
 					hx += .1 * o * g * w.hold
 				hy += .014 * o * g * st
 				hz += .07 * sin(Feel.clock / Feel.BEAT * PI) * g
@@ -1512,7 +1516,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	_rot("hips", -(1.22 + .19 * covered) * float(p.get("lay", 0.)) * w.sit, tw * .5, bz)
 	_rot("chest", lean + br * .008, -tw)
 	look = lerpf(look, clampf(look_y, -1., 1.), 1. - exp(-dt * 6.))
-	_rot("head", hx - lean * .7 + br * .012, clampf(look + tw * .4 + turn_head + seek * .5, -1.25, 1.25), hz + sin(t * .7) * .02)
+	_rot("head", hx - lean * .7 + br * .012, clampf(look + tw * .4 + turn_head + seek * .5, -1.25, 1.25) if hold_right or w.hold < .01 else maxf(clampf(look + tw * .4 + turn_head + seek * .5, -1.25, 1.25) * (1. - .75 * w.hold), lerpf(-1.25, -.12, w.hold)), hz + sin(t * .7) * .02)
 	if brace:
 		_brace()
 	_follow(dt)
@@ -1528,7 +1532,9 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	if not sk:
 		face_mat.set_shader_parameter("tex", faces.smile if act in ["dance", "eat"] or smile > 0. else faces.blink if blink < 0. else faces.open)
 	if parts.has("umbrella") and parts.umbrella.visible:
-		_upright(parts.umbrella, Vector3(0, .3, 0))
+		var u: Node3D = parts.umbrella # it stands up whatever the arm does, and turns with whoever holds it: the top is over them, not over the stick
+		u.quaternion = (u.get_parent() as Node3D).global_basis.get_rotation_quaternion().inverse() * root.global_basis.get_rotation_quaternion()
+		u.position = Vector3(0, -.05, .02)
 	if cape_mat:
 		var sp := clampf(v / 4., 0., 1.)
 		cape_mat.set_shader_parameter("speed", sp)

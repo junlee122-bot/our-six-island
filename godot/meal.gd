@@ -71,6 +71,10 @@ func hear(l, fresh: bool) -> void:
 					o.did[k] = Shared._names(q.did[k])
 			pots.append(o)
 	remember()
+	if Knack.on:
+		for q in pots:
+			if some(q, "stir") and (q.did.stir.has(me()) or q.did.get("cut", {}).has(me())) and q.day >= Kst.day() - 1:
+				main.knack.cooked(q.dish, q.id)
 	if not fresh:
 		for q in pots:
 			var b: Array = was.filter(func(o): return o.id == q.id)

@@ -158,10 +158,13 @@ func _hold(dt: float) -> void:
 		var a: float = f.root.rotation.y
 		var ahead := Vector3(sin(a), 0., cos(a))
 		var right := Vector3(-cos(a), 0., sin(a))
-		var hand_ := f.root.global_position + right * .19 + ahead * .17
+		var hand_ := f.root.global_position + right * .35 + ahead * .17 # beside the head, not in front of it: the stick goes up past the hair
+		var lean := .13
 		if k == "umbrella":
-			hand_ = hand_.lerp(Vector3(lerpf(q.p.x, main.P.p.x, .42), hand_.y, lerpf(q.p.y, main.P.p.y, .42)) + ahead * .17, smoothstep(0., 1., share))
+			hand_ = hand_.lerp(Vector3(lerpf(q.p.x, main.P.p.x, .42), hand_.y, lerpf(q.p.y, main.P.p.y, .42)) + ahead * .25, smoothstep(0., 1., share))
+			lean *= 1. - smoothstep(0., 1., share)
 		hand_.y += GRIP
+		things[k].basis = Basis(ahead, lean).scaled(Vector3.ONE * 1.3)
 		things[k].position = hand_ - Vector3(0., .02, 0.)
 		f.brace.handR = [hand_, 1.]
 ## Her body turned so far, and no further when she speaks.

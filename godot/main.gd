@@ -53,6 +53,7 @@ var held := false
 
 func _ready() -> void:
 	isle = Island.new()
+	Goods.isle = isle # the first friend already has an umbrella in hand
 	Place.setup(isle.info)
 	add_child(isle.root)
 	var props := (load("res://people/me.scn") as PackedScene).instantiate()
@@ -430,6 +431,7 @@ var feast: Feast
 var shared: Shared
 var hearth: Hearth
 var meal: Meal
+var knack: Knack # on trial, and off in every game that is handed out
 var spring: Spring
 var lights: Lights
 var harvest: Harvest
@@ -483,6 +485,7 @@ func _extras() -> void:
 	news = News.new(self)
 	shared = Shared.new(self)
 	feast = Feast.new(self)
+	knack = Knack.new(self)
 	meal = Meal.new(self)
 	hearth = Hearth.new(self)
 	spring = Spring.new(self)

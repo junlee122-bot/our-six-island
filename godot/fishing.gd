@@ -221,7 +221,9 @@ func _go(p: String) -> void:
 			reel.visible = false
 			var q: Dictionary = Fish.KINDS[kind]
 			cm = snappedf(lerpf(q.cm[0], q.cm[1], pow(randf(), 1.5)), .1)
+			var first: bool = not main.purse.mine().best.has(kind)
 			best = main.purse.add(kind, cm) # yours from this moment, whatever you do next
+			main.knack.caught(first)
 			main.keep()
 			_splash(hook, 2.)
 			main.P.fig.smile = 9.
@@ -295,6 +297,7 @@ func step(dt: float) -> void:
 				press()
 			elif t > Fish.KINDS[kind].bite + .1:
 				main.toast("조금 늦었어요. 찌가 푹 잠길 때 당겨 보세요")
+				main.knack.lost()
 				_go("wait")
 		"strike":
 			if t > .5:
@@ -311,6 +314,8 @@ func step(dt: float) -> void:
 				if absi(fight.fish_v) > 70 or not fight.inside():
 					_splash(hook, .7)
 			if fight.done:
+				if fight.done != "caught":
+					main.knack.lost()
 				_go("land" if fight.done == "caught" else "miss")
 		"land":
 			if t > 1.05:

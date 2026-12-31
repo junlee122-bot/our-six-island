@@ -349,6 +349,10 @@ func open(path: String) -> String:
 			var kept := (Feast.clean(o.get(k)) if k == "feast" else Shared.clean(o.get(k)))
 			if kept:
 				m[k] = kept
+		if Knack.on: # on trial; when it is off, what was written is carried along unread (_beyond)
+			var knack_ := Knack.clean(o.get("knack"))
+			if knack_:
+				m.knack = knack_
 		var lent_ := Meal.clean(o.get("lent")) # laid by for a dish with others, and not yet settled (meal.gd)
 		if lent_:
 			m.lent = lent_

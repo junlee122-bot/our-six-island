@@ -540,6 +540,8 @@ func make_(of: Dictionary, where: String, clips_: Array) -> void:
 				return
 			for q in need:
 				main.purse.use(q, need[q])
+			if where == "kitchen":
+				main.knack.cooked(k)
 			gain(k)
 			main.toast(Goods.about(k).name + "! " + Goods.about(k).say)
 			_work("peep", func(): P.fig.give_prop(null), 2.75)
