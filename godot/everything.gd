@@ -4,13 +4,85 @@ class_name Everything extends Node
 func _ready() -> void:
 	for i in 5:
 		await get_tree().process_frame
+	while get_tree().current_scene == null or not get_tree().current_scene.has_method("begin"): # the first screen comes before the game
+		await get_tree().process_frame
+	for i in 5:
+		await get_tree().process_frame
 	var m = get_tree().current_scene
+	if OS.get_environment("MOSHI_FACTS"):
+		await parcel(m)
+		return
 	await play(m)
 	print("played")
 	if OS.get_environment("MOSHI_EXIT") == "cross": # the window's own
 		get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
 	else:
 		m.bye()
+## For godot-forge/release/rehearse.mjs, which looks at a finished game while it fetches a parcel: it writes down what this game is made of. Asked to
+## stay (MOSHI_STAY: the number to become), it plays on, says yes to the card as a friend would, and begins anew by itself; the next one writes too.
+func parcel(m: Node3D) -> void:
+	var tree := get_tree()
+	var stay := int(OS.get_environment("MOSHI_STAY"))
+	var card := OS.get_environment("MOSHI_LETTER")
+	if card and m.net.key == "":
+		m.title.go("code")
+		m.title.code.text = card
+		m.title._enter_code()
+		for i in 1200:
+			await tree.process_frame
+			if m.net.key and not m.title.visible:
+				break
+	if not m.started or m.title.visible:
+		m.begin()
+	m.story.stop()
+	m.go(Vector2(17., -6.6))
+	m.face(m.P, Vector2(17.9, -8.35))
+	if OS.get_environment("MOSHI_MARK"): # something of one's own, to see that it is still there afterwards
+		m.purse.mine().beom += 7
+	m.keep()
+	for i in 90:
+		await tree.process_frame
+	var shot := OS.get_environment("MOSHI_SHOT")
+	if shot:
+		m.hud.root.visible = false
+		await tree.process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s-%d.png" % [shot, Renew.seq()])
+		m.hud.root.visible = true
+	_fact({at = "stands", seq = Renew.seq(), show = Renew.shown(), things = m.news.things.map(func(q): return q.name), stamps = m.news.tells("stamps", ["as it was"])[0], who = m.me.who, key = m.net.key != "", state = m.net.state, beom = m.purse.mine().beom, args = OS.get_cmdline_user_args().size(), kept = m.kept()})
+	for i in int(OS.get_environment("MOSHI_MEET")) * 60: # somebody else is coming
+		if m.net.mates:
+			_fact({at = "met", seq = Renew.seq(), who = m.me.who, mates = m.net.mates.keys()})
+			for j in 120:
+				await tree.process_frame
+			break
+		await tree.process_frame
+	if stay <= Renew.seq():
+		m.bye()
+		return
+	for i in 6000:
+		if i % 60 == 0:
+			m.renew.t = Renew.EVERY + 1.
+		if m.renew.card.visible:
+			if shot:
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(shot + "-card.png")
+			_fact({at = "card", seq = Renew.seq(), news = m.renew.ready_.list.news})
+			m.renew.begin()
+			break
+		await tree.process_frame
+	for i in 3000:
+		await tree.process_frame
+		if m.renew.why:
+			_fact({at = "stayed", why = m.renew.why})
+			break
+	m.bye()
+func _fact(d: Dictionary) -> void:
+	var at := OS.get_environment("MOSHI_FACTS")
+	var f := FileAccess.open(at, FileAccess.READ_WRITE) if FileAccess.file_exists(at) else FileAccess.open(at, FileAccess.WRITE)
+	f.seek_end()
+	f.store_line(JSON.stringify(d))
+	f.close()
 static func play(m: Node3D) -> void:
 	var tree: SceneTree = m.get_tree()
 	m.G.wait = 1e6

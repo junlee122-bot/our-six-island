@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="범타듀밸리2"
-run/main_scene="res://main.tscn"
+run/main_scene="res://boot/boot.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 boot_splash/bg_color=Color(0.56, 0.7, 0.73, 1)
 boot_splash/show_image=false

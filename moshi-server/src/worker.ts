@@ -10,7 +10,7 @@ export { Island } from './island.ts';
 // Only the very first call decides where the island lives, and it never moves again: near Seoul and Tokyo.
 const PLACE = 'apac-ne' as DurableObjectLocationHint;
 const the = (env: Env) => env.ISLAND.get(env.ISLAND.idFromName('moshi'), { locationHint: PLACE });
-const WITH_KEY = ['/hello', '/walk', '/book', '/homes', '/isle'], OWNERS = ['/owner/friends', '/owner/invite', '/owner/cut', '/owner/olds', '/owner/turn', '/owner/backup', '/owner/vouch', '/owner/export', '/owner/import'];
+const WITH_KEY = ['/hello', '/walk', '/book', '/homes', '/isle'], OWNERS = ['/owner/friends', '/owner/invite', '/owner/cut', '/owner/olds', '/owner/turn', '/owner/backup', '/owner/vouch', '/owner/export', '/owner/import', '/owner/release', '/owner/live'];
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {

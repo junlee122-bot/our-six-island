@@ -22,7 +22,7 @@ try {
   for (const [i, [g, w, room, step, n]] of [[a, 'charong', 'pantry', 45, 9], [b, 'ttukkang', 'mend', 60, 10]].entries()) {
     ok(`${w}: four days on`, (await past(4)) === 200); await all('they are all back', async (q) => (await q.look()).state === 'on', [a, b, c], true, 40000); await nap(400);
     await g.gd(two(w, i)); await g.gd('keep()'); ok(`${w}: near enough, and still no room to play it in`, (await g.gd(`story.ready("${w}")`)) === 0 && (await g.gd('story.stay.flag()')) === w);
-    await g.gd('story.stay.flip()'); await all(`${w}: the flag, for everybody`, (q) => q.gd(`story.settle.expected("${w}")`), [a, b, c], true); ok(`${w}: it was theirs`, (await g.gd(`story.settle.rec("${w}").flag`)) > 0);
+    await g.gd('story.stay.flip()'); await all(`${w}: the flag, for everybody`, (q) => q.gd(`story.settle.expected("${w}")`), [a, b, c], true); ok(`${w}: it was theirs`, await until(async () => (await g.gd(`story.settle.rec("${w}").flag`)) > 0, 5000));
     ok(`${w}: the night`, (await past(1)) === 200); await all(`${w} lives here`, (q) => q.gd(`ledger.lives("${w}")`), [a, b, c], true, 40000); ok(`${w}: in the ${room}, the ${n + 1}th`, await until(async () => (await copy()).homes.length === n + 1 && (await copy()).homes.some((h) => h.folk === w && h.nest === room)));
     ok(`${w}: the chapter opens, for the one who is near`, await until(async () => (await g.gd(`story.ready("${w}")`)) === step)); ok(`${w}: and for nobody by it`, (await c.gd(`story.ready("${w}")`)) === 0 && !(await c.gd(`bond.all().has("${w}")`)));
   }

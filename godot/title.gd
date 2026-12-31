@@ -64,7 +64,7 @@ func setup(m: Node3D) -> void:
 		v.add_child(_button("지난 기록 보기", func(): go("past")))
 	v.add_child(_button("돌아가기", func(): go("list")))
 	var made: Label = main.hud._label(Label.new(), 17, Color("#a39480"), Color(0, 0, 0, 0)) # so that a friend can say which one they have
-	made.text = "판 %s%s" % [main.net.build, {"test": " · 시험 섬"}.get(main.net.stage, "")]
+	made.text = "판 %s%s%s" % [Renew.shown() + "  " if Renew.shown() else "", main.net.build, {"test": " · 시험 섬"}.get(main.net.stage, "")]
 	made.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(made)
 	_low(setting, -56)
@@ -215,6 +215,9 @@ func go(s: String) -> void:
 	who.get_child(0).get_child(0).visible = s == "who"
 	sure.visible = s == "sure"
 	list.visible = s == "list"
+	if s == "newer": # the page was written by a newer game than this
+		s = "old"
+		step = s
 	trouble.visible = s in ["trouble", "code", "far", "old", "asking", "two", "past", "loose"]
 	if s == "trouble":
 		_trouble()
@@ -237,7 +240,7 @@ func go(s: String) -> void:
 		two.add_child(_button("설정", func(): go("set"), false, 183.))
 		two.add_child(_button("끝내기", main.bye, false, 183.))
 		list.add_child(two)
-		if main.net.newest and main.net.newest != main.net.build:
+		if main.net.newest and main.net.newest != main.net.build and main.renew.p == null:
 			list.add_child(_note("새 판이 나왔어요. 받아 두면 다음부터 새 모습이에요."))
 	name_.queue_redraw()
 	fill.queue_redraw()
@@ -309,7 +312,7 @@ func _door(s: String) -> void:
 			v.add_child(_button("들어가기", _enter_code, true, 440.))
 			v.add_child(_row([_button("돌아가기", func(): go("list"), false, 200.)]))
 			if code.is_inside_tree():
-				code.grab_focus.call_deferred()
+				(func(): if code.is_inside_tree(): code.grab_focus()).call_deferred() # another page may have come by then
 		"loose":
 			_line(v, "이 기기에 초대 정보를 저장하지 못했어요", 34, Hud.INK_, main.hud.sign_font)
 			_line(v, why if why else "초대 코드는 한 번만 쓸 수 있어요. 저장하지 못한 채 끄면 다음에 새 초대 코드를 받아야 할 수도 있어요.", 20, Color("#b8502a") if why else Color("#7d7164"))
@@ -349,7 +352,12 @@ func _door(s: String) -> void:
 			v.add_child(_row([_button("돌아가기", func(): go("list"), false, 200.)]))
 		"old":
 			_line(v, "게임이 조금 오래됐어요", 34, Hud.INK_, main.hud.sign_font)
-			_line(v, "새 게임을 받으면 다시 들어올 수 있어요. 기록은 그대로 남아 있어요.", 20, Color("#7d7164"))
+			_line(v, why if why else "새 판이면 다시 들어올 수 있어요. 기록은 그대로 남아 있어요.", 20, Color("#7d7164"))
+			why = ""
+			if main.renew.p and not main.renew.whole:
+				v.add_child(_button("새 판 받아서 열기", main.renew.anew, true, 440.)) # the first screen fetches it
+			elif main.renew.whole:
+				_line(v, "이번에는 새 설치 파일이 필요해요. 보내 준 링크에서 한 번만 받아 주세요.", 20, Color("#7d7164"))
 			v.add_child(_row([_button("돌아가기", func(): go("list"), false, 200.), _button("끝내기", main.bye, false, 200.)]))
 var cause := ""
 ## 12,300범 · 집 2번째 크기 · 3월 4일 21시 05분
@@ -383,8 +391,10 @@ func _enter_code() -> void:
 			else:
 				_welcome()
 			return
-		why = {no = "맞지 않는 코드예요. 이미 쓴 코드일 수도 있어요.", wait = "여러 번 틀렸어요. %d분 뒤에 다시 해 주세요." % maxi(1, wait), far = "섬에 닿지 못했어요. 인터넷을 확인해 주세요."}[r]
-		go("code"))
+		why = {no = "맞지 않는 코드예요. 이미 쓴 코드일 수도 있어요.", wait = "여러 번 틀렸어요. %d분 뒤에 다시 해 주세요." % maxi(1, wait), far = "섬에 닿지 못했어요. 인터넷을 확인해 주세요."}.get(r, "")
+		if r == "old":
+			why = "초대 코드는 아직 쓰지 않았어요. 새 판에서 그대로 넣으면 돼요."
+		go("old" if r == "old" else "code"))
 ## The key from the letter could not be written down. Said at once, and once more before the game shuts.
 var closing := false
 func loose(shutting: bool) -> void:
@@ -415,6 +425,11 @@ func _welcome() -> void:
 	main.net.page.meet(func(r):
 		if step != "asking":
 			return
+		if r == "far": # the door is open, but not the page: it is better not to play on over something unseen
+			why = "섬에 있는 기록을 아직 읽지 못했어요. 잠시 뒤에 다시 해 주세요."
+		if r == "code":
+			main.net._forget()
+			why = "이 컴퓨터의 열쇠가 바뀌었어요. 새 초대 코드를 받아 주세요."
 		if r == "stuck":
 			cause = r
 			why = "이 컴퓨터의 저장 공간을 확인하고 다시 해 주세요. 섬의 기록도, 여기 기록도 그대로 있어요."

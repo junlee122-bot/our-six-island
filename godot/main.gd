@@ -103,7 +103,7 @@ func _ready() -> void:
 	choose("day", "clear", true)
 	quality(0)
 	tick(.016, true)
-	if OS.get_cmdline_user_args().size() and OS.get_cmdline_user_args()[0].ends_with(".json"):
+	if OS.has_feature("editor") and OS.get_cmdline_user_args().size() and OS.get_cmdline_user_args()[0].ends_with(".json"):
 		add_child(load("res://probe.gd").new())
 
 ## The other friends stand about the plaza until they can really come online.
@@ -219,7 +219,8 @@ func _spin(dt: float) -> void:
 		change = Callable()
 
 func kept() -> bool: # photographs and tests leave no trace
-	return OS.get_cmdline_user_args().is_empty() and DisplayServer.get_name() != "headless"
+	# A game that was handed out always keeps what is done in it, whatever stands behind its name: an updater or a link may add a word of its own.
+	return DisplayServer.get_name() != "headless" and (OS.get_cmdline_user_args().is_empty() or not OS.has_feature("editor"))
 func book_at() -> String: # where the island's book lies on this computer
 	return "user://island.json"
 var grumbled := false
@@ -277,6 +278,10 @@ func _old_leaf() -> Dictionary:
 	var p := book_at().get_base_dir().path_join("me.json")
 	var j := JSON.new()
 	return j.data if FileAccess.file_exists(p) and j.parse(FileAccess.get_file_as_string(p)) == OK and j.data is Dictionary else {}
+func _bars_back() -> void: # nothing came of it: up again
+	nap.rise()
+	for b in hud.bars:
+		b.visible = true
 var going := false
 var told_loose := false # the next time it shuts whatever happens
 func ready_to_go() -> bool: # who you are here is not written down yet: that is worth one more word
@@ -422,6 +427,8 @@ func hold_up(k: String, cm: float) -> void:
 var carry := Carry.new()
 var haul := Haul.new()
 var play := Play.new()
+var renew := Renew.new()
+var news: News
 var tea := 0 # sips left in your cup
 var sipped := true # this one has been drunk
 var how := 1
@@ -463,6 +470,9 @@ func _extras() -> void:
 	carry.lay()
 	haul.lay()
 	play.lay()
+	add_child(renew)
+	renew.setup(self)
+	news = News.new(self)
 	add_child(net)
 	net.setup(self)
 	ledger = Ledger.new(self)
@@ -681,6 +691,9 @@ func nearest() -> Array:
 		return ["talk", Talk.with(n.name) + " 말하기"]
 	if way_in:
 		return ["enter", story.nests.label(way_in.id) if Nests.HOST.has(way_in.id) else Shop.about(way_in.id).name + ("에 들어가기" if shop.open_now(way_in.id) else "은 해가 지면 열려요")]
+	var word := news.offer() if not play.at_work() else [] # after everybody and every door: something new never takes an old thing's place
+	if word:
+		return word
 	o = play.offer_near()
 	if o and o[0] != "net":
 		return o
@@ -1043,6 +1056,8 @@ func doing(k: String) -> void:
 				P.fig.smile = 1.6
 				if P.p.distance_to(G.p) < 8.:
 					G.reply = .5
+		"news":
+			news.pressed()
 		"eat":
 			stop()
 			face(P, P.p * 2. - cart)
@@ -1924,6 +1939,8 @@ func tick(dt: float, now := false) -> void:
 		p.near = d < (4.4 if p.near else 3.4)
 		p.fig.update(dt, p.get("v", 0.), "sit" if p.act == "sit" else "idle" if p.fig.feel_on else "wave" if p.hi > 0. else "idle" if p.act == "wave" else p.act, 1. if p.fig.parts.umbrella.visible or lit else 0., see, glow)
 	net.step(dt)
+	news.step(dt)
+	renew.step(dt)
 	_catching(dt)
 	haul.step(dt)
 	homes.step(dt)

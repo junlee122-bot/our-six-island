@@ -5,8 +5,9 @@ import { Books, LONGEST, bare, dump, putBack, sound, whole } from './books.ts';
 import { health, keep, vouch } from './copies.ts';
 import { home } from './homes.ts';
 import { Ledger } from './ledger.ts';
+import { Release } from './release.ts';
 import { bearer, newCode, newKey, print, readCode, same, spoken } from './keys.ts';
-import { FRIENDS, KNOWS_HOMES, NAMES, OLDEST, VERSION, hear, isFriend, type As, type At, type How, type Wear, type Who } from './words.ts';
+import { FRIENDS, NAMES, VERSION, hear, isFriend, type As, type At, type How, type Wear, type Who } from './words.ts';
 
 export interface Env { ISLAND: DurableObjectNamespace<Island>; OWNER_KEY?: string; STAGE?: string; BUILD?: string; COMMIT?: string; BACKUPS?: R2Bucket; ISLE?: string }
 
@@ -26,6 +27,7 @@ export class Island extends DurableObject<Env> {
   sql = this.ctx.storage.sql;
   books = new Books(this.sql);
   ledger = new Ledger(this.sql);
+  release = new Release(this.sql);
   moved = new Set<WebSocket>();
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -48,16 +50,16 @@ export class Island extends DurableObject<Env> {
     if (text === null) return no(413, 'too long');
     let body: Record<string, unknown> = {};
     if (text) try { const v = JSON.parse(text); if (v && typeof v === 'object') body = v; } catch { /* nothing in it */ }
+    // Whether this game is still good comes before everything else: a letter is not opened by one that cannot come in with it.
+    if (!pathname.startsWith('/owner/')) { const old = this.release.refuse(req, pathname, this.ledger.few(), Date.now()); if (old) return no(426, 'too old', old); }
     if (pathname === '/join') return this.join(req, body, no);
     if (pathname.startsWith('/owner/')) return this.owner(req, body, pathname, no);
 
     const key = bearer(req) && (await print('key', bearer(req)));
     const row = key ? this.sql.exec<{ who: string }>('SELECT who FROM keys WHERE key = ?', key).toArray()[0] : undefined;
     if (!row || !isFriend(row.who)) return no(401, 'no such key');
-    const theirs = Number(req.headers.get('x-moshi') ?? 0);
-    if (!(theirs >= (this.ledger.few() ? KNOWS_HOMES : OLDEST))) return no(426, 'too old', { v: VERSION });
     const now = Date.now();
-    if (pathname === '/hello') return Response.json({ who: row.who, v: VERSION, now, build: this.env.BUILD ?? '' });
+    if (pathname === '/hello') return Response.json({ who: row.who, v: VERSION, now, build: this.env.BUILD ?? '', release: this.release.rule(), live: this.release.live() });
     if (pathname === '/homes') return Response.json({ homes: FRIENDS.flatMap((w) => { const b = w === row.who ? undefined : this.books.read(w); return b ? [{ who: w, rev: b.rev, home: home(b.page) }] : []; }) });
     if (pathname === '/isle') {
       const { id, folk } = body;
@@ -76,7 +78,7 @@ export class Island extends DurableObject<Env> {
     this.ctx.acceptWebSocket(ours, [row.who]);
     ours.serializeAttachment(line);
     this.sql.exec('UPDATE keys SET seen = ? WHERE key = ?', now, key);
-    ours.send(JSON.stringify({ t: 'here', you: row.who, v: VERSION, now, isle: this.ledger.state(now), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
+    ours.send(JSON.stringify({ t: 'here', you: row.who, v: VERSION, now, isle: this.ledger.state(now), release: this.release.rule(), live: this.release.live(), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
     this.tell({ t: 'came', who: row.who }, row.who);
     this.count('in');
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + LOOK);
@@ -155,7 +157,13 @@ export class Island extends DurableObject<Env> {
     if (path === '/owner/friends') {
       const day = new Date(now + 9 * 3_600_000).toISOString().slice(0, 10), days = this.sql.exec<{ day: string; k: string; n: number }>('SELECT day, k, n FROM days WHERE day > ? ORDER BY day DESC', new Date(now - 14 * DAY).toISOString().slice(0, 10)).toArray();
       const keys = this.sql.exec<{ who: string; n: number; seen: number }>('SELECT who, COUNT(*) AS n, MAX(seen) AS seen FROM keys GROUP BY who').toArray(), asked = this.sql.exec<{ who: string }>('SELECT DISTINCT who FROM invites').toArray().map((r) => r.who);
-      return Response.json({ friends: FRIENDS.map((who) => ({ who, name: NAMES[who], here: this.lines(who).length > 0, computers: keys.find((k) => k.who === who)?.n ?? 0, seen: keys.find((k) => k.who === who)?.seen ?? 0, invited: asked.includes(who), how: this.lines(who).map((ws) => this.line(ws)?.how)[0], book: this.books.when(who) })), today: Object.fromEntries(days.filter((d) => d.day === day).map((d) => [d.k, d.n])), days, build: this.env.BUILD ?? '', bucket: !!this.env.BACKUPS, backup: await health(this.env.BACKUPS, now), commit: this.env.COMMIT ?? '', size: this.sql.databaseSize, isle: this.ledger.state(now) });
+      return Response.json({ friends: FRIENDS.map((who) => ({ who, name: NAMES[who], here: this.lines(who).length > 0, computers: keys.find((k) => k.who === who)?.n ?? 0, seen: keys.find((k) => k.who === who)?.seen ?? 0, invited: asked.includes(who), how: this.lines(who).map((ws) => this.line(ws)?.how)[0], book: this.books.when(who) })), today: Object.fromEntries(days.filter((d) => d.day === day).map((d) => [d.k, d.n])), days, build: this.env.BUILD ?? '', bucket: !!this.env.BACKUPS, backup: await health(this.env.BACKUPS, now), commit: this.env.COMMIT ?? '', size: this.sql.databaseSize, isle: this.ledger.state(now), release: this.release.rule(), live: this.release.live() });
+    }
+    if (path === '/owner/release' || path === '/owner/live') { // everybody here hears of it at once; whoever is not, at the door
+      const why = path === '/owner/release' ? this.release.set(body, now) : this.release.tell(body);
+      if (why) return no(400, why);
+      this.tell(path === '/owner/release' ? { t: 'release', release: this.release.rule() } : { t: 'live', live: this.release.live() });
+      return Response.json({ release: this.release.rule(), live: this.release.live() });
     }
     if (path === '/owner/export') return new Response(dump(this.sql), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
     if (path === '/owner/backup') {

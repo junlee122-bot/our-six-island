@@ -1,0 +1,199 @@
+extends SceneTree
+## What is new, inside the game (news.gd, renew.gd): the base has nothing in it; a parcel's words and things; nonsense in them; a notice and an hour from the
+## island; and that nobody is asked to begin anew in the middle of anything, and nothing begins before all is written down.
+## The fetching itself, the shelf and the signatures: godot-forge/release/check_patch.mjs. The whole way with finished games: rehearse.mjs.
+##   godot --headless --path godot --script check_renew.gd
+class Pretend extends RefCounted: # stands for boot/patch.gd
+	var asked := 0
+	var why := ""
+	var laid := []
+	func able() -> bool:
+		return true
+	func ask(_by, _t: float) -> Dictionary:
+		asked += 1
+		return {ok = why == "", why = why, id = "b", envelope = "e", list = {seq = 42, show = "0.4.2", news = "우체국 앞에 엽서 꽂이가 생겼어요", packs = []}}
+	func new_to_us(o: Dictionary, id: String) -> bool:
+		return o.id != id
+	func fetch(_by, _l) -> String:
+		return ""
+	func ready_(o: Dictionary) -> bool:
+		laid.append(o.id)
+		return true
+	func arrived(_o) -> void:
+		pass
+	func excuse() -> void:
+		pass
+var bad := 0
+var asked := 0
+var m: Node3D
+func ok(what: String, yes: bool) -> void:
+	asked += 1
+	if not yes:
+		bad += 1
+		print("PROBLEM ", what)
+func secs(t: float) -> void:
+	for i in int(t / .05):
+		m.tick(.05)
+func at(p: Vector2) -> void:
+	m.go(p)
+	m.P.p = p
+	m.P.act = "idle"
+	m.shop.going = {}
+func _init() -> void:
+	m = load("res://main.tscn").instantiate()
+	root.add_child(m)
+	await process_frame
+	await process_frame
+	m.G.wait = 1e6
+	m.begin()
+	m.story.stop()
+	var N: News = m.news
+	var R: Renew = m.renew
+	# ---- words and things
+	ok("the base has nothing of its own in it", N.things.is_empty() and N.words.is_empty() and N.tells("stamps", ["a"]) == ["a"])
+	var o: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../godot-forge/parcels/42/content/now.json"))
+	ok("the first parcel can be read, and is about one thing", o.things.size() == 1 and o.words.keys() == ["stamps"])
+	var box: Dictionary = o.things[0].duplicate()
+	var before := Place.solid(Vector2(box.at[0], box.at[1]), .02)
+	N.lay(o)
+	ok("a thing this game has never heard of is simply not there", N.things.is_empty() or ResourceLoader.exists("res://goods/cardrack.scn"))
+	o.things[0].goods = "teapot" if ResourceLoader.exists("res://goods/teapot.scn") else "bell"
+	ok("(a thing it does know)", ResourceLoader.exists("res://goods/%s.scn" % o.things[0].goods))
+	N.lay(o)
+	ok("one small thing by the post office", N.things.size() == 1 and N.things[0].name == "엽서 꽂이")
+	ok("which stands in nobody's way", Place.solid(Vector2(box.at[0], box.at[1]), .02) == before)
+	var by := 0
+	for i in 24:
+		var q: Vector2 = N.things[0].p + Vector2.from_angle(i / 24. * TAU) * 1.05
+		if Place.stand(q, .28):
+			at(q)
+			by += int(m.nearest() == ["news", "엽서 구경하기"])
+	ok("it can be looked at from some sides: %d, the rest is the door" % by, by >= 5)
+	var from := Vector2.ZERO
+	for i in 24:
+		var q: Vector2 = N.things[0].p + Vector2.from_angle(i / 24. * TAU) * 1.05
+		if Place.stand(q, .28) and from == Vector2.ZERO:
+			at(q)
+			if m.nearest() == ["news", "엽서 구경하기"]:
+				from = q
+	var door: Dictionary = m.shop.doors.filter(func(d): return d.id == "post")[0] if "doors" in m.shop else {}
+	ok("the post office has a door", not door.is_empty())
+	at(door.p)
+	ok("and one can still go in: %s" % [m.nearest()], m.nearest().size() == 2 and m.nearest()[0] == "enter")
+	var heard := {}
+	for i in 2:
+		at(from)
+		m.doing("news")
+		secs(1.5)
+		heard[N.turn] = true
+	ok("it says one thing, and then the other", heard.size() == 2 and N.turn == 2)
+	at(from + Vector2(6., 0.))
+	ok("from afar it says nothing", N.offer().is_empty())
+	ok("the new words on the stamps", N.tells("stamps", ["a"])[0].begins_with("새 우표") and N.tells("drawer", ["a"]) == ["a"])
+	for junk in [{}, {words = 5, things = 5}, {words = {stamps = "x"}, things = [5, {}, {goods = "../main", at = [0., 0., 0.], say = ["a"]}, {goods = "teapot", at = [0., "b", 0.], say = ["a"]}, {goods = "teapot", at = [0., 0., 0.], say = []}]}, {words = {nowhere = ["a"], stamps = ["x".repeat(500)]}}]:
+		N.lay(junk)
+		ok("nonsense is nothing: %s" % str(junk).left(60), N.things.is_empty() and N.words.is_empty())
+	# ---- the hour
+	at(Vector2(1., 6.5))
+	var now: float = m.net.now() * 1000.
+	var say := func() -> String:
+		m.toast("")
+		N.beat = 2.
+		N.step(.05)
+		return m.hud.toast.text
+	N.hear({notice = {id = "n1", text = "오늘 밤 별이 많대요", until = now + 60000.}, events = [{id = "e1", kind = "gather", title = "별 보러 모여요", place = "plaza", at = now + 300000., until = now + 900000.}, {id = "e2", kind = "raid", title = "x", place = "plaza", at = now, until = now + 9000.}, {id = "e3", kind = "gather", title = "x", place = "moon", at = now, until = now + 9000.}, 5]})
+	ok("only what it knows is taken", N.live.events.size() == 1)
+	ok("the notice, once", say.call() == "오늘 밤 별이 많대요")
+	ok("and then that something is about to begin", say.call().begins_with("잠시 뒤 광장에서"))
+	ok("and then nothing more", say.call() == "")
+	ok("the hall's calendar has it", "광장에서 별 보러 모여요" in N.calendar())
+	m.net.ahead += 300000.
+	ok("the hour itself", say.call().begins_with("댕, 댕. 광장에서"))
+	ok("once", say.call() == "")
+	N.told = {}
+	N.live.notice = null
+	ok("whoever comes late still hears of it", say.call().begins_with("댕"))
+	m.net.ahead += 900000.
+	N.told = {}
+	ok("and afterwards nobody does", say.call() == "" and N.calendar() == "")
+	m.net.ahead -= 1200000.
+	for junk in [null, 5, [], {notice = 5, events = 5}, {notice = {id = 1}, events = [{}]}]:
+		N.hear(junk)
+		ok("nonsense from the island is nothing", N.live.notice == null and N.live.events.is_empty())
+	# ---- being asked
+	var P := Pretend.new()
+	R.p = P
+	R.rehearsal = true
+	var calm := func() -> bool:
+		secs(4.)
+		return R.card.visible
+	at(Vector2(1., 6.5))
+	ok("nothing new, no card", not calm.call())
+	m.sea.on = true
+	R.t = Renew.EVERY + 1.
+	R.step(.05)
+	ok("it is fetched while you fish, and laid up", P.asked == 1 and P.laid == ["b"] and R.ready_.get("id", "") == "b")
+	for i in 100:
+		R.step(.05)
+	ok("without a word", not R.card.visible)
+	m.sea.on = false
+	for i in 30:
+		R.step(.05)
+	ok("nor in the very moment after", not R.card.visible)
+	for i in 40:
+		R.step(.05)
+	ok("your hands are free: the card", R.card.visible)
+	var held := {}
+	var busy := func(what: String, on: Callable, off: Callable) -> void:
+		on.call()
+		R.step(.05)
+		held[what] = not R.card.visible
+		off.call()
+		for i in 60:
+			R.step(.05)
+		held[what + ", after"] = R.card.visible
+	busy.call("fishing", func(): m.sea.on = true, func(): m.sea.on = false)
+	busy.call("speaking", func(): m.talking = true, func(): m.talking = false)
+	busy.call("walking", func(): m.P.act = "walk", func(): m.P.act = "idle")
+	busy.call("furnishing", func(): m.homes.deco = true, func(): m.homes.deco = false)
+	busy.call("a book open", func(): m.open_book("bag"), func(): m.book.close())
+	busy.call("cards", func(): m.cards.on = true, func(): m.cards.on = false)
+	busy.call("yut", func(): m.yut.on = true, func(): m.yut.on = false)
+	busy.call("in the water", func(): m.play.wet = true, func(): m.play.wet = false)
+	busy.call("in bed", func(): m.nap.step = "asleep", func(): m.nap.step = "")
+	busy.call("the menu", func(): m.hud.menu.visible = true, func(): m.hud.menu.visible = false)
+	busy.call("the first page", func(): m.title.visible = true, func(): m.title.visible = false)
+	busy.call("asking the island", func(): m.story.stay.asking = true, func(): m.story.stay.asking = false)
+	for k in held:
+		ok("the card: %s" % k, held[k])
+	R.put_off()
+	for i in 200:
+		R.step(.05)
+	ok("later is later", not R.card.visible)
+	R.t = Renew.EVERY + 1.
+	R.step(.05)
+	await process_frame
+	ok("the same is not fetched twice", P.laid == ["b"])
+	P.why = "host"
+	R.t = Renew.EVERY + 1.
+	R.step(.05)
+	await process_frame
+	ok("one for which a whole new game is needed is not asked for again and again", R.whole)
+	# ---- anew
+	var wait := func() -> void:
+		for i in 400:
+			m.tick(.05)
+			await process_frame
+			if R.begun or R.why:
+				break
+	R.later = 0.
+	R.begin()
+	ok("to bed first", m.nap.step != "" and not R.begun)
+	await wait.call()
+	ok("and only then anew", R.begun and R.why == "" and m.going)
+	R.begun = false
+	R.going = false
+	m.going = false
+	m._bars_back()
+	print("asked %d problems %d" % [asked, bad])
+	quit(int(bad > 0))

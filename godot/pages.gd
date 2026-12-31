@@ -14,6 +14,8 @@ var busy := false
 var t := 0.
 var clash := false # another page got there first: nothing more is written until the first page has asked
 var theirs := {} # the island's page, while you choose
+var elsewhere := false # another computer of yours is walking there: it is that one's turn to write (423)
+var old := false # the island takes no page from a game this old (426). What was on its way stays written down here, for the new one to ask after
 
 func _init(n: Net) -> void:
 	net = n
@@ -68,7 +70,8 @@ static func _plain(v): # 3 and 3.0 are one number
 		return o
 	return v
 
-## At the door, before you go in. then("ok" | "two" | "old"). When the island does not answer you go in with what is here.
+## At the door, before you go in. then("ok" | "two" | "stuck" | "newer" | "old" | "code" | "far"). Without the island's page nobody goes in: they
+## would play on over something they have not seen, and be asked to choose afterwards. Walking alone is still open to them.
 func meet(then: Callable) -> void:
 	if net.who != main.me.who:
 		main.become(net.who)
@@ -79,11 +82,14 @@ func meet(then: Callable) -> void:
 	if o.get("url", "") == net.url and o.get("who", "") == net.who:
 		_know(o)
 	clash = false
+	elsewhere = false
+	old = false
 	theirs = {}
 	net.ask("/book" + ("?id=" + str(sent.get("id", "")) if sent else ""), HTTPClient.METHOD_GET, "", func(st, got):
 		if st != 200:
 			owed = true
-			then.call("ok")
+			old = st == 426
+			then.call("old" if old else "code" if st == 401 else "far")
 			return
 		var there := int(got.get("rev", 0))
 		var p = got.get("page")
@@ -95,8 +101,8 @@ func meet(then: Callable) -> void:
 		if p.get("who") != main.me.who or not p.get("v") is float:
 			then.call("ok") # not a page of yours: leave both alone
 			return
-		if p.v > Purse.V:
-			then.call("old")
+		if p.v > Purse.V: # written by a newer game on another computer
+			then.call("newer")
 			return
 		if got.get("had", false): # it had arrived after all
 			mark = str(sent.get("mark", ""))
@@ -163,7 +169,7 @@ func flush(then: Callable, goes := 3) -> void:
 			then.call())
 func write(then := Callable()) -> void:
 	t = 0.
-	if busy or clash or not net.key or net.who != main.me.who:
+	if busy or clash or old or not net.key or net.who != main.me.who:
 		if then:
 			then.call()
 		return
@@ -183,6 +189,7 @@ func write(then := Callable()) -> void:
 	owed = false # what changes from now on is owed anew
 	net.ask("/book", HTTPClient.METHOD_PUT, under.body, func(st, o):
 		busy = false
+		elsewhere = st == 423
 		if st == 200:
 			_agreed(int(o.rev), under.mark)
 			under = {}
@@ -199,7 +206,21 @@ func write(then := Callable()) -> void:
 		elif st in [400, 413]:
 			under = {} # it will not be taken, however often it is asked
 			push_warning("the island did not take the page: %d" % st)
-		else:
+		elif st == 426: # it will not be taken, however often it is asked: the new game asks after it, by the same name
+			owed = true
+			old = true
+		else: # nobody answered, or somebody else's turn: word for word again
 			owed = true
 		if then:
 			then.call())
+## What keeps this computer and the island from having the same page; "" when nothing does. A game too old to write is settled when it is written down here.
+func unsettled() -> String:
+	if clash:
+		return "clash"
+	if old:
+		return ""
+	if elsewhere:
+		return "elsewhere"
+	if busy:
+		return "busy"
+	return "owed" if owed or under or sent or net.who != main.me.who or fingerprint(now()) != mark else ""

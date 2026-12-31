@@ -404,7 +404,7 @@ func doing(k: String) -> bool:
 			if k == "model" and main.story.stay.may_flip():
 				main.story.stay.flip()
 			else:
-				say(o[0], next(k, main.story.stay.tells(o[4]) if k == "model" else main.story.nests.tells(k, o[4]))), o[2])
+				say(o[0], next(k, main.story.stay.tells(o[4]) if k == "model" else main.news.tells(k, main.story.nests.tells(k, o[4])))), o[2])
 		return true
 	if k.begins_with("seed_"):
 		var c := k.trim_prefix("seed_")
@@ -489,7 +489,7 @@ func doing(k: String) -> bool:
 			look(Vector2(-4.85, -2.95))
 			var d := Time.get_datetime_dict_from_system()
 			var left: int = [31, 29 if d.year % 4 == 0 else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][d.month - 1] - d.day
-			main.play._work("drawer", func(): say("%d월 %d일 %s요일" % [d.month, d.day, ["일", "월", "화", "수", "목", "금", "토"][d.weekday]], "놀이집 등불은 오늘 윷이에요. " + ("이번 달은 오늘이 마지막이에요." if left == 0 else "이번 달은 %d일 남았어요." % left)), .95)
+			main.play._work("drawer", func(): say("%d월 %d일 %s요일" % [d.month, d.day, ["일", "월", "화", "수", "목", "금", "토"][d.weekday]], main.news.calendar() if main.news.calendar() else "놀이집 등불은 오늘 윷이에요. " + ("이번 달은 오늘이 마지막이에요." if left == 0 else "이번 달은 %d일 남았어요." % left)), .95)
 		"mugs":
 			look(Vector2(4.85, -3.1))
 			main.play._work("drawer", func():

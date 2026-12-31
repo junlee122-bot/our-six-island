@@ -24,6 +24,8 @@ var pause := 1. # until the next try
 var lag := {ms = 0., worst = 0., again = 0, sent = 0} # there and back
 var left := {} # friend -> when they went out of sight
 var newest := "" # the build the island knows of
+var seq := 0 # the number of the release this is (renew.gd)
+var too_old := false # the island has said so
 var sent_at := []
 var sent := {}
 var at_t := 0.
@@ -33,6 +35,7 @@ var last := {clip = "", clip_t = 0., feel = "", feel_t = 0., n = 0}
 
 func setup(m: Node3D) -> void:
 	main = m
+	seq = Renew.seq()
 	var j := JSON.new()
 	if j.parse(FileAccess.get_file_as_string("res://server.json")) == OK and j.data is Dictionary:
 		url = str(j.data.get("url", ""))
@@ -91,13 +94,13 @@ func ask(path: String, method: int, body: String, then: Callable) -> void: # the
 		q.queue_free()
 		var j := JSON.new()
 		then.call(code, j.data if j.parse(raw.get_string_from_utf8()) == OK and j.data is Dictionary else {}))
-	var h := ["X-Moshi: %d" % V, "Content-Type: application/json"]
+	var h := ["X-Moshi: %d" % V, "X-Moshi-Seq: %d" % seq, "Content-Type: application/json"]
 	if key and path != "/join":
 		h.append("Authorization: Bearer " + key)
 	if q.request(url + path, h, method, body) != OK:
 		q.queue_free()
 		then.call(0, {})
-## With the letter somebody sent you. then("ok" | "no" | "wait" | "far", minutes)
+## With the letter somebody sent you. then("ok" | "no" | "wait" | "old" | "far", minutes). "old": it was not opened, and is still good for the new game.
 func join(code: String, then: Callable) -> void:
 	ask("/join", HTTPClient.METHOD_POST, JSON.stringify({code = code}), func(st, o):
 		if st == 200 and o.get("who") in main.FRIENDS and o.get("key") is String:
@@ -107,7 +110,7 @@ func join(code: String, then: Callable) -> void:
 			again() # at once a second time: often something else only had its hand on the folder
 			then.call("ok", 0)
 		else:
-			then.call("no" if st == 404 else "wait" if st == 429 else "far", ceili(float(o.get("wait", 0)) / 60.)))
+			then.call("no" if st == 404 else "wait" if st == 429 else "old" if st == 426 else "far", ceili(float(o.get("wait", 0)) / 60.)))
 ## Is the key still good, and whose is it? then("ok" | "code" | "old" | "far")
 func knock(then: Callable) -> void:
 	ask("/hello", HTTPClient.METHOD_GET, "", func(st, o):
@@ -115,12 +118,18 @@ func knock(then: Callable) -> void:
 			who = o.who
 			ahead = float(o.get("now", 0.)) - Time.get_unix_time_from_system() * 1000.
 			newest = str(o.get("build", ""))
+			too_old = false
+			main.renew.heard(o.get("release"))
+			main.news.hear(o.get("live"))
 			then.call("ok")
 		elif st == 401:
 			_forget()
 			then.call("code")
 		else:
-			then.call("old" if st == 426 else "far"))
+			too_old = st == 426
+			if too_old:
+				main.renew.heard({min = o.get("min", 0), seq = o.get("seq", 0)})
+			then.call("old" if too_old else "far"))
 
 # ---- walking
 func on() -> bool:
@@ -154,11 +163,14 @@ func _go(s: String) -> void:
 				_go("open")
 			elif r == "far":
 				_go("wait")
+			elif r == "old" and main.started and not main.title.visible: # in the middle of a walk nobody is shown the door: they go on by themselves, and are asked when their hands are free
+				leave()
+				main.hud.friends(null, "새 판을 열면 섬에 다시 이어져요")
 			else:
 				_out(r))
 	elif s == "open":
 		ws = WebSocketPeer.new()
-		ws.handshake_headers = PackedStringArray(["Authorization: Bearer " + key, "X-Moshi: %d" % V])
+		ws.handshake_headers = PackedStringArray(["Authorization: Bearer " + key, "X-Moshi: %d" % V, "X-Moshi-Seq: %d" % seq])
 		if ws.connect_to_url(url.replace("http", "ws") + "/walk") != OK: # http -> ws, https -> wss
 			_go("wait")
 	elif s == "wait":
@@ -258,6 +270,8 @@ func _hear(raw: String) -> void:
 			sent_at = []
 			sent = {}
 			main.ledger.hear(m.get("isle"))
+			main.renew.heard(m.get("release"))
+			main.news.hear(m.get("live"))
 			ahead = float(m.now) - Time.get_unix_time_from_system() * 1000.
 			var here := []
 			for q in m.friends:
@@ -286,6 +300,10 @@ func _hear(raw: String) -> void:
 					mates[q.who].see(q)
 		"isle":
 			main.ledger.hear(m.get("isle"))
+		"release":
+			main.renew.heard(m.get("release"))
+		"live":
+			main.news.hear(m.get("live"))
 		"home":
 			if w in main.FRIENDS:
 				main.homes.live[w] = main.homes.round_
