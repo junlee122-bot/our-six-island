@@ -1,5 +1,9 @@
 class_name Figure extends RefCounted
 ## One skeleton and one set of motions for everyone; the person is what hangs on it.
+const LEAN := Vector3(.14, 1., -.36) # which way an umbrella goes up from the hand: laid back, and a little out past the hair
+const POSE := .95 # how far out the arm is that holds it
+var slant := LEAN # both of them as the hair of today wants them (brolly.gd)
+var fits := false
 var root: Node3D
 var sk: Skeleton3D
 var bone := {}
@@ -95,7 +99,7 @@ static func friend(who: String, props: Node3D) -> Figure:
 		for q in kit.people:
 			if kit.legs == "" and "legs" in kit.people[q].slots:
 				kit.legs = q
-	var f := Figure.new(null, who, {leg = kit.joints.hips[1], seat = .48, size = 1.05, right = false, pose = Vector3(-1.1, 0, .68), fore = -.25}) # out by the shoulder: the stick of an umbrella goes up beside the head, not through it
+	var f := Figure.new(null, who, {leg = kit.joints.hips[1], seat = .48, size = 1.05, right = false, pose = Vector3(-1.1, 0, POSE), fore = -.25}) # out by the shoulder: the stick of an umbrella goes up beside the head, not through it
 	f.root = Node3D.new()
 	f.sk = Skeleton3D.new()
 	f.root.add_child(f.sk)
@@ -140,7 +144,7 @@ static func friend(who: String, props: Node3D) -> Figure:
 		if a == "umbrella":
 			for c in p.get_children():
 				c.free()
-			p.add_child(Goods.make("brolly"))
+			p.add_child(Brolly.make(""))
 		hold.add_child(p)
 		f.parts[a] = p
 	f.parts.scarf.position = Vector3(0, -.13, .01)
@@ -233,7 +237,12 @@ func _carry(act: String) -> void:
 func dress(what: Dictionary) -> void:
 	for slot in what:
 		if slot != "who":
+			if slot == "brolly" and parts.has("umbrella") and wears.get("brolly", "") != what[slot]:
+				for c in parts.umbrella.get_children():
+					c.queue_free()
+				parts.umbrella.add_child(Brolly.make(what[slot]))
 			wears[slot] = what[slot]
+	fits = false
 	for c in sk.get_children():
 		if c is MeshInstance3D:
 			c.queue_free()
@@ -1484,6 +1493,9 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 				clip = ""
 		aR = aR.lerp(Vector3(h.x, -h.y, -h.z), g)
 		fR = lerpf(fR, h.w, g)
+	if sk and not fits and parts.umbrella.visible:
+		fits = true
+		Brolly.fit(self)
 	if w.hold > .01:
 		if hold_right:
 			aR = aR.lerp(hold_pose, w.hold)
@@ -1532,8 +1544,8 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	if not sk:
 		face_mat.set_shader_parameter("tex", faces.smile if act in ["dance", "eat"] or smile > 0. else faces.blink if blink < 0. else faces.open)
 	if parts.has("umbrella") and parts.umbrella.visible:
-		var u: Node3D = parts.umbrella # it stands up whatever the arm does, and turns with whoever holds it: the top is over them, not over the stick
-		u.quaternion = (u.get_parent() as Node3D).global_basis.get_rotation_quaternion().inverse() * root.global_basis.get_rotation_quaternion()
+		var u: Node3D = parts.umbrella # laid back over the shoulder whatever the arm does, and turning with whoever holds it
+		u.quaternion = (u.get_parent() as Node3D).global_basis.get_rotation_quaternion().inverse() * root.global_basis.get_rotation_quaternion() * Quaternion(Vector3.UP, slant.normalized())
 		u.position = Vector3(0, -.05, .02)
 	if cape_mat:
 		var sp := clampf(v / 4., 0., 1.)

@@ -42,12 +42,18 @@ export const TOOLS = {
   bed(b) { b.add(blob(0.17, 3, 0.12, 1.1), '#7a5a40', { p: [0, 0.012, 0], s: [1.05, 0.3, 0.95] }); for (let i = 0; i < 7; i++) b.add(blob(0.022, 1, 0.2), i % 2 ? '#6b4d36' : '#8a694c', { p: [Math.cos(i * 0.9) * 0.14, 0.028, Math.sin(i * 0.9) * 0.13] }); },
   /** The everyday umbrella, held in the left hand out by the shoulder: y 0 is the grip and z is ahead. A head here is wider than an arm is long,
    *  so the stick goes up past it, leaning out a little, and the top sits back over whoever is under it. The numbers go with Figure.friend's pose. */
-  brolly(b) {
-    const up = (h) => [0.18 * h, h, 0.087 * h], hub = [-0.23, 0, -0.12], [x, y, z] = up(-0.24);
-    b.add(sweep([up(-0.12), up(0.5), up(1.02)], 0.011, { n: 10 }), '#e9e4da');
-    b.add(sweep([up(-0.05), up(-0.14), up(-0.2), [x - 0.006, y, z + 0.02], [x - 0.01, y - 0.004, z + 0.055], [x - 0.01, y + 0.034, z + 0.075]], 0.017, { n: 10 }), '#8a5a36');
-    const g = lathe([[0.01, 0.97], [0.2, 0.93], [0.4, 0.82], [0.56, 0.64], [0.55, 0.63], [0.38, 0.79], [0.2, 0.9], [0.01, 0.94]], 8); g.computeVertexNormals();
-    b.add(g, '#e8b23a', { p: [hub[0], 0.28, hub[2]], s: [1.14, 1, 1.14] }); b.add(ball(0.025, 12, 9), '#c8402f', { p: [hub[0], 1.26, hub[2]] });
+  brolly(b) { // straight through the middle of its top; how far it leans back over the shoulder is figure.gd's (LEAN)
+    b.add(sweep([[0, -0.14, 0], [0, 0.6, 0], [0, 1.35, 0]], 0.012, { n: 10 }), '#e9e4da');
+    b.add(sweep([[0, -0.06, 0], [0, -0.16, 0], [0, -0.23, 0], [0, -0.265, 0.018], [0, -0.27, 0.05], [0, -0.235, 0.072]], 0.018, { n: 10 }), '#8a5a36');
+    const g = lathe([[0.01, 0.4], [0.24, 0.355], [0.46, 0.235], [0.655, 0.03], [0.645, 0.018], [0.44, 0.205], [0.24, 0.322], [0.01, 0.37]], 8); g.computeVertexNormals();
+    // panel by panel, each its own piece: every second one a shade apart, so that the game can tell them and give them other colours (brolly.gd, PANELS)
+    const o = g.toNonIndexed(), P = o.attributes.position; for (const k of [0, 1]) {
+      const keep = []; for (let i = 0; i < P.count; i += 3) { let a = Math.atan2(P.getX(i) + P.getX(i + 1) + P.getX(i + 2), P.getZ(i) + P.getZ(i + 1) + P.getZ(i + 2)); if ((Math.floor(((a + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 2) === k) keep.push(i, i + 1, i + 2); }
+      const h = new T.BufferGeometry(); for (const n of ['position', 'normal', 'uv']) { const f = o.attributes[n]; if (f) h.setAttribute(n, new T.BufferAttribute(new Float32Array(keep.flatMap((i) => Array.from({ length: f.itemSize }, (_, q) => f.array[i * f.itemSize + q]))), f.itemSize)); }
+      b.add(h, ['#e8b23a', '#e9b742'][k], { p: [0, 0.98, 0], s: [1.33, 1.04, 1.33] });
+    }
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, at = (r, y) => [Math.sin(a) * r, y, Math.cos(a) * r]; b.add(sweep([at(0.012, 1.07), at(0.2, 1.18), at(0.4, 1.22)], 0.005, { n: 6 }), '#cfc6b4'); }
+    b.add(ball(0.03, 12, 9), '#c8402f', { p: [0, 1.41, 0] });
   },
 };
 void tri;

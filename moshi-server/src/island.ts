@@ -5,6 +5,7 @@ import { Books, LONGEST, bare, dump, putBack, sound, whole } from './books.ts';
 import { health, keep, vouch } from './copies.ts';
 import { home } from './homes.ts';
 import { Ledger, dayOf } from './ledger.ts';
+import { Museum } from './museum.ts';
 import { give, long } from './pass.ts';
 import { Post } from './post.ts';
 import { Release } from './release.ts';
@@ -35,6 +36,7 @@ export class Island extends DurableObject<Env> {
   shared = new Shared(this.sql);
   town = new Town(this.sql);
   post = new Post(this.sql);
+  museum = new Museum(this.sql);
   /** What o'clock it is. Only on an island of one's own computer may a check set the clock forward or back. */
   now(): number { return Date.now() + (this.env.STAGE === 'local' || this.env.PRACTICE === 'yes' ? Number(this.env.CLOCK ?? 0) || 0 : 0); }
   /** Goes up with every piece of news that everybody is told. An answer to one friend can arrive after news that is younger than it; by this the game knows. */
@@ -51,7 +53,10 @@ export class Island extends DurableObject<Env> {
   }
 
   /** A new island where nobody has been yet, if it was made to begin with a few. On any other the setting does nothing. */
-  begin(): void { if (this.env.ISLE === 'few' && bare(this.sql)) this.ctx.storage.transactionSync(() => this.ledger.open(Date.now())); }
+  begin(): void {
+    if (this.env.ISLE === 'few' && bare(this.sql)) this.ctx.storage.transactionSync(() => this.ledger.open(Date.now()));
+    this.ctx.storage.transactionSync(() => this.museum.open(Date.now()));
+  }
 
   async fetch(req: Request): Promise<Response> {
     const { pathname } = new URL(req.url), no = (status: number, error: string, more = {}) => Response.json({ error, ...more }, { status });
@@ -94,6 +99,11 @@ export class Island extends DurableObject<Env> {
       if (JSON.stringify(town) !== before) this.tell({ t: 'town', town, turn: ++this.turn });
       return why ? no(409, why, { town, turn: this.turn }) : Response.json({ town, turn: this.turn });
     }
+    if (pathname === '/gift') { // for the museum: it is on their page already, and in nobody's bag
+      const before = JSON.stringify(this.museum.state()), g = this.ctx.storage.transactionSync(() => this.museum.give(row.who as Who, body.id, this.books.read(row.who as Who)?.page, now)), museum = this.museum.state();
+      if (JSON.stringify(museum) !== before) this.tell({ t: 'museum', museum, turn: ++this.turn });
+      return 'why' in g ? no(409, g.why, { museum, turn: this.turn }) : Response.json({ ...g, museum, turn: this.turn });
+    }
     if (pathname === '/post') { // letters between two friends: each is told their own side of it, and nobody else anything
       if (!this.lines(row.who).length) return no(409, 'not here');
       const at = this.now(), who = row.who, here = FRIENDS.filter((w) => this.lines(w).length), was = here.map((w) => JSON.stringify(this.post.state(w, at)));
@@ -112,7 +122,7 @@ export class Island extends DurableObject<Env> {
     this.ctx.acceptWebSocket(ours, [row.who]);
     ours.serializeAttachment(line);
     this.sql.exec('UPDATE keys SET seen = ? WHERE key = ?', now, key);
-    ours.send(JSON.stringify({ t: 'here', you: row.who, v: VERSION, now: this.now(), turn: this.turn, isle: this.ledger.state(now), shared: this.shared.state(this.now()), town: this.town.state(this.now()), post: this.post.state(row.who, this.now()), release: this.release.rule(), live: this.release.live(), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
+    ours.send(JSON.stringify({ t: 'here', you: row.who, v: VERSION, now: this.now(), turn: this.turn, isle: this.ledger.state(now), shared: this.shared.state(this.now()), town: this.town.state(this.now()), post: this.post.state(row.who, this.now()), museum: this.museum.state(), release: this.release.rule(), live: this.release.live(), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
     this.tell({ t: 'came', who: row.who }, row.who);
     this.count('in');
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + LOOK);
@@ -238,7 +248,7 @@ export class Island extends DurableObject<Env> {
     if (!isFriend(who)) return no(400, 'who?');
     if (path === '/owner/olds') return Response.json({ olds: this.books.olds(who) });
     if (path === '/owner/turn') {
-      const rev = this.ctx.storage.transactionSync(() => this.books.turn(who, Number(body.rev)));
+      const rev = this.ctx.storage.transactionSync(() => this.books.turn(who, Number(body.rev), now, (page, at) => this.museum.since(who, page, at)));
       if (rev === null) return no(404, 'no such page');
       this.moved_in(who);
       for (const ws of this.lines(who)) this.close(ws, TURNED, 'the page was turned back');

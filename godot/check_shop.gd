@@ -55,7 +55,7 @@ func _init() -> void:
 		while t < s:
 			m.tick(.033)
 			t += .033
-	for w in [["thresh", 2], ["makima", 1]]:
+	for w in [["thresh", 3], ["makima", 1]]:
 		for n in m.crowd:
 			if n.who == w[0]:
 				m.P.p = n.p + Vector2(sin(n.home), cos(n.home)) * 1.6
@@ -123,5 +123,47 @@ func _init() -> void:
 	h.open("user://check-museum.json")
 	ok("the museum is kept: %s" % [h.museum], h.museum == {"carp": "hohyeon"})
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://check-museum.json"))
+	# an umbrella of another colour: tried, bought once, kept, changed in the wardrobe
+	p.mine().beom = 700
+	p.mine().bag.clear()
+	m.open_book("brolly")
+	ok("the stand by the door: %d of them" % m.book.rack().size(), m.book.visible and m.book.rack().size() == Brolly.KINDS.size() + 1)
+	m.sky.rain = 0.
+	go.call(.4)
+	ok("you stand under it to choose", m.P.fig.parts.umbrella.visible)
+	m.book._try("brolly", "mint2")
+	go.call(1.)
+	ok("tried on, not yours", m.P.fig.wears.brolly == "mint2" and m.me.brolly == "" and p.mine().beom == 700)
+	m.book.close()
+	go.call(.4)
+	ok("back in the stand", m.P.fig.wears.brolly == "" and not m.P.fig.parts.umbrella.visible)
+	m.open_book("brolly")
+	m.book._try("brolly", "mint2")
+	m.book._pay()
+	ok("bought: %s left" % p.mine().beom, m.me.brolly == "mint2" and p.mine().beom == 0 and p.has("brolly", "mint2"))
+	m.book._try("brolly", "navy")
+	m.book._pay()
+	ok("no money, no umbrella", m.me.brolly == "mint2" and not p.has("brolly", "navy"))
+	m.book.close()
+	go.call(.4)
+	ok("still the one that was paid for", m.P.fig.wears.brolly == "mint2")
+	m.open_book("wardrobe")
+	m.book.slot = "brolly"
+	m.book.draw_all()
+	ok("the wardrobe has two: %s" % [m.book.rack()], m.book.rack() == [["brolly", ""], ["brolly", "mint2"]])
+	m.book._try("brolly", "")
+	m.book.close()
+	ok("the yellow one again, for nothing", m.me.brolly == "" and m.P.fig.wears.get("brolly", "") in ["", "mint2"])
+	p.mine().own.append("brolly:from_next_year")
+	p.me = m.me
+	p.save("user://check-brolly.json")
+	var u := Purse.new()
+	u.open("user://check-brolly.json")
+	u.who = p.who
+	ok("kept: %s" % [u.mine().own], "brolly:mint2" in u.mine().own and not "brolly:from_next_year" in u.mine().own)
+	u.save("user://check-brolly.json")
+	ok("one this game does not know is handed on", "from_next_year" in FileAccess.get_file_as_string("user://check-brolly.json"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://check-brolly.json"))
+	ok("a friend's umbrella is seen as it is, an unknown one stays yellow", Mate.known(m, {brolly = "navy2"}).get("brolly") == "navy2" and not Mate.known(m, {brolly = "zebra"}).has("brolly"))
 	print("problems ", bad)
 	quit(bad)

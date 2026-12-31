@@ -6,7 +6,7 @@ const GAP := 60.
 ## Whose room it is, the door it lies behind, where you come in, who is there and what can be touched: [what, x, z, how near, what the button says].
 const SHOPS := {
 	lamps = {door = "general", name = "등불 잡화점", mat = [-2.6, 2.95], folk = {thresh = [-1.9, -2.35, .15]}, touch = [
-		["drawer", .35, -3.15, 1.25, "서랍 열어 보기"], ["sell", -.95, -1.15, 1.0, "저울에 팔 것 올리기"], ["today", 1.35, 1.35, .9, "오늘의 가구 보기"]]},
+		["drawer", .35, -3.15, 1.25, "서랍 열어 보기"], ["sell", -.95, -1.15, 1.0, "저울에 팔 것 올리기"], ["today", 1.35, 1.35, .9, "오늘의 가구 보기"], ["brolly", -4.55, 2.55, 1.05, "우산꽂이에서 골라 보기"]]},
 	clothes = {door = "tailor", name = "보송 옷집", mat = [.1, 2.95], folk = {makima = [2.9, .95, -.75], gwen = [-3.15, 1.75, .75]}, touch = [
 		["clothes", 4.35, -.15, 1.3, "걸린 옷 입어 보기"], ["wardrobe", .1, -3.3, 1.15, "거울 앞에서 갈아입기"]]},
 	bakery = {door = "bakery", name = "느긋한 빵집", mat = [-.4, 2.95], folk = {himmel = [-.2, -2.15, .05], frieren = [3.35, -4., .1, 3]}, touch = [
@@ -261,7 +261,7 @@ func offer() -> Array:
 		best[1] = "%s%s 기증하기" % [Goods.about(l[0]).name, " 말고도 %d가지" % (l.size() - 1) if l.size() > 1 else ""] if l else "기증한 것 세어 보기"
 	var near_case := case_near(P.p)
 	if near_case and (best.is_empty() or best[0] != "donate"):
-		best = ["case", Goods.about(near_case).name + " 보기" if main.purse.museum.has(near_case) else "빈 받침 보기"]
+		best = ["case", Goods.about(near_case).name + " 보기" if main.hall.has(near_case) else "빈 받침 보기"]
 		least = .5
 	var s := seat_near(P.p)
 	if not s.is_empty() and s.d < least * 1.2:
@@ -298,7 +298,7 @@ func taken(at: Vector2) -> bool:
 func fresh_ones() -> Array:
 	var l := []
 	for q in main.purse.mine().bag:
-		if room and room.cases.has(q.k) and not main.purse.museum.has(q.k) and not q.k in l:
+		if room and room.cases.has(q.k) and not main.hall.has(q.k) and not q.k in l:
 			l.append(q.k)
 	return l
 func case_near(p: Vector2) -> String:
@@ -472,6 +472,10 @@ func doing(k: String) -> bool:
 					main.show_lines([{sell = "어디 볼까요. 저울은 거짓말을 못 해요, 후후.", clothes = "입어 봐요. 거울 앞까지는 세 걸음이에요."}[k]], main.open_book.bind(k))
 					return true
 			main.open_book(k)
+		"brolly":
+			look(Vector2(-4.75, 2.75))
+			main.play._work("drawer", func(): pass, .7)
+			main.play.job.after = func(): main.open_book("brolly")
 		"today":
 			look(Vector2(1.8, .7))
 			main.open_book("furniture")
@@ -535,22 +539,18 @@ func doing(k: String) -> bool:
 		"donate":
 			var l := fresh_ones()
 			look(Vector2(0., -2.2))
-			if l.is_empty():
-				main.play._work("peep", func(): say("모시 박물관", "%d가지 가운데 %d가지가 모였어요." % [room.cases.size(), main.purse.museum.size()]), .6)
+			if l.is_empty() or main.hall.shut():
+				main.play._work("peep", func():
+					var why: String = main.hall.shut()
+					say("모시 박물관", why if why and (l or not main.hall.known()) else "%d가지 가운데 %d가지가 모였어요." % [room.cases.size(), room.cases.keys().filter(main.hall.has).size()]), .6)
 				return true
-			main.play._work("drawer", func():
-				for f in l:
-					if main.purse.use(f, 1):
-						main.purse.museum[f] = main.me.who
-				room.fill(main.purse.museum)
-				main.keep()
-				say("고마운 거야", "%s. 받침에 이름도 적어 두는 거야." % ", ".join(l.map(func(f): return Goods.about(f).name))), .95)
+			main.play._work("drawer", func(): main.hall.give(l), .95)
 		"case":
 			var f := case_near(P.p)
 			if f:
 				look(Vector2(room.cases[f][0].x, room.cases[f][0].z))
-				var who = main.purse.museum.get(f, "")
-				say(Goods.about(f).name if who else "빈 받침", "%s 처음 가져온 이웃, %s." % [Goods.about(f).say, main.NAMES.get(who, "")] if who else "무엇이 올까요? 새로운 것을 찾으면 베아트리스에게 맡겨 보세요.")
+				var who: Array = main.hall.who(f)
+				say(Goods.about(f).name if who else "빈 받침", "%s %s, %s." % [Goods.about(f).say, "처음 가져온 이웃" if who.size() == 1 else "처음 무렵에 함께 맡긴 이웃", Hall.names(who, main.NAMES)] if who else "전시 기록을 확인하고 있어요." if not main.hall.known() else "무엇이 올까요? 새로운 것을 찾으면 베아트리스에게 맡겨 보세요.")
 		"warm":
 			look(Vector2(-3.7, -1.9))
 			main.play._work("warm", func(): P.fig.smile = 3., 1.6)
@@ -763,7 +763,7 @@ func _move(to: String) -> void:
 	room.sun.visible = not high
 	main.cam.environment = null if high else room.env
 	main.cam.attributes = main.sky.cam_attr if high else null
-	room.fill(main.purse.museum)
+	room.fill(main.hall.all())
 	night = main.sky.glow
 
 ## The hour comes in where the roof is cut away; rain and snow stay outside.

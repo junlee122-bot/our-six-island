@@ -4,6 +4,7 @@
 import { COLUMNS, KEYS, TABLES as HOMES, wrong } from './ledger.ts';
 import { COLUMNS as DEEDS, KEYS as DEED, TABLES as DID, wrong as odd } from './shared.ts';
 import { COLUMNS as TOWNS, KEYS as TOWN, TABLES as MET, wrong as amiss } from './town.ts';
+import { COLUMNS as STANDS, KEYS as STAND, TABLES as GLASS, wrong as askew } from './museum.ts';
 import { COLUMNS as POSTS, KEYS as POST, TABLES as MAIL, wrong as torn } from './post.ts';
 import { isFriend, type Who } from './words.ts';
 
@@ -18,7 +19,8 @@ export const TABLES = `CREATE TABLE IF NOT EXISTS books (who TEXT PRIMARY KEY, r
   ${HOMES}
   ${DID}
   ${MET}
-  ${MAIL}`;
+  ${MAIL}
+  ${GLASS}`;
 
 /** Only the shape: the game knows its own things best. But it must be this friend's own page. */
 export function sound(v: unknown, who: Who): v is Page {
@@ -56,21 +58,21 @@ export class Books {
     return this.sql.exec<{ rev: number; at: number; page: string }>('SELECT rev, at, page FROM olds WHERE who = ? ORDER BY rev DESC', who).toArray().map((r) => ({ rev: r.rev, at: r.at, size: r.page.length, beom: (JSON.parse(r.page) as Page).mine.beom }));
   }
   /** An older page becomes the newest. What was there is laid aside, so that this can be undone too. */
-  turn(who: Who, rev: number, now = Date.now()): number | null {
-    const old = this.sql.exec<{ page: string }>('SELECT page FROM olds WHERE who = ? AND rev = ?', who, rev).toArray()[0], was = this.read(who);
+  turn(who: Who, rev: number, now = Date.now(), as = (page: string, _at: number): string => page): number | null {
+    const old = this.sql.exec<{ at: number; page: string }>('SELECT at, page FROM olds WHERE who = ? AND rev = ?', who, rev).toArray()[0], was = this.read(who);
     if (!old || !was) return null;
     this.sql.exec('INSERT OR REPLACE INTO olds (who, rev, at, page) VALUES (?, ?, ?, ?)', who, was.rev, was.at, was.page);
-    this.sql.exec('UPDATE books SET rev = ?, at = ?, id = ?, page = ? WHERE who = ?', was.rev + 1, now, `turned back to ${rev}`, old.page, who);
+    this.sql.exec('UPDATE books SET rev = ?, at = ?, id = ?, page = ? WHERE who = ?', was.rev + 1, now, `turned back to ${rev}`, as(old.page, old.at), who);
     return was.rev + 1;
   }
 }
 
 /** Everything the island knows, as one text; and back again, all or nothing. */
-const KEEP: Record<string, string[]> = { invites: ['code', 'who', 'until'], keys: ['key', 'who', 'made', 'seen'], books: ['who', 'rev', 'at', 'id', 'page'], olds: ['who', 'rev', 'at', 'page'], days: ['day', 'k', 'n'], writes: ['id', 'who', 'rev'], ...COLUMNS, ...DEEDS, ...POSTS, ...TOWNS };
-const NEW: Record<string, string[]> = { ...COLUMNS, ...DEEDS, ...POSTS, ...TOWNS }; // what an island may well have nothing of
+const KEEP: Record<string, string[]> = { invites: ['code', 'who', 'until'], keys: ['key', 'who', 'made', 'seen'], books: ['who', 'rev', 'at', 'id', 'page'], olds: ['who', 'rev', 'at', 'page'], days: ['day', 'k', 'n'], writes: ['id', 'who', 'rev'], ...COLUMNS, ...DEEDS, ...POSTS, ...TOWNS, ...STANDS };
+const NEW: Record<string, string[]> = { ...COLUMNS, ...DEEDS, ...POSTS, ...TOWNS, ...STANDS }; // what an island may well have nothing of
 // Which of them are numbers is read from the tables themselves: `yes` is a count in one of them and words in another.
 const NUMBERS: Record<string, string[]> = { invites: ['until'], keys: ['made', 'seen'], days: ['n'], ...Object.fromEntries([...TABLES.matchAll(/TABLE IF NOT EXISTS (\w+) \((.*)\);/g)].map((m) => [m[1], [...m[2].matchAll(/(\w+) INTEGER/g)].map((c) => c[1])])) };
-const ONCE: Record<string, string[]> = { invites: ['code'], keys: ['key'], books: ['who'], olds: ['who', 'rev'], days: ['day', 'k'], writes: ['id'], ...KEYS, ...DEED, ...POST, ...TOWN }; // as the tables have it: what is no number there, and what may not be there twice
+const ONCE: Record<string, string[]> = { invites: ['code'], keys: ['key'], books: ['who'], olds: ['who', 'rev'], days: ['day', 'k'], writes: ['id'], ...KEYS, ...DEED, ...POST, ...TOWN, ...STAND }; // as the tables have it: what is no number there, and what may not be there twice
 /** Who is just now being shown a letter lasts as long as they stand there: it is in no copy, and an old copy that has it brings back the letter and not that. */
 export const still = <R extends Record<string, unknown>>(t: string, r: R): R => (t === 'letters' ? { ...r, watch: '', aloud: 0 } : r);
 export function dump(sql: SqlStorage, now = Date.now()): string {
@@ -97,7 +99,7 @@ export function whole(d: unknown): string {
       if (t === 'books' || t === 'olds') try { if (!sound(JSON.parse(String(r.page)), r.who as Who)) return `a broken page in ${t}`; } catch { return `a broken page in ${t}`; }
     }
   }
-  return wrong(o) || odd(o) || torn(o) || amiss(o);
+  return wrong(o) || odd(o) || torn(o) || amiss(o) || askew(o);
 }
 export function putBack(sql: SqlStorage, d: Record<string, Record<string, SqlStorageValue>[]>): void {
   for (const [t, cols] of Object.entries(KEEP)) {

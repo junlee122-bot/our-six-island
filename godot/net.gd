@@ -299,6 +299,8 @@ func _hear(raw: String) -> void:
 			main.letters.hear(m.get("post"), true)
 			newer(m, "town", true)
 			main.story.days.town.hear(m.get("town"))
+			newer(m, "museum", true)
+			main.hall.hear(m.get("museum"))
 			main.renew.heard(m.get("release"))
 			main.news.hear(m.get("live"))
 			ahead = float(m.now) - Time.get_unix_time_from_system() * 1000.
@@ -339,6 +341,9 @@ func _hear(raw: String) -> void:
 		"town":
 			if newer(m, "town"):
 				main.story.days.town.hear(m.get("town"))
+		"museum":
+			if newer(m, "museum"):
+				main.hall.hear(m.get("museum"))
 		"release":
 			main.renew.heard(m.get("release"))
 		"live":

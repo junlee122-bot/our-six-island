@@ -32,7 +32,7 @@ const word = (v: unknown): string | null => (typeof v === 'string' && /^[a-z0-9_
 const WORDS = ['act', 'pose', 'clip', 'feel', 'tool', 'carry', 'food', 'pot'];
 const NUMBERS: Record<string, number> = { seat: 4, bed: 4, n: 1e9, wet: 2 };
 const FLAGS = ['cup', 'soot', 'hop', 'low', 'sneak', 'off'];
-const SLOTS = ['top', 'bottom', 'shoes', 'hair', 'dye', 'tips'];
+const SLOTS = ['top', 'bottom', 'shoes', 'hair', 'dye', 'tips', 'brolly'];
 
 export function as_(v: unknown): As | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;

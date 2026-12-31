@@ -64,6 +64,10 @@ godot --headless --path godot --script bake.gd     # 장면 굽기
 godot --headless --path godot --script check.gd    # 모든 길 걸어 보기
 godot --headless --path godot --script check_fish.gd  # 저절로 스물네 번 낚아 보기
 godot --headless --path godot --script check_shop.gd  # 가방, 팔기, 옷 사기, 저장 시험
+godot --headless --path godot --script check_brolly.gd  # 우산: 모든 머리에서 우산대와 천이 머리를 뚫지 않는지 (머리나 모자를 더하면 먼저 bake_brolly.gd)
+godot --headless --path godot --script check_hall.gd  # 섬에 하나인 박물관: 맡기는 중, 먼저 맡긴 이웃, 끊김, 혼자일 때
+node --experimental-strip-types --no-warnings moshi-server/check_museum.mjs  # 박물관 장부: 한 번만, 옛 기증자, 되돌리기, 사본
+node moshi-server/museum.mjs <고도>                 # 게임 두 개로 같은 잉어를 동시에 맡기기
 godot --headless --path godot --script check_salon.gd  # 미용실, 모든 머리를 모두에게 씌워 보기
 godot --headless --path godot --script check_sit.gd  # 모든 벤치와 바닥에 앉아 보기
 godot --headless --path godot --script check_moves.gd  # 모든 계단 오르내리기, 턱 넘기

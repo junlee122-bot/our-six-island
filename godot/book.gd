@@ -39,9 +39,11 @@ func _init() -> void:
 	visible = false
 
 func mirror() -> bool: # you turn to face yourself
-	return visible and mode in ["clothes", "goods", "wardrobe", "salon"]
+	return visible and mode in ["clothes", "goods", "brolly", "wardrobe", "salon"]
+func under() -> bool: # choosing an umbrella you stand under it, indoors or not
+	return visible and (mode == "brolly" or mode == "wardrobe" and slot == "brolly")
 func shop() -> bool:
-	return visible and mode in ["sell", "clothes", "goods", "salon"]
+	return visible and mode in ["sell", "clothes", "goods", "brolly", "salon"]
 func _process(_dt: float) -> void:
 	if visible:
 		var k := minf(size.x / 1600., size.y / 900.)
@@ -57,7 +59,7 @@ func open(m: String) -> void:
 	trial = {}
 	done = false
 	rail = "month" if m == "salon" else "all"
-	slot = "hair" if m == "salon" else "top"
+	slot = "hair" if m == "salon" else "brolly" if m == "brolly" else "top"
 	visible = true
 	draw_all()
 	stage.modulate.a = 0.
@@ -536,8 +538,10 @@ func rack() -> Array:
 	match mode:
 		"goods":
 			return Purse.today(Purse.day()).map(func(k): return [g[k].slot, k])
+		"brolly":
+			l = [""] + Brolly.KINDS.keys()
 		"wardrobe":
-			l = [main.me.who]
+			l = ["" if slot == "brolly" else main.me.who]
 			for k in main.purse.mine().own:
 				if str(k).begins_with(slot + ":"):
 					l.append(str(k).get_slice(":", 1))
@@ -623,20 +627,26 @@ func called(s: String, id: String) -> String:
 		return Salon.cuts()[id].name if Salon.cuts().has(id) else ("내 처음 머리" if id == main.me.who else "%s의 머리" % main.NAMES[id])
 	if s in ["dye", "tips"]:
 		return Salon.DYES[id][0] if id else ("처음 색" if s == "dye" else "물들이지 않기")
+	if s == "brolly":
+		return Brolly.called(id)
 	if Figure.rail().has(id):
 		return Figure.rail()[id].name
 	return "%s 입고 온 %s" % ["내가" if id == main.me.who else main.NAMES[id] + ("이" if (main.NAMES[id].unicode_at(main.NAMES[id].length() - 1) - 0xAC00) % 28 else "가"), SLOTS[s]]
 
 func _clothes() -> void:
 	var p := _sheet(Rect2(48, 44, 724, 812))
-	_words(p, {clothes = "보송 옷집", goods = "오늘 들어온 옷", wardrobe = "내 옷장"}[mode], Rect2(40, 26, 380, 60), 44, INK, false, true)
+	_words(p, {clothes = "보송 옷집", goods = "오늘 들어온 옷", brolly = "문 옆 우산꽂이", wardrobe = "내 옷장"}[mode], Rect2(40, 26, 380, 60), 44, INK, false, true)
 	_money(p, Rect2(380, 42, 230, 40))
 	_press(p, "×", Rect2(646, 24, 52, 52), close)
 	var y := 100
-	if mode != "goods":
+	if mode == "brolly":
+		_words(p, "비가 오면 저절로 펴요. 산 우산은 옷장에서 언제든 바꿔 들 수 있어요.", Rect2(40, y - 6, 640, 30), 18, SOFT)
+		y += 36
+	elif mode != "goods":
 		var x := 40
-		for k in SLOTS:
-			_press(p, SLOTS[k], Rect2(x, y, 118, 46), func(): slot = k; at = 0; scroll = null; draw_all(), k == slot)
+		var tabs := SLOTS.merged({brolly = "우산"}) if mode == "wardrobe" else SLOTS
+		for k in tabs:
+			_press(p, tabs[k], Rect2(x, y, 118, 46), func(): slot = k; at = 0; scroll = null; draw_all(), k == slot)
 			x += 128
 		y += 58
 	else:
@@ -705,16 +715,16 @@ func _receipt() -> void:
 	var p := _sheet(Rect2(1130, 856 - h, 430, h))
 	if want.is_empty() and trial: # all of it yours already
 		_words(p, "모두 이미 가진 거예요.", Rect2(26, 12, 380, 30), 20, SOFT, true)
-		_press(p, "무료로 적용" if mode == "salon" else "이대로 입기", Rect2(26, 46, 380, 58), _pay, true)
+		_press(p, "무료로 적용" if mode == "salon" else "이대로 들기" if mode == "brolly" else "이대로 입기", Rect2(26, 46, 380, 58), _pay, true)
 		return
 	if want.is_empty():
-		_words(p, "누르면 바로 해 볼 수 있어요.\n값은 정할 때만 내요." if mode == "salon" else "옷을 누르면 바로 입어 볼 수 있어요.\n값은 살 때만 내요.", Rect2(26, 26, 380, 70), 21, SOFT, true)
+		_words(p, "누르면 바로 해 볼 수 있어요.\n값은 정할 때만 내요." if mode == "salon" else "우산을 누르면 바로 써 볼 수 있어요.\n값은 살 때만 내요." if mode == "brolly" else "옷을 누르면 바로 입어 볼 수 있어요.\n값은 살 때만 내요.", Rect2(26, 26, 380, 70), 21, SOFT, true)
 		return
 	var y := 20
 	for s in want:
 		_words(p, ("끝 " if s == "tips" else "") + called(s, want[s]), Rect2(26, y + 6, 240, 32), 20)
 		_words(p, Purse.num(Purse.price(s, want[s])), Rect2(250, y + 6, 100, 32), 20, SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		var b := _press(p, "빼기" if mode == "salon" else "벗기", Rect2(360, y + 2, 52, 36), func(): _try(s, main.me[s]))
+		var b := _press(p, "빼기" if mode in ["salon", "brolly"] else "벗기", Rect2(360, y + 2, 52, 36), func(): _try(s, main.me[s]))
 		b.add_theme_font_size_override("font_size", 15)
 		y += 50
 	var sum: int = main.purse.cost(want)

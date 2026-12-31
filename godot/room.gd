@@ -142,6 +142,9 @@ func stir(dt: float) -> void:
 ## Puts what was given to the museum on its stand.
 func fill(given: Dictionary) -> void:
 	for k in cases:
+		if not given.has(k) and cases[k][2] != null: # an older book was opened again, or another island's
+			cases[k][2].get_parent().queue_free()
+			cases[k][2] = null
 		if given.has(k) and cases[k][2] == null:
 			var n := Goods.make(k)
 			var hold := Node3D.new() # as large as the glass allows, its foot on the stand

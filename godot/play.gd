@@ -153,7 +153,7 @@ func dish(of: Dictionary) -> Array:
 	return l[main.meal.index() if of == COOK else pick_n % l.size()]
 ## The only one of its kind that you have, and the museum has none yet.
 func dear(k: String) -> bool:
-	return Fish.KINDS.has(k) and have(k) == 1 and not main.purse.museum.has(k)
+	return Fish.KINDS.has(k) and have(k) == 1 and not main.hall.has(k)
 func _recipe(of: Dictionary, verb: String) -> String:
 	var d := dish(of)
 	var k: String = d[0]

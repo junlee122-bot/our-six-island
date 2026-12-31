@@ -33,6 +33,11 @@ func add(k: String, cm: float) -> bool: # true when it is the biggest yet
 			return more
 	m.bag.append({k = k, n = 1, cm = cm})
 	return more
+## One back into the bag as it was; nothing is learnt by it.
+func lay(k: String, cm: float) -> void:
+	var best: Dictionary = mine().best.duplicate()
+	add(k, cm)
+	mine().best = best
 static func worth(k: String) -> int:
 	return int(Goods.about(k).sell)
 
@@ -123,7 +128,7 @@ func undo() -> bool:
 func has(slot: String, id: String) -> bool:
 	return id == who or id == "" or (slot + ":" + id) in mine().own
 static func price(slot: String, id: String) -> int:
-	return Salon.price(slot) if Salon.PRICE.has(slot) else int(Figure.rail()[id].price) if Figure.rail().has(id) else FIRST[slot]
+	return Brolly.price(id) if slot == "brolly" else Salon.price(slot) if Salon.PRICE.has(slot) else int(Figure.rail()[id].price) if Figure.rail().has(id) else FIRST[slot]
 ## Pays for everything in {slot: id} that is not yours yet, all or nothing. The 범 it cost, or -1.
 func buy(l: Dictionary) -> int:
 	var m := mine()
@@ -275,6 +280,8 @@ func open(path: String) -> String:
 			var n_: int = m.own.size()
 			if p.size() == 2 and Salon.PRICE.has(p[0]) and Salon.known(p[0], p[1]):
 				m.own.append(k)
+			if p.size() == 2 and p[0] == "brolly" and Brolly.KINDS.has(p[1]):
+				m.own.append(k)
 			if p.size() == 2 and FIRST.has(p[0]) and (Figure.rail().has(p[1]) or p[1] in ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan", "chaerin"]):
 				m.own.append(k)
 			if m.own.size() == n_ and k is String:
@@ -356,6 +363,9 @@ func open(path: String) -> String:
 		var lent_ := Meal.clean(o.get("lent")) # laid by for a dish with others, and not yet settled (meal.gd)
 		if lent_:
 			m.lent = lent_
+		var gift_ := Hall.clean(o.get("gift")) # given to the museum, and the island has not yet said what became of it (hall.gd)
+		if gift_:
+			m.gift = gift_
 		var kept_ := Letters.clean(o.get("fold")) # what was written and what came, in December
 		if kept_:
 			m.fold = kept_

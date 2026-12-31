@@ -106,7 +106,7 @@ static func known(m: Node3D, wear: Dictionary) -> Dictionary:
 	var o := {}
 	for k in m.WORN:
 		var id = wear.get(k)
-		if id is String and (id in m.FRIENDS or id == "" or Salon.known(k, id) if Salon.PRICE.has(k) else id in m.FRIENDS or Figure.rail().has(id)):
+		if id is String and ((id == "" or Brolly.KINDS.has(id)) if k == "brolly" else id in m.FRIENDS or id == "" or Salon.known(k, id) if Salon.PRICE.has(k) else id in m.FRIENDS or Figure.rail().has(id)):
 			o[k] = id
 	return o
 func see(m: Dictionary) -> void:

@@ -164,7 +164,7 @@ const NAMES := {seungjun = "승준", dowon = "도원", gangjae = "강재", minse
 var me := own("seungjun")
 
 func own(who: String) -> Dictionary:
-	return {who = who, hair = who, dye = "", tips = "", head = who, glasses = who, top = who, bottom = who, shoes = who}
+	return {who = who, hair = who, dye = "", tips = "", brolly = "", head = who, glasses = who, top = who, bottom = who, shoes = who}
 
 func become(who: String) -> void:
 	if not who in FRIENDS or who == me.who:
@@ -192,7 +192,7 @@ func become(who: String) -> void:
 var purse := Purse.new()
 var book := Book.new()
 
-const WORN := ["top", "bottom", "shoes", "hair", "dye", "tips"] # what can change; the face stays
+const WORN := ["top", "bottom", "shoes", "hair", "dye", "tips", "brolly"] # what can change; the face stays
 func put_on(what: Dictionary) -> void:
 	var o := {}
 	for k in WORN:
@@ -340,7 +340,7 @@ func open_book(mode: String) -> void:
 		return
 	if play.wet or not play.job.is_empty() or not play.dip.is_empty() or not P.hop.is_empty():
 		return
-	if sea.busy() or carry.busy() or talking and not mode in ["gift", "sell", "clothes", "goods", "salon", "furniture", "house"]:
+	if sea.busy() or carry.busy() or talking and not mode in ["gift", "sell", "clothes", "goods", "brolly", "salon", "furniture", "house"]:
 		return
 	begin()
 	if book.visible:
@@ -431,6 +431,7 @@ var feast: Feast
 var shared: Shared
 var hearth: Hearth
 var meal: Meal
+var hall: Hall
 var knack: Knack # on trial, and off in every game that is handed out
 var spring: Spring
 var lights: Lights
@@ -487,6 +488,7 @@ func _extras() -> void:
 	feast = Feast.new(self)
 	knack = Knack.new(self)
 	meal = Meal.new(self)
+	hall = Hall.new(self)
 	hearth = Hearth.new(self)
 	spring = Spring.new(self)
 	lights = Lights.new(self)
@@ -1050,7 +1052,7 @@ func doing(k: String) -> void:
 		if bed:
 			homes.lie_down(bed)
 		return
-	if shop.inside() and not homes.here and (k in ["sell", "clothes", "today", "warm", "bread", "seat", "box", "soup", "stage", "record", "pour", "craft", "donate", "case", "signal", "cards", "yut", "bell", "days", "mugs", "hearth", "knock"] or Shop.TELL.has(k) or k.begins_with("seed_")) or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
+	if shop.inside() and not homes.here and (k in ["sell", "clothes", "brolly", "today", "warm", "bread", "seat", "box", "soup", "stage", "record", "pour", "craft", "donate", "case", "signal", "cards", "yut", "bell", "days", "mugs", "hearth", "knock"] or Shop.TELL.has(k) or k.begins_with("seed_")) or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
 		if play.job.is_empty() and not haul.busy():
 			play.empty()
 			stop()
@@ -1965,7 +1967,7 @@ func tick(dt: float, now := false) -> void:
 	move_gab(dt)
 	var pt := P.fig.parts
 	pt.scarf.visible = cold
-	pt.umbrella.visible = pours and not story.seeds.cover and not P.act in ["fish", "eat", "dance", "sit", "lean", "push", "haul", "work", "tune", "swim", "ride"] and not haul.busy() and tea == 0 and P.fig.tool_k == ""
+	pt.umbrella.visible = pours and not story.seeds.cover and not P.act in ["fish", "eat", "dance", "sit", "lean", "push", "haul", "work", "tune", "swim", "ride"] and not haul.busy() and tea == 0 and P.fig.tool_k == "" or book.under()
 	pt.rod.visible = false
 	sea.step(dt)
 	_spin(dt)
@@ -2028,6 +2030,7 @@ func tick(dt: float, now := false) -> void:
 	feast.step(dt)
 	hearth.step(dt)
 	meal.step(dt)
+	hall.step(dt)
 	spring.step(dt)
 	lights.step(dt)
 	harvest.step(dt)

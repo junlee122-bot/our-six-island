@@ -61,6 +61,11 @@ func _next() -> void:
 			turn.add_child(g)
 			stage.add_child(turn)
 			box = turn.transform * Room._size(g)
+		elif p[0] == "brolly": # open, seen a little from the side
+			var g := Brolly.make(p[1])
+			g.rotation = Vector3(.42, .2, -.3)
+			stage.add_child(g)
+			box = AABB(Vector3(-.54, -.38, -.6), Vector3(1.96, 1.96, 1.2))
 		elif p[0] == "quilt": # on a bed, seen from its foot
 			var g := Goods.make("cot")
 			(g.find_child("Quilt", true, false) as Quilt).look("cot", p[1])
