@@ -546,14 +546,14 @@ func rack() -> Array:
 		"brolly":
 			l = [""] + Brolly.KINDS.keys()
 		"wardrobe":
-			l = ["" if slot == "brolly" else main.me.who]
+			l = ["" if slot == "brolly" else main.me.who] + (["none"] if slot == "glasses" else []) + g.keys().filter(func(k): return g[k].get("set") and g[k].slot == slot)
 			for k in main.purse.mine().own:
 				if str(k).begins_with(slot + ":"):
 					l.append(str(k).get_slice(":", 1))
 		_:
 			for s in order:
 				if rail in ["all", s]:
-					l += g.keys().filter(func(k): return g[k].slot == slot and g[k].season == s)
+					l += g.keys().filter(func(k): return g[k].slot == slot and g[k].season == s and not g[k].get("set"))
 			if rail in ["all", "friends"]:
 				l += main.FRIENDS.filter(func(k): return k != main.me.who)
 	return l.map(func(k): return [slot, k])
@@ -599,7 +599,7 @@ func _salon() -> void:
 	bar.add_theme_stylebox_override("scroll", _style(CELL, 5))
 	for k in ["grabber", "grabber_highlight", "grabber_pressed"]:
 		bar.add_theme_stylebox_override(k, _style(RULE.darkened(.12), 5))
-	var l: Array = shelf() if slot == "hair" else [""] + Salon.DYES.keys()
+	var l: Array = shelf() if slot == "hair" else Salon.dyes(main.me.who)
 	var grid := Control.new()
 	var h := 204. if slot == "hair" else 150.
 	grid.custom_minimum_size = Vector2(652, ceilf(l.size() / 4.) * (h + 12) + 8)
@@ -621,10 +621,10 @@ func _salon() -> void:
 			b.add_child(disc)
 		_words(b, called(s, id), Rect2(3, h - (74 if s == "hair" else 60), 146, 42 if s == "hair" else 28), 16, INK, true)
 		var off: bool = s == "hair" and not got and not Salon.on_board(id)
-		_words(b, "언제든 다시" if got else "%d월에 걸려요" % Salon.when(id) if off else "%s범" % Purse.num(Purse.price(s, id)), Rect2(6, h - 32, 140, 26), 17, SOFT if got or off else BLUE, true)
+		_words(b, "언제든 다시" if got else "%d월에 걸려요" % Salon.when(id) if off else "이번엔 선물" if main.purse.gift() else "%s범" % Purse.num(Purse.price(s, id)), Rect2(6, h - 32, 140, 26), 17, SOFT if got or off else BLUE, true)
 	_scroll_to.call_deferred(scroll, at)
 	var cut: String = trial.get("hair", main.me.hair)
-	_words(p, Salon.cuts()[cut].note if slot == "hair" and trial.has("hair") and Salon.cuts().has(cut) else "써 보는 건 언제나 공짜예요. 한 번 한 머리는 언제든 다시 할 수 있어요!", Rect2(40, 736, 644, 56), 19, SOFT, true)
+	_words(p, Salon.cuts()[cut].note if slot == "hair" and trial.has("hair") and Salon.cuts().has(cut) else "처음 한 번은 그웬의 선물이에요. 머리, 머리색, 끝 색을 한꺼번에 골라 보세요!" if main.purse.gift() else "써 보는 건 언제나 공짜예요. 한 번 한 머리는 언제든 다시 할 수 있어요!", Rect2(40, 736, 644, 56), 19, SOFT, true)
 	_receipt()
 
 func called(s: String, id: String) -> String:
@@ -634,6 +634,8 @@ func called(s: String, id: String) -> String:
 		return Salon.DYES[id][0] if id else ("처음 색" if s == "dye" else "물들이지 않기")
 	if s == "brolly":
 		return Brolly.called(id)
+	if s == "glasses":
+		return "안경 벗기" if id == "none" else "내 안경"
 	if Figure.rail().has(id):
 		return Figure.rail()[id].name
 	return "%s 입고 온 %s" % ["내가" if id == main.me.who else main.NAMES[id] + ("이" if (main.NAMES[id].unicode_at(main.NAMES[id].length() - 1) - 0xAC00) % 28 else "가"), SLOTS[s]]
@@ -649,10 +651,13 @@ func _clothes() -> void:
 		y += 36
 	elif mode != "goods":
 		var x := 40
-		var tabs := SLOTS.merged({brolly = "우산"}) if mode == "wardrobe" else SLOTS
+		var tabs := SLOTS
+		if mode == "wardrobe":
+			tabs = SLOTS.merged({glasses = "안경"} if "glasses" in Figure.kit.people[main.me.who].slots else {}).merged({brolly = "우산"})
 		for k in tabs:
-			_press(p, tabs[k], Rect2(x, y, 118, 46), func(): slot = k; at = 0; scroll = null; draw_all(), k == slot)
-			x += 128
+			var w_ := minf(118., (654. - tabs.size() * 10.) / tabs.size())
+			_press(p, tabs[k], Rect2(x, y, w_, 46), func(): slot = k; at = 0; scroll = null; draw_all(), k == slot)
+			x += w_ + 10
 		y += 58
 	else:
 		_words(p, "하루에 네 벌, 새벽 다섯 시에 바뀌어요. 여기 없는 옷도 옷집에는 늘 있어요.", Rect2(40, y - 6, 640, 30), 18, SOFT)
@@ -690,7 +695,7 @@ func _clothes() -> void:
 		var id: String = l[i][1]
 		var on: bool = trial.get(s, main.me[s]) == id
 		var b := _cell(grid, Rect2(8 + (i % cols) * (w + 10), 4 + (i / cols) * (h + 12), w, h), on, func(): _try(s, id))
-		_pic(b, s + ":" + id, Rect2(10, 8, w - 20, h - 84))
+		_pic(b, "cut:%s:%s%s" % [main.me.who, main.me.who, "" if id == "none" else ":on"] if s == "glasses" else s + ":" + id, Rect2(10, 8, w - 20, h - 84))
 		_words(b, called(s, id), Rect2(3, h - 78, w - 6, 46), 16, INK, true)
 		var got: bool = main.purse.has(s, id)
 		if mode != "wardrobe":
@@ -728,13 +733,13 @@ func _receipt() -> void:
 	var y := 20
 	for s in want:
 		_words(p, ("끝 " if s == "tips" else "") + called(s, want[s]), Rect2(26, y + 6, 240, 32), 20)
-		_words(p, Purse.num(Purse.price(s, want[s])), Rect2(250, y + 6, 100, 32), 20, SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_words(p, "선물" if mode == "salon" and main.purse.gift() else Purse.num(Purse.price(s, want[s])), Rect2(250, y + 6, 100, 32), 20, SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		var b := _press(p, "빼기" if mode in ["salon", "brolly"] else "벗기", Rect2(360, y + 2, 52, 36), func(): _try(s, main.me[s]))
 		b.add_theme_font_size_override("font_size", 15)
 		y += 50
 	var sum: int = main.purse.cost(want)
 	var short: int = sum - main.purse.mine().beom
-	_press(p, "%d월에 할 수 있어요" % wait if wait else "%s범에 이대로 하기" % Purse.num(sum) if mode == "salon" and short <= 0 else "%s범에 사기" % Purse.num(sum) if short <= 0 else "%s범 모자라요" % Purse.num(short), Rect2(26, y + 14, 380, 62), _pay, true, short <= 0 and not wait)
+	_press(p, "%d월에 할 수 있어요" % wait if wait else "선물로 하기" if mode == "salon" and sum == 0 else "%s범에 이대로 하기" % Purse.num(sum) if mode == "salon" and short <= 0 else "%s범에 사기" % Purse.num(sum) if short <= 0 else "%s범 모자라요" % Purse.num(short), Rect2(26, y + 14, 380, 62), _pay, true, short <= 0 and not wait)
 
 func _try(s: String, id: String) -> void:
 	if mode == "wardrobe":

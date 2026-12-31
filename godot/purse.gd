@@ -12,7 +12,7 @@ var cards := {n = 0, season = "", l = {}, f = {}}
 var last := [] # the last thing sold, until you leave the shop: [pocket, 범]
 
 static func fresh() -> Dictionary:
-	return {beom = START, bag = [], own = [], best = {}, known = [], found = [0, []], yard = [], crops = [], dug = [0, []], bond = {}, post = {day = -1, box = []}, home = Homes.new_home(), arrive = 0}
+	return {beom = START, bag = [], own = [], best = {}, known = [], found = [0, []], yard = [], crops = [], dug = [0, []], bond = {}, post = {day = -1, box = []}, home = Homes.new_home(), arrive = 0, first = ""} # first: how they chose to look before the first boat, "" not yet, "plain" as they were, "done"
 func mine() -> Dictionary:
 	if not all.has(who):
 		all[who] = fresh()
@@ -126,7 +126,7 @@ func undo() -> bool:
 
 # ---- clothes. "slot:id"; your own first clothes need no line.
 func has(slot: String, id: String) -> bool:
-	return id == who or id == "" or (slot + ":" + id) in mine().own
+	return id == who or id == "" or (slot + ":" + id) in mine().own or slot == "glasses" and id == "none" or slot in ["dye", "tips"] and Salon.ONLY.get(id) == who or slot in FIRST and int(Figure.rail().get(id, {}).get("price", 1)) == 0
 static func price(slot: String, id: String) -> int:
 	return Brolly.price(id) if slot == "brolly" else Salon.price(slot) if Salon.PRICE.has(slot) else int(Figure.rail()[id].price) if Figure.rail().has(id) else FIRST[slot]
 ## Pays for everything in {slot: id} that is not yours yet, all or nothing. The 범 it cost, or -1.
@@ -138,14 +138,19 @@ func buy(l: Dictionary) -> int:
 	for s in l:
 		if not has(s, l[s]):
 			m.own.append(s + ":" + l[s])
+	if l.keys().any(func(s): return Salon.PRICE.has(s)) and gift():
+		m.first = "done"
 	m.beom -= sum
 	return sum
 func cost(l: Dictionary) -> int:
 	var sum := 0
 	for s in l:
 		if not has(s, l[s]):
-			sum += price(s, l[s])
+			sum += 0 if Salon.PRICE.has(s) and gift() else price(s, l[s])
 	return sum
+## Whoever took the first boat just as they were has one sitting in Gwen's chair for nothing.
+func gift() -> bool:
+	return mine().get("first", "") == "plain"
 
 ## The island's day turns at five in the morning, in Seoul (kst.gd).
 static var ahead: int: # days, for the checks alone
@@ -165,7 +170,7 @@ static func today(d: int) -> Array:
 			break
 	return l
 static func _four(d: int) -> Array:
-	var ids := Figure.rail().keys()
+	var ids := Figure.rail().keys().filter(func(k): return not Figure.rail()[k].get("set")) # not what everybody has from the start
 	ids.sort()
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("lantern %d" % d)
@@ -278,7 +283,7 @@ func open(path: String) -> String:
 		for k in o.get("own", []): # clothes that were renamed since then are left out
 			var p := str(k).split(":")
 			var n_: int = m.own.size()
-			if p.size() == 2 and Salon.PRICE.has(p[0]) and Salon.known(p[0], p[1]):
+			if p.size() == 2 and Salon.PRICE.has(p[0]) and Salon.known(p[0], p[1]) and Salon.allowed(w, p[1]):
 				m.own.append(k)
 			if p.size() == 2 and p[0] == "brolly" and Brolly.KINDS.has(p[1]):
 				m.own.append(k)
@@ -307,6 +312,7 @@ func open(path: String) -> String:
 				m.crops.append([str(q[0]), float(q[1]), float(q[2]), int(q[3]), bool(q[4])])
 			elif q is Array and q.size() >= 5 and q[0] is String:
 				_lay(aside, ["crops"], q)
+		m.first = str(o.get("first", "")) if o.get("first") in ["plain", "done"] else ""
 		m.arrive = clampi(int(o.arrive), 0, 4) if o.get("arrive") is float or o.get("arrive") is int else 3 if been else 0 # who was here before there was a boat has long arrived
 		m.bond = Bond.clean(o.get("bond"))
 		m.post = Bond.clean_post(o.get("post"))

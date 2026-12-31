@@ -192,7 +192,7 @@ func become(who: String) -> void:
 var purse := Purse.new()
 var book := Book.new()
 
-const WORN := ["top", "bottom", "shoes", "hair", "dye", "tips", "brolly"] # what can change; the face stays
+const WORN := ["top", "bottom", "shoes", "hair", "dye", "tips", "brolly", "glasses"] # what can change; the face stays
 func put_on(what: Dictionary) -> void:
 	var o := {}
 	for k in WORN:

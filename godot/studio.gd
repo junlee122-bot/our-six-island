@@ -76,7 +76,7 @@ func _next() -> void:
 			box = turn.transform * AABB(Vector3(-.6, .2, -.9), Vector3(1.2, .7, 1.85))
 		elif p[0] == "cut": # your own face under that hair
 			var own := p[1] == p[2]
-			var l := [[p[2] if own else "bare-" + p[2], "head"], [p[1], "hair"]] + ([] if own else [["bare-" + p[2], "brow"]]) + ([[p[1], "tie"]] if "tie" in Figure.kit.people[p[1]].slots else [])
+			var l := [[p[2] if own else "bare-" + p[2], "head"], [p[1], "hair"]] + ([] if own else [["bare-" + p[2], "brow"]]) + ([[p[1], "tie"]] if "tie" in Figure.kit.people[p[1]].slots else []) + ([[p[2], "glasses"]] if p.size() > 3 and "glasses" in Figure.kit.people[p[2]].slots else [])
 			for q in l:
 				var m := MeshInstance3D.new()
 				m.mesh = load("res://people/%s-%s.res" % q)

@@ -12,7 +12,7 @@ import { Release } from './release.ts';
 import { Shared } from './shared.ts';
 import { Town } from './town.ts';
 import { bearer, newCode, newKey, print, readCode, same, spoken } from './keys.ts';
-import { FRIENDS, NAMES, VERSION, hear, isFriend, type As, type At, type How, type Wear, type Who } from './words.ts';
+import { FRIENDS, NAMES, VERSION, hear, isFriend, theirs, type As, type At, type How, type Wear, type Who } from './words.ts';
 
 export interface Env { ISLAND: DurableObjectNamespace<Island>; OWNER_KEY?: string; STAGE?: string; BUILD?: string; COMMIT?: string; BACKUPS?: R2Bucket; ISLE?: string; CLOCK?: string; PRACTICE?: string; PASS_KEY?: string }
 
@@ -77,7 +77,7 @@ export class Island extends DurableObject<Env> {
     if (!row || !isFriend(row.who)) return no(401, 'no such key');
     const now = Date.now();
     if (pathname === '/hello') return Response.json({ who: row.who, v: VERSION, now: this.now(), build: this.env.BUILD ?? '', release: this.release.rule(), live: this.release.live() });
-    if (pathname === '/homes') return Response.json({ homes: FRIENDS.flatMap((w) => { const b = w === row.who ? undefined : this.books.read(w); return b ? [{ who: w, rev: b.rev, home: home(b.page) }] : []; }) });
+    if (pathname === '/homes') return Response.json({ homes: FRIENDS.flatMap((w) => { const b = w === row.who ? undefined : this.books.read(w); return b ? [{ who: w, rev: b.rev, home: home(b.page, w) }] : []; }) });
     if (pathname === '/isle') {
       const { id, folk } = body;
       if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id) || typeof folk !== 'string') return no(400, 'who?');
@@ -152,8 +152,8 @@ export class Island extends DurableObject<Env> {
   moved_in(who: Who, was = ''): void {
     const b = this.books.read(who);
     if (!b || b.page === was) return;
-    const now = home(b.page);
-    if (!was || JSON.stringify(home(was)) !== JSON.stringify(now)) this.tell({ t: 'home', who, rev: b.rev, home: now }, who);
+    const now = home(b.page, who);
+    if (!was || JSON.stringify(home(was, who)) !== JSON.stringify(now)) this.tell({ t: 'home', who, rev: b.rev, home: now }, who);
   }
   /** Small sums by the day: how often somebody came, was lost, wrote over. Never who, never what. */
   count(k: string): void {
@@ -274,7 +274,7 @@ export class Island extends DurableObject<Env> {
     if (m?.t === 'at') line.at = m.at;
     if (m?.t === 'how') line.how = m.how;
     if (m?.t === 'as') { if (m.as.act === 'ride' && line.who !== 'minjae') m.as.act = 'idle'; line.as = m.as; } // 요동이 carries 민재 and nobody else
-    if (m?.t === 'wear') line.wear = m.wear;
+    if (m?.t === 'wear') line.wear = theirs(line.who, m.wear);
     ws.serializeAttachment(line);
     if (m?.t === 'at') { if (!this.moved.size) setTimeout(() => this.steps(), GATHER); this.moved.add(ws); }
     else if (m && m.t !== 'how') this.tell({ ...m, who: line.who }, line.who);

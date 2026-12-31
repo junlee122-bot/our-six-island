@@ -250,6 +250,7 @@ func dress(what: Dictionary) -> void:
 		plumb.queue_free()
 	plumb = null
 	held = null
+	eyewear = null
 	skull = null
 	loose = {hair = [], cloth = []}
 	if hang.is_empty() and FileAccess.file_exists("res://people/sway.res"):
@@ -267,7 +268,7 @@ func dress(what: Dictionary) -> void:
 			from = "bare-" + from
 		if coat and from == whose and part[0] in kit.people[coat].slots: # what the season puts in its place
 			from = coat
-		if from == "" or not part[0] in kit.people[from].slots:
+		if from in ["", "none"] or not part[0] in kit.people[from].slots:
 			continue
 		if part[0] == "legs":
 			from = kit.legs

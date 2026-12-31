@@ -65,6 +65,116 @@
   "price": 1200,
   "note": "뒤꿈치만 회색"
  },
+ "t_sail": {
+  "slot": "top",
+  "season": "always",
+  "rail": "first",
+  "name": "나루 등판 셔츠",
+  "price": 0,
+  "note": "등을 덮는 네모난 깃에 흰 선 한 줄",
+  "set": "새벽 나루"
+ },
+ "b_deck": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "first",
+  "name": "접단 칠부바지",
+  "price": 0,
+  "note": "종아리가 보이게 두 번 접은 단",
+  "set": "새벽 나루"
+ },
+ "s_tide": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "first",
+  "name": "물새 띠 운동화",
+  "price": 0,
+  "note": "바깥쪽에 비스듬한 띠 하나",
+  "set": "새벽 나루"
+ },
+ "t_smock": {
+  "slot": "top",
+  "season": "always",
+  "rail": "first",
+  "name": "구름 주름 스목",
+  "price": 0,
+  "note": "둥근 목에서 퍼지는 잔주름",
+  "set": "낮잠 공원"
+ },
+ "b_culotte": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "first",
+  "name": "풀밭 바지치마",
+  "price": 0,
+  "note": "앞에 맞주름 하나, 무릎 길이",
+  "skirt": true,
+  "set": "낮잠 공원"
+ },
+ "s_acorn": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "first",
+  "name": "도토리 단화",
+  "price": 0,
+  "note": "앞코가 둥근 밤색 가죽",
+  "set": "낮잠 공원"
+ },
+ "t_anorak": {
+  "slot": "top",
+  "season": "always",
+  "rail": "first",
+  "name": "반지퍼 바람막이",
+  "price": 0,
+  "note": "짧은 지퍼와 낮게 선 깃",
+  "set": "비 갠 골목"
+ },
+ "b_taper": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "first",
+  "name": "돌길 배기바지",
+  "price": 0,
+  "note": "허벅지는 넉넉하고 발목은 좁게",
+  "set": "비 갠 골목"
+ },
+ "s_puddle": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "first",
+  "name": "웅덩이 고무신",
+  "price": 0,
+  "note": "젖은 길에 신는 낮은 고무신",
+  "set": "비 갠 골목"
+ },
+ "t_letter": {
+  "slot": "top",
+  "season": "always",
+  "rail": "first",
+  "name": "편지깃 저고리",
+  "price": 0,
+  "note": "봉투처럼 접은 깃에 단추 하나",
+  "set": "노을 편지"
+ },
+ "b_gore": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "first",
+  "name": "여섯 폭 치마",
+  "price": 0,
+  "note": "무릎 아래에서 종처럼 퍼지는",
+  "skirt": true,
+  "set": "노을 편지"
+ },
+ "s_letter": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "first",
+  "name": "노을 끈단화",
+  "price": 0,
+  "note": "크림색 끈 하나",
+  "set": "노을 편지"
+ },
  "t_blouse": {
   "slot": "top",
   "season": "summer",

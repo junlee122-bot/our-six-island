@@ -237,6 +237,13 @@ func friends() -> void:
 			m.set_meta("tex", tex)
 			ResourceSaver.save(m, "res://people/%s-%s.res" % [who, k], ResourceSaver.FLAG_COMPRESS)
 		o.people[who] = {slots = slots.keys(), tones = tones}
+	var some := Array(OS.get_cmdline_user_args()).slice(1)
+	if some: # the list keeps everybody who was not made just now: what lies in raw/ need not be all there is
+		var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://people/friends.json"))
+		for who in o.people:
+			if some.any(func(q): return str(who).begins_with(q)):
+				all.people[who] = o.people[who]
+		o = all
 	var t := FileAccess.open("res://people/friends.json", FileAccess.WRITE)
 	t.store_string(JSON.stringify(o, "", false)) # keep the joints in order: the meshes count on it
 	t.close()

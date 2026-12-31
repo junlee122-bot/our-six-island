@@ -471,7 +471,7 @@ func carry(dt: float) -> void:
 			r.position = sat
 			r.rotation = rot
 	hold(P.fig, y, hands, feet)
-	if hi >= 0. and step == "on": # one hand to the glasses
+	if hi >= 0. and step == "on" and is_instance_valid(P.fig.eyewear): # one hand to the glasses
 		var up := smoothstep(0., .14, hi) * (1. - smoothstep(.62, .95, hi))
 		var h: Transform3D = P.fig.sk.global_transform * P.fig.sk.get_bone_global_pose(P.fig.bone.head)
 		var rim := h * Vector3(-.215, .17, .33)

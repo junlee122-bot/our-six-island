@@ -97,7 +97,7 @@ func _init() -> void:
 	print("the wardrobe and the bag")
 	m.doing("wardrobe")
 	m.book.slot = "top"
-	ok("only your own hangs here", m.book.rack().map(func(r): return r[1]) == ["seungjun", "t_jacket", "t_marine"])
+	ok("only your own hangs here, and what everybody has from the first day", m.book.rack().map(func(r): return r[1]).filter(func(k): return not Figure.rail().get(k, {}).get("set")) == ["seungjun", "t_jacket", "t_marine"])
 	m.book._try("top", "t_jacket")
 	go.call(1.)
 	m.book.close()

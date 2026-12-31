@@ -14,6 +14,7 @@ var list := VBoxContainer.new()
 var who := Control.new()
 var setting := PanelContainer.new()
 var new_here := true
+var boarding: Boarding
 
 func setup(m: Node3D) -> void:
 	main = m
@@ -70,6 +71,8 @@ func setup(m: Node3D) -> void:
 	_low(setting, -56)
 	trouble.add_theme_stylebox_override("panel", Hud.flat(Hud.CREAM, 26, Vector2(42, 32)))
 	_low(trouble, -56)
+	boarding = Boarding.new(self)
+	add_child(boarding)
 	sheet.color = Color("#fbf4e4")
 	sheet.set_anchors_preset(PRESET_FULL_RECT)
 	sheet.mouse_filter = MOUSE_FILTER_IGNORE
@@ -215,6 +218,8 @@ func go(s: String) -> void:
 	who.get_child(0).get_child(0).visible = s == "who"
 	sure.visible = s == "sure"
 	list.visible = s == "list"
+	name_.visible = s != "look" # the page is about somebody else
+	boarding.open("card" if s == "look" else "")
 	if s == "newer": # the page was written by a newer game than this
 		s = "old"
 		step = s
@@ -250,8 +255,12 @@ func _note(s: String) -> Label:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return l
 func input(e: InputEvent) -> void:
+	if step == "look":
+		boarding.input(e)
 	var hit: bool = (e is InputEventKey or e is InputEventMouseButton or e is InputEventJoypadButton) and e.is_pressed() and not e.is_echo()
 	if not hit:
+		return
+	if step == "look":
 		return
 	if step == "mark":
 		t = maxf(t, 1.9)
@@ -557,7 +566,7 @@ func _who() -> void:
 		im.position = Vector2(4, 4)
 		im.size = Vector2(116, 112)
 		im.mouse_filter = MOUSE_FILTER_IGNORE
-		im.set_meta("key", "cut:%s:%s" % [w, w])
+		im.set_meta("key", "cut:%s:%s:on" % [w, w])
 		b.add_child(im)
 		var l: Label = main.hud._label(Label.new(), 21, Hud.INK_, Color(0, 0, 0, 0))
 		l.text = main.NAMES[w]
@@ -574,6 +583,10 @@ func _who() -> void:
 ## Home, in bed; and up.
 func enter() -> void:
 	if step == "out" or main.net.astray:
+		return
+	if boarding.due():
+		boarding.draft = {}
+		go("look")
 		return
 	go("out")
 	main.purse.been = true
@@ -713,6 +726,9 @@ func _name() -> void:
 	name_.draw_string(f, mid + Vector2(-uw * .5, up * .36), u, HORIZONTAL_ALIGNMENT_LEFT, -1, up, Color("#fff8e8"))
 ## Behind the bench, a little to one side, breathing very slowly.
 func look(cam: Camera3D, _dt: float) -> void:
+	if step == "look":
+		boarding.look(cam)
+		return
 	var s: float = main.sky.clock
 	var b := Vector2(-124., 63.)
 	var y := Place.walk_y(b.x, b.y)

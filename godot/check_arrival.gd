@@ -39,6 +39,8 @@ func start(new_: bool, hour := "day", weather := "clear", who := "gangjae") -> v
 		m.become(who)
 	m.choose(hour, weather, true)
 	m.title.enter()
+	if m.title.boarding.visible: # how to look comes first; the boat is what is tried here
+		m.title.boarding.go({})
 	m.title.wake()
 	m.choose(hour, weather, true)
 ## Reads and answers until it is over; `picks` in turn. `walks`: you go along; otherwise you stand still.

@@ -126,7 +126,7 @@ func clean(who: String, o) -> Dictionary:
 	c.put = rows.call("put", 5).filter(func(q): return Haul.KINDS.has(q[0]) and n.call(q[4]) and absf(q[2]) < HALF[2][0] + 1. and absf(q[3]) < HALF[2][1] + 1.).map(func(q): return [q[0], int(q[1]), float(q[2]), float(q[3]), float(q[4])])
 	c.yard = rows.call("yard", 4).filter(func(q): return Haul.KINDS.has(q[0]) and Vector2(q[1] - h.x, q[2] - h.z).length() < Haul.REACH + 1.).map(func(q): return [q[0], float(q[1]), float(q[2]), float(q[3])])
 	c.crops = rows.call("crops", 5).filter(func(q): return Play.CROPS.has(q[0]) and Vector2(q[1] - h.x, q[2] - h.z).length() < Haul.REACH + 1.).map(func(q): return [q[0], float(q[1]), float(q[2]), int(q[3]), is_same(q[4], true)])
-	c.wear = Mate.known(main, o.wear) if o.get("wear") is Dictionary else {}
+	c.wear = Mate.known(main, o.wear, who) if o.get("wear") is Dictionary else {}
 	return c
 func _leaf() -> String:
 	return main.book_at().get_base_dir().path_join("homes.json")
