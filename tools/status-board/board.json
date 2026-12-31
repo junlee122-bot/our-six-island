@@ -69,8 +69,8 @@
  {"id":"key","n":"초대와 로그인","f":["moshi-server/src/keys.ts","moshi-server/src/pass.ts","moshi-server/src/owner.ts","godot/check_invite.gd"],"d":["초대 코드로 자기 자리에 들어오기","컴퓨터 열쇠로 다음부터 바로 입장"],"t":["운영자용 웹 화면"]},
  {"id":"save","n":"저장과 되돌리기","f":["godot/shelf.gd","godot/pages.gd","godot/check_save.gd","godot/check_loss.gd","godot/check_safe.gd","moshi-server/src/copies.ts"],"d":["내 컴퓨터에 14일치 기록과 되돌리기","서버에 사본 보관, 깨진 기록 보호"]},
  {"id":"backup","n":"섬 백업","f":["moshi-server/backup.mjs","moshi-server/move.mjs"],"d":["섬 전체 백업과 새 섬으로 옮기기"],"t":["정식 섬을 열기 전 되살리기 연습 한 번 더"]},
- {"id":"test","n":"시험 서버","f":["moshi-server/deploy.mjs","moshi-server/wrangler.jsonc","moshi-server/check_deploy.mjs"],"p":["시험 섬이 떠 있지만 옛 판이라 새 기능이 없음"],"t":["네 철 행사, 방명록, 이사가 들어간 새 서버 올리기"],"q":["새 시험 서버를 올릴 날"]},
- {"id":"open","n":"정식 섬 열기","f":[],"t":["두 사람 인터넷 시험","정식 서버와 주소 만들기","친구 9명 초대"],"q":["Cloudflare 유료 요금(월 약 5달러)을 켤지"]}
+ {"id":"test","n":"시험 서버","f":["moshi-server/deploy.mjs","moshi-server/wrangler.jsonc","moshi-server/check_deploy.mjs"],"p":["시험 섬이 떠 있지만 옛 판이라 새 기능이 없음","Cloudflare 유료 요금은 결제함"],"t":["네 철 행사, 방명록, 이사가 들어간 새 서버 올리기"],"q":["새 시험 서버를 올릴 날"]},
+ {"id":"open","n":"정식 섬 열기","f":[],"t":["두 사람 인터넷 시험","정식 서버와 주소 만들기","친구 9명 초대"]}
 ]},
 {"n": "설치와 완성도", "c": [
  {"id":"win","n":"윈도우 판","f":["godot-forge/installer/","godot-forge/release/build.mjs","godot/export_presets.cfg"],"d":["윈도우 설치 파일 만들기","f67fa9b 판까지 GPT가 진짜 윈도우에서 확인"],"t":["그 뒤에 바뀐 최신 판 다시 확인"]},
