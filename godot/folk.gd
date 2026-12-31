@@ -130,6 +130,8 @@ static func folk(b: Book) -> void:
 		b._words(p, "오늘 %d만큼 가까워졌어요. 하루에 %d까지예요. 한번 쌓인 정은 줄지 않아요." % [int(r.up) if int(r.day) == today else 0, Bond.DAILY], Rect2(714, y + 36, 590, 32), 20, Book.SOFT)
 		y += 86.
 	b._words(p, "오늘", Rect2(714, y, 200, 34), 24, Book.BLUE)
+	if int(r.met) > 20000: # nothing is guessed for a book that does not know
+		b._words(p, since(int(r.met)), Rect2(1010, y + 4, 294, 30), 19, Book.SOFT)
 	tick(b, p, Rect2(714, y + 42, 280, 32), int(r.hi) == today, "인사했어요" if int(r.hi) == today else "아직 인사 전이에요")
 	tick(b, p, Rect2(1010, y + 42, 280, 32), int(r.gift) == today, "선물했어요" if int(r.gift) == today else "아직 선물 전이에요")
 	y += 98.
@@ -156,8 +158,11 @@ static func folk(b: Book) -> void:
 		told.append(Supper.TITLE)
 	if who in Settle.WHO and story.settle.did(who):
 		told.append(Settle.NAME[who])
-	if told.size() > 5: # the line holds no more: the latest of them
-		told = ["…"] + told.slice(-5)
+	var all := told.size()
+	while told.size() > 1 and b.main.hud.ui.get_string_size("함께한 이야기   … · " + " · ".join(told), HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x > 584.: # the line holds no more: the latest of them
+		told.pop_front()
+	if told.size() < all:
+		told.push_front("…")
 	if told:
 		b._words(p, "함께한 이야기   " + " · ".join(told), Rect2(714, 700, 590, 32), 20, Book.BLUE)
 	b._press(p, "×", Rect2(1262, 24, 52, 52), b.close)
@@ -171,6 +176,9 @@ static func tick(b: Book, p: Control, r: Rect2, on: bool, s: String) -> void:
 			c.draw_polyline([Vector2(6.5, 17), Vector2(10.5, 21.5), Vector2(17.5, 12.5)], Color.WHITE, 2.8, true))
 	p.add_child(c)
 	b._words(p, s, Rect2(r.position + Vector2(32, 0), r.size), 21, Book.INK if on else Book.SOFT)
+static func since(d: int) -> String:
+	var o := Kst.date(d)
+	return "오늘 처음 만났어요" if d == Purse.day() else "처음 만난 날  %d년 %d월 %d일" % [o.year, o.month, o.day]
 ## Where they live, as you would tell somebody the way.
 static func home(b: Book, who: String) -> String:
 	if who == "gabung":

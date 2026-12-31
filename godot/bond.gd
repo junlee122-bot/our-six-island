@@ -155,6 +155,8 @@ func opening(who: String) -> Dictionary:
 				o = {key = v[0], l = v[1]}
 		if o.is_empty() and main.hearth:
 			var v: Array = main.hearth.opening(who) + main.spring.opening(who) + main.lights.opening(who) + main.harvest.opening(who) + main.letters.opening(who)
+			if v.is_empty():
+				v = main.morrow.opening(who)
 			if v:
 				o = {key = v[0], l = v[1]}
 		if o.is_empty() and main.story:

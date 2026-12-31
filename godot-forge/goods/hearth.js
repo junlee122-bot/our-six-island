@@ -59,5 +59,12 @@ export const SUMMER = {
     b.add(cyl(0.018, 0.02, 1.15, 10), NUT, { p: [-0.5, 1.1, -0.24] }).add(cyl(0.018, 0.02, 1.15, 10), NUT, { p: [0.5, 1.1, -0.24] }).add(cyl(0.013, 0.013, 1.1, 8), NUT, { p: [0, 1.62, -0.24], r: [0, 0, PI / 2] });
     for (const [x, c] of [[-0.3, '#ff9a8a'], [0, '#5cc7bc'], [0.3, '#f5c25a']]) b.add(cyl(0.003, 0.003, 0.12, 5), '#8a6f58', { p: [x, 1.56, -0.24] }).add(box(0.15, 0.17, 0.008, 0.004), '#fffaf1', { p: [x, 1.42, -0.24] }).add(new T.TorusGeometry(0.045, 0.012, 7, 22), c, { p: [x, 1.42, -0.232] });
   },
+  /** The morning after the last evening: what flew up, stood in a pail of sea water, and scraps of its paper on the ground. */
+  lightpail(b) {
+    b.add(lathe([[0, 0], [0.13, 0], [0.135, 0.01], [0.185, 0.3], [0.195, 0.31], [0.18, 0.31], [0.13, 0.03], [0, 0.03]], 34), '#6f8f9b'); for (const y of [0.09, 0.24]) b.add(new T.TorusGeometry(0.135 + 0.055 * (y / 0.3), 0.007, 6, 34).rotateX(PI / 2), '#58747f', { p: [0, y, 0] }); b.add(cyl(0.168, 0.168, 0.005, 34), '#4d93a8', { p: [0, 0.225, 0] });
+    b.add(sweep([[-0.19, 0.3, 0], [-0.2, 0.2, 0.09], [-0.09, 0.12, 0.2], [0.09, 0.12, 0.2], [0.2, 0.2, 0.09], [0.19, 0.3, 0]], 0.006, { n: 24 }), '#58747f');
+    for (const [x, z, a, l, c] of [[-0.07, 0.02, 0.24, 0.36, '#ff9a8a'], [0.05, -0.05, -0.16, 0.42, '#5cc7bc'], [0.07, 0.06, -0.34, 0.31, '#f5c25a']]) { b.add(cyl(0.026, 0.026, l, 16), '#fbf3e2', { p: [x - a * 0.12, 0.09 + l / 2, z], r: [0, 0, a] }); b.add(cyl(0.0275, 0.0275, 0.05, 16), c, { p: [x - a * 0.12 - Math.sin(a) * l * 0.3, 0.09 + l * 0.8, z], r: [0, 0, a] }); b.add(cyl(0.021, 0.021, 0.006, 14), '#4a4440', { p: [x - a * 0.12 - Math.sin(a) * l * 0.5, 0.09 + l / 2 + Math.cos(a) * l * 0.5, z], r: [0, 0, a] }); }
+    for (let i = 0; i < 11; i++) { const a = i * 2.4, r = 0.3 + 0.34 * ((i * 0.61) % 1); b.add(box(0.05, 0.003, 0.034, 0.001), ['#ff9a8a', '#5cc7bc', '#f5c25a', '#fffaf1'][i % 4], { p: [Math.cos(a) * r, 0.006, Math.sin(a) * r], r: [0, a * 1.7, 0.08 * Math.sin(i)] }); }
+  },
   waterlamp(b) { b.add(cyl(0.17, 0.12, 0.05, 6), OAK, { p: [0, 0.03, 0] }); for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; b.add(box(0.012, 0.26, 0.012, 0.003), NUT, { p: [Math.cos(a) * 0.14, 0.18, Math.sin(a) * 0.14] }); } b.add(new T.TorusGeometry(0.14, 0.008, 6, 6).rotateX(PI / 2), NUT, { p: [0, 0.31, 0] }); },
 };

@@ -33,6 +33,15 @@ export const FEAST = {
   feastflame(b) { b.add(lathe([[0, 0], [0.0075, 0.006], [0.0085, 0.014], [0.004, 0.029], [0, 0.038]], 14), '#ffd27a', {}, 'lamp'); },
   /** A small folded card of wood to write a name on. The front looks to +z. */
   feastname(b) { b.add(box(0.23, 0.1, 0.012, 0.008, 2), '#ecd2a4', { p: [0, 0.052, 0], r: [-0.16, 0, 0] }); b.add(box(0.2, 0.012, 0.05, 0.005, 2), OAK, { p: [0, 0.006, 0.004] }); berry(b, -0.095, 0.1, 0.0, 0.5); },
+  /** The morning after, on the same table: the stand with crumbs on it, plates in a pile, the forks, and a cloth somebody meant to come back to. The candles lie beside it (godot/morrow.gd). */
+  feastover(b) {
+    b.add(lathe([[0, 0], [0.13, 0], [0.12, 0.018], [0.035, 0.03], [0.03, 0.07], [0.09, 0.09], [0.31, 0.094], [0.318, 0.106], [0.3, 0.106], [0, 0.1]], 56), '#dfe9e2', { p: [-0.12, 0, -0.16], s: 0.8 }, 'gloss');
+    for (let i = 0; i < 21; i++) { const a = i * 2.4, r = 0.03 + 0.17 * ((i * 0.43) % 1); b.add(ball(0.009 + 0.006 * ((i * 0.7) % 1), 6, 5), i % 4 ? '#f3d9a6' : CREAM, { p: [-0.12 + Math.cos(a) * r, 0.088, -0.16 + Math.sin(a) * r], s: [1.2, 0.6, 1] }); }
+    b.add(lathe([[0, 0], [0.07, 0.004], [0.085, 0.012], [0.05, 0.016], [0, 0.014]], 20), CREAM, { p: [-0.17, 0.083, -0.11], s: [1, 1, 0.55], r: [0, 0.6, 0] });
+    for (let i = 0; i < 5; i++) b.add(lathe([[0, 0], [0.05, 0], [0.095, 0.012], [0.1, 0.018], [0.05, 0.008], [0, 0.008]], 32), i % 2 ? '#f4eadb' : '#dfe9e2', { p: [0.32 + 0.006 * Math.sin(i * 2), i * 0.0115, -0.08 + 0.006 * Math.cos(i * 3)] }, 'gloss');
+    for (let i = 0; i < 3; i++) { b.add(cap(0.0035, 0.09, 6).rotateZ(PI / 2), '#c3c7c4', { p: [0.33, 0.069 + i * 0.004, -0.08], r: [0, 0.5 + i * 0.8, 0] }, 'metal'); }
+    b.add(box(0.2, 0.016, 0.15, 0.007, 2), '#8fb8a8', { p: [-0.34, 0.008, 0.2], r: [0, 0.4, 0] }); b.add(box(0.19, 0.016, 0.08, 0.007, 2), '#a5c9ba', { p: [-0.33, 0.022, 0.185], r: [0, 0.52, 0.03] });
+  },
   /** A small book lying open, for a line from each friend. */
   feastbook(b) { b.add(box(0.2, 0.012, 0.14, 0.005, 2), CORAL, { p: [0, 0.006, 0] }); for (const s of [-1, 1]) { b.add(box(0.092, 0.012, 0.126, 0.005, 2), '#fff6e6', { p: [s * 0.046, 0.017, 0], r: [0, 0, s * 0.07] }); for (let i = 0; i < 3; i++) b.add(box(0.06, 0.002, 0.004, 0.001), '#c9b58c', { p: [s * 0.046, 0.0245 + 0.0, -0.032 + i * 0.026], r: [0, 0, s * 0.07] }); } b.add(cap(0.004, 0.1, 6).rotateZ(PI / 2), NUT, { p: [0.05, 0.031, 0.045], r: [0, 0.5, 0] }); },
   /** The paper hat 요동이 wears on 민재's day: a cone, two bands, a tuft, and a string that nobody has tied. */

@@ -101,6 +101,7 @@ godot --headless --path godot --script check_snags.gd  # 문, 부두, 개울, �
 godot --headless --path godot --script check_day.gd  # 섬의 하루: 한국 새벽 5시, 달과 해의 끝, 윤년, 빠른 시계 (TZ=America/New_York 등을 앞에 붙여 다른 시간대로도)
 godot --headless --path godot --script check_year.gd  # 회관 달력과 내 수첩: 여섯 친구의 생일, 명절, 모임, 내 것만 보이는 것
 godot --headless --path godot --script check_feast.gd  # 친구 생일: 케이크와 초, 새벽 5시, 7월 10일의 씨앗 가게, 요동이 고깔
+godot --headless --path godot --script check_morrow.gd  # 행사 다음 날: 남은 탁자와 물통, 기억하는 이웃, 처음 만난 날
 godot --headless --path godot --script check_signs.gd  # 생일 방명록: 케이크 옆, 일주일 동안 달력에서, 저마다 한 권
 godot --headless --path godot --script check_hearth.gd  # 화롯가 수프: 혼자, 친구와, 늦게, 줄이 끊겼을 때, 다음 날
 godot --headless --path godot --script check_spring.gd  # 봄 나비: 꽃잎 놓기와 접기, 한쪽 빌리기, 빨랫줄, 달력, 다음 날

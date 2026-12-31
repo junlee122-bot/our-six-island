@@ -86,7 +86,7 @@ func _go() -> void:
 	run(1.)
 	at(far)
 	run(1.5)
-	ok("it is gone when you look away", F.n == null and not Place.solid(Feast.AT, .3))
+	ok("the cake is gone when you look away, and only the cleared table is left (morrow.gd)", F.n == null and m.morrow.left.has("cake") and Place.solid(Feast.AT, .3))
 	Kst.pin = seoul(2028, 8, 2)
 	run(1.5)
 	ok("the year after the candles are dark again", F.n != null and not F.lit("dowon") and m.purse.mine().feast.has("2027"))

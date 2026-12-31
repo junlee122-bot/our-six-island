@@ -364,6 +364,10 @@ func opening(who: String) -> Array:
 		return ["foldyear-%d" % y, ["그날 접은 데가 아직 남았네요.", "여기 놓고 천천히 읽으세요."]]
 	return []
 
+## Whether you gave them something to carry that day. Nobody looks at what.
+func posted(d: int) -> bool:
+	var y := str(Kst.date(d).year)
+	return book().to.has(y) and book().to[y].values().any(func(q): return int(q.day) == d)
 ## What they write back. None of them knows more of your letter than that it came, and which corner opened last.
 const REPLY := {
 	gabung = "편지 잘 받았다! 장갑 낀 손으로도 열리더군! 마지막 귀퉁이를 열 때는 숨을 참았다. …나도 모르게 참았다. 갑옷 안쪽, 제일 안 젖는 자리에 넣어 두었다!",
