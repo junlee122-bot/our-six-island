@@ -5,7 +5,7 @@ name: Mac try
 on:
   push:
     branches: [claude/dazzling-volta-yqxca8]
-    paths: ['.github/workflows/mac-try.yml', 'tools/mac-try/**']
+    paths: ['.github/workflows/mac-try.yml', 'tools/mac-try/**', '!tools/mac-try/README.md']
 
 concurrency:
   group: mac-try-${{ github.sha }}
