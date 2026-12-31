@@ -4,7 +4,7 @@ uniform vec3 top : source_color; uniform vec3 bot : source_color; uniform vec3 a
 uniform vec3 zen : source_color; uniform vec3 mid : source_color; uniform vec3 rim : source_color; // overhead, half way, along the horizon
 uniform vec3 lit : source_color; uniform vec3 dim : source_color; // clouds: the side to the sun, the side away
 uniform vec3 orb : source_color; uniform vec3 at = vec3(0., 1., 0.); // the sun, or the moon at night, and where it stands
-uniform float dusk = 0.; uniform float night = 0.; uniform float cover = .5; uniform float dull = 0.; uniform float cheap = 0.; uniform float now = 0.;
+uniform float orb_k = 1.; uniform float dusk = 0.; uniform float night = 0.; uniform float cover = .5; uniform float dull = 0.; uniform float cheap = 0.; uniform float now = 0.;
 float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6. - 15.) + 10.); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 float fbm(vec2 p, int n) { float a = .5, s = 0.; for (int i = 0; i < n; i++) { s += a * n2(p); p = mat2(vec2(1.6, 1.2), vec2(-1.2, 1.6)) * p + 7.3; a *= .5; } return s; }
@@ -53,8 +53,8 @@ void sky() {
 			}
 			// The sun is a soft disc; the moon has its grey seas.
 			float R = mix(mix(.034, .062, dusk), .05, night), e = acos(clamp(sd, -1., 1.));
-			float disc = smoothstep(R, R * mix(.72, .92, max(night, dusk)), e) * clear; vec3 x = normalize(cross(at, vec3(0., 1., 0.))), v = cross(x, at); vec2 m = vec2(dot(d, x), dot(d, v)) / R;
-			vec3 face = mix(orb * 2.6, (orb + vec3(.0, .22, .2)) * 2.1, dusk); face = mix(face, orb * (1.12 - .3 * smoothstep(.42, .62, fbm(m * 1.7 + 3., 3)) - .16 * dot(m, m)), night);
+			float disc = smoothstep(R, R * mix(.72, .92, max(night, dusk)), e) * clear * orb_k; vec3 own = orb / max(orb_k, .03); vec3 x = normalize(cross(at, vec3(0., 1., 0.))), v = cross(x, at); vec2 m = vec2(dot(d, x), dot(d, v)) / R;
+			vec3 face = mix(own * 2.6, (own + vec3(.0, .22, .2)) * 2.1, dusk); face = mix(face, own * (1.12 - .3 * smoothstep(.42, .62, fbm(m * 1.7 + 3., 3)) - .16 * dot(m, m)), night);
 			c = mix(c, face, disc);
 			if (up > .008) {
 				float far = smoothstep(.015, .16, up);

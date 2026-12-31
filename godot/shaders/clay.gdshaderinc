@@ -6,7 +6,7 @@ uniform bool use_tex = false; uniform sampler2D tex : source_color, filter_linea
 uniform float k_thin = 0.; uniform vec3 k_tint = vec3(1.); // a wash of colour over plain plaster
 global uniform vec3 g_player;
 global uniform float g_cut;
-varying vec3 wp; varying vec3 wn; varying vec3 col;
+varying vec3 wp; varying vec3 wn; varying vec3 col; varying float lamp;
 
 void vertex() {
 	col = to_linear(COLOR.rgb);
@@ -18,6 +18,11 @@ void vertex() {
 		VERTEX.y *= 1. - k_bury * g_snow;
 	}
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
+	lamp = 0.;
+	if (k_glow > 0.) { // as it grows dark one house after another puts its light on, and in the morning out: never all in one blink. Indoors the room sees to it
+		vec3 o = MODEL_MATRIX[3].xyz; float late = h31(floor(o * 1.7) + 3.);
+		lamp = o.x > 600. ? g_glow : g_glow * smoothstep(late * .36, late * .36 + .12, g_glow);
+	}
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
 
@@ -59,5 +64,5 @@ void fragment() {
 	ROUGHNESS = mix(r, .8, s); METALLIC = metal * (1. - s); SPECULAR = .4;
 	if (sss > 0.) SSS_STRENGTH = sss;
 	if (leaf > 0.) BACKLIGHT = c * leaf * (1. - s);
-	EMISSION = col * vec3(1., .5, .16) * k_glow * (.015 + g_glow);
+	EMISSION = col * vec3(1., .5, .16) * k_glow * (.015 + lamp);
 }

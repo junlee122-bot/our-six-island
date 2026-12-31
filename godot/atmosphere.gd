@@ -12,6 +12,8 @@ var weather := "clear"
 var scene_sky := "" # and its weather
 var scene := "" # an hour borrowed by a story: only how it looks here. The island's own clock goes on
 var w := {day = 1., dusk = 0., dawn = 0., night = 0.}
+var aim := {} # on the island's own clock: how the lights should lie now (Net.light). {}: the hour that was chosen, and nothing between
+var orb_k := 1. # the sun goes down and the moon comes up; neither slides across to where the other stood
 var mist := 0. # one morning at the pasture: story.gd
 var rain := 0.
 var snowing := 0.
@@ -300,7 +302,7 @@ func choose(t: String, wt: String, now := false) -> void:
 		weather = wt
 	if now:
 		for k in w:
-			w[k] = 1. if k == time else 0.
+			w[k] = float(aim[k]) if aim and k in aim else 1. if k == time else 0.
 		rain = 1. if weather == "rain" else 0.
 		snowing = 1. if weather == "snow" else 0.
 		snow = snowing
@@ -325,7 +327,7 @@ func _mixc(k: String) -> Color:
 
 func step(dt: float, focus: Vector3, far := 0.) -> void:
 	for k in w:
-		w[k] = move_toward(w[k], 1. if k == (scene if scene else time) else 0., dt * .55)
+		w[k] = move_toward(w[k], (1. if k == scene else 0.) if scene else float(aim[k]) if aim else 1. if k == time else 0., dt * .55)
 	var over := scene_sky if scene_sky else weather
 	rain = move_toward(rain, 1. if over == "rain" else 0., dt * .5)
 	snowing = move_toward(snowing, 1. if over == "snow" else 0., dt * .5)
@@ -336,12 +338,20 @@ func step(dt: float, focus: Vector3, far := 0.) -> void:
 	var g0 := _mix("glow")
 	glow = clampf(g0 + dull * .3 * (1. - g0), 0., 1.)
 	var lit := _mix("lit") * (1. - .22 * dull)
+	# By day there is one sun and it travels; the moon is another light. Between them, for a moment, neither: the blue hour.
+	var all: float = w.day + w.dusk + w.dawn + w.night
+	var moon: float = w.night / maxf(all, .001)
+	orb_k = smoothstep(0., .8, absf(1. - 2. * moon))
 	var d := Vector3.ZERO
+	var at := Vector3.ZERO
 	for k in w:
-		d += TIMES[k].dir * w[k]
+		if (k == "night") == (moon > .5):
+			d += TIMES[k].dir * w[k]
+			at += TIMES[k].at * w[k]
+	at = at.normalized() - Vector3(0, .26 * (minf(moon, 1. - moon) * 2.), 0)
 	sun.look_at_from_position(d.normalized() * 30., Vector3.ZERO)
 	sun.light_color = _mixc("sun").linear_to_srgb()
-	sun.light_energy = _mix("si") * (1. - .72 * dull)
+	sun.light_energy = _mix("si") * (1. - .72 * dull) * orb_k
 	sun.light_volumetric_fog_energy = 1.2
 	var grey := Color("#8d9aa6").srgb_to_linear() * (.3 + .7 * lit)
 	var top := _mixc("top").lerp(grey, dull * .6)
@@ -349,16 +359,16 @@ func step(dt: float, focus: Vector3, far := 0.) -> void:
 	sky_mat.set_shader_parameter("top", top.linear_to_srgb())
 	sky_mat.set_shader_parameter("bot", bot.linear_to_srgb())
 	sky_mat.set_shader_parameter("amb", _mixc("amb").linear_to_srgb())
-	sky_mat.set_shader_parameter("amb_k", _mix("ak") * (1. + .35 * dull * lit) * (1.25 if quality > 0 else 1.))
+	sky_mat.set_shader_parameter("amb_k", _mix("ak") * (1. + 1.15 * (1. - orb_k)) * (1. + .35 * dull * lit) * (1.25 if quality > 0 else 1.))
 	for q in {zen = "zen", mid = "mid", rim = "rim", lit = "cl", dim = "cd", orb = "orb"}: # a wet sky is grey right up
 		var of: String = {zen = "zen", mid = "mid", rim = "rim", lit = "cl", dim = "cd", orb = "orb"}[q]
 		var hue: Color = _mixc(of).lerp(grey * {zen = .8, mid = 1.05, rim = 1.4, lit = 1.35, dim = .75, orb = 1.}[q], dull * .85)
+		if q == "orb":
+			hue *= orb_k
 		sky_mat.set_shader_parameter(q, hue.linear_to_srgb())
 		if q in ["rim", "mid", "orb"]: # the sea gives them back
 			RenderingServer.global_shader_parameter_set("g_" + q, Vector3(hue.r, hue.g, hue.b) * ((1. - dull) if q == "orb" else 1.))
-	var at := Vector3.ZERO
-	for k in w:
-		at += TIMES[k].at * w[k]
+	sky_mat.set_shader_parameter("orb_k", orb_k)
 	sky_mat.set_shader_parameter("at", at.normalized())
 	RenderingServer.global_shader_parameter_set("g_at", at.normalized())
 	sky_mat.set_shader_parameter("dusk", w.dusk)
@@ -382,7 +392,8 @@ func step(dt: float, focus: Vector3, far := 0.) -> void:
 		var on: bool = l.get_meta("i") >= 0
 		if on:
 			l.set_meta("on", minf(1., float(l.get_meta("on", 0.)) + dt * 2.5))
-			l.light_energy = l.get_meta("e") * 1.9 * glow * glow * (1. - .35 * snow) * l.get_meta("on")
+			var late := fposmod(l.get_meta("i") * .618, 1.) * .36
+			l.light_energy = l.get_meta("e") * 1.9 * glow * glow * smoothstep(late, late + .12, glow) * (1. - .35 * snow) * l.get_meta("on")
 			l.light_specular = lerpf(.15, .012, wet) # in a puddle it is a shimmer, not a fire standing in the grass
 		l.visible = on and glow > .02
 	beam.rotation = Vector3(-.045, clock * .35, 0)

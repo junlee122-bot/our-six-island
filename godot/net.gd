@@ -207,8 +207,11 @@ func step(dt: float) -> void:
 		_hold(dt)
 	if url and main.shop.going.is_empty() and (state == "on" or main.title.visible):
 		var s := sky(now())
+		main.sky.aim = light(now())
 		if s[0] != main.sky.time or s[1] != main.sky.weather:
 			main.choose(s[0], s[1], main.title.visible)
+	elif not url:
+		main.sky.aim = {}
 	t += dt
 	match state:
 		"wait":
@@ -425,6 +428,15 @@ func seen() -> Dictionary:
 
 # ---- one sky for everybody
 ## The hour and the weather at this moment, worked out from the clock alone, so that all computers agree without a word.
+## How the four lights lie over each other at that moment, together always 1. What the hour is called, and everything that asks for it (the shops, the neighbours,
+## the bugs), still turns at once at :33, :43:12 and :00; only the look of it takes a minute and a half before each, and from :57 the night grows light.
+static func light(at: float) -> Dictionary:
+	var u := fposmod(at, DAYS)
+	var a := smoothstep(1890., 1980., u)
+	var b := smoothstep(2502., 2592., u)
+	var c := smoothstep(3420., 3510., u)
+	var d := smoothstep(3510., 3600., u)
+	return {day = (1. - a) + d, dusk = a - b, night = b - c, dawn = c - d}
 static func sky(at: float) -> Array:
 	var u := fposmod(at, DAYS) / DAYS
 	var hour := int(floor(at / DAYS))
