@@ -1962,6 +1962,8 @@ func tick(dt: float, now := false) -> void:
 		var lit: bool = Figure.LANTERNS.has(p.who) and glow > .25
 		p.fig.parts.umbrella.visible = pours and not (story.seeds.cover and p.who == Seeds.WHO) and p.act != "dance" and not Figure.LANTERNS.has(p.who)
 		var home: float = p.home if p.act == "sit" else atan2(P.p.x - p.p.x, P.p.y - p.p.y) if talking and mate.who == p.who and not story.visit.view and not story.busy_with(p.who) else p.home
+		if lights.gaze(p):
+			home = atan2(Lights.SKY[0].x - p.p.x, Lights.SKY[0].z - p.p.y)
 		if care.has(p.who) and p.act != "sit":
 			home = atan2(P.p.x - p.p.x, P.p.y - p.p.y)
 		p.fig.root.rotation.y = lerp_angle(p.fig.root.rotation.y, home, 1. - exp(-dt * 6.))

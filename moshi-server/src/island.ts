@@ -33,6 +33,8 @@ export class Island extends DurableObject<Env> {
   shared = new Shared(this.sql);
   /** What o'clock it is. Only on an island of one's own computer may a check set the clock forward or back. */
   now(): number { return Date.now() + (this.env.STAGE === 'local' ? Number(this.env.CLOCK ?? 0) || 0 : 0); }
+  /** Goes up with every piece of news that everybody is told. An answer to one friend can arrive after news that is younger than it; by this the game knows. */
+  turn = Date.now();
   moved = new Set<WebSocket>();
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -71,16 +73,16 @@ export class Island extends DurableObject<Env> {
       const { id, folk } = body;
       if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id) || typeof folk !== 'string') return no(400, 'who?');
       const before = JSON.stringify(this.ledger.state(now)), why = this.ctx.storage.transactionSync(() => this.ledger.ask(row.who as Who, id, folk, this.books.read(row.who as Who)?.page, now)), isle = this.ledger.state(now);
-      if (JSON.stringify(isle) !== before) this.tell({ t: 'isle', isle });
-      return why ? no(409, why, { isle }) : Response.json({ isle });
+      if (JSON.stringify(isle) !== before) this.tell({ t: 'isle', isle, turn: ++this.turn });
+      return why ? no(409, why, { isle, turn: this.turn }) : Response.json({ isle, turn: this.turn });
     }
     if (pathname === '/did') { // something done together, by whoever stands on the island
       const { id, k, v } = body, at = this.now();
       if (![id, k, v].every((q) => typeof q === 'string' && q.length < 40)) return no(400, 'what?');
       if (!this.lines(row.who).length) return no(409, 'not here');
       const before = JSON.stringify(this.shared.state(at)), why = this.ctx.storage.transactionSync(() => this.shared.do(row.who as Who, id as string, k as string, v as string, at)), shared = this.shared.state(at);
-      if (JSON.stringify(shared) !== before) this.tell({ t: 'shared', shared });
-      return why ? no(409, why, { shared }) : Response.json({ shared });
+      if (JSON.stringify(shared) !== before) this.tell({ t: 'shared', shared, turn: ++this.turn });
+      return why ? no(409, why, { shared, turn: this.turn }) : Response.json({ shared, turn: this.turn });
     }
     if (pathname === '/book') return this.book(req, body, row.who, key as string, no);
 
@@ -92,7 +94,7 @@ export class Island extends DurableObject<Env> {
     this.ctx.acceptWebSocket(ours, [row.who]);
     ours.serializeAttachment(line);
     this.sql.exec('UPDATE keys SET seen = ? WHERE key = ?', now, key);
-    ours.send(JSON.stringify({ t: 'here', you: row.who, v: VERSION, now: this.now(), isle: this.ledger.state(now), shared: this.shared.state(this.now()), release: this.release.rule(), live: this.release.live(), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
+    ours.send(JSON.stringify({ t: 'here', you: row.who, v: VERSION, now: this.now(), turn: this.turn, isle: this.ledger.state(now), shared: this.shared.state(this.now()), release: this.release.rule(), live: this.release.live(), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
     this.tell({ t: 'came', who: row.who }, row.who);
     this.count('in');
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + LOOK);
@@ -100,7 +102,7 @@ export class Island extends DurableObject<Env> {
   }
 
   /** Somebody is on the island today. If a neighbour has come with it, those who are here are told. */
-  wake(now: number): void { if (this.ctx.storage.transactionSync(() => this.ledger.wake(now))) this.tell({ t: 'isle', isle: this.ledger.state(now) }); }
+  wake(now: number): void { if (this.ctx.storage.transactionSync(() => this.ledger.wake(now))) this.tell({ t: 'isle', isle: this.ledger.state(now), turn: ++this.turn }); }
 
   // ---- their page
   book(req: Request, body: Record<string, unknown>, who: Who, key: string, no: (status: number, error: string, more?: object) => Response): Response {
@@ -280,7 +282,7 @@ export class Island extends DurableObject<Env> {
       if (now - heard > SILENT) this.close(ws, QUIET, 'not heard for a while');
     }
     if (this.lines().length) this.wake(now); // the night they stayed up through
-    if (dayOf(this.now()) !== dayOf(this.now() - 2 * LOOK)) this.tell({ t: 'shared', shared: this.shared.state(this.now()) }); // the pot of the evening is washed
+    if (dayOf(this.now()) !== dayOf(this.now() - 2 * LOOK)) this.tell({ t: 'shared', shared: this.shared.state(this.now()), turn: ++this.turn }); // the pot of the evening is washed
     if (this.lines().length) await this.ctx.storage.setAlarm(now + LOOK);
   }
 }

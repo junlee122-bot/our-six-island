@@ -85,7 +85,7 @@ try {
   // the server falls over in the middle of the evening
   process.kill(-a.k.pid, 'SIGKILL'); await nap(500); a = await serve(port, seoul(2027, 1, 14, 20, 51, 5), dirs[0]);
   const back = await a.walk(keys.dowon), late = await a.walk(keys.chaerin); ok('it stands up again and the carrot is still in the pot', back.got[0].shared.rounds.soup[0].did.add.dowon === 'carrot' && JSON.stringify(late.got[0].shared) === JSON.stringify(back.got[0].shared));
-  const e = await a.call('/did', keys.chaerin, { id, k: 'eat', v: '' }); ok('who comes in the middle eats with the others', e.status === 200 && e.shared.rounds.soup[0].did.eat.chaerin === 'warm');
+  const e = await a.call('/did', keys.chaerin, { id, k: 'eat', v: '' }); ok('every answer has its number', Number.isFinite(e.turn) && e.turn > early.turn); ok('who comes in the middle eats with the others', e.status === 200 && e.shared.rounds.soup[0].did.eat.chaerin === 'warm');
   const { status, ...copy } = await a.call('/owner/export', OWNER); ok('it is in the copy', status === 200 && copy.deeds.length === 2 && whole(copy) === '');
   const b = await serve(port + 1, seoul(2027, 1, 14, 20, 50), dirs[1], 'test'), k = await b.come('dowon'); ok('an island that is out in the world does not have its clock set', Math.abs((await b.call('/hello', k)).now - Date.now()) < 60_000);
 } catch (x) { bad++; console.log('BAD it broke off:', x); console.log(log.slice(-1500)); } finally { end(); await nap(300); for (const d of dirs) await rm(d, { recursive: true, force: true }); }

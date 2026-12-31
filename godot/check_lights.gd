@@ -190,6 +190,23 @@ func _go() -> void:
 	run(.1)
 	ok("given", F.held.wave == {chaerin = "violet"} and m.lights.bar == null and word() != "물결에 색 보태기")
 	ok("it falls in at once", m.lights.sea.material_override.get_shader_parameter("ring")[0].w >= 0.)
+	# ---- the neighbours by the bay
+	var by: Array = m.crowd.filter(func(p): return p.act == "idle")
+	var one: Dictionary = by[0]
+	var stood: Vector2 = one.p
+	one.p = Lights.SPOT + Vector2(-2, 1)
+	one.fig.root.position = Vector3(one.p.x, 0, one.p.y)
+	var felt := []
+	for i in 80:
+		Kst.pin = F.start + 66.5 + i * .05
+		m._process(.05)
+		if one.fig.feel and not one.fig.feel in felt:
+			felt.append(one.fig.feel)
+	ok("%s looks at the bay and is moved by it: %s" % [one.who, felt], felt.size() > 0 and absf(angle_difference(one.fig.root.rotation.y, atan2(Lights.SKY[0].x - one.p.x, Lights.SKY[0].z - one.p.y))) < .3)
+	ok("who is elsewhere goes on as before", m.crowd.all(func(p): return p.p.distance_to(Lights.SPOT) < 30. or not m.lights.gaze(p)))
+	one.p = stood
+	F.held.erase("see")
+	m.purse.mine()["deeds"] = {}
 	# ---- somebody comes in the middle of it
 	at(47.3)
 	var mine := alive()
@@ -254,6 +271,11 @@ func _go() -> void:
 		find("Paper").pressed.emit()
 	ok("the paper", m.book.mode == "paper" and "2027년의 물결 종이" in texts())
 	m.book.close()
+	# ---- two at the same moment: the answer to the first is older than the news of the second
+	m.net.newer({turn = 5.}, "shared", true)
+	ok("younger news is heard, and the older answer after it is not", m.net.newer({turn = 7.}, "shared") and not m.net.newer({turn = 6.}, "shared") and m.net.newer({turn = 7.}, "shared") and m.net.newer({turn = 1.}, "isle"))
+	m.net.newer({}, "shared", true)
+	ok("an island that does not count is believed", m.net.newer({}, "shared"))
 	# ---- a quiet way to look, and a story of one's own
 	Prefs.now.calm = true
 	at(30.)

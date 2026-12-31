@@ -5,6 +5,7 @@ extends SceneTree
 const HANDS := """
 func t_since() -> float:
 	return Kst.now() - float(shared.now("soup").get("at", 0.))
+func t_row() -> Array: return lights.row.map(func(o): return [snappedf(o[0], .01), o[1], o[6]])
 func t_petals(v: String) -> void:
 	FoldPage.petals = Wing.parse(v)
 	book.draw_all()

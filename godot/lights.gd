@@ -36,6 +36,7 @@ var turn := {} # the head being lifted: yaw, pitch, how far
 var bar: Control
 var asked := {}
 var told := {}
+var felt := {}
 var since_built := false
 var rings := {} # who -> when their colour was seen to fall in
 
@@ -143,6 +144,7 @@ func step(dt: float) -> void:
 	var seen: bool = main.started and not main.title.visible and not main.shop.inside() and not (main.story and main.story.apart)
 	if seen and t > -45. and t < OVER + 20.:
 		_show(q, t)
+		_folk(t)
 	elif stage:
 		stage.visible = false
 		if t > OVER + 20. or t < -60.:
@@ -376,6 +378,18 @@ func pressed() -> void:
 		main.face(main.P, STAND)
 		main.play._work("drawer", func(): pass, .5)
 		main.play.job.after = func(): LightsPage.open(main)
+## Who stands by the bay turns to it, and once when all of it opens and once when the water has it something comes over them, each in their own way. Nobody is brought here for it.
+func gaze(p: Dictionary) -> bool:
+	return stage != null and stage.visible and p.act == "idle" and p.get("v", 0.) < .1 and p.p.distance_to(SPOT) < 30. and since(tonight()) > LOCK and since(tonight()) < OVER
+func _folk(t: float) -> void:
+	for p in main.crowd:
+		if not gaze(p) or main.talking and main.mate.who == p.who or main.story.busy_with(p.who) or p.fig.feel != "":
+			continue
+		var late: float = .2 + absi(p.who.hash()) % 100 / 60. # not all in one breath
+		for k in [["sky", LOCK + RISE], ["sea", FINALE + RISE + LATE]]:
+			if t > k[1] + late and t < k[1] + late + 1.5 and felt.get(p.who) != tonight().id + k[0]:
+				felt[p.who] = tonight().id + k[0]
+				Feel.on(p.who, p.fig, "gasp" if k[0] == "sky" else ["clap", "joy", "hooray"][absi(p.who.hash()) % 3])
 ## The head goes up once because you asked for it; the first move of your own hand ends it.
 func _look(dt: float) -> void:
 	var there: bool = looked != "" and looked == tonight().get("id") and since(tonight()) < OVER and main.P.p.distance_to(SPOT) < 7.5 and main.P.v < .3 and not main.talking and not main.shop.inside()

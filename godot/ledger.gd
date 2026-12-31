@@ -62,6 +62,6 @@ func ask(who: String, then: Callable) -> void:
 	var id := "stay-%s-%d-%d" % [who, int(Time.get_unix_time_from_system()), randi() % 100000]
 	main.net.page.flush(func():
 		main.net.ask("/isle", HTTPClient.METHOD_POST, JSON.stringify({id = id, folk = who}), func(st, o):
-			if sound(o.get("isle")):
+			if sound(o.get("isle")) and main.net.newer(o, "isle"):
 				hear(o.isle)
 			then.call("" if st == 200 else str(o.get("error", "far")) if st == 409 else "far")))

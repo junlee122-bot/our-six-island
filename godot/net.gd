@@ -6,6 +6,7 @@ const EVERY := .1 # how often you say where you are, while it changes
 const PING := 8. # a sign of life, and how long it takes
 const SILENT := 20000 # ms without an answer: the line is dead, however open it looks
 const DAYS := 3600. # a day of the island is an hour
+var turns := {} # the youngest news heard of the island and of what is done together
 var main: Node3D
 var url := ""
 var build := ""
@@ -88,6 +89,13 @@ func _forget() -> void: # the key opens nothing any more
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(_leaf() + p))
 
 # ---- the door
+## An answer to something you asked may come in after news that is younger than it, when two do something at the same moment. Then the news stands.
+func newer(m: Dictionary, what: String, fresh := false) -> bool:
+	var n := float(m.turn) if m.get("turn") is float or m.get("turn") is int else 0.
+	if not fresh and n < turns.get(what, 0.):
+		return false
+	turns[what] = n
+	return true
 func ask(path: String, method: int, body: String, then: Callable) -> void: # then(status, answer); status 0 when nobody answers
 	var q := HTTPRequest.new()
 	q.timeout = 12.
@@ -283,6 +291,8 @@ func _hear(raw: String) -> void:
 			ws.set_no_delay(true) # small words at once, not gathered up by the computer
 			sent_at = []
 			sent = {}
+			newer(m, "isle", true)
+			newer(m, "shared", true)
 			main.ledger.hear(m.get("isle"))
 			main.shared.hear(m.get("shared"), true)
 			main.renew.heard(m.get("release"))
@@ -314,9 +324,11 @@ func _hear(raw: String) -> void:
 				if q is Dictionary and mates.has(q.get("who")):
 					mates[q.who].see(q)
 		"isle":
-			main.ledger.hear(m.get("isle"))
+			if newer(m, "isle"):
+				main.ledger.hear(m.get("isle"))
 		"shared":
-			main.shared.hear(m.get("shared"))
+			if newer(m, "shared"):
+				main.shared.hear(m.get("shared"))
 		"release":
 			main.renew.heard(m.get("release"))
 		"live":

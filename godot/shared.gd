@@ -139,7 +139,7 @@ func ask(id: String, k: String, v: String, then := Callable()) -> void:
 	asking[key] = true
 	main.net.ask("/did", HTTPClient.METHOD_POST, JSON.stringify({id = id, k = k, v = v}), func(st, o):
 		asking.erase(key)
-		if o is Dictionary and o.has("shared"):
+		if o is Dictionary and o.has("shared") and main.net.newer(o, "shared"):
 			hear(o.shared)
 		if then.is_valid():
 			then.call("" if st == 200 else str(o.get("error", "far")) if st == 409 and o is Dictionary else "far"))
