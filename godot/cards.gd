@@ -242,9 +242,6 @@ func open_now() -> bool:
 func sit() -> void:
 	if on:
 		return
-	if not open_now():
-		main.shop.say("카드 탁자", "샹크스가 말해요. \"허풍은 저녁에나 떨자! 그 탁자도 해 지기 전엔 자는 척하거든.\"")
-		return
 	main.play.empty()
 	main.stop()
 	main.hud.note("", "")
@@ -270,8 +267,12 @@ func sit() -> void:
 	for b in main.hud.bars:
 		b.visible = false
 	_waiting()
+	if not open_now():
+		_captain("해가 아직 높다! 낮에는 연습이다. 장부에도 안 적고, 검댕도 안 묻힌다.")
+		main.toast("노을이 지면 진짜 판이 열려요" if Year.till(main, "dusk") < 0. else "진짜 판은 %s, 노을이 지면 열려요" % Year.long(Year.till(main, "dusk")))
 ## The table waits. Friends sit down when they like, everyone says when they are ready, and only then are the cards dealt.
 ## join, leave and set_ready are all the server will ever have to call.
+var practice := false # by day: for nothing at all, and nothing of it is written down
 var chair: Array = [0]
 var human: Array = [true]
 var ready_: Array = [false]
@@ -409,8 +410,12 @@ func begin() -> void:
 	asked = false
 	board.visible = false
 	_wash()
+	practice = not open_now() # asked once, when the cards are dealt: a match begun in the evening is an evening's match to its end
 	var n: int = main.purse.cards.get("n", 0) + 1
-	main.purse.cards.n = n
+	if practice:
+		n = 900000 + randi() % 90000
+	else:
+		main.purse.cards.n = n
 	g = LiarsBar.fresh("%s-%d" % [who[0], n], who.size(), 0, n)
 	for f in figs:
 		f.clip = "fan"
@@ -434,7 +439,7 @@ func stand() -> void:
 			if g.phase == "shot" and g.lastShot.out:
 				fell.append(g.lastShot.seat)
 		_score()
-		main.toast("이번 판은 %d등으로 적어 두었어요" % (who.size() - fell.find(0)))
+		main.toast("연습은 여기까지예요. 어디에도 적지 않았어요" if practice else "이번 판은 %d등으로 적어 두었어요" % (who.size() - fell.find(0)))
 	on = false
 	hit = 9.
 	main.hud.where.visible = true
@@ -593,7 +598,7 @@ func _show() -> void:
 			fell.append(v.lastShot.seat)
 			f.clip = "sooted" # sits there, blinks twice, and only then keels over
 			f.sooty(true)
-			if v.lastShot.seat == 0:
+			if v.lastShot.seat == 0 and not practice:
 				soot = SOOT
 				told = []
 				hit = 0.
@@ -731,6 +736,9 @@ func _score() -> void:
 		if not i in order:
 			order.append(i)
 	order.reverse() # first the one who stood longest
+	if practice:
+		_board(order)
+		return
 	var l := _table()
 	var pts: Array = POINTS[who.size()]
 	for k in who.size():
@@ -763,12 +771,12 @@ func _board(order: Array) -> void:
 		box.add_child(l)
 	put_.call("오늘 판", 32, Hud.INK_, true)
 	for k in order.size():
-		put_.call("%d등   %s   +%d점" % [k + 1, name_(order[k]), POINTS[who.size()][k]], 20, Hud.TEAL if order[k] == 0 else Hud.INK_)
+		put_.call(("%d등   %s" % [k + 1, name_(order[k])] + ("" if practice else "   +%d점" % POINTS[who.size()][k])), 20, Hud.TEAL if order[k] == 0 else Hud.INK_)
 	put_.call("%s %s" % [season().get_slice("-", 1), "친구 순위" if human.count(true) >= 3 else "연습 순위"], 32, Hud.INK_, true)
 	var l := standing()
 	for k in mini(l.size(), 6):
 		put_.call("%d   %s   %d점   (%d판)" % [k + 1, main.NAMES.get(l[k][0], NAMES.get(l[k][0], "")), l[k][1], l[k][2]], 20, Hud.TEAL if l[k][0] == who[0] else Hud.INK_)
-	put_.call("가장 잘한 열 판만 더해요. 계절이 바뀌면 새로 시작해요.", 16, Color("#7d7164"))
+	put_.call("낮의 연습이라 이번 판은 적지 않았어요." if practice else "가장 잘한 열 판만 더해요. 계절이 바뀌면 새로 시작해요.", 16, Color("#7d7164"))
 	board.visible = true
 	board.reset_size()
 
@@ -826,7 +834,7 @@ func run(dt: float) -> void:
 		if t > limit:
 			_play(0, LiarsBar.fallback(g, 0), true)
 	elif a > 0 and t > (1.9 if v.phase == "trigger" else 1.5 + .9 * float(absi(hash([v.id, v.revision])) % 100) / 100.):
-		_play(a, LiarsBar.bot(LiarsBar.view(g, a), "easy" if int(main.purse.cards.get("n", 0)) <= 3 else "normal"))
+		_play(a, LiarsBar.bot(LiarsBar.view(g, a), "easy" if practice or int(main.purse.cards.get("n", 0)) <= 3 else "normal"))
 	for i in range(who.size(), 4):
 		tags[i].visible = false
 	for i in who.size():

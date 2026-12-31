@@ -26,7 +26,35 @@ func _go() -> void:
 	m.go(m.shop.mats.tavern)
 	pass_(.3)
 	C.sit()
-	ok("shut by day", not C.on)
+	ok("by day it is practice", C.on)
+	var finish := func() -> void:
+		var k := 0
+		while C.v.phase != "over" and k < 6000:
+			C._move(LiarsBar.advance(C.g) if LiarsBar.actor(C.g) < 0 else LiarsBar.act(C.g, LiarsBar.actor(C.g), LiarsBar.bot(LiarsBar.view(C.g, LiarsBar.actor(C.g)))))
+			pass_(.05)
+			k += 1
+	key(KEY_P)
+	var kept := func() -> String: # the season's sheet may be laid out; nothing may stand on it
+		var c: Dictionary = m.purse.cards
+		return "%s %s %s" % [c.get("n", 0), c.get("l", {}), c.get("f", {})]
+	var was: String = kept.call()
+	ok("with the residents", C.practice and C.v.phase == "play")
+	m.choose("dusk", "clear", true)
+	finish.call()
+	ok("nothing is written down, and no soot goes home with you, whatever the hour is by then", kept.call() == was and C.soot == 0. and C.board.visible)
+	key(KEY_ENTER)
+	ok("the next one is an evening's", not C.practice and C.v.phase == "play")
+	m.choose("day", "clear", true)
+	finish.call()
+	ok("dealt in the evening it counts, though the sun is up", C.v.phase == "over" and kept.call() != was and C.standing().size() >= 4)
+	key(KEY_ENTER)
+	ok("and the one after is practice again", C.practice)
+	key(KEY_ESCAPE)
+	key(KEY_ESCAPE)
+	pass_(.8)
+	ok("up", not C.on)
+	C.wash()
+	m.purse.cards = {}
 	m.choose("dusk", "clear", true)
 	var steps := 0
 	var plays := 0

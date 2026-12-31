@@ -622,7 +622,7 @@ func through(k: String, inward: bool) -> void:
 		main.toast("두 손이 차 있어요")
 		return
 	if inward and not open_now(k):
-		main.toast("해가 지면 문을 여는 가게예요")
+		main.toast(Year.opens(main))
 		return
 	if inward and Nests.HOST.has(k) and main.story.nests.open_ != k:
 		main.story.nests.knock(k)

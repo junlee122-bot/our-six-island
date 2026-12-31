@@ -116,6 +116,21 @@ func ready(w: String) -> int:
 	if way == "duet" and int(s.done) == 0 and today - int(r.met) < DUET_GAP: # nor on the heels of the pier
 		return 0
 	return k
+## The hours in which their next chapter can be begun, for the notebook: where they are then is asked of the same places that put them there.
+func when(w: String) -> Array:
+	var k := ready(w)
+	if k == 0:
+		return []
+	var room: String = Beam.ROOM[w].get(k, "") if w in Beam.WHO else seeds.room_for(k) if w == Seeds.WHO else Tales.room_for(w, k) if Tales.ROOM.has(w) else ""
+	var now: String = main.sky.time
+	var o := []
+	for t in ["day", "dusk", "night"]:
+		main.sky.time = t
+		var at = {day = "", dusk = "light", night = "lens"}[t] if w == "gabung" else Nests.where(main, w)
+		if at == room if room else at == "" and (t != "night" or w == "mongeul"):
+			o.append(t)
+	main.sky.time = now
+	return o
 ## With the morning's post: a note for a chapter that has opened, one in a morning. Returns how many.
 func morning() -> int:
 	for w in TITLES:

@@ -694,7 +694,7 @@ func nearest() -> Array:
 	if n and not play.at_work():
 		return ["talk", Talk.with(n.name) + " 말하기"]
 	if way_in:
-		return ["enter", story.nests.label(way_in.id) if Nests.HOST.has(way_in.id) else Shop.about(way_in.id).name + ("에 들어가기" if shop.open_now(way_in.id) else "은 해가 지면 열려요")]
+		return ["enter", story.nests.label(way_in.id) if Nests.HOST.has(way_in.id) else Shop.about(way_in.id).name + ("에 들어가기" if shop.open_now(way_in.id) else "은 해가 지면 열려요" + ("" if Year.till(self, "dusk") < 0. else " · " + Year.long(Year.till(self, "dusk"))))]
 	var word := (feast.offer() if feast.offer() else news.offer()) if not play.at_work() else [] # after everybody and every door: something new never takes an old thing's place
 	if word:
 		return word

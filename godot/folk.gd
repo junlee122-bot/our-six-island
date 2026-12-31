@@ -120,7 +120,8 @@ static func folk(b: Book) -> void:
 	b._press(p, "간단히 보기" if full else "사이 자세히", Rect2(954, 256, 176, 44), func(): full = not full; b.draw_all())
 	if not b.main.shop.inside() and b.main.look_at_map(who, true): # the map is for out of doors
 		b._press(p, "지도에서 찾기", Rect2(1140, 256, 164, 44), func(): b.main.look_at_map(who))
-	b._words(p, "지금 " + b.main.story.days.tell(who), Rect2(714, 303, 590, 30), 20, CORAL)
+	b._words(p, "지금 " + b.main.story.days.tell(who), Rect2(714, 300, 590, 28), 20, CORAL)
+	b._words(p, tale(b.main, who), Rect2(714, 324, 590, 24), 17, Book.BLUE)
 	var y := 342.
 	var today := Purse.day()
 	if full:
@@ -185,6 +186,15 @@ static func outing(b: Book) -> String:
 	var l: Array = b.main.story.days.out_today()
 	var met: Array = l.filter(func(w): return b.main.bond.met(w)).map(func(w): return b.main.hud.NAMES_.get(w, w))
 	return "오늘은 낯선 얼굴이 나들이를 한대요" if met.is_empty() else "오늘 나들이하는 이웃: " + ", ".join(met) + (" 그리고 아직 모르는 이웃" if met.size() < l.size() else "")
+## That a chapter waits, and at what hour they are where it begins.
+static func tale(m: Node3D, who: String) -> String:
+	var l: Array = m.story.when(who)
+	if l.is_empty():
+		return ""
+	if m.sky.time in l:
+		return "들려줄 이야기가 있대요. 지금 만날 수 있어요"
+	var s := Year.till(m, l[0])
+	return "들려줄 이야기가 있대요. %s에 만나요%s" % [{day = "낮", dusk = "노을 질 때", night = "밤"}[l[0]], "" if s < 0. else ", " + Year.long(s)]
 ## How far along, with a small mark at each step. No number.
 static func bar(p: Control, n: int, r: Rect2) -> void:
 	var c := Control.new()

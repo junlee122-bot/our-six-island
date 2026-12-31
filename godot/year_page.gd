@@ -109,8 +109,9 @@ static func draw(b: Book) -> void:
 		if q:
 			var u := Kst.date(q[0])
 			b._press(p, "다음은 %d월 %d일, %s" % [u.month, u.day, q[1].t], Rect2(712, y + 8, 582, 50), func(): _leaf(b, q[0]); b.draw_all()).name = "Next"
-	if mine and not Year.FRIENDS.has(main.me.who):
-		b._words(p, "%s의 생일은 아직 비어 있어요. 들으면 적어 둘게요." % main.NAMES[main.me.who], Rect2(712, 660, 582, 28), 18, Book.SOFT)
+	b._words(p, Year.soon(main), Rect2(712, 666, 582, 28), 18, Book.SOFT)
+	if mine and not Year.FRIENDS.has(main.me.who) and l.size() < 5:
+		b._words(p, "%s의 생일은 아직 비어 있어요. 들으면 적어 둘게요." % main.NAMES[main.me.who], Rect2(712, 636, 582, 28), 18, Book.SOFT)
 	b._words(p, Year.now(main), Rect2(712, 696, 582, 30), 19, Book.BLUE).name = "Hour"
 	b._press(p, "×", Rect2(1262, 24, 52, 52), b.close)
 static func far(n: int) -> String:

@@ -93,6 +93,13 @@ func step(dt: float) -> void:
 		told[live.notice.id] = true
 		main.toast(live.notice.text)
 		return
+	var left := Year.till(main, "day")
+	if left > 0. and left < 120. and main.sky.time == "night" and (main.cards.on or main.yut.on or main.shop.id == "antique"): # what is going on goes on
+		var k := "dawn%d" % int((now + left) / 60.)
+		if not told.has(k) and left > 5.:
+			told[k] = true
+			main.toast("곧 해가 떠요. 하던 판은 마저 해도 돼요" if main.cards.on or main.yut.on else "곧 해가 떠요. 보던 것은 마저 봐도 돼요")
+			return
 	for e in live.events:
 		if now >= e.at - 600. and now < e.at and not told.has(e.id + "-soon"):
 			told[e.id + "-soon"] = true

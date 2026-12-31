@@ -97,6 +97,21 @@ static func next(d: int, main: Node3D, mine := false) -> Array:
 	return []
 
 # ---- the hour
+const HOURS := {day = 0., dusk = .55, night = .72}
+## How long until it is `t` on the island: seconds. -1 when the hour is yours to choose and there is nothing to wait for.
+static func till(main: Node3D, t: String) -> float:
+	if not (main.net.url and main.net.state == "on"):
+		return -1.
+	return fposmod(HOURS[t] * Net.DAYS - fposmod(Kst.now(), Net.DAYS), Net.DAYS)
+static func long(s: float) -> String:
+	return "%d분 뒤" % ceili(s / 60. - .001) if s > 60.01 else "곧"
+## For a door that is shut till evening.
+static func opens(main: Node3D) -> String:
+	var s := till(main, "dusk")
+	return "해가 지면 문을 열어요" if s < 0. else "%s, %s에 문을 열어요" % [long(s), hour(Kst.clock(Kst.now() + s))]
+## What the hour is good for, for the foot of the page.
+static func soon(main: Node3D) -> String:
+	return "노을이 지면 밤 골동품과 카드 탁자, 윷판이 열려요" if main.sky.time == "day" else "밤 골동품, 카드 탁자, 윷판이 열려 있어요"
 static func hour(c: Dictionary) -> String:
 	return "%s %d시" % ["오전" if c.hour < 12 else "오후", (int(c.hour) + 11) % 12 + 1] + (" %d분" % c.minute if c.minute else "")
 ## Seoul's hour, and where the island's sky stands: they are two things, and both are told.
@@ -108,4 +123,4 @@ static func now(main: Node3D) -> String:
 	var u := fposmod(t, Net.DAYS)
 	var at: String = Net.sky(t)[0]
 	var left: float = {day = .55, dusk = .72, night = 1.}[at] * Net.DAYS - u
-	return s + " · 섬은 %s, %s까지 %s" % [{day = "낮", dusk = "노을", night = "밤"}[at], {day = "노을", dusk = "밤", night = "아침"}[at], ("%d분" % ceili(left / 60.)) if left > 60. else "곧"]
+	return s + " · 섬은 %s, %s까지 %s" % [{day = "낮", dusk = "노을", night = "밤"}[at], {day = "노을", dusk = "밤", night = "아침"}[at], ("%d분" % ceili(left / 60. - .001)) if left > 60.01 else "곧"]
