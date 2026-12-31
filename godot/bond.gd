@@ -293,7 +293,7 @@ func unread() -> int:
 	return post().box.filter(func(q): return not q.read).size()
 func letter(q: Dictionary) -> Array: # [what it says, what is with it]
 	if str(q.k).begins_with("note"):
-		return [str(Story.NOTES.get(q.w, {}).get(int(str(q.k).trim_prefix("note")), "")), ""]
+		return [main.story.note(q.w, int(str(q.k).trim_prefix("note"))), ""]
 	var l: Dictionary = wrote["nasera-hohyeon"] if q.w == "nasera" and main.me.who == "hohyeon" and wrote["nasera-hohyeon"].has(q.k) else wrote[q.w]
 	var o: Array = l.get(q.k, ["", ""])
 	var other: Array = before.get(q.w, {}).get(q.k, [])

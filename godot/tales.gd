@@ -72,6 +72,8 @@ func tea(x: float, z: float) -> Vector2:
 	return Shop.base("tea") + Vector2(x, z)
 ## Whether it can be begun where the two of you are standing. By night nobody hammers, and the cup is on the cupboard of the tea house.
 func here(w: String) -> bool:
+	if w == Seeds.WHO:
+		return s.seeds.here()
 	var k := room_for(w, s.ready(w))
 	return main.shop.id == k and Shop.inside_at(body(w).p) == k if k else main.sky.time != "night" and not main.shop.inside()
 static func room_for(w: String, step_: int) -> String:
@@ -83,6 +85,9 @@ func begin(w: String, step_: int, r: int) -> void:
 		ring = [] # what she was still hammering for a greeting does not run into this
 		due = -1.
 		_down(body("ttukkang").fig)
+	if w == Seeds.WHO:
+		s.seeds.begin(step_, r)
+		return
 	match "%s%d" % [w, step_]:
 		"ttukkang14": _clang(r)
 		"ttukkang30": _hinge(r)
@@ -671,6 +676,8 @@ func _cups() -> void:
 		cup = null
 ## What there is to say of the wall of cups, once one of them is yours.
 func tells(k: String, l: Array) -> Array:
+	if k.begins_with("wa_"):
+		return s.seeds.tells(k, l)
 	var a := s.pick_of("charong", 14)
 	match k:
 		"m_pot":

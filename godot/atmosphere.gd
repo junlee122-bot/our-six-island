@@ -8,6 +8,7 @@ const TIMES := {
 }
 var time := "day"
 var weather := "clear"
+var scene_sky := "" # and its weather
 var scene := "" # an hour borrowed by a story: only how it looks here. The island's own clock goes on
 var w := {day = 1., dusk = 0., night = 0.}
 var mist := 0. # one morning at the pasture: story.gd
@@ -324,10 +325,11 @@ func _mixc(k: String) -> Color:
 func step(dt: float, focus: Vector3, far := 0.) -> void:
 	for k in w:
 		w[k] = move_toward(w[k], 1. if k == (scene if scene else time) else 0., dt * .55)
-	rain = move_toward(rain, 1. if weather == "rain" else 0., dt * .5)
-	snowing = move_toward(snowing, 1. if weather == "snow" else 0., dt * .5)
-	snow = move_toward(snow, 1. if weather == "snow" else 0., dt * (.11 if weather == "snow" else .22))
-	wet = move_toward(wet, 1. if weather == "rain" else 0., dt * (.28 if weather == "rain" else .07))
+	var over := scene_sky if scene_sky else weather
+	rain = move_toward(rain, 1. if over == "rain" else 0., dt * .5)
+	snowing = move_toward(snowing, 1. if over == "snow" else 0., dt * .5)
+	snow = move_toward(snow, 1. if over == "snow" else 0., dt * (.11 if over == "snow" else .22))
+	wet = move_toward(wet, 1. if over == "rain" else 0., dt * (.28 if over == "rain" else .07))
 	clock += dt
 	var dull := maxf(rain, snowing * .3)
 	var g0 := _mix("glow")

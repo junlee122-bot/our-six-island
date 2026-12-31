@@ -483,12 +483,9 @@ func _thread() -> void:
 	ok("in at the door you oiled: that is written down", st.rec("ttukkang").get("came") == true)
 	at(Vector2(0, 12))
 	secs(.3)
-## 호현 and 나세라 have five of their own, at steps of their own, under a name of their own. Titles are only lent for this.
+## 호현 and 나세라 have five of their own, at steps of their own, under a name of their own. How they are played: check_seeds.gd.
 func _two() -> void:
 	print("the two who have chapters of their own")
-	for k in Story.DUET:
-		Story.DUET_TITLES[k] = "빌린 제목 %d" % k
-	Story.TITLES.nasera = {14: "빌린 제목"}
 	m.become("hohyeon")
 	var r := Bond.fresh()
 	r.n = 39
@@ -526,7 +523,5 @@ func _two() -> void:
 	ok("for anybody else her five are the ordinary ones", st.route("nasera") == "story" and st.ready("nasera") == 14 and st.pick_of("nasera", 40) == -1)
 	b.add("nasera", 1)
 	ok("and nobody else reaches those steps", not q.reached.has("40"))
-	Story.DUET_TITLES.clear()
-	Story.TITLES.erase("nasera")
 	Purse.ahead = 0
 	m.become("seungjun")
