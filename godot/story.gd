@@ -143,8 +143,11 @@ func coda(w: String) -> bool:
 	return int(r.story.done) >= Bond.STEPS.size() and not r.story.get("coda", false) and r.said.has("story100") and Purse.day() > int(r.said.story100)
 ## An extra thing to say when a chapter is open.
 func asks(w: String) -> Array:
+	var own: Array = [[open_with(w), "story"]] if w != "mongeul" and not running() and ready(w) and tales.here(w) else [] # some of hers are for her own room
 	if nests.asks(w):
-		return nests.asks(w)
+		return own + nests.asks(w)
+	if own:
+		return own
 	if w == nests.HOST.get(main.shop.id, ""): # her chapters are for the field
 		return []
 	if w == "mongeul" and visit.shown:

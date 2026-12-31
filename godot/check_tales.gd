@@ -42,6 +42,33 @@ func by(w: String) -> void: # to where they are, outside or in the tea house
 	secs(.2)
 	at(body(w).p + Vector2(-.3, 1.3))
 	secs(.1)
+## As if the first `i` had been lived through, all with the same answer.
+func before(w: String, i: int, pick: int) -> void:
+	var o := {done = i, day = Purse.day() - 3, picks = {}, note = 0}
+	for j in i:
+		o.picks[str(Bond.STEPS[j])] = pick
+	know(w, 100, o)
+	for j in 5:
+		b.of(w).said[str(Bond.STEPS[j])] = 1
+		if j < i:
+			b.of(w).said["story%d" % Bond.STEPS[j]] = Purse.day() - 1
+	st.marks()
+func when(w: String, k: int, sky: String) -> String: # makes it the hour for it; returns the room, if it is one
+	var r := Tales.room_for(w, k)
+	m.choose("day" if r in ["", "tea"] else "night" if r == "mend" or sky == "rain" else "dusk", sky, true)
+	return r
+func come(w: String, r: String) -> void:
+	m.end_talk()
+	if r in ["", "tea"]:
+		open(w)
+		return
+	at(Vector2(0, 12))
+	m.shop.hours(true)
+	secs(.2)
+	at(m.shop.mats[r])
+	secs(.3)
+	m.talk_to(body(w))
+	read()
 func labels() -> Array:
 	return m.hud.picks.get_children().filter(func(q): return q.visible).map(func(q): return q.text)
 func read() -> String: # everything to its end; returns the first line
@@ -105,7 +132,7 @@ func play(pick: int, gaps := [1., .4], quit := -1, how := "walk") -> Array:
 				if st.prompt == "깡" and hits % 3:
 					secs(gaps[hits % 3 - 1] - .1)
 				elif st.prompt != "깡":
-					for q in [Tales.STAND + Vector2(.2, .4), Tales.DOOR + Vector2(.1, .5), st.tales.tea(Tales.BY.x, Tales.BY.y)]:
+					for q in [Tales.STAND + Vector2(.2, .4), Tales.DOOR + Vector2(.1, .5), st.tales._by_wall(.3), st.tales.tea(Tales.BY.x, Tales.BY.y), st.tales.inn("mend", 1.0, -1.45), st.tales.inn("mend", -2.1, -1.5), st.tales.inn("pantry", -3.05, .5), st.tales.inn("pantry", 0., 1.8), st.tales.inn("pantry", 2.6, .4), st.tales.inn("pantry", .2, -1.6)]:
 						m.P.p = q
 						if st.press_at.call():
 							ok("one can stand there", Place.stand(q, .2))
@@ -157,8 +184,8 @@ func _init() -> void:
 		ok("%s: not on the day itself" % w, st.ready(w) == 0)
 		know(w, 100)
 		ok("%s: the first" % w, st.ready(w) == 14)
-		know(w, 100, {done = 2, day = Purse.day() - 9, picks = {"14": 0, "30": 0}, note = 30})
-		ok("%s: and those that are not written yet do not open" % w, st.ready(w) == 0 and st.asks(w).is_empty())
+		know(w, 59, {done = 3, day = Purse.day() - 9, picks = {"14": 0, "30": 0, "45": 0}, note = 45})
+		ok("%s: and the fourth not before sixty" % w, st.ready(w) == 0 and st.asks(w).is_empty())
 	for w in ["ttukkang", "charong", "mongeul"]:
 		know(w)
 	b.post().day = Purse.day() - 1
@@ -342,60 +369,75 @@ func _init() -> void:
 		most = maxi(most, st.tales.ring.size())
 	ok("begun in the middle of her greeting (%d left): only the one showing is heard, %d" % [waiting, most], waiting > 0 and most == 4)
 	st.stop()
-	print("thirty")
+	print("the four that follow")
 	st.stop()
-	var next := {}
 	for w in ["ttukkang", "charong"]:
-		for pick in 2:
-			for sky in ["clear", "rain"] if pick else ["clear", "snow"]:
-				m.become(["seungjun", "minjae"][pick])
-				know(w, 30, {done = 1, day = Purse.day() - 3, picks = {"14": pick}, note = 14})
-				b.of(w).said.story14 = Purse.day() - 1
-				m.choose("day", sky, true)
-				st.marks()
-				ok("%s: the second" % w, st.ready(w) == 30)
-				if w == "ttukkang":
-					secs(.1)
-					ok("a blue thread on your own doorstep: %s" % st.tales.thread, is_instance_valid(st.tales.thread) and st.tales.thread != null and m.shop.doors.any(func(d): return d.id == m.homes.my_home() and d.out.distance_to(Vector2(st.tales.thread.position.x, st.tales.thread.position.z)) < .7))
-				open(w)
-				ok("%s: asked for by name: %s" % [w, labels()], labels()[0] == Story.COLD[w][30])
-				m.pick(0)
-				var said := play(pick)
-				next[w + str(pick)] = said
-				ok("%s, answer %d, %s: to its end, %d lines" % [w, pick, sky, said.size()], not st.running() and st.pick_of(w, 30) == pick and int(st.rec(w).done) == 2 and said.size() >= 8 and not said.any(func(q): return q.contains("{")), true)
-				if w == "charong":
-					ok("she says what she sees: %s" % said[1], said[1].contains({clear = "볕", rain = "소매", snow = "귀 끝"}[sky]))
-				resting(w)
-				ok("something stays", st.kept.size() >= 2 if w == "ttukkang" else st.kept.any(func(n): return n.position.distance_to(Vector3(st.tales.tea(Tales.CUP.x, 0.).x, .9, st.tales.tea(0., Tales.CUP.y).y)) < .5))
-				ok("and the thread is gone", st.tales.thread == null)
-				Purse.ahead += 1
-				ok("and the next day they speak of it", st.after(w)[1] == Story.AFTER[w][30][pick])
-				Purse.ahead -= 1
-		ok("%s: two answers, two tales" % w, next[w + "0"] != next[w + "1"])
+		for i in range(1, 5):
+			var k: int = Bond.STEPS[i]
+			var next := []
+			for pick in 2:
+				for sky in ["clear", "rain"] if pick else ["clear", "snow"]:
+					m.become(["seungjun", "minjae"][pick])
+					before(w, i, pick)
+					var where: String = when(w, k, sky)
+					ok("%s: number %d opens" % [w, i + 1], st.ready(w) == k)
+					if w == "ttukkang" and k == 30:
+						secs(.1)
+						ok("a blue thread on your own doorstep: %s" % st.tales.thread, is_instance_valid(st.tales.thread) and st.tales.thread != null and m.shop.doors.any(func(d): return d.id == m.homes.my_home() and d.out.distance_to(Vector2(st.tales.thread.position.x, st.tales.thread.position.z)) < .7))
+					come(w, where)
+					ok("%s: asked for by name: %s" % [w, labels()], labels()[0] == Story.COLD[w][k])
+					var seen: String = str(st.tales.things.keys())
+					m.pick(0)
+					var said := play(pick)
+					next.append(said)
+					ok("%s %d, answer %d, %s: to its end, %d lines" % [w, k, pick, sky, said.size()], not st.running() and st.pick_of(w, k) == pick and int(st.rec(w).done) == i + 1 and said.size() >= 7 and not said.any(func(q): return q.contains("{")), true)
+					if w == "charong" and k == 30:
+						ok("she says what she sees: %s" % said[1], said[1].contains({clear = "볕", rain = "소매", snow = "귀 끝"}[sky]))
+					resting(w)
+					ok("nothing is left in your hands or on the way: %s" % seen, m.P.fig.prop == null and st.tales.eye_to == 0. and body(w).fig.cup == null and m.tea == 0)
+					Purse.ahead += 1
+					ok("and the next day they speak of it", st.after(w)[1] == Story.AFTER[w][k][pick])
+					Purse.ahead -= 1
+			ok("%s %d: two answers, two tales" % [w, k], next[0] != next[2])
+	ok("whoever has seen all five has seen them all", st.ready("ttukkang") == 0 and st.ready("charong") == 0)
+	print("things as your own story has left them")
+	for q in [[0, "seungjun"], [1, "minjae"], [-1, "yuchan"]]:
+		m.become(q[1])
+		for w in ["ttukkang", "charong"]:
+			before(w, 5 if q[0] >= 0 else 0, maxi(q[0], 0))
+		st.marks()
+		var t: Dictionary = st.tales.things
+		ok("%s: loupe %s, bundle %s, pot %s" % [q[1], t.has("loupe"), t.has("bundle"), t.pot.get_child(0).name], t.has("loupe") == (q[0] != 1) and t.has("bundle") == (q[0] < 0) and str(t.pot.get_child(0).name).begins_with({0: "potgold", 1: "potgold2", -1: "potcracked"}[q[0]]))
+		ok("%s: what the pot and the shelf tell" % q[1], st.tales.tells("m_pot", ["a", "b"])[0].contains("놋쇠") == (q[0] >= 0) and st.tales.tells("p_bundle", ["a"])[0].contains("비었") == (q[0] >= 0))
 	m.choose("day", "clear", true)
 	for q in [["minjae", 1], ["seungjun", 0]]: # who left the creak in it
 		m.become(q[0])
 		at(m.shop.mats.mend)
 		secs(.2)
+		before("ttukkang", 2, q[1])
 		st.echo = Vector3.ZERO
 		at(Tales.DOOR)
 		secs(.2)
 		ok("%s: the door %s" % [q[0], "creaks" if q[1] else "is still"], (st.echo != Vector3.ZERO) == (q[1] == 1))
-	for w in ["ttukkang", "charong"]: # broken off
-		for how in ["walk", "bed"]:
-			m.become("dowon")
-			know(w, 30, {done = 1, day = Purse.day() - 3, picks = {"14": 0}, note = 14})
-			b.of(w).said.story14 = Purse.day() - 1
-			open(w)
-			m.pick(0)
-			play(0, [], 0, how)
-			secs(1.)
-			ok("%s, 30, %s: it waits" % [w, how], not st.running() and st.pick_of(w, 30) == -1 and st.ready(w) == 30 and not body(w).get("secret", false) and m.P.fig.cup == null and body(w).fig.cup == null and m.tea == 0)
+	for w in ["ttukkang", "charong"]: # broken off, at each thing there is to press
+		for i in range(1, 5):
+			var k: int = Bond.STEPS[i]
+			for n in 5:
+				var how: String = ["walk", "bed"][n % 2]
+				m.become("dowon")
+				before(w, i, n % 2)
+				come(w, when(w, k, "clear"))
+				m.pick(0)
+				play(0, [], n, how)
+				secs(1.)
+				if st.pick_of(w, k) >= 0: # there was less to press than that
+					break
+				ok("%s, %d, %s after %d: it waits" % [w, k, how, n], not st.running() and st.ready(w) == k and not body(w).get("secret", false) and m.P.fig.cup == null and m.P.fig.prop == null and m.P.fig.tool_k == "" and body(w).fig.cup == null and body(w).act == "idle" and m.tea == 0 and st.tales.eye_to == 0. and (k == 100 or st.tales.things.pot.position.distance_to(st.tales._in("mend", Tales.MANTEL)) < .1))
 	Purse.ahead = 30
 	m.purse.save("user://test_tales.json")
 	var p := Purse.new()
 	p.open("user://test_tales.json")
-	ok("the book holds it, each in their own", int(p.all.seungjun.bond.charong.story.picks["14"]) == 0 and int(p.all.minjae.bond.charong.story.picks["14"]) == 1 and not p.all.get("yuchan", {}).get("bond", {}).get("charong", {}).has("story"))
+	ok("the book holds it, each in their own", ["ttukkang", "charong"].all(func(w): return int(p.all.seungjun.bond[w].story.picks["14"]) == 0 and int(p.all.minjae.bond[w].story.picks["14"]) == 1 and p.all.yuchan.bond[w].story.picks.is_empty()))
 	DirAccess.remove_absolute("user://test_tales.json")
 	print("asked %d   problems %d" % [asked, bad])
 	quit(1 if bad else 0)
