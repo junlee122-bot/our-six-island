@@ -1,0 +1,96 @@
+{
+"reviewed": "dd6a37f",
+"groups": [
+{"n": "섬과 풍경", "c": [
+ {"id":"land","n":"섬 땅과 길","f":["godot/island.gd","godot/place.gd","godot/bake.gd","godot-forge/map.js"],"d":["초승달 모양 섬 66,400㎡","길 18갈래, 산·호수·밭·모래사장 구역","턱 넘기와 계단, 막히는 곳 자동 검사"],"p":[],"t":["구역마다 생활한 흔적 넣기","나눔 선반, 길과 다리에 이름 붙이기 (제안)"],"q":["동쪽 소원 돌탑을 언제부터 보이게 할지"]},
+ {"id":"town","n":"건물과 거리","f":["godot/town.gd","godot-forge/roof.js","godot-forge/kit.js","godot-forge/props.js"],"d":["건물 47채와 빈터 7곳","구역별로 다른 집 모양과 나무"],"t":["가게 건물 모양을 더 다양하게","운세 천막, 관측소, 과수원의 안쪽 방"]},
+ {"id":"water","n":"바다와 물","f":["godot/shaders/","godot/check_water.gd"],"d":["새로 짠 바다, 폭포, 개울","얕은 곳에서 헤엄, 깊은 곳에서 잠수"],"t":["물가로 걸어 나오는 자세","배에서 내릴 때 나는 듯이 빠른 걸음 고치기"]},
+ {"id":"sky","n":"낮밤과 날씨","f":["godot/atmosphere.gd","godot/kst.gd","godot/check_sky.gd","godot/check_hours.gd"],"d":["60분에 한 바퀴 도는 하늘 (낮 33분, 노을 10분, 밤 17분)","비와 눈","서울 시각으로 맞춘 시계 하나"]},
+ {"id":"season","n":"네 계절 풍경","f":["godot/atmosphere.gd","godot/town.gd"],"p":["나무와 땅이 철마다 바뀌는 모습 (가을·겨울 색이 덜 됨)"],"t":["가을 단풍과 겨울 나무","회관의 철마다 바뀌는 장식"]},
+ {"id":"map","n":"지도와 길 찾기","f":["godot/hud.gd","godot/check_signs.gd"],"d":["손그림 섬 지도","공책에서 이웃을 고르면 지도에 표시"]},
+ {"id":"isles","n":"다른 섬과 탈것","f":["godot/ride.gd","godot/yodongi.gd"],"d":["민재만 타는 이구아나 요동이"],"h":["아랫섬, 갈대섬, 귤섬","모두가 타는 탈것","오가는 배편"],"q":["등대 28만 범, 큰 배 52만 범 값이 맞는지"]}
+]},
+{"n": "친구들", "c": [
+ {"id":"friends","n":"친구 캐릭터 9명","f":["godot/figure.gd","godot-forge/friends/","godot-forge/friends.mjs","godot-forge/figure.js"],"d":["승준, 도원, 강재, 민서, 민재, 유하, 호현, 유찬, 채린 3D 모습","모두 같은 뼈대로 움직임"],"t":["친구마다 철 따라 입는 옷"]},
+ {"id":"moves","n":"움직임과 동작","f":["godot-forge/moves/","godot/look_moves.gd","godot/check_moves.gd","godot/check_sit.gd"],"d":["걷기, 앉기, 눕기, 기대기, 헤엄, 잠수","동작 다섯 묶음"],"p":["설계한 동작 85개 가운데 일부만 게임에 있음"],"t":["수확할 때 작물마다 다른 손동작"]},
+ {"id":"feel","n":"마음 표현","f":["godot/feel.gd","godot/check_feel.gd"],"m":["feel"],"d":["기쁨, 웃음, 놀람 같은 표현 10가지 (F 키)","친구와 함께 치는 박수의 박자 맞추기"]},
+ {"id":"arrival","n":"첫 입도","f":["godot/arrival.gd","godot/check_arrival.gd"],"d":["배를 타고 섬에 처음 오는 장면","친구마다 자기 집까지 안내"],"t":["진짜 새 친구가 처음 30분을 막힘없이 노는지 보기"]},
+ {"id":"clothes","n":"옷과 옷집","f":["godot-forge/clothes/","godot/book.gd","godot/purse.gd"],"d":["옷 35벌 (여름 13, 겨울 14, 사계절 8)","거울 앞에서 입어 보고 사기"],"t":["옷 120벌까지 늘리기","직접 무늬 그리기"]},
+ {"id":"hair","n":"머리와 미용실","f":["godot/salon.gd","godot-forge/salon/","godot/check_salon.gd"],"m":["hair"],"d":["그웬 미용실, 달마다 바뀌는 머리 목록","머리색 18가지와 끝 물들이기"]}
+]},
+{"n": "주민과 이야기", "c": [
+ {"id":"cast","n":"주민 24명","f":["godot/cast.gd","godot/words/cast.json","godot/people/","godot-forge/people/","godot/faces.gd"],"m":["cast"],"d":["사는 이웃 22명과 손님 나루, 단추","여름옷과 겨울옷, 여섯 가지 얼굴","100명까지 견디는 명단 검사"],"t":["새 이웃 소담, 윤슬"],"h":["나머지 후보 8명"],"q":["새 주민을 정말 합류시킬지","모습이 없는 일곱 명(봇치, 츠나데, 야니네코, 나모, 하쿠, 잔나, 쿠도 신이치)을 어떻게 할지"]},
+ {"id":"talk","n":"말 걸기와 대사","f":["godot/talk.gd","godot/words/lines.json","godot/check_talk.gd"],"m":["lines"],"d":["초상화가 뜨는 대화창과 골라 묻기"],"p":["설계한 대사 1,285줄 가운데 567줄 연결"],"t":["남은 대사 잇기","연인일 때의 말 (고백이 생긴 다음)"]},
+ {"id":"bond","n":"정과 선물","f":["godot/bond.gd","godot/check_bond.gd"],"d":["친구와 주민마다 따로 쌓이는 정 0~100","선물 취향, 정은 줄지 않음"],"t":["주민의 부탁 174가지"]},
+ {"id":"letters","n":"편지와 우체국","f":["godot/letters.gd","godot/letter_page.gd","godot/words/letters.json","godot/check_letters.gd"],"m":["letters"],"d":["정이 오르면 오는 주민 편지","편지를 접고 답하는 화면"],"t":["남은 편지 잇기","나루의 편지"]},
+ {"id":"days","n":"주민의 하루","f":["godot/days.gd","godot/bake_ways.gd","godot/words/ways.json","godot/check_days.gd"],"d":["때가 바뀌면 문을 나서 길로 걸어감","첫배로 오고 막배로 돌아가는 이웃","공책에서 지금 어디 있는지 보기"]},
+ {"id":"across","n":"주민끼리의 사이","f":["godot/words/across.json","godot/ledger.gd","godot/check_across.gd","moshi-server/src/town.ts"],"m":["across"],"d":["*서로 불러내고, 거절하고, 기억하는 여가"],"p":["*세 이웃이 얽히는 '한 사람 건너' 여덟 편 중 세 편"],"t":["오해와 화해 (다음 차례로 가장 가까움)","나머지 다섯 편과 후일담"]},
+ {"id":"moments","n":"철마다 작은 장면","f":["godot/moments.gd","godot/words/moments.json","godot/words/before.json"],"m":["moments"],"d":["이웃마다 철에 한 번, 손으로 함께 하는 일"]},
+ {"id":"tales","n":"다섯 장짜리 이야기","f":["godot/story.gd","godot/tales.gd","godot/beam.gd","godot/seeds.gd","godot/check_story.gd","godot/check_tales.gd","godot/check_beam.gd","godot/check_seeds.gd"],"d":["몽글, 뚜깡, 차롱, 가붕, 럭스 이야기 완결","나세라는 모두의 편과 호현 전용 편 둘","이야기하는 동안 다른 친구에게 안 보이기"],"t":["나머지 이웃 15명의 이야기 (지금은 줄거리만)","소담과 윤슬의 이야기"]},
+ {"id":"move","n":"이사 오고 떠나기","f":["godot/stay.gd","godot/settle.gd","godot/ledger.gd","godot/check_stay.gd","godot/check_settle.gd","moshi-server/src/ledger.ts"],"d":["*새 섬은 여덟 이웃으로 시작","*나루, 차롱, 뚜깡의 이사"],"t":["단추와 몽글의 이사","나머지 이웃의 이사","떠나기와 돌아오기"]},
+ {"id":"love","n":"연애와 고백","f":[],"t":["써 둔 연인 대사와 표정 그림 잇기","등불 두 개로 마음 전하기","한 섬에 한 쌍만 되게 하는 서버 장부","둘만의 약속(데이트)","헤어짐"],"q":["깊은 우정인 주민에게도 등불을 건넬 수 있게 할지"]},
+ {"id":"wed","n":"결혼과 함께 살기","f":[],"t":["청혼과 둘만의 식","결혼식 '아홉 장의 돛'","주민이 내 집에 와서 살기"]}
+]},
+{"n": "채집과 살림", "c": [
+ {"id":"fishing","n":"낚시","f":["godot/fishing.gd","godot/fish.gd","godot/fight.gd","godot/reel.gd","godot/check_fish.gd"],"m":["fish"],"d":["찌 보고 당기는 손맛, 가장 큰 기록 남기기"],"t":["물고기 늘리기","철과 시간에 따라 다른 물고기","낚시 기술 1~5단계"]},
+ {"id":"bugs","n":"곤충 잡기","f":["godot/bug.gd"],"m":["bugs"],"d":["잠자리, 매미, 반딧불이 같은 곤충 채집"],"t":["곤충 늘리기","철 따라 다른 곤충"]},
+ {"id":"dive","n":"잠수와 줍기","f":["godot/goods.gd","godot/play.gd"],"m":["pick"],"d":["소라, 성게, 전복 물질","길가의 조개, 꽃, 솔방울 줍기","화석 파기"],"t":["화석 종류와 큰 뼈대"]},
+ {"id":"museum","n":"박물관과 도감","f":["godot/shop.gd","godot/play.gd"],"d":["24가지 기증, 처음 가져온 사람 이름 표시"],"p":["박물관이 컴퓨터마다 따로임"],"t":["섬이 함께 채우는 박물관","도감 화면","어항과 수족관"]},
+ {"id":"farm","n":"밭과 작물","f":["godot/garden.gd","godot/play.gd","godot/check_play.gd"],"m":["crops"],"d":["마당에 심고 물 주고 거두기"],"t":["작물 20종까지와 심는 철","거름, 색다른 꽃과 작물"],"q":["괭이로 가는 큰 밭을 넣을지 (추천: 넣기)"]},
+ {"id":"cook","n":"요리와 부엌","f":["godot/play.gd","godot/supper.gd","godot/check_supper.gd"],"m":["cook"],"d":["야외 부엌에서 당근 수프, 생선 맑은탕, 사과 꿀조림","몽글과 함께 먹는 수프"],"t":["고등어 무조림","둘이 만들어 한 접시로 먹기","요리 기술 1~5단계"]},
+ {"id":"craft","n":"만들기","f":["godot/play.gd","godot/goods.gd"],"m":["craft"],"d":["목공방에서 조개 풍경, 나무 오리, 리스"],"t":["만들 수 있는 물건 늘리기","가구 색 바꾸기"]},
+ {"id":"beasts","n":"동물과 가축","f":["godot/flock.gd","godot-forge/beasts/","godot/look_beast.gd"],"d":["이름 있는 양 스무 마리"],"t":["내가 기르는 가축","우유, 털 같은 것으로 만들기"]}
+]},
+{"n": "집과 가게", "c": [
+ {"id":"home","n":"내 집","f":["godot/homes.gd","godot/nap.gd","godot/quilt.gd","godot/room.gd","godot/check_home.gd"],"d":["친구마다 집 한 채","두 번 넓히기와 2층","침대에서 자고 일어나기"],"t":["집 겉모습과 딸린 방","집들이"]},
+ {"id":"furn","n":"가구와 꾸미기","f":["godot/haul.gd","godot/homes.gd","godot-forge/goods/","godot/check_haul.gd"],"m":["furn"],"d":["들어 옮기고 밀어서 놓기","이불, 벽지, 바닥 바꾸기"],"t":["가구 120가지까지","바깥에도 가구 놓기","방 꾸밈 저장해 두기"]},
+ {"id":"visit","n":"친구 집 놀러 가기","f":["godot/visit.gd","godot/check_visit.gd","moshi-server/src/homes.ts"],"p":["친구 집에 들어가 보기 (보기만 됨)"],"t":["함께 꾸미기","놀러 온 흔적 남기기"]},
+ {"id":"nests","n":"주민 집","f":["godot/nests.gd","godot/nest_rooms.gd","godot/check_nests.gd"],"d":["주민 22명의 집 안","집마다 만져 볼 물건"],"t":["정이 쌓이면 달라지는 방"]},
+ {"id":"shops","n":"가게 12곳","f":["godot/shop.gd","godot-forge/rooms/","godot/check_shop.gd","godot/check_rooms.gd"],"d":["모든 가게 안으로 들어가기","물건 팔기, 옷·씨앗·가구 사기"],"p":["골동품점은 구경만 되고 살 물건이 없음"],"t":["골동품점 물건","빵 값 정하기"]},
+ {"id":"money","n":"돈과 값","f":["godot/purse.gd","moshi-server/src/books.ts"],"d":["돈 '범'과 가방 24칸"],"p":["돈과 물건을 서버가 심사하지 않고 사본만 보관"],"t":["돈과 물건의 서버 장부","버는 속도와 값 다시 맞추기"],"q":["바다에서 3분에 4,720범이 벌리는데, 값과 수입의 크기를 바꿀지"]},
+ {"id":"build","n":"다 함께 짓는 공사","f":[],"t":["회관 벽의 보따리 셋 채우기","호숫길 다리부터 차례로 짓기","무엇을 지을지 투표"],"q":["공사 보따리를 친구별 칸으로 나눌지"]}
+]},
+{"n": "놀이와 행사", "c": [
+ {"id":"cards","n":"허풍 카드","f":["godot/cards.gd","godot/liarsbar.gd","godot-forge/cards/","godot/check_cards.gd","godot/check_liarsbar.gd"],"d":["주점에서 주민 셋과 끝까지 한 판","순위와 설정"],"p":["친구가 모여 앉는 탁자 (모습만 있음)"],"t":["친구끼리 진짜 한 판","부르기 알림과 약속 칠판"]},
+ {"id":"yut","n":"윷놀이","f":["godot/yut.gd","godot/yut_table.gd","godot/check_yut.gd","godot/check_yut_mat.gd"],"d":["놀이집에서 예림이와 윷 한 판"],"t":["친구끼리 두기와 편 먹기","다른 주민과 두기"]},
+ {"id":"tables","n":"그 밖의 탁자 놀이","f":[],"t":["섯다와 고스톱","허풍 대회, 수수께끼 밤"],"h":["홀덤, 야추, 체스"]},
+ {"id":"outdoor","n":"밖에서 뛰는 놀이","f":[],"t":["숨바꼭질, 섬 달리기","소포 대소동, 줄다리기, 씨름","눈싸움(겨울), 물풍선(여름)"]},
+ {"id":"places","n":"회관과 등대","f":["godot/shop.gd","godot/lights.gd"],"d":["모시모시 회관, 놀이집, 소라 등대","종 치기, 등대 망원경과 불빛 신호"],"p":["*회관 종소리가 친구에게 뜨는 한마디"],"t":["회관 벽의 단체 사진과 쪽지"]},
+ {"id":"calendar","n":"달력","f":["godot/year.gd","godot/year_page.gd","godot/check_year.gd"],"d":["회관 달력과 내 수첩","명절, 모임, 생일 표시"]},
+ {"id":"birthday","n":"생일","f":["godot/feast.gd","godot/sign_page.gd","godot/check_feast.gd"],"m":["birth"],"d":["생일 케이크와 고깔, 다음 날 흔적","*친구들이 쓰는 생일 방명록"],"q":["유하, 유찬, 채린의 생일(월·일)"]},
+ {"id":"spring","n":"봄 · 손수건 나비","f":["godot/spring.gd","godot/wing.gd","godot/fold_page.gd","godot/check_spring.gd"],"d":["*4월 8~14일, 꽃잎으로 나비 만들기"]},
+ {"id":"summer","n":"여름 · 불꽃","f":["godot/lights.gd","godot/lights_page.gd","godot/check_lights.gd"],"d":["*8월 10~16일, 한 박자 늦는 바다"],"t":["불꽃 소리와 사진"]},
+ {"id":"autumn","n":"가을 · 이름이 긴 채소","f":["godot/harvest.gd","godot/long_name.gd","godot/name_page.gd","godot/check_harvest.gd"],"d":["*10월 8~14일, 채소에 긴 이름 붙이기"]},
+ {"id":"winter","n":"겨울 · 편지와 수프","f":["godot/hearth.gd","godot/fold_paper.gd","godot/morrow.gd","godot/check_hearth.gd","godot/check_morrow.gd"],"d":["*12월 19~25일, 모서리를 열어 보는 편지","*1월 14~17일, 화롯가 수프"]},
+ {"id":"stage","n":"음악마당과 공연","f":[],"t":["음악마당 짓기","첫 공연"],"q":["공연에 쓸 음악"]}
+]},
+{"n": "함께 하기와 서버", "c": [
+ {"id":"net","n":"같이 걷기와 채팅","f":["godot/net.gd","godot/mates.gd","moshi-server/src/island.ts","godot/check_net.gd","godot/check_mates.gd"],"d":["한 섬에서 서로 보이고 함께 걷기","채팅"],"p":["한 컴퓨터 안에서 게임 두 개로만 확인"],"t":["진짜 컴퓨터 두 대로 인터넷에서 만나기"]},
+ {"id":"key","n":"초대와 로그인","f":["moshi-server/src/keys.ts","moshi-server/src/pass.ts","moshi-server/src/owner.ts","godot/check_invite.gd"],"d":["초대 코드로 자기 자리에 들어오기","컴퓨터 열쇠로 다음부터 바로 입장"],"t":["운영자용 웹 화면"]},
+ {"id":"save","n":"저장과 되돌리기","f":["godot/shelf.gd","godot/pages.gd","godot/check_save.gd","godot/check_loss.gd","godot/check_safe.gd","moshi-server/src/copies.ts"],"d":["내 컴퓨터에 14일치 기록과 되돌리기","서버에 사본 보관, 깨진 기록 보호"]},
+ {"id":"backup","n":"섬 백업","f":["moshi-server/backup.mjs","moshi-server/move.mjs"],"d":["섬 전체 백업과 새 섬으로 옮기기"],"t":["정식 섬을 열기 전 되살리기 연습 한 번 더"]},
+ {"id":"test","n":"시험 서버","f":["moshi-server/deploy.mjs","moshi-server/wrangler.jsonc","moshi-server/check_deploy.mjs"],"p":["시험 섬이 떠 있지만 옛 판이라 새 기능이 없음"],"t":["네 철 행사, 방명록, 이사가 들어간 새 서버 올리기"],"q":["새 시험 서버를 올릴 날"]},
+ {"id":"open","n":"정식 섬 열기","f":[],"t":["두 사람 인터넷 시험","정식 서버와 주소 만들기","친구 9명 초대"],"q":["Cloudflare 유료 요금(월 약 5달러)을 켤지"]}
+]},
+{"n": "설치와 완성도", "c": [
+ {"id":"win","n":"윈도우 판","f":["godot-forge/installer/","godot-forge/release/build.mjs","godot/export_presets.cfg"],"d":["윈도우 설치 파일 만들기","f67fa9b 판까지 GPT가 진짜 윈도우에서 확인"],"t":["그 뒤에 바뀐 최신 판 다시 확인"]},
+ {"id":"mac","n":"맥 판","f":["godot-forge/release/build.mjs","godot/export_presets.cfg"],"p":["맥 판 파일은 만들어짐, 진짜 맥에서 켠 적 없음"],"t":["맥에서 켜기, 한글 입력, 다시 열기 확인"],"q":["애플 개발자 등록(해마다 유료)을 할지"]},
+ {"id":"patch","n":"저절로 받는 새 판","f":["godot/boot/","godot/renew.gd","godot-forge/release/patch.mjs","godot-forge/release/check_patch.mjs","moshi-patch/","moshi-server/src/release.ts"],"d":["켜면 새 내용만 받기, 서명 확인"],"p":["비공개 꾸러미 창고 (만들었고 올린 적 없음)"],"t":["진짜 창고에서 한 번 받아 보기","게임 엔진까지 바꾸는 큰 업데이트"]},
+ {"id":"speed","n":"성능","f":["godot/look_rooms.gd","godot/probe.gd"],"p":["계산 시간은 잼, 화면 그리는 시간은 아직"],"t":["친구 컴퓨터에서 초당 장수 재기","가구 개수 한도 정하기"]},
+ {"id":"screen","n":"화면과 메뉴","f":["godot/hud.gd","godot/title.gd","godot/folk.gd","godot/book.gd"],"d":["첫 화면, 메뉴, 가방, 공책"]},
+ {"id":"setting","n":"설정과 읽기 편함","f":["godot/prefs.gd","godot/hud.gd"],"d":["설정 화면"],"t":["글자를 130%로 키웠을 때 확인"]},
+ {"id":"photo","n":"사진기","f":[],"t":["사진 찍기","친구와 함께 사진, 회관 벽에 걸기"]},
+ {"id":"stamps","n":"수첩 도장","f":[],"t":["도장 60개와 열 개마다 선물"],"q":["함께해야 찍히는 30개를 따로 와도 되게 할지"]}
+]},
+{"n": "소리", "c": [
+ {"id":"sfx","n":"효과음","f":["assets/sfx/"],"m":["sound"],"t":["모아 둔 무료 효과음 후보 659개에서 골라 넣기","발소리, 문, 낚시, 물소리 넣기","소리 크기 설정"],"q":["마음에 드는 효과음 고르기"]},
+ {"id":"music","n":"배경 음악","f":[],"t":["낮과 밤 음악부터 6곡"],"q":["음악 고르기"]}
+]}
+],
+"next": [
+ ["집에서 켜 보기","윈도우와 맥에서 연습 섬 점검 20가지. 지금 바로 할 수 있어요."],
+ ["시험 서버 새로 올리기","날을 정해 주시면 네 철 행사와 방명록이 처음으로 서버에 올라가요."],
+ ["둘이 인터넷에서 만나기","진짜 컴퓨터 두 대로 함께 걷고, 끊겼다 돌아오는지 봐요."],
+ ["정식 섬 열기","친구 9명을 초대해요."]
+]
+}
