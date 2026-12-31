@@ -3,6 +3,7 @@
 // A game that never heard "it is written" shows nothing as done; it asks again with the same words and gets the same answer.
 import { dayOf } from './ledger.ts';
 import { FRIENDS, isFriend, type Who } from './words.ts';
+import { fits as eaten, meal, parse, type Did, type Meal } from './meal.ts';
 
 export const TABLES = 'CREATE TABLE IF NOT EXISTS deeds (id TEXT NOT NULL, who TEXT NOT NULL, k TEXT NOT NULL, v TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (id, who, k));';
 export const COLUMNS: Record<string, string[]> = { deeds: ['id', 'who', 'k', 'v', 'at'] };
@@ -53,7 +54,7 @@ const LINES = 6; // a book is signed with one of so many lines, which the games 
 const date = (d: number): [number, number, number] => { const o = new Date(d * DAY); return [o.getUTCFullYear(), o.getUTCMonth() + 1, o.getUTCDate()]; };
 const day = (y: number, [m, d]: [number, number]): number => Date.UTC(y, m - 1, d) / DAY;
 export type Round = { id: string; day: number; at: number; did: Record<string, Partial<Record<Who, string>>> };
-export type State = { plan: Record<string, [number, number]>; rounds: Record<string, Round[]>; was: Record<string, Round>; books: Record<string, Partial<Record<Who, string>>> };
+export type State = { plan: Record<string, [number, number]>; rounds: Record<string, Round[]>; was: Record<string, Round>; books: Record<string, Partial<Record<Who, string>>>; meals: Meal[] };
 
 export class Shared {
   sql: SqlStorage;
@@ -87,8 +88,18 @@ export class Shared {
     for (const [w, b] of Object.entries(BORN) as [Who, [number, number]][]) for (const q of [y - 1, y]) if (d >= day(q, b) && d <= day(q, b) + LATE) l.push([`born-${q}-${w}`, w]);
     return l;
   }
+  /** Every pot of today that has something in it or has been emptied, and those of yesterday, in the order they were begun. */
+  meals(d: number): Meal[] {
+    const l = new Map<string, Meal>();
+    for (const day of [d - 1, d]) for (const r of this.sql.exec<{ id: string; who: Who; k: string; v: string }>('SELECT id, who, k, v FROM deeds WHERE id >= ? AND id < ? ORDER BY at, rowid', `meal-${day}-`, `meal-${day}.`).toArray()) {
+      const p = parse(r.id); if (!p) continue;
+      if (!l.has(r.id)) l.set(r.id, { id: r.id, day, dish: p.dish, did: {} });
+      (l.get(r.id)!.did[r.k] ??= {})[r.who] = r.v;
+    }
+    return [...l.values()];
+  }
   state(now: number): State {
-    const d = dayOf(now), s: State = { plan: {}, rounds: {}, was: {}, books: {} };
+    const d = dayOf(now), s: State = { plan: {}, rounds: {}, was: {}, books: {}, meals: this.meals(d) };
     for (const kind of Object.keys(PLANS)) {
       const [a, b] = s.plan[kind] = Shared.when(kind, d);
       if (d >= a && d <= b) s.rounds[kind] = PLANS[kind].hours.map((_, i) => this.round(kind, d, i));
@@ -102,6 +113,11 @@ export class Shared {
   }
   /** One friend did one thing. "" when it stands written, whoever asks how often; or why not. */
   do(who: Who, id: string, k: string, v: string, now: number): string {
+    if (id.startsWith('meal-')) {
+      const o = meal(who, id, k, v, dayOf(now), (i): Did => this.did(i)); if ('why' in o) return o.why;
+      if (o.w) this.sql.exec('INSERT INTO deeds (id, who, k, v, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id, who, k) DO UPDATE SET v = excluded.v', id, who, k, o.w, now);
+      return '';
+    }
     const was = this.sql.exec<{ v: string }>('SELECT v FROM deeds WHERE id = ? AND who = ? AND k = ?', id, who, k).toArray()[0];
     if (was && (!AGAIN.includes(k) || was.v === v)) return ''; // it is written already, and stays as it is
     const d = dayOf(now), book = Shared.open(d).find((b) => b[0] === id), whose = Shared.whose(id, d);
@@ -141,6 +157,7 @@ export class Shared {
 export function wrong(o: Record<string, unknown>): string {
   for (const r of (o.deeds ?? []) as Record<string, unknown>[]) {
     const id = String(r.id), k = String(r.k), kind = id.split('-')[0];
+    if (kind === 'meal') { if (!eaten(id, r.who, k, String(r.v))) return 'a deed that does not fit'; continue; }
     const v = String(r.v), fits = /^name-\d{4}-[a-z]+$/.test(id) ? isFriend(id.split('-')[2]) && (id.split('-')[2] === r.who ? k === 'hang' && !!picture(v) : k === 'word' && !!word(v)) : /^fold-\d{4}$/.test(id) ? k === 'hang' && !!paper(v) : /^wing-\d{4}$/.test(id) ? k === 'hang' && !!cloth(v) : /^born-\d{4}-[a-z]+$/.test(id) ? k === 'sign' && isFriend(id.split('-')[2]) && id.split('-')[2] !== r.who && /^\d$/.test(v) : /^[a-z]+-\d{5}-\d$/.test(id) && Object.hasOwn(PLANS, kind) && Object.hasOwn(PLANS[kind].doing, k);
     if (!fits || !(FRIENDS as readonly unknown[]).includes(r.who) || !(/^[a-z0-9]{1,12}$/.test(v) || (k === 'hang' || k === 'send') && (cloth(v) || picture(v) || paper(v)))) return 'a deed that does not fit';
   }
