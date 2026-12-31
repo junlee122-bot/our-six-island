@@ -37,6 +37,13 @@ const seoul = (y, m, d, h = 12, mi = 0, s = 0) => Date.UTC(y, m - 1, d, h - 9, m
   // copies
   const c = JSON.parse(dump(sql, 7)), other = nothing(); ok('a copy has it', whole(c) === '' && c.acts.length === 2 && c.met.length >= 1); putBack(other, c); ok('and it comes back letter for letter', dump(other, 7) === dump(sql, 7));
   const old = JSON.parse(dump(nothing(), 7)); ok('one from before there was any is whole', whole(old) === '' && !('acts' in old));
+  { // a copy that no island could have written: each of them on its own (from GPT's review of c0e2411, L2)
+    const two = nothing(), w = new Town(two), n = r + 60, act = (h, a, b, v) => w.do({ r: n + h, i: 2, a, b, k: 'act', v }, (n + h) * ROUND + (START[2] + 200) * 1000);
+    ok('two chapters, a day apart', act(0, 'charong', 'frieren', 'HK02.1') === '' && act(24, 'danchu', 'ttukkang', 'HK04.1') === ''); const copy = JSON.parse(dump(two, 7)), bent = (f) => { const q = structuredClone(copy); f(q); return whole(q); }; ok('is whole; its first has no line of its own any more', whole(copy) === '' && copy.met.length === 1);
+    ok('a chapter lost out of it', bent((q) => q.acts.pop()) !== ''); ok('its line at another round than itself', bent((q) => { q.acts[1].r--; }) !== ''); ok('two on one day', bent((q) => { q.acts[0].r = q.acts[1].r - 1; }) !== '');
+    ok('the second before the first', bent((q) => { q.acts[0].r = q.acts[1].r + 24; q.acts[1].id = 'HK02.2'; q.met[0].v = 'HK02.2'; }) !== ''); ok('a pair that said no', bent((q) => { q.met[0].k = 'pair'; q.met[0].v = 'no'; }) !== ''); ok('the same chapter told twice in a round', bent((q) => q.met.push({ ...q.met[0], i: 1 })) !== '');
+    ok('with the line laid together, it is well', bent((q) => { q.met = []; }) === '');
+  }
   ok('spoilt ones are turned away', [(q) => q.met.push({ ...q.met[0] }), (q) => { q.met[0].a = 'No One'; }, (q) => { q.met[0].b = q.met[0].a; }, (q) => { q.met[0].i = 3; }, (q) => { q.acts = q.acts.slice(1); }, (q) => { q.acts[0].id = 'party'; }, (q) => { [q.ties[0].a, q.ties[0].b] = [q.ties[0].b, q.ties[0].a]; }, (q) => { q.ties[0].by = 'lumi'; }, (q) => { q.ties[0].yes = -1; }].every((f) => { const q = structuredClone(c); f(q); return whole(q) !== ''; }));
 }
 

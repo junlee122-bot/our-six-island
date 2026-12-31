@@ -65,9 +65,15 @@ export class Town {
 /** What is wrong with it in a copy, or "". A copy from before there was one has none of it, and that is well. */
 export function wrong(o: Record<string, unknown>): string {
   const rows = (t: string) => (o[t] ?? []) as Record<string, unknown>[], whole = (v: unknown) => Number.isInteger(v) && Number(v) >= 0, folk = (v: unknown) => FOLK.test(String(v));
-  if (rows('met').some((m) => !whole(m.r) || !whole(m.i) || Number(m.i) >= START.length || !folk(m.a) || !folk(m.b) || m.a === m.b || !(m.k === 'act' ? ACT.test(String(m.v)) : ['pair', 'ask'].includes(String(m.k)) && ['yes', 'no'].includes(String(m.v))))) return 'a meeting that does not fit';
+  if (rows('met').some((m) => !whole(m.r) || !whole(m.i) || Number(m.i) >= START.length || !folk(m.a) || !folk(m.b) || m.a === m.b || !(m.k === 'act' ? ACT.test(String(m.v)) : m.k === 'pair' ? m.v === 'yes' : m.k === 'ask' && ['yes', 'no'].includes(String(m.v))))) return 'a meeting that does not fit';
   if (rows('ties').some((p) => !folk(p.a) || !folk(p.b) || String(p.a) >= String(p.b) || ![p.yes, p.no, p.r].every(whole) || ![p.a, p.b].includes(p.by) || !['yes', 'no'].includes(String(p.v)))) return 'two who do not fit';
   const ids = new Set(rows('acts').map((a) => a.id));
   if (rows('acts').some((a) => { const m = ACT.exec(String(a.id)); return !m || !whole(a.r) || (Number(m[2]) > 1 && !ids.has(`${m[1]}.${Number(m[2]) - 1}`)); })) return 'a chapter without the one before';
+  // As `do` writes them: one a day, each after the one before, and what is still in the round's own lines stands among the chapters at that very round.
+  // A chapter with no line of its own is well: the lines of earlier rounds have been laid together.
+  const at = new Map(rows('acts').map((a) => [String(a.id), Number(a.r)])), days = [...at.values()].map((r) => dayOf(r * ROUND)), told = rows('met').filter((m) => m.k === 'act');
+  if ([...at].some(([id, r]) => (at.get(id.slice(0, -1) + (Number(id.slice(-1)) - 1)) ?? -1) >= r)) return 'a chapter before the one before';
+  if (new Set(days).size !== days.length) return 'two chapters on one day';
+  if (told.some((m) => at.get(String(m.v)) !== m.r) || new Set(told.map((m) => m.v)).size !== told.length) return 'a meeting without its chapter';
   return '';
 }
