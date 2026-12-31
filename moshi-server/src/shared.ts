@@ -33,8 +33,14 @@ export const PLANS: Record<string, Plan> = {
 export const cloth = (v: string): string => (/^(?:[0-3][0-9a-z]{2}[0-7]){3,8}$/.test(v) ? v : '');
 /** The line between the cherry trees on which the handkerchiefs hang for a week. */
 export const WING: { from: [number, number]; to: [number, number] } = { from: [4, 8], to: [4, 14] };
-/** What may be thought better of while there is time: another shape, another cloth. The place in the row stays. */
-const AGAIN = ['hang', 'send'];
+/** Behind the shops in October: pictures of a carrot or a pumpkin on a line, each with a name that grows by a word from everybody who comes by. */
+export const NAME: { from: [number, number]; to: [number, number] } = { from: [10, 8], to: [10, 14] };
+const WORDS = 24, INKS = ['coral', 'teal', 'honey', 'violet']; // the words themselves are the games' (godot/harvest.gd): here they are numbers
+const word = (v: string): string => (/^\d\d$/.test(v) && Number(v) < WORDS ? v : '');
+/** One's own picture: which of the two, the first word of its name, whether there is room for more (o) or not (x), and what stands in its corner: nothing, a colour of August, a butterfly of April. */
+export const picture = (v: string): string => { const m = /^[cp](\d\d)[ox]([0-9a-z]*)$/.exec(v); return m && word(m[1]) && (!m[2] || INKS.includes(m[2]) || cloth(m[2])) ? v : ''; };
+/** What may be thought better of while there is time: another shape, another cloth, another word. The place in the row stays. */
+const AGAIN = ['hang', 'send', 'word'];
 /** Month and day of those who told us; of the other three nobody knows. The same as godot/year.gd. */
 export const BORN: Partial<Record<Who, [number, number]>> = { seungjun: [1, 22], hohyeon: [7, 10], dowon: [8, 2], minseo: [8, 2], gangjae: [10, 6], minjae: [11, 12] };
 export const LATE = 7; // days in which a birthday's book may still be signed
@@ -65,6 +71,11 @@ export class Shared {
   /** This spring's line, on the days it hangs; and when it hangs, or hangs next. */
   static wing(d: number): string { const y = date(d)[0]; return d >= day(y, WING.from) && d <= day(y, WING.to) ? `wing-${y}` : ''; }
   static spring(d: number): [number, number] { const y = date(d)[0] + (d > day(date(d)[0], WING.to) ? 1 : 0); return [day(y, WING.from), day(y, WING.to)]; }
+  static harvest(d: number): [number, number] { const y = date(d)[0] + (d > day(date(d)[0], NAME.to) ? 1 : 0); return [day(y, NAME.from), day(y, NAME.to)]; }
+  /** Whose picture of this year it is, on the days they hang; or "". */
+  static whose(id: string, d: number): Who | '' { const w = id.split('-')[2]; return isFriend(w) && d >= Shared.harvest(d)[0] && id === `name-${date(d)[0]}-${w}` ? w : ''; }
+  /** Its own first, then the words in the order they came. */
+  private named(id: string): Partial<Record<Who, string>> { const o = this.did(id); return { ...o.hang, ...o.word }; }
   /** Whose books lie open: from the morning of the day until a week later. */
   static open(d: number): [string, Who][] {
     const y = date(d)[0], l: [string, Who][] = [];
@@ -79,6 +90,7 @@ export class Shared {
       if (d - 1 >= Shared.when(kind, d - 1)[0]) { const r = this.round(kind, d - 1, PLANS[kind].hours.length - 1); if (Object.keys(r.did).length) s.was[kind] = r; }
     }
     s.plan.wing = Shared.spring(d); const line = Shared.wing(d); if (line) s.books[line] = this.did(line).hang ?? {};
+    s.plan.name = Shared.harvest(d); if (d >= s.plan.name[0]) for (const w of FRIENDS) { const id = `name-${date(d)[0]}-${w}`, o = this.named(id); if (o[w]) s.books[id] = o; }
     for (const [id] of Shared.open(d)) s.books[id] = this.did(id).sign ?? {};
     return s;
   }
@@ -86,11 +98,21 @@ export class Shared {
   do(who: Who, id: string, k: string, v: string, now: number): string {
     const was = this.sql.exec<{ v: string }>('SELECT v FROM deeds WHERE id = ? AND who = ? AND k = ?', id, who, k).toArray()[0];
     if (was && (!AGAIN.includes(k) || was.v === v)) return ''; // it is written already, and stays as it is
-    const d = dayOf(now), book = Shared.open(d).find((b) => b[0] === id);
+    const d = dayOf(now), book = Shared.open(d).find((b) => b[0] === id), whose = Shared.whose(id, d);
     let w = '';
     if (book) {
       if (k !== 'sign' || !/^\d$/.test(v) || Number(v) >= LINES) return 'not a line we know';
       if (book[1] === who) return 'your own book';
+      w = v;
+    } else if (whose) {
+      const o = this.named(id), own = o[whose];
+      if (whose === who) {
+        if (k !== 'hang' || !picture(v)) return 'nothing we know';
+        if (own && Object.keys(o).length > 1 && v.slice(0, 3) !== own.slice(0, 3)) return 'others have joined'; // what they added their words to stays; the room and the corner are still one's own
+      } else {
+        if (k !== 'word' || !word(v)) return 'nothing we know';
+        if (own?.[3] !== 'o') return 'no room';
+      }
       w = v;
     } else if (id && id === Shared.wing(d)) {
       if (k !== 'hang' || !cloth(v)) return 'nothing we know';
@@ -110,8 +132,8 @@ export class Shared {
 export function wrong(o: Record<string, unknown>): string {
   for (const r of (o.deeds ?? []) as Record<string, unknown>[]) {
     const id = String(r.id), k = String(r.k), kind = id.split('-')[0];
-    const v = String(r.v), fits = /^wing-\d{4}$/.test(id) ? k === 'hang' && !!cloth(v) : /^born-\d{4}-[a-z]+$/.test(id) ? k === 'sign' && isFriend(id.split('-')[2]) && id.split('-')[2] !== r.who && /^\d$/.test(v) : /^[a-z]+-\d{5}-\d$/.test(id) && Object.hasOwn(PLANS, kind) && Object.hasOwn(PLANS[kind].doing, k);
-    if (!fits || !(FRIENDS as readonly unknown[]).includes(r.who) || !(/^[a-z0-9]{1,12}$/.test(v) || (k === 'hang' || k === 'send') && cloth(v))) return 'a deed that does not fit';
+    const v = String(r.v), fits = /^name-\d{4}-[a-z]+$/.test(id) ? isFriend(id.split('-')[2]) && (id.split('-')[2] === r.who ? k === 'hang' && !!picture(v) : k === 'word' && !!word(v)) : /^wing-\d{4}$/.test(id) ? k === 'hang' && !!cloth(v) : /^born-\d{4}-[a-z]+$/.test(id) ? k === 'sign' && isFriend(id.split('-')[2]) && id.split('-')[2] !== r.who && /^\d$/.test(v) : /^[a-z]+-\d{5}-\d$/.test(id) && Object.hasOwn(PLANS, kind) && Object.hasOwn(PLANS[kind].doing, k);
+    if (!fits || !(FRIENDS as readonly unknown[]).includes(r.who) || !(/^[a-z0-9]{1,12}$/.test(v) || (k === 'hang' || k === 'send') && (cloth(v) || picture(v)))) return 'a deed that does not fit';
   }
   return '';
 }
