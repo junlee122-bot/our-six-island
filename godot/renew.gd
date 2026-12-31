@@ -57,8 +57,8 @@ func heard(rule) -> void:
 			t = EVERY # look soon
 ## Not in the middle of anything: nothing is in your hands, nobody is speaking with you, and nothing you asked for is still on its way.
 func at_ease() -> bool:
-	return main.started and not main.title.visible and not main.talking and not main.story.running() and main.story.arrival.stage == "" and not main.sea.on and not main.carry.busy() and not main.haul.busy() \
-		and main.play.job.is_empty() and main.play.dip.is_empty() and not main.play.wet and not main.play.tune and main.nap.step == "" and not main.book.visible and not main.homes.deco and main.shop.going.is_empty() \
+	return main.started and not main.title.visible and not main.talking and not main.hud.typing() and not main.hud.moods.visible and not main.c.wide and not main.story.running() and main.story.arrival.stage == "" and not main.sea.on and not main.carry.busy() and not main.haul.busy() \
+		and main.play.job.is_empty() and main.play.dip.is_empty() and not main.play.wet and not main.play.tune and main.nap.step in ["", "up"] and not main.book.visible and not main.homes.deco and main.shop.going.is_empty() \
 		and not main.story.stay.asking and main.story.visit.stage == "" and main.ride.step in ["", "on", "by"] and not main.cards.on and not main.yut.on and main.P.act in ["idle", "sit", "lean", "ride"] and not main.hud.menu.visible and main.tea == 0
 func step(dt: float) -> void:
 	if p == null or going:
@@ -80,6 +80,8 @@ func look() -> void:
 		if await p.fetch(self, o.list) == "" and p.ready_(o):
 			ready_ = o
 			later = 0.
+			if card.visible: # it speaks of the one that lies ready, not of the one before
+				_card()
 	elif o.why in ["host", "base"]:
 		whole = true
 	asking = false

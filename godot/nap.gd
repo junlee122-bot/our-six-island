@@ -159,25 +159,31 @@ func _home() -> bool: # behind the dark
 
 # ---- getting up
 func rise() -> void:
+	_call_off()
 	if step == "asleep":
 		step = "stir"
 		t = 3.6 # no dawdling: straight to the yawn
 func _bars(on: bool) -> void:
 	for b in main.hud.bars:
 		b.visible = on
+## Up again, by whatever door: E, a step, a word to the others. What was to come once you slept does not come.
+func _call_off() -> void:
+	if not after.is_valid():
+		return
+	after = Callable()
+	held = false
+	var o := off
+	off = Callable()
+	if o.is_valid():
+		o.call()
+	word.modulate.a = 0.
+	_bars(true)
+	main.toast("그럼 조금 더 놀아요")
 func leave() -> void: # on your feet, however it came about
 	if step == "":
 		return
-	if after.is_valid() and (step != "home" or held): # you walked off: not going after all
-		after = Callable()
-		held = false
-		var o := off
-		off = Callable()
-		if o.is_valid():
-			o.call()
-		word.modulate.a = 0.
-		_bars(true)
-		main.toast("그럼 조금 더 놀아요")
+	if step != "home" or held: # you walked off: not going after all
+		_call_off()
 	step = ""
 	if main.P.fig.clip in ["tuck", "sleep", "toss", "yawn", "rub", "stretch"]:
 		main.P.fig.clip = ""
@@ -201,7 +207,7 @@ func _hold() -> void:
 	word.text = "기록을 섬에 맞추고 있어요.\n걸으면 다시 깨요."
 	after.call()
 func _busy() -> bool: # anything but lying still
-	return main.book.visible or main.talking or main.hud.menu.visible or main.title.visible or step == "home" and main.P.v > .1
+	return main.book.visible or main.talking or main.hud.typing() or main.hud.moods.visible or main.c.wide or main.hud.menu.visible or main.title.visible or step == "home" and main.P.v > .1
 func over() -> void: # the room is gone
 	leave()
 	bed = {}
@@ -253,6 +259,9 @@ func run(dt: float) -> void:
 				word.modulate.a = move_toward(word.modulate.a, 1., dt * 2.)
 				dark.modulate.a = move_toward(dark.modulate.a, .82, dt * 2.)
 			elif after.is_valid():
+				if off.is_valid() and _busy(): # and if somebody waits, this comes before them, however near you were
+					rise()
+					return
 				bye += dt
 				word.modulate.a = smoothstep(.2, .8, bye) * (1. - smoothstep(3.1, 3.6, bye))
 				dark.modulate.a = maxf(dark.modulate.a, smoothstep(2.4, 3.6, bye))
@@ -292,8 +301,10 @@ func run(dt: float) -> void:
 				goal = OFF if t < .1 else q.made # and made again behind you
 				pace = 2.2
 	if held and _busy(): # you have thought of something else: that comes first
-		main.P.act = "idle" if main.P.act == "sit" else main.P.act
-		leave()
+		if step == "asleep":
+			rise()
+		else:
+			leave()
 	if step == "":
 		near = lerpf(near, 0., 1. - exp(-dt * 2.4))
 	else:

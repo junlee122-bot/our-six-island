@@ -5,13 +5,14 @@ extends SceneTree
 ##   godot --headless --path godot --script check_renew.gd
 class Pretend extends RefCounted: # stands for boot/patch.gd
 	var asked := 0
+	var n := 42
 	var why := ""
 	var laid := []
 	func able() -> bool:
 		return true
 	func ask(_by, _t: float) -> Dictionary:
 		asked += 1
-		return {ok = why == "", why = why, id = "b", envelope = "e", list = {seq = 42, show = "0.4.2", news = "우체국 앞에 엽서 꽂이가 생겼어요", packs = []}}
+		return {ok = why == "", why = why, id = "b" if n == 42 else "b%d" % n, envelope = "e", list = {seq = n, show = "0.4.2", news = "우체국 앞에 엽서 꽂이가 생겼어요" if n == 42 else "소식 %d" % n, packs = []}}
 	func new_to_us(o: Dictionary, id: String) -> bool:
 		return o.id != id
 	func fetch(_by, _l) -> String:
@@ -153,6 +154,11 @@ func _init() -> void:
 			R.step(.05)
 		held[what + ", after"] = R.card.visible
 	busy.call("fishing", func(): m.sea.on = true, func(): m.sea.on = false)
+	if not m.hud.line_in.is_inside_tree():
+		m.hud.alone(false)
+	busy.call("writing to the others", func(): m.hud.write(), func(): m.hud.shut_line())
+	busy.call("choosing a feeling", func(): m.hud.moods.visible = true, func(): m.hud.moods.visible = false)
+	busy.call("the whole island before you", func(): m.c.wide = true, func(): m.c.wide = false)
 	busy.call("speaking", func(): m.talking = true, func(): m.talking = false)
 	busy.call("walking", func(): m.P.act = "walk", func(): m.P.act = "idle")
 	busy.call("furnishing", func(): m.homes.deco = true, func(): m.homes.deco = false)
@@ -166,6 +172,14 @@ func _init() -> void:
 	busy.call("asking the island", func(): m.story.stay.asking = true, func(): m.story.stay.asking = false)
 	for k in held:
 		ok("the card: %s" % k, held[k])
+	P.n = 43 # a newer one still, while the card is up
+	R.t = Renew.EVERY + 1.
+	R.step(.05)
+	await process_frame
+	ok("the card tells of the one that lies ready: %s" % R.card.get_child(0).get_child(1).text, R.card.visible and R.ready_.list.seq == 43 and R.card.get_child(0).get_child(1).text == "소식 43")
+	P.n = 42
+	R.ready_ = {id = "b", list = {seq = 42, news = "우체국 앞에 엽서 꽂이가 생겼어요"}}
+	P.laid = ["b"]
 	R.put_off()
 	for i in 200:
 		R.step(.05)
@@ -226,6 +240,47 @@ func _init() -> void:
 		key.call(KEY_W, false)
 		secs(1.)
 		await free.call("a step after %s s" % at_)
+	var tap := func(k: int) -> void:
+		for down in [true, false]:
+			var e := InputEventKey.new()
+			e.keycode = k
+			e.physical_keycode = k
+			e.pressed = down
+			m._unhandled_input(e)
+	for how in ["E", "Space", "a word to the others", "the map"]: # asleep, but nothing has been sent on its way yet
+		R.later = 0.
+		at(Vector2(1., 6.5))
+		R.begin()
+		secs(3.)
+		ok("%s: asleep, and not yet waited for" % how, m.nap.step == "asleep" and not m.nap.held and m.nap.after.is_valid())
+		match how:
+			"E": tap.call(KEY_E)
+			"Space": tap.call(KEY_SPACE)
+			"a word to the others": m.hud.write()
+			"the map": m.c.wide = true
+		secs(6.)
+		ok("%s: nothing more is to come of it" % how, not m.nap.after.is_valid() and not m.nap.off.is_valid() and m.nap.step != "asleep" and m.hud.bars[0].visible)
+		if how == "a word to the others":
+			ok("what you were writing is still there", m.hud.typing())
+			m.hud.shut_line()
+		m.c.wide = false
+		await free.call(how)
+	R.later = 0.
+	at(Vector2(1., 6.5))
+	R.begin()
+	secs(3.)
+	tap.call(KEY_E)
+	secs(75.)
+	ok("sitting up in bed is free enough to be asked: %s" % m.nap.step, m.nap.step == "up" and R.card.visible)
+	at(Vector2(1., 6.5))
+	secs(4.)
+	var quits := [0]
+	m.nap.night(func(): quits[0] += 1)
+	secs(2.6)
+	tap.call(KEY_E)
+	secs(20.)
+	ok("and so it is when the game was to be shut: %s" % m.nap.step, quits[0] == 0 and not m.nap.after.is_valid() and m.hud.bars[0].visible)
+	at(Vector2(1., 6.5))
 	# the island takes its time (a page that is still on its way)
 	m.net.who = m.me.who
 	m.net.key = "x".repeat(43)
@@ -259,7 +314,7 @@ func _init() -> void:
 	m.going = false
 	m.nap.give_up()
 	secs(8.)
-	for how in ["a step", "the bag", "the menu", "a short tap"]:
+	for how in ["a step", "the bag", "the menu", "a short tap", "E", "Space", "a word to the others"]:
 		await asleep.call()
 		match how:
 			"a step":
@@ -273,6 +328,15 @@ func _init() -> void:
 				m.hud.menu.visible = true
 				m.tick(.05)
 				m.hud.menu.visible = false
+			"E":
+				tap.call(KEY_E)
+				m.tick(.05)
+			"Space":
+				tap.call(KEY_SPACE)
+				m.tick(.05)
+			"a word to the others":
+				m.hud.write()
+				secs(.5)
 			"a short tap":
 				key.call(KEY_W, true)
 				m.tick(.05)
@@ -281,6 +345,8 @@ func _init() -> void:
 		ok("%s: awake at once, and the light with you" % how, not m.nap.held and m.nap.step != "asleep")
 		ok("%s: what was on its way is left alone" % how, m.net.page.busy)
 		await landed.call()
+		ok("%s: the answer comes, and nothing begins anew" % how, not R.begun)
+		m.hud.shut_line()
 		await free.call(how + " while it waited")
 	await asleep.call()
 	var gone := [0]
