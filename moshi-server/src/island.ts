@@ -4,10 +4,11 @@ import { DurableObject } from 'cloudflare:workers';
 import { Books, LONGEST, bare, dump, putBack, sound, whole } from './books.ts';
 import { health, keep, vouch } from './copies.ts';
 import { home } from './homes.ts';
+import { Ledger } from './ledger.ts';
 import { bearer, newCode, newKey, print, readCode, same, spoken } from './keys.ts';
-import { FRIENDS, NAMES, OLDEST, VERSION, hear, isFriend, type As, type At, type How, type Wear, type Who } from './words.ts';
+import { FRIENDS, KNOWS_HOMES, NAMES, OLDEST, VERSION, hear, isFriend, type As, type At, type How, type Wear, type Who } from './words.ts';
 
-export interface Env { ISLAND: DurableObjectNamespace<Island>; OWNER_KEY?: string; STAGE?: string; BUILD?: string; COMMIT?: string; BACKUPS?: R2Bucket }
+export interface Env { ISLAND: DurableObjectNamespace<Island>; OWNER_KEY?: string; STAGE?: string; BUILD?: string; COMMIT?: string; BACKUPS?: R2Bucket; ISLE?: string }
 
 /** What an open line remembers of its friend, so that the object may sleep between messages. */
 type Line = { who: Who; key: string; at?: At; as?: As; wear?: Wear; how?: How; n: number; since: number };
@@ -24,6 +25,7 @@ export const REPLACED = 4001, CUT = 4003, NOISY = 4008, QUIET = 4009, TURNED = 4
 export class Island extends DurableObject<Env> {
   sql = this.ctx.storage.sql;
   books = new Books(this.sql);
+  ledger = new Ledger(this.sql);
   moved = new Set<WebSocket>();
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -32,7 +34,11 @@ export class Island extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS keys (key TEXT PRIMARY KEY, who TEXT NOT NULL, made INTEGER NOT NULL, seen INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS tries (who TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS days (day TEXT NOT NULL, k TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, k));`);
+    this.begin();
   }
+
+  /** A new island where nobody has been yet, if it was made to begin with a few. On any other the setting does nothing. */
+  begin(): void { if (this.env.ISLE === 'few' && bare(this.sql)) this.ctx.storage.transactionSync(() => this.ledger.open(Date.now())); }
 
   async fetch(req: Request): Promise<Response> {
     const { pathname } = new URL(req.url), no = (status: number, error: string, more = {}) => Response.json({ error, ...more }, { status });
@@ -49,12 +55,20 @@ export class Island extends DurableObject<Env> {
     const row = key ? this.sql.exec<{ who: string }>('SELECT who FROM keys WHERE key = ?', key).toArray()[0] : undefined;
     if (!row || !isFriend(row.who)) return no(401, 'no such key');
     const theirs = Number(req.headers.get('x-moshi') ?? 0);
-    if (!(theirs >= OLDEST)) return no(426, 'too old', { v: VERSION });
+    if (!(theirs >= (this.ledger.few() ? KNOWS_HOMES : OLDEST))) return no(426, 'too old', { v: VERSION });
     const now = Date.now();
     if (pathname === '/hello') return Response.json({ who: row.who, v: VERSION, now, build: this.env.BUILD ?? '' });
     if (pathname === '/homes') return Response.json({ homes: FRIENDS.flatMap((w) => { const b = w === row.who ? undefined : this.books.read(w); return b ? [{ who: w, rev: b.rev, home: home(b.page) }] : []; }) });
+    if (pathname === '/isle') {
+      const { id, folk } = body;
+      if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id) || typeof folk !== 'string') return no(400, 'who?');
+      const before = JSON.stringify(this.ledger.state(now)), why = this.ctx.storage.transactionSync(() => this.ledger.ask(row.who as Who, id, folk, this.books.read(row.who as Who)?.page, now)), isle = this.ledger.state(now);
+      if (JSON.stringify(isle) !== before) this.tell({ t: 'isle', isle });
+      return why ? no(409, why, { isle }) : Response.json({ isle });
+    }
     if (pathname === '/book') return this.book(req, body, row.who, key as string, no);
 
+    this.wake(now);
     // One friend, one body: whoever comes last is the one who is here.
     for (const ws of this.lines(row.who)) this.close(ws, REPLACED, 'came in somewhere else', false);
     const [theirsEnd, ours] = Object.values(new WebSocketPair());
@@ -62,12 +76,15 @@ export class Island extends DurableObject<Env> {
     this.ctx.acceptWebSocket(ours, [row.who]);
     ours.serializeAttachment(line);
     this.sql.exec('UPDATE keys SET seen = ? WHERE key = ?', now, key);
-    ours.send(JSON.stringify({ t: 'here', you: row.who, v: VERSION, now, friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
+    ours.send(JSON.stringify({ t: 'here', you: row.who, v: VERSION, now, isle: this.ledger.state(now), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
     this.tell({ t: 'came', who: row.who }, row.who);
     this.count('in');
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + LOOK);
     return new Response(null, { status: 101, webSocket: theirsEnd });
   }
+
+  /** Somebody is on the island today. If a neighbour has come with it, those who are here are told. */
+  wake(now: number): void { if (this.ctx.storage.transactionSync(() => this.ledger.wake(now))) this.tell({ t: 'isle', isle: this.ledger.state(now) }); }
 
   // ---- their page
   book(req: Request, body: Record<string, unknown>, who: Who, key: string, no: (status: number, error: string, more?: object) => Response): Response {
@@ -138,7 +155,7 @@ export class Island extends DurableObject<Env> {
     if (path === '/owner/friends') {
       const day = new Date(now + 9 * 3_600_000).toISOString().slice(0, 10), days = this.sql.exec<{ day: string; k: string; n: number }>('SELECT day, k, n FROM days WHERE day > ? ORDER BY day DESC', new Date(now - 14 * DAY).toISOString().slice(0, 10)).toArray();
       const keys = this.sql.exec<{ who: string; n: number; seen: number }>('SELECT who, COUNT(*) AS n, MAX(seen) AS seen FROM keys GROUP BY who').toArray(), asked = this.sql.exec<{ who: string }>('SELECT DISTINCT who FROM invites').toArray().map((r) => r.who);
-      return Response.json({ friends: FRIENDS.map((who) => ({ who, name: NAMES[who], here: this.lines(who).length > 0, computers: keys.find((k) => k.who === who)?.n ?? 0, seen: keys.find((k) => k.who === who)?.seen ?? 0, invited: asked.includes(who), how: this.lines(who).map((ws) => this.line(ws)?.how)[0], book: this.books.when(who) })), today: Object.fromEntries(days.filter((d) => d.day === day).map((d) => [d.k, d.n])), days, build: this.env.BUILD ?? '', bucket: !!this.env.BACKUPS, backup: await health(this.env.BACKUPS, now), commit: this.env.COMMIT ?? '', size: this.sql.databaseSize });
+      return Response.json({ friends: FRIENDS.map((who) => ({ who, name: NAMES[who], here: this.lines(who).length > 0, computers: keys.find((k) => k.who === who)?.n ?? 0, seen: keys.find((k) => k.who === who)?.seen ?? 0, invited: asked.includes(who), how: this.lines(who).map((ws) => this.line(ws)?.how)[0], book: this.books.when(who) })), today: Object.fromEntries(days.filter((d) => d.day === day).map((d) => [d.k, d.n])), days, build: this.env.BUILD ?? '', bucket: !!this.env.BACKUPS, backup: await health(this.env.BACKUPS, now), commit: this.env.COMMIT ?? '', size: this.sql.databaseSize, isle: this.ledger.state(now) });
     }
     if (path === '/owner/export') return new Response(dump(this.sql), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
     if (path === '/owner/backup') {
@@ -155,6 +172,7 @@ export class Island extends DurableObject<Env> {
       if (body.over !== true && !bare(this.sql)) return no(409, 'there is something here already'); // a key or a letter is something too: somebody has been let in
       for (const ws of this.lines()) this.close(ws, 1012, 'the island was put back', false); // they come in again by themselves
       this.ctx.storage.transactionSync(() => putBack(this.sql, body.copy as Parameters<typeof putBack>[1]));
+      this.begin();
       return Response.json({ books: (body.copy as { books: [] }).books.length });
     }
     const who = path === '/owner/olds' ? new URL(req.url).searchParams.get('who') : body.who;
@@ -224,6 +242,7 @@ export class Island extends DurableObject<Env> {
       const heard = Math.max(this.line(ws)!.since, this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0);
       if (now - heard > SILENT) this.close(ws, QUIET, 'not heard for a while');
     }
+    if (this.lines().length) this.wake(now); // the night they stayed up through
     if (this.lines().length) await this.ctx.storage.setAlarm(now + LOOK);
   }
 }

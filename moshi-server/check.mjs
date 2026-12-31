@@ -5,7 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
-import { FRIENDS, as_, hear, tidy } from './src/words.ts';
+import { FRIENDS, VERSION, as_, hear, tidy } from './src/words.ts';
 import { failed, health, keep, nights, prune, vouch } from './src/copies.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { TABLES, dump, putBack, whole } from './src/books.ts';
@@ -140,7 +140,7 @@ try {
   ok('it opens the door once', (await join(second)).status === 404);
   ok('two at the same moment: one gets in', await (async () => { const c = await invite('gangjae'), r = await Promise.all([join(c), join(c), join(c)]); return r.filter((q) => q.status === 200).length === 1; })());
   const hello = await call('/hello', { key: yuha.key });
-  ok('and the key says it again', hello.who === 'jaemin' && hello.v === 1 && Math.abs(hello.now - Date.now()) < 3000);
+  ok('and the key says it again', hello.who === 'jaemin' && hello.v === VERSION && Math.abs(hello.now - Date.now()) < 3000);
   ok('an old game is told so', (await call('/hello', { key: yuha.key, headers: { 'x-moshi': '0' } })).status === 426);
   const minjae = await join(await invite('minjae'));
 

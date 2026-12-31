@@ -3,8 +3,10 @@
 // here and put together again from the parts we know.
 
 /** Raised when an older game could no longer be understood. */
-export const VERSION = 1;
+export const VERSION = 2;
 export const OLDEST = 1;
+/** From here on a game knows that not everybody lives on every island. An older one would show them all at home, so it stays out of an island that begins with a few. */
+export const KNOWS_HOMES = 2;
 
 export const FRIENDS = ['seungjun', 'dowon', 'gangjae', 'minseo', 'minjae', 'jaemin', 'hohyeon', 'yuchan', 'chaerin'] as const;
 export type Who = (typeof FRIENDS)[number];
