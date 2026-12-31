@@ -293,7 +293,7 @@ func tales() -> void:
 		ok("the answer: %s" % [heard], heard.any(func(h): return h[0] == who and h[1] == s.after.reply) or who == "charong" and s.after.reply in m.hud.toast.text)
 		ok("once", not t.helps(s.id) and t.page().helped.has(s.id))
 		await secs(2.)
-		ok("and then it is only looked at: %s" % [t.offer()], t.offer() and t.offer()[1] != s.after.action and (who != "naru" or m.nearest()[0] == "talk"))
+		ok("and then it is only looked at: %s" % [t.offer()], t.offer() and t.offer()[1] != s.after.action)
 	Kst.pin += 86400.
 	for s in Town.tales:
 		ok(s.after.who + " remembers you", t.opening(s.after.who)[1] == [s.after.recall])

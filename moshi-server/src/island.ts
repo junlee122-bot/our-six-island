@@ -13,7 +13,7 @@ import { Town } from './town.ts';
 import { bearer, newCode, newKey, print, readCode, same, spoken } from './keys.ts';
 import { FRIENDS, NAMES, VERSION, hear, isFriend, type As, type At, type How, type Wear, type Who } from './words.ts';
 
-export interface Env { ISLAND: DurableObjectNamespace<Island>; OWNER_KEY?: string; STAGE?: string; BUILD?: string; COMMIT?: string; BACKUPS?: R2Bucket; ISLE?: string; CLOCK?: string; PASS_KEY?: string }
+export interface Env { ISLAND: DurableObjectNamespace<Island>; OWNER_KEY?: string; STAGE?: string; BUILD?: string; COMMIT?: string; BACKUPS?: R2Bucket; ISLE?: string; CLOCK?: string; PRACTICE?: string; PASS_KEY?: string }
 
 /** What an open line remembers of its friend, so that the object may sleep between messages. */
 type Line = { who: Who; key: string; at?: At; as?: As; wear?: Wear; how?: How; n: number; since: number };
@@ -36,7 +36,7 @@ export class Island extends DurableObject<Env> {
   town = new Town(this.sql);
   post = new Post(this.sql);
   /** What o'clock it is. Only on an island of one's own computer may a check set the clock forward or back. */
-  now(): number { return Date.now() + (this.env.STAGE === 'local' ? Number(this.env.CLOCK ?? 0) || 0 : 0); }
+  now(): number { return Date.now() + (this.env.STAGE === 'local' || this.env.PRACTICE === 'yes' ? Number(this.env.CLOCK ?? 0) || 0 : 0); }
   /** Goes up with every piece of news that everybody is told. An answer to one friend can arrive after news that is younger than it; by this the game knows. */
   turn = Date.now();
   moved = new Set<WebSocket>();

@@ -1,6 +1,7 @@
 // 연습 섬. An island for a Windows computer and a Mac on one home network, without any server being put up and without a payment: this computer is the island,
 // the private place for parcels (moshi-patch/) and the page from which the two games are fetched, for as long as this runs.
-//   node godot-forge/release/practice.mjs <godot> --work <folder outside this repository> [--at 192.168.0.5] [--seq 41 --show 0.4.1]
+//   node godot-forge/release/practice.mjs <godot> --work <folder outside this repository> [--at 192.168.0.5] [--seq 41 --show 0.4.1] [--when "2027-08-12 21:45"]
+// --when: the island's clock (Korean time) starts there, to see an evening that is months away. Only forward, and last of all: what is written down on that day stays written.
 // It makes both games (the same commit, the same number), lays the first parcel on trial, says where to fetch them and then waits for a word:
 //   코드 민재 | 친구 | 소식 43 글 | 공개 | 창고 끄기 | 창고 켜기 | 최소 42 | 끝
 // The folder keeps everything, so that it can be opened again tomorrow with the same games. Nothing of the real test island is used: other keys, another
@@ -33,7 +34,8 @@ const me = JSON.parse(readFileSync(note, 'utf8')); if (opt('--at') && opt('--at'
 // ---- this computer is the island
 const kids = [], end = () => { for (const k of kids) if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(k.pid), '/t', '/f']); else try { process.kill(-k.pid, 'SIGKILL'); } catch { /* gone */ } }; process.on('exit', end); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(0));
 const wr = (conf, port, keep, vars, ...x) => { const k = spawn(process.execPath, [join(root, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--config', conf, ...x, '--port', String(port), '--ip', '127.0.0.1', '--inspector-port', '0', '--persist-to', keep, ...Object.entries(vars).flatMap(([n, v]) => ['--var', `${n}:${v}`]), '--show-interactive-dev-session=false', '--log-level', 'warn'], { cwd: root, detached: true, stdio: 'ignore', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } }); kids.push(k); };
-wr('moshi-server/wrangler.jsonc', D.inIsle, f('isle'), { OWNER_KEY: me.owner, STAGE: 'test', PASS_KEY: me.pass }); wr('moshi-patch/wrangler.jsonc', D.inBox, f('box'), { PASS_KEY: me.pass }, '--env', 'test');
+const when = opt('--when'), then = when && /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(when) ? Date.parse(when.replace(' ', 'T') + ':00+09:00') : NaN; if (when !== undefined && !(then > Date.now())) stop('--when은 앞으로 올 때를 "2027-08-12 21:45"처럼 적어 주세요.');
+wr('moshi-server/wrangler.jsonc', D.inIsle, f('isle'), { OWNER_KEY: me.owner, STAGE: 'test', PASS_KEY: me.pass, ...(when ? { PRACTICE: 'yes', CLOCK: String(then - Date.now()) } : {}) }); wr('moshi-patch/wrangler.jsonc', D.inBox, f('box'), { PASS_KEY: me.pass }, '--env', 'test');
 const up = async (port) => { for (let i = 0; i < 300; i++) { if (await fetch(`http://127.0.0.1:${port}/health`).then((r) => r.ok).catch(() => false)) return; await nap(200); } stop('연습 섬이 켜지지 않아요. 다른 연습 섬이 켜져 있는지 봐 주세요.'); };
 await up(D.inIsle); await up(D.inBox);
 let shut = false; const near = (s) => { const ip = (s.remoteAddress ?? '').replace('::ffff:', ''); return home(ip) || ip === me.at; };
