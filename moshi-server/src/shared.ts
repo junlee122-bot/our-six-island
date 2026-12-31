@@ -39,6 +39,10 @@ const WORDS = 24, INKS = ['coral', 'teal', 'honey', 'violet']; // the words them
 const word = (v: string): string => (/^\d\d$/.test(v) && Number(v) < WORDS ? v : '');
 /** One's own picture: which of the two, the first word of its name, whether there is room for more (o) or not (x), and what stands in its corner: nothing, a colour of August, a butterfly of April. */
 export const picture = (v: string): string => { const m = /^[cp](\d\d)[ox]([0-9a-z]*)$/.exec(v); return m && word(m[1]) && (!m[2] || INKS.includes(m[2]) || cloth(m[2])) ? v : ''; };
+/** By the post office in December: a string over the gap, and on it a folded star, mitten or boat from everybody who likes; no name on any of them. The letters themselves are nobody's business (post.ts). */
+export const FOLD: { from: [number, number]; to: [number, number]; day: (y: number) => [number, number] } = { from: [12, 19], to: [12, 25], day: (y) => [day(y, FOLD.from), day(y, FOLD.to)] };
+/** Wrapping paper: a star, a mitten or a boat; which corner opens last; and one's mark: nothing, a colour of August, a butterfly of April, a stamp of October, one of six snowflakes. */
+export const paper = (v: string): string => { const m = /^[sgb][0-3]([0-9a-z]*)$/.exec(v); return m && (!m[1] || INKS.includes(m[1]) || cloth(m[1]) || /^(?:[cp]|f[0-5])$/.test(m[1])) ? v : ''; };
 /** What may be thought better of while there is time: another shape, another cloth, another word. The place in the row stays. */
 const AGAIN = ['hang', 'send', 'word'];
 /** Month and day of those who told us; of the other three nobody knows. The same as godot/year.gd. */
@@ -72,6 +76,7 @@ export class Shared {
   static wing(d: number): string { const y = date(d)[0]; return d >= day(y, WING.from) && d <= day(y, WING.to) ? `wing-${y}` : ''; }
   static spring(d: number): [number, number] { const y = date(d)[0] + (d > day(date(d)[0], WING.to) ? 1 : 0); return [day(y, WING.from), day(y, WING.to)]; }
   static harvest(d: number): [number, number] { const y = date(d)[0] + (d > day(date(d)[0], NAME.to) ? 1 : 0); return [day(y, NAME.from), day(y, NAME.to)]; }
+  static winter(d: number): [number, number] { const y = date(d)[0]; return FOLD.day(y + (d > FOLD.day(y)[1] ? 1 : 0)); }
   /** Whose picture of this year it is, on the days they hang; or "". */
   static whose(id: string, d: number): Who | '' { const w = id.split('-')[2]; return isFriend(w) && d >= Shared.harvest(d)[0] && id === `name-${date(d)[0]}-${w}` ? w : ''; }
   /** Its own first, then the words in the order they came. */
@@ -91,6 +96,7 @@ export class Shared {
     }
     s.plan.wing = Shared.spring(d); const line = Shared.wing(d); if (line) s.books[line] = this.did(line).hang ?? {};
     s.plan.name = Shared.harvest(d); if (d >= s.plan.name[0]) for (const w of FRIENDS) { const id = `name-${date(d)[0]}-${w}`, o = this.named(id); if (o[w]) s.books[id] = o; }
+    s.plan.fold = Shared.winter(d); if (d >= s.plan.fold[0]) s.books[`fold-${date(d)[0]}`] = this.did(`fold-${date(d)[0]}`).hang ?? {};
     for (const [id] of Shared.open(d)) s.books[id] = this.did(id).sign ?? {};
     return s;
   }
@@ -114,6 +120,9 @@ export class Shared {
         if (own?.[3] !== 'o') return 'no room';
       }
       w = v;
+    } else if (id === `fold-${date(d)[0]}` && d >= Shared.winter(d)[0]) {
+      if (k !== 'hang' || !paper(v)) return 'nothing we know';
+      w = v;
     } else if (id && id === Shared.wing(d)) {
       if (k !== 'hang' || !cloth(v)) return 'nothing we know';
       w = v;
@@ -132,8 +141,8 @@ export class Shared {
 export function wrong(o: Record<string, unknown>): string {
   for (const r of (o.deeds ?? []) as Record<string, unknown>[]) {
     const id = String(r.id), k = String(r.k), kind = id.split('-')[0];
-    const v = String(r.v), fits = /^name-\d{4}-[a-z]+$/.test(id) ? isFriend(id.split('-')[2]) && (id.split('-')[2] === r.who ? k === 'hang' && !!picture(v) : k === 'word' && !!word(v)) : /^wing-\d{4}$/.test(id) ? k === 'hang' && !!cloth(v) : /^born-\d{4}-[a-z]+$/.test(id) ? k === 'sign' && isFriend(id.split('-')[2]) && id.split('-')[2] !== r.who && /^\d$/.test(v) : /^[a-z]+-\d{5}-\d$/.test(id) && Object.hasOwn(PLANS, kind) && Object.hasOwn(PLANS[kind].doing, k);
-    if (!fits || !(FRIENDS as readonly unknown[]).includes(r.who) || !(/^[a-z0-9]{1,12}$/.test(v) || (k === 'hang' || k === 'send') && (cloth(v) || picture(v)))) return 'a deed that does not fit';
+    const v = String(r.v), fits = /^name-\d{4}-[a-z]+$/.test(id) ? isFriend(id.split('-')[2]) && (id.split('-')[2] === r.who ? k === 'hang' && !!picture(v) : k === 'word' && !!word(v)) : /^fold-\d{4}$/.test(id) ? k === 'hang' && !!paper(v) : /^wing-\d{4}$/.test(id) ? k === 'hang' && !!cloth(v) : /^born-\d{4}-[a-z]+$/.test(id) ? k === 'sign' && isFriend(id.split('-')[2]) && id.split('-')[2] !== r.who && /^\d$/.test(v) : /^[a-z]+-\d{5}-\d$/.test(id) && Object.hasOwn(PLANS, kind) && Object.hasOwn(PLANS[kind].doing, k);
+    if (!fits || !(FRIENDS as readonly unknown[]).includes(r.who) || !(/^[a-z0-9]{1,12}$/.test(v) || (k === 'hang' || k === 'send') && (cloth(v) || picture(v) || paper(v)))) return 'a deed that does not fit';
   }
   return '';
 }
