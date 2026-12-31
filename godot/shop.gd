@@ -124,6 +124,17 @@ var in_folk := {} # villager -> room
 var night := 0.
 var still := 0.
 var wink := 0. # the light says: all is well
+var signs: Array = [] # or something else, between two people: when it goes dark and is light again, in seconds
+func flash(l: Array) -> void:
+	signs = l
+	wink = l[-1] + .5
+func _dark() -> bool:
+	if wink <= 0.:
+		return false
+	if signs.is_empty():
+		return fmod(wink, 1.) <= .45
+	var t: float = signs[-1] + .5 - wink
+	return range(0, signs.size(), 2).any(func(i): return t >= signs[i] and t < signs[i + 1])
 
 static func order_() -> Array:
 	if order.is_empty():
@@ -438,7 +449,7 @@ func doing(k: String) -> bool:
 		"signal": # it means: all is well
 			look(Vector2(1.75, -1.7))
 			main.play._work("drawer", func():
-				wink = 3.2
+				wink = 2.98 # three times, neither more nor less
 				say("깜빡, 깜빡, 깜빡", next(k, ["괜찮다는 신호예요. 어디선가 럭스가 손을 흔들 거예요.", "광장에서 누가 올려다봤을지도 몰라요.", "바다가 세 번 밝아졌다가 다시 어두워졌어요."])), .95)
 		"seat":
 			var s := seat_near(P.p, 1.3)
@@ -685,7 +696,9 @@ func step(dt: float) -> void:
 	if now != id:
 		_move(now)
 	wink = maxf(0., wink - dt)
-	main.sky.flick = 1. if wink <= 0. or fmod(wink, 1.) > .45 else .04 # seen from everywhere
+	if wink <= 0.:
+		signs = []
+	main.sky.flick = .04 if _dark() else 1. # seen from everywhere
 	if inside():
 		_light(dt)
 		room.watch(main.cam)
@@ -760,7 +773,7 @@ func _light(dt: float) -> void:
 		l[0].light_energy *= 1. - .88 * still
 	if id in ["light", "lens"] and wink > 0.:
 		for l in room.lamps:
-			l[0].light_energy *= .25 + 2. * float(fmod(wink, 1.) > .45)
+			l[0].light_energy *= .25 + 2. * float(not _dark())
 	if id == "lens":
 		return # out there it rains and snows as it does
 	garden.hour(night, main.sky.rain)

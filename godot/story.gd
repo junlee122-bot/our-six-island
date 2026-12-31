@@ -3,12 +3,12 @@ class_name Story extends RefCounted
 ## A chapter opens at 14, 30, 45, 60 and 100, at least two days after the last one, with a short note in the mailbox. It can wait for ever.
 ## In every chapter there is something to do with your own hands, one answer to give, and one small thing that stays on the island.
 ## Leaving half way loses nothing: walk off and the scene waits; go to bed and it begins again another day.
-static var TITLES := Tales.TITLES.merged({nasera = Seeds.TITLES, mongeul = {14: "발밑 조심", 30: "부르는 이름", 45: "스물한 번째", 60: "안개 낀 날", 100: "저녁 문"}})
+static var TITLES := Tales.TITLES.merged(Beam.TITLES).merged({nasera = Seeds.TITLES, mongeul = {14: "발밑 조심", 30: "부르는 이름", 45: "스물한 번째", 60: "안개 낀 날", 100: "저녁 문"}})
 const GAP := 2
-static var NOTES := Tales.NOTES.merged({nasera = Seeds.NOTES, mongeul = {14: "오늘은 풀밭에 있어. 올 거면 발밑 조심. 나 말고 양 조심. …나도 조금.", 30: "이름 부르는 날이야. 매일이지만. 같이 부를래?", 45: "풀밭에서 뭐가 반짝여. 누우면 안 보이고, 서면 까먹어. 눈 좀 빌려줘.",
+static var NOTES := Tales.NOTES.merged(Beam.NOTES).merged({nasera = Seeds.NOTES, mongeul = {14: "오늘은 풀밭에 있어. 올 거면 발밑 조심. 나 말고 양 조심. …나도 조금.", 30: "이름 부르는 날이야. 매일이지만. 같이 부를래?", 45: "풀밭에서 뭐가 반짝여. 누우면 안 보이고, 서면 까먹어. 눈 좀 빌려줘.",
 	60: "안개 온다. 목장은 잘 안 보일 거야. 그래도 올 거면 내 목소리 듣고 와.", 100: "저녁에 문 앞에 있을게. 급한 건 아니야. 근데 오면 좋겠다."}})
 ## What they say of your answer, once, the next day or whenever you come.
-static var AFTER := Tales.AFTER.merged({nasera = Seeds.AFTER, mongeul = {14: ["모자 좀 봐 줄래? 오늘은 붙은 게 많은 것 같아서.", "그때 네가 누웠던 데, 풀이 아직 내 쪽으로 누워 있어."], 30: ["쇠 차가웠지? 이제 잡아도 돼. 천 감아 놨어.", "여기 풀이 빨리 자라. 앉을 데만 다시 눌러 놨어."],
+static var AFTER := Tales.AFTER.merged(Beam.AFTER).merged({nasera = Seeds.AFTER, mongeul = {14: ["모자 좀 봐 줄래? 오늘은 붙은 게 많은 것 같아서.", "그때 네가 누웠던 데, 풀이 아직 내 쪽으로 누워 있어."], 30: ["쇠 차가웠지? 이제 잡아도 돼. 천 감아 놨어.", "여기 풀이 빨리 자라. 앉을 데만 다시 눌러 놨어."],
 	45: ["닦으니까 내 얼굴이 동그랗게 비치더라. 걔도 저렇게 봤을까.", "그대로 두길 잘했나 봐. 여기, 풀씨가 하나 끼어 있었어."], 60: ["네가 부른 소리에 나도 고개 들었어. 우린 둘 다 이쪽 귀야.", "내가 부르면 네가 저쪽을 봐 줬잖아. 눈이 네 개니까 좋더라."],
 	100: ["네가 대답했을 때 있잖아. 나, 문 닫는 소리까지 다 들었어.", "멀리 있어도 알겠더라. 네 손은 귀보다 훨씬 높이 올라오니까."]}})
 const CODA := {mongeul = "이번엔 내가 부를게"} # a morning some day after the last of those lines. Nothing hangs on it
@@ -52,6 +52,7 @@ var supper: Supper # carrot soup with 몽글: supper.gd
 var settle: Settle # and 뚜깡 and 차롱, who came only to work: settle.gd
 var days: Days # how everybody gets from one place to the next, and what is on today: days.gd
 var tales: Tales # what the others have to tell: tales.gd
+var beam: Beam # 가붕's and 럭스's: beam.gd
 var seeds: Seeds # 나세라's, for everybody and for one: seeds.gd
 var hung: Node3D # her hat on the fence, one morning
 var evening := -1 # the day whose gate has been shut before your eyes
@@ -66,6 +67,7 @@ func _init(m: Node3D, f: Flock) -> void:
 	nests = Nests.new(self)
 	tales = Tales.new(self)
 	seeds = Seeds.new(self)
+	beam = Beam.new(self)
 	stay = Stay.new(self)
 	settle = Settle.new(self)
 	supper = Supper.new(self)
@@ -163,7 +165,7 @@ static func clean(o, way := "story") -> Dictionary:
 
 # ---- the page turns
 func her() -> Dictionary:
-	return main.crowd.filter(func(q): return q.who == who)[0] if who else {}
+	return beam.him() if who == "gabung" else main.crowd.filter(func(q): return q.who == who)[0] if who else {}
 func mongeul() -> Dictionary:
 	return main.crowd.filter(func(q): return q.who == "mongeul")[0]
 func running() -> bool:
@@ -193,7 +195,7 @@ func asks(w: String) -> Array:
 		return visit.asks()
 	return [[open_with(w), "story"]] if not running() and (ready(w) > 14 if w == "mongeul" else ready(w) and tales.here(w)) else []
 ## What you say to begin: of the note only when you have read it.
-static var COLD := Tales.COLD.merged({mongeul = {30: "오늘은 같이 이름 불러 볼까?", 45: "뭐 보고 있어?", 60: "무슨 일 있어?", 100: "오늘도 이름 부를 거야?"}})
+static var COLD := Tales.COLD.merged(Beam.COLD).merged({mongeul = {30: "오늘은 같이 이름 불러 볼까?", 45: "뭐 보고 있어?", 60: "무슨 일 있어?", 100: "오늘도 이름 부를 거야?"}})
 func open_with(w: String) -> String:
 	var k := ready(w)
 	return "쪽지 보고 왔어" if main.bond.post().box.any(func(q): return q.w == w and q.k == "note%d" % k and q.read) else seeds.cold(k) if w == Seeds.WHO else COLD[w][k]
@@ -232,9 +234,10 @@ func stop() -> void:
 	nests.stop()
 	arrival.stop()
 	tales.stop()
+	beam.stop()
 	seeds.stop()
 	stay.stop()
-	if (step_ > 0 or settle.on or homing) and TITLES.has(who) and who != "mongeul": # back to where the hour has them
+	if (step_ > 0 or settle.on or homing) and TITLES.has(who) and not who in ["mongeul", "gabung"]: # back to where the hour has them
 		_settle(her())
 	var q := mongeul()
 	if q.get("secret", false): # curled up in the field, or out without her hat: only for the one who was here
@@ -269,6 +272,11 @@ func _finish(r: int, pick: int) -> void:
 	heel = false
 	go_home()
 func go_home() -> void: # on their feet when it is a step away
+	if who == "gabung": # he has not left his post
+		her().erase("secret")
+		who = ""
+		mode = ""
+		return
 	mode = "home"
 	var to_: Vector2 = HOME if who == "mongeul" else tales.home(who)[0][0]
 	if her().p.distance_to(to_) < 1. or her().p.distance_to(to_) > 30.:
@@ -839,6 +847,8 @@ func marks() -> void:
 	kept = []
 	if tales:
 		tales.marks()
+	if beam:
+		beam.marks()
 	if seeds:
 		seeds.marks()
 	if not main.bond.all().has("mongeul") or not has("mongeul"):
@@ -940,6 +950,7 @@ func step(dt: float) -> void:
 	arrival.step(dt)
 	seeds.step(dt)
 	tales.step(dt)
+	beam.step(dt)
 	stay.step(dt)
 	settle.step(dt)
 	supper.step(dt)

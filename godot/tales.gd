@@ -74,6 +74,8 @@ func tea(x: float, z: float) -> Vector2:
 func here(w: String) -> bool:
 	if w == Seeds.WHO:
 		return s.seeds.here()
+	if w in Beam.WHO:
+		return s.beam.here(w)
 	var k := room_for(w, s.ready(w))
 	return main.shop.id == k and Shop.inside_at(body(w).p) == k if k else main.sky.time != "night" and not main.shop.inside()
 static func room_for(w: String, step_: int) -> String:
@@ -87,6 +89,9 @@ func begin(w: String, step_: int, r: int) -> void:
 		_down(body("ttukkang").fig)
 	if w == Seeds.WHO:
 		s.seeds.begin(step_, r)
+		return
+	if w in Beam.WHO:
+		s.beam.begin(w, step_, r)
 		return
 	match "%s%d" % [w, step_]:
 		"ttukkang14": _clang(r)
