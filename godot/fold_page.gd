@@ -6,7 +6,7 @@ static var kind := 0
 static var turned := 1
 static var folded := ""
 static var other := "" # whose half lies on the right, or nobody's
-static var hung := false
+static var back := "" # where one came from
 static func year() -> int:
 	return Kst.date().year
 static func id() -> String:
@@ -21,8 +21,8 @@ static func open(main: Node3D) -> void:
 	turned = 1
 	folded = ""
 	other = ""
-	hung = false
-	main.open_book("fold")
+	back = ""
+	main.book.to("fold")
 
 static func draw(b: Book) -> void:
 	var main: Node3D = b.main
@@ -46,7 +46,7 @@ static func draw(b: Book) -> void:
 			b._words(p, "걸어 두면 모두가 보고, 한쪽을 빌려 접을 수 있어요.", Rect2(742, y + 74, 540, 30), 18, Book.SOFT)
 			y += 124.
 		b._press(p, "새로 접기", Rect2(740, y, 260, 58), func(): petals = []; folded = ""; other = ""; b.draw_all()).name = "Again"
-		b._press(p, "그만 접기", Rect2(1020, y, 260, 58), b.close).name = "Done"
+		b._press(p, "모양 고르러 가기" if back else "그만 접기", Rect2(1020, y, 260, 58), leave.bind(b)).name = "Done"
 		return
 	b._words(p, "꽃잎 놓기", Rect2(740, 44, 480, 70), 48, Book.INK, false, true)
 	b._words(p, "왼쪽 절반에 셋에서 여덟 장. 놓은 꽃잎을 누르면 도로 집어요.", Rect2(742, 116, 560, 30), 19, Book.SOFT)
@@ -73,6 +73,13 @@ static func draw(b: Book) -> void:
 		y += 48. + ceilf(near.size() / 4.) * 54.
 	var able := petals.size() >= Wing.LEAST
 	b._press(p, "손수건 접기" if able else "꽃잎 %d장 더" % (Wing.LEAST - petals.size()), Rect2(740, 640, 540, 68), func(): fold(b), able, able).name = "Fold"
+static func leave(b: Book) -> void:
+	if back == "lights":
+		LightsPage.pick = folded
+		b.main.spring.born = []
+		LightsPage.open(b.main)
+	else:
+		b.close()
 static func half_of(main: Node3D) -> String:
 	var v = main.shared.books.get(id(), {}).get(other, "") if other else ""
 	return v if Wing.fits(v) else ""

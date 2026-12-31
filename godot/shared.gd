@@ -94,6 +94,14 @@ func _mine() -> void:
 		if r.deeds.get(q.id) != o:
 			r.deeds[q.id] = o
 			changed = true
+	for q in rounds.get("lights", []) + ([was.lights] if was.has("lights") else []): # only an evening that you saw yourself, and those who saw it with you
+		if q.did.get("see", {}).has(main.me.who):
+			var o := {v = "%s/%s" % [q.did.get("send", {}).get(main.me.who, ""), q.did.get("wave", {}).get(main.me.who, "")], with = q.did.see.keys().filter(func(w): return w != main.me.who and w in main.FRIENDS), day = q.day}
+			if not r.has("deeds"):
+				r.deeds = {}
+			if r.deeds.get(q.id) != o:
+				r.deeds[q.id] = o
+				changed = true
 	for id in books.keys().filter(func(i): return i.begins_with("born-")): # your own book as it stands, and that you wrote in another's
 		var l: Dictionary = books[id]
 		var o := {}

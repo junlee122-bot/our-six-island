@@ -447,4 +447,5 @@ static func sky(at: float) -> Array:
 	var hour := int(floor(at / DAYS))
 	var kst := Kst.clock(at)
 	var dice := posmod((hour * 1103515245 + 12345) >> 8, 100)
-	return ["day" if u < .55 else "dusk" if u < .72 else "night", "clear" if dice < 78 else "snow" if kst.month in [12, 1, 2] else "rain"]
+	var free: bool = kst.month == 8 and kst.day >= 10 and kst.day <= 16 and kst.hour in [12, 20, 21] # the clouds stand aside for the fireworks (lights.gd)
+	return ["day" if u < .55 else "dusk" if u < .72 else "night", "clear" if dice < 78 or free else "snow" if kst.month in [12, 1, 2] else "rain"]

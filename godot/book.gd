@@ -65,6 +65,12 @@ func open(m: String) -> void:
 	t.tween_property(stage, "modulate:a", 1., .16)
 
 ## Another page of the same notebook.
+## From one page to another, or open at it.
+func to(m: String) -> void:
+	if visible:
+		turn(m)
+	else:
+		main.open_book(m)
 func turn(m: String) -> void:
 	mode = m
 	sel = -1 if m == "mail" else 0
@@ -178,6 +184,10 @@ func draw_all() -> void:
 		FolkPages.mail(self)
 	elif mode in ["diary", "hall"]:
 		YearPage.draw(self)
+	elif mode == "lights":
+		LightsPage.draw(self)
+	elif mode == "paper":
+		LightsPage.paper(self)
 	elif mode == "fold":
 		FoldPage.draw(self)
 	elif mode == "signs":

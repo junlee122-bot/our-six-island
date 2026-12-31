@@ -433,6 +433,7 @@ var feast: Feast
 var shared: Shared
 var hearth: Hearth
 var spring: Spring
+var lights: Lights
 var news: News
 var tea := 0 # sips left in your cup
 var sipped := true # this one has been drunk
@@ -482,6 +483,7 @@ func _extras() -> void:
 	feast = Feast.new(self)
 	hearth = Hearth.new(self)
 	spring = Spring.new(self)
+	lights = Lights.new(self)
 	add_child(net)
 	net.setup(self)
 	ledger = Ledger.new(self)
@@ -703,7 +705,7 @@ func nearest() -> Array:
 		return ["talk", Talk.with(n.name) + " 말하기"]
 	if way_in:
 		return ["enter", story.nests.label(way_in.id) if Nests.HOST.has(way_in.id) else Shop.about(way_in.id).name + ("에 들어가기" if shop.open_now(way_in.id) else "은 해가 지면 열려요" + ("" if Year.till(self, "dusk") < 0. else " · " + Year.long(Year.till(self, "dusk"))))]
-	var word := (feast.offer() if feast.offer() else spring.offer() if spring.offer() else news.offer()) if not play.at_work() else [] # after everybody and every door: something new never takes an old thing's place
+	var word := (feast.offer() if feast.offer() else spring.offer() if spring.offer() else lights.offer() if lights.offer() else news.offer()) if not play.at_work() else [] # after everybody and every door: something new never takes an old thing's place
 	if word:
 		return word
 	o = play.offer_near()
@@ -1076,6 +1078,8 @@ func doing(k: String) -> void:
 			hearth.pressed()
 		"spring":
 			spring.pressed()
+		"lights":
+			lights.pressed()
 		"eat":
 			stop()
 			face(P, P.p * 2. - cart)
@@ -1762,6 +1766,9 @@ func move_cam(dt: float, now: bool) -> void:
 	c.lift = lerpf(c.lift, clampf(need, 0., 1.28), k.call(2.2))
 	at -= Vector3(cos(yaw), 0, -sin(yaw)) * (.78 - .12 * c.near) * c.mirror # you to the right, the page to the left
 	at += Vector3(cos(yaw), 0, -sin(yaw)) * -.95 * q * clampf(asp - .9, 0., 1.)
+	var bay: float = c.get("bay", 0.) * sky_ # watching the fireworks (lights.gd): you to one side, and high enough to see the water over the bank
+	at += Vector3(cos(yaw) * 1.7, 1.5, -sin(yaw) * 1.7) * bay
+	d = lerpf(d, 9.2, bay)
 	pit = lerpf(pit, maxf(.1, minf(c.lift, .8)), c.show * (1. - o))
 	if room and nap.near > .002: # beside the bed
 		var u := smoothstep(0., 1., nap.near)
@@ -1968,6 +1975,7 @@ func tick(dt: float, now := false) -> void:
 	feast.step(dt)
 	hearth.step(dt)
 	spring.step(dt)
+	lights.step(dt)
 	renew.step(dt)
 	_catching(dt)
 	haul.step(dt)

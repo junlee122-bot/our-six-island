@@ -104,6 +104,10 @@ static func draw(b: Book) -> void:
 	for i in signs.size(): # the books of that birthday, while they lie open; one's own for good
 		b._press(p, "%s의 방명록 펼치기" % main.NAMES[signs[i]], Rect2(712 + i * 296, y, 286, 48), func(): SignPage.open(main, signs[i], t.year, b.mode)).name = "Signs%d" % i
 	y += 58. if signs else 0.
+	var paper: Dictionary = main.purse.mine().get("deeds", {}).get("paper-%d" % t.year, {})
+	if int(paper.get("day", -1)) == b.day:
+		b._press(p, "물결 종이 펼치기", Rect2(712, y, 286, 48), func(): LightsPage.year = t.year; b.to("paper")).name = "Paper"
+		y += 58.
 	if l.is_empty():
 		b._words(p, "적힌 일이 없어요", Rect2(712, 176, 582, 50), 34, Book.INK, true, true)
 		b._words(p, "아무 약속도 없는 날이에요. 그런 날도 좋아요.", Rect2(712, 232, 582, 34), 21, Book.SOFT, true)

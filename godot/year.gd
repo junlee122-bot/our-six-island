@@ -9,7 +9,7 @@ const MOON := {
 const FEASTS := [["설날", "한 해가 새로 열려요. 만나면 새해 인사부터 해요."], ["정월대보름", "한 해의 첫 보름달이 떠요."], ["단오", "여름이 문턱까지 왔어요."], ["추석", "달이 가장 둥근 밤이에요."]]
 const SEASON := ["겨울", "봄", "여름", "가을"]
 ## What the island does together. The days are the server's (shared.gd); each comes in here with the thing itself.
-const TOGETHER := {wing = ["손수건 나비", "광장 옆 벚나무 아래. 꽃잎을 손수건에 접어요. 아무 때나 와도 돼요."], soup = ["화롯가 수프", "저녁 8시 50분, 회관 화덕. 낮에는 냄비에 한 조각씩 보태요."]}
+const TOGETHER := {lights = ["한 박자 늦는 바다", "낚시 기록소 앞. 낮 12시 50분, 밤 8시 50분, 9시 50분에 불꽃이 떠요."], wing = ["손수건 나비", "광장 옆 벚나무 아래. 꽃잎을 손수건에 접어요. 아무 때나 와도 돼요."], soup = ["화롯가 수프", "저녁 8시 50분, 회관 화덕. 낮에는 냄비에 한 조각씩 보태요."]}
 static func season(month: int) -> int:
 	return (month % 12) / 3
 
@@ -83,6 +83,14 @@ static func own(d: int, main: Node3D) -> Array:
 		if id.begins_with("soup-%d-" % d):
 			var q: Dictionary = deeds[id]
 			l.append({k = "heart", t = "화롯가 수프", s = {warm = "%s 함께 먹었어요" % Talk.with(", ".join(q.with.map(func(w): return main.NAMES.get(w, w)))) if q.with else "화덕 앞에서 한 그릇 먹었어요", kept = "남겨 둔 한 그릇을 먹었어요", helped = "수프를 거들었어요"}.get(q.v, "")})
+	var saw: Array = deeds.keys().filter(func(id): return id.begins_with("lights-%d-" % d)) # however many of that day
+	if saw:
+		var with := []
+		var sent := ""
+		for id in saw:
+			with.append_array(deeds[id].with.filter(func(w): return not w in with))
+			sent = deeds[id].v.get_slice("/", 0) if deeds[id].v.get_slice("/", 0) else sent
+		l.append({k = "heart", t = "한 박자 늦는 바다", s = " ".join((["%s 보내고"  % Talk.object(Lights.named(sent))] if sent else []) + ["%s 함께 봤어요." % Talk.with(", ".join(with.map(func(w): return main.NAMES.get(w, w)))) if with else "바다의 대답을 봤어요."])})
 	var grown := {}
 	for q in main.purse.mine().crops:
 		if int(q[3]) + Play.CROPS[q[0]].days == d:
