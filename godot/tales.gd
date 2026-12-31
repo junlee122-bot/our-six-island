@@ -22,7 +22,7 @@ const TITLES := {ttukkang = {14: "깡, 깡깡", 30: "멀쩡해진 문", 45: "걸
 const ROOM := {ttukkang = {60: "mend", 100: "mend"}, charong = {14: "tea", 30: "tea", 45: "pantry", 60: "pantry", 100: "pantry"}}
 const NOTES := {ttukkang = {14: "해 있을 때 대장간 앞으로 와. 말은 안 해도 돼. 나도 안 할 거야.", 30: "문 얘기면 나 아니야. 안 물어봤어도 나 아니야. 해 있을 때 대장간 앞에 있을 거고.",
 		45: "대장간 옆 벽 봤어? 안 봤으면 됐어. 봤으면 와. 해 있을 때.", 60: "밤에 방으로 와. 문 안 잠가. 고칠 거 있는 건 아니고. 못 고친 거 하나 있어.", 100: "놋쇠 녹여 뒀어. 밤에 와. 손이 두 사람 거 필요해."},
-	charong = {14: "낮에 찻집으로 한번 와요. 급한 건 아니고요. 물은 늘 올려 두니까요.", 30: "오늘 낮에는 주문하지 말고 그냥 앉아 계세요. 제가 맞혀 볼게요. 틀리면 두 잔 드리고요.",
+	charong = {14: "낮에 찻집으로 한번 와요. 급한 건 아니고요. 물은 늘 올려 두니까요.", 30: "오늘 낮에는 주문하지 말고 앉아 계세요. 제가 한번 맞혀 볼게요. 그다음엔 부탁 하나만요.",
 		45: "저녁에 안쪽 방으로 와요. 보여 드릴까 말까 하다가 물을 두 번 태웠어요.", 60: "귤껍질이 사흘 볕에 다 말랐어요. 향은 첫날이 제일 좋아요. 해 지면 안쪽 방으로 와요.", 100: "오늘 저녁에 물을 넉넉히 올려 둘게요. 혼자 할 수 있는 일인데, 혼자 하기 싫어서요."}}
 const COLD := {ttukkang = {14: "방금 그거, 나한테 친 거야?", 30: "우리 집 문, 네가 고쳤지?", 45: "옆 벽에 걸린 건 다 뭐야?", 60: "저 주전자는 왜 혼자 있어?", 100: "오늘은 고칠 수 있겠어?"}, charong = {14: "저 잔은 누구 거야?", 30: "오늘은 뭘 마시면 좋을까?", 45: "저 보자기는 뭐야?", 60: "귤껍질 다 말랐어?", 100: "물 올려 뒀어?"}}
 const AFTER := {ttukkang = {14: ["기다린 거 아니야. 망치가 마침 들려 있었어. …네가 먼저 치는 거잖아.", "손잡이 드는 거 봤어? 그게 내 까딱이야."],
@@ -211,8 +211,9 @@ func _hinge(r: int) -> void:
 	await s.wait(1.7)
 	f.clip = ""
 	await s.say(["섬에 문 고치는 사람이 있나 보지. 부지런하네."])
-	var a: int = await s.ask("문 앞에 파란 실이 떨어져 있던데.", "그럼 그 사람한테 고맙다고 전해 줘.")
-	await s.say(["…바람이 떨어뜨린 거야. 내 머리띠는 원래 한 올 모자라."] if a == 0 else ["내가 어떻게 전해. 모르는 사람인데.", "…들으면 좋아하겠네. 그 사람."])
+	var seen := is_same(s.rec("ttukkang").get("thread"), true) # only who has stood before it can speak of it
+	var a: int = await s.ask("문 앞에 파란 실이 떨어져 있던데." if seen else "근데 왜 그렇게 빨리 아니래?", "그럼 그 사람한테 고맙다고 전해 줘.")
+	await s.say(["…바람이 떨어뜨린 거야. 내 머리띠는 원래 한 올 모자라."] if a == 0 and seen else ["원래 남의 일은 빨리 대답해야 돼.", "…느리게 대답하면 아는 사람 같잖아."] if a == 0 else ["내가 어떻게 전해. 모르는 사람인데.", "…들으면 좋아하겠네. 그 사람."])
 	await s.say(["이왕 온 거, 문 하나만 봐 줘. 우리 집 거."])
 	s.shut()
 	await s.to(DOOR + Vector2(1.35, .75), 1.7)
@@ -712,6 +713,9 @@ func marks() -> void:
 	thread = null
 
 # ---- in the main loop
+## Nobody speaks of a visit there never was.
+func after_line(w: String, k: int, pick: int, line: String) -> String:
+	return "문이 너무 조용해. 이제 네가 오면… 두드려. 한 번만." if w == "ttukkang" and k == 30 and pick == 0 and not s.rec(w).has("came") else line
 func offer() -> Array:
 	return ["story", "깡, 깡깡"] if due < 0. and ring.is_empty() and _mine() and s.pick_of("ttukkang", 14) == 0 and int(main.bond.of("ttukkang").said.get("anvil_reply", -1)) != Purse.day() and main.P.p.distance_to(STAND) < .7 else []
 func pressed() -> bool:
@@ -732,6 +736,8 @@ func _dropped() -> void:
 	var want: bool = s.ready("ttukkang") == 30
 	if thread != null and is_instance_valid(thread) and not noted and not main.shop.inside() and main.started and not main.title.visible and main.P.p.distance_to(Vector2(thread.position.x, thread.position.z)) < 1.6:
 		noted = true
+		s.rec("ttukkang").thread = true
+		main.keep()
 		main.toast("문 앞에 파란 실과 구리 못이 떨어져 있어요")
 	if want == (thread != null and is_instance_valid(thread)):
 		return
@@ -748,6 +754,9 @@ var room := ""
 func step(dt: float) -> void:
 	beat += dt
 	if main.shop.id != room: # the one door on the island that says who is coming
+		if main.shop.id == "mend" and s.pick_of("ttukkang", 30) == 0 and not s.rec("ttukkang").has("came"): # through the door you oiled
+			s.rec("ttukkang").came = true
+			main.keep()
 		if "mend" in [room, main.shop.id] and s.pick_of("ttukkang", 30) == 1:
 			s.voice("끼이익", main.P.fig.root.position + Vector3(0, 1.7, 0))
 		room = main.shop.id

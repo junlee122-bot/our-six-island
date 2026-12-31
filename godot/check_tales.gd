@@ -396,9 +396,14 @@ func _init() -> void:
 					resting(w)
 					ok("nothing is left in your hands or on the way: %s" % seen, m.P.fig.prop == null and st.tales.eye_to == 0. and body(w).fig.cup == null and m.tea == 0)
 					Purse.ahead += 1
+					if w == "ttukkang" and k == 30 and pick == 0: # nobody is caught yawning by somebody who never came
+						ok("not a word of a visit there never was: %s" % st.after(w)[1], st.after(w)[1].begins_with("문이 너무 조용해."))
+						st.rec(w).came = true
 					ok("and the next day they speak of it", st.after(w)[1] == Story.AFTER[w][k][pick])
 					Purse.ahead -= 1
 			ok("%s %d: two answers, two tales" % [w, k], next[0] != next[2])
+	_thread()
+	_two()
 	ok("whoever has seen all five has seen them all", st.ready("ttukkang") == 0 and st.ready("charong") == 0)
 	print("things as your own story has left them")
 	for q in [[0, "seungjun"], [1, "minjae"], [-1, "yuchan"]]:
@@ -441,3 +446,84 @@ func _init() -> void:
 	DirAccess.remove_absolute("user://test_tales.json")
 	print("asked %d   problems %d" % [asked, bad])
 	quit(1 if bad else 0)
+
+## Only who has stood before the blue thread can speak of it; and only who went in at the oiled door has been there.
+func _thread() -> void:
+	print("what you have really seen")
+	for seen in [false, true]:
+		m.become("yuchan")
+		before("ttukkang", 1, 0)
+		when("ttukkang", 30, "clear")
+		secs(.1)
+		if seen:
+			at(Vector2(st.tales.thread.position.x, st.tales.thread.position.z) + Vector2(.3, .3))
+			secs(.2)
+		ok("looked at the doorstep: %s" % seen, st.rec("ttukkang").has("thread") == seen)
+		come("ttukkang", "")
+		m.pick(0)
+		var asked_ := ""
+		for i in 900:
+			if st.mode == "ask":
+				asked_ = str(labels()[0])
+				break
+			if st.mode == "talk":
+				m.typed = m.full.length()
+				m.next_line()
+			m.tick(.05)
+		ok("you say what you know: " + asked_, asked_ == ("문 앞에 파란 실이 떨어져 있던데." if seen else "근데 왜 그렇게 빨리 아니래?"))
+		m.pick(0)
+		ok("and she answers that: " + m.full, m.full.begins_with("…바람이" if seen else "원래 남의 일은"))
+		play(0)
+	ok("the page keeps both", str(Bond.clean(JSON.parse_string(JSON.stringify(b.all()))).ttukkang.story.get("thread")) == "true")
+	at(m.shop.mats.mend)
+	secs(.3)
+	ok("in at the door you oiled: that is written down", st.rec("ttukkang").get("came") == true)
+	at(Vector2(0, 12))
+	secs(.3)
+## 호현 and 나세라 have five of their own, at steps of their own, under a name of their own. Titles are only lent for this.
+func _two() -> void:
+	print("the two who have chapters of their own")
+	for k in Story.DUET:
+		Story.DUET_TITLES[k] = "빌린 제목 %d" % k
+	Story.TITLES.nasera = {14: "빌린 제목"}
+	m.become("hohyeon")
+	var r := Bond.fresh()
+	r.n = 39
+	r.met = Purse.day() - 9
+	r.last = Purse.day() - 1
+	r.story = {done = 1, day = Purse.day() - 9, picks = {"14": 1}, note = 14}
+	b.all().nasera = r
+	ok("not at 39", st.route("nasera") == "duet" and st.ready("nasera") == 0)
+	b.add("nasera", 1)
+	ok("nor on the day it was reached", int(r.n) == 40 and int(r.reached.get("40", -1)) == Purse.day() and st.ready("nasera") == 0)
+	var picks := {"40": 0, "48": 1, "56": 0, "72": 1, "100": 0}
+	for i in 5:
+		r.n = Story.DUET[i]
+		Purse.ahead += 1
+		ok("one after the other, days between them: %d" % Story.DUET[i], st.ready("nasera") == (Story.DUET[i] if i == 0 else 0))
+		Purse.ahead += Story.DUET_GAP - 1
+		ok("open: %d" % Story.DUET[i], st.ready("nasera") == Story.DUET[i])
+		st.who = "nasera"
+		st.step_ = Story.DUET[i]
+		st._finish(st.run, picks[str(Story.DUET[i])])
+		st.who = ""
+		st.mode = ""
+		st.walk = null
+	ok("all five, and no sixth", int(r.duet.done) == 5 and st.ready("nasera") == 0)
+	var o: Dictionary = Bond.clean(JSON.parse_string(JSON.stringify(b.all()))).nasera
+	ok("kept, every answer: %s" % o.duet.picks, o.duet.picks == picks and int(o.duet.done) == 5)
+	ok("and the ordinary ones as they were", int(o.story.done) == 1 and o.story.picks == {"14": 1})
+	ok("nothing else gets in", Story.clean({done = 9, picks = {"14": 1, "41": 0, "72": 7}}, "duet").picks == {"72": 1})
+	m.become("dowon")
+	var q := Bond.fresh()
+	q.n = 100
+	q.met = Purse.day() - 9
+	q.last = Purse.day() - 1
+	b.all().nasera = q
+	ok("for anybody else her five are the ordinary ones", st.route("nasera") == "story" and st.ready("nasera") == 14 and st.pick_of("nasera", 40) == -1)
+	b.add("nasera", 1)
+	ok("and nobody else reaches those steps", not q.reached.has("40"))
+	Story.DUET_TITLES.clear()
+	Story.TITLES.erase("nasera")
+	Purse.ahead = 0
+	m.become("seungjun")

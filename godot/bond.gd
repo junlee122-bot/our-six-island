@@ -45,7 +45,8 @@ static func step(n: int) -> int:
 		if n >= s:
 			o = s
 	return o
-func pair(who: String) -> bool: # the two who never met and are not sure of it (design paper 11)
+## Who the two are, 호현 and 나세라: whose words and which chapters. It says nothing of whether they are together now (design papers 11 and 36).
+func pair(who: String) -> bool:
 	return who == "nasera" and main.me.who == "hohyeon"
 func me() -> String:
 	return main.NAMES[main.me.who]
@@ -70,6 +71,10 @@ func add(who: String, want: int, late := 0.) -> int:
 		main.get_tree().create_timer(late).timeout.connect(show)
 	else:
 		show.call()
+	if pair(who): # their chapters open at steps of their own
+		for k in Story.DUET:
+			if int(r.n) >= k and int(r.n) - got < k and not r.reached.has(str(k)):
+				r.reached[str(k)] = today
 	if step(r.n) != was:
 		r.reached[str(step(r.n))] = today
 		main.toast("%s %s가 되었어요" % [Talk.with(name_of(who)), NAMED[step(r.n)]])
@@ -329,6 +334,8 @@ static func clean(o) -> Dictionary:
 			r.up = clampi(r.up, 0, DAILY)
 			if q.get("story") is Dictionary:
 				r.story = Story.clean(q.story)
+			if q.get("duet") is Dictionary and str(w) == "nasera":
+				r.duet = Story.clean(q.duet, "duet")
 			if q.get("visit") is Dictionary:
 				r.visit = Visit.clean(q.visit)
 			if q.get("nest") is Dictionary:

@@ -139,7 +139,7 @@ static func folk(b: Book) -> void:
 			b._pic(c, ("fish:" if Goods.is_fish(k) else "good:") + k, Rect2(9, 2, 70, 70))
 			b._words(c, {love = "정말 좋아해요", like = "좋아해요", hate = "별로래요"}[t[k]], Rect2(0, 78, 88, 24), 13, CORAL if t[k] == "love" else Book.INK if t[k] == "like" else Book.SOFT, true)
 	var story: Story = b.main.story
-	var told: Array = Bond.STEPS.slice(0, int(story.rec(who).done)).map(func(k): return Story.TITLES[who][k]) if story.has(who) else []
+	var told: Array = Story.steps(story.route(who)).slice(0, int(story.rec(who).done)).map(func(k): return story.titles(who).get(k, "")) if story.has(who) else []
 	if who == "mongeul" and story.visit.has() and int(story.visit.rec().done) >= 0:
 		told.append(Visit.TITLE)
 	if story.nests.done(who):

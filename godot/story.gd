@@ -65,33 +65,48 @@ func _init(m: Node3D, f: Flock) -> void:
 	marks()
 
 # ---- the record: r.story = {done, day, picks: {"14": 0 or 1}, note, seat}
+## 나세라 has five chapters for every friend, and five others with 호현, who has those instead (design paper 11). They open at other steps and are
+## written down under a name of their own, r.duet: neither is ever read as the other. Which chapter comes next is its place in the row, never the number.
+const DUET := [40, 48, 56, 72, 100]
+const DUET_GAP := 4
+static var DUET_TITLES := {} # none of them is written yet
+static var DUET_AFTER := {}
+func route(w: String) -> String:
+	return "duet" if main.bond.pair(w) else "story"
+static func steps(way: String) -> Array:
+	return DUET if way == "duet" else Bond.STEPS
+func titles(w: String) -> Dictionary:
+	return DUET_TITLES if route(w) == "duet" else TITLES.get(w, {})
 func rec(w: String) -> Dictionary:
 	var r: Dictionary = main.bond.of(w)
-	if not r.has("story"):
-		r.story = {done = 0, day = -1, picks = {}, note = 0}
-	return r.story
+	var k := route(w)
+	if not r.has(k):
+		r[k] = {done = 0, day = -1, picks = {}, note = 0}
+	return r[k]
 func has(w: String) -> bool:
-	return main.bond.all().has(w) and main.bond.all()[w].has("story")
+	return main.bond.all().has(w) and main.bond.all()[w].has(route(w))
 ## The chapter that is open now, or 0.
 func ready(w: String) -> int:
-	if not TITLES.has(w) or not main.bond.met(w):
+	var l := titles(w)
+	if l.is_empty() or not main.bond.met(w):
 		return 0
 	var r: Dictionary = main.bond.of(w)
-	var s: Dictionary = r.get("story", {done = 0, day = -1})
-	if int(s.done) >= Bond.STEPS.size():
+	var way := route(w)
+	var s: Dictionary = r.get(way, {done = 0, day = -1})
+	if int(s.done) >= steps(way).size():
 		return 0
-	var k: int = Bond.STEPS[int(s.done)]
-	if not TITLES[w].has(k): # not written yet
+	var k: int = steps(way)[int(s.done)]
+	if not l.has(k): # not written yet
 		return 0
 	var today := Purse.day()
 	if not main.ledger.lives(w) and Tales.ROOM.has(w) and Nests.HOST.has(Tales.room_for(w, k)): # it is played in a room of their own, and they have none yet
 		return 0
-	if int(r.n) < k or int(r.reached.get(str(k), -1)) >= today or int(s.day) >= 0 and today - int(s.day) < GAP:
+	if int(r.n) < k or int(r.reached.get(str(k), -1)) >= today or int(s.day) >= 0 and today - int(s.day) < (DUET_GAP if way == "duet" else GAP):
 		return 0
 	return k
 ## With the morning's post: a note for a chapter that has opened, one in a morning. Returns how many.
 func morning() -> int:
-	for w in TITLES:
+	for w in TITLES.keys() + ([] if TITLES.has("nasera") else ["nasera"]):
 		var k := ready(w)
 		if k and int(rec(w).note) < k:
 			rec(w).note = k
@@ -106,29 +121,31 @@ func after(w: String) -> Array:
 	var s := rec(w)
 	var said: Dictionary = main.bond.of(w).said
 	for i in int(s.done):
-		var k: int = Bond.STEPS[i]
-		var key := "story%d" % k
+		var k: int = steps(route(w))[i]
+		var key := route(w) + str(k)
 		if said.has(key):
 			if int(said[key]) == Purse.day():
 				return []
-		elif s.picks.has(str(k)) and AFTER.get(w, {}).has(k) and (i < int(s.done) - 1 or Purse.day() > int(s.day)):
-			return [key, AFTER[w][k][int(s.picks[str(k)])]]
+		elif s.picks.has(str(k)) and _after(w).has(k) and (i < int(s.done) - 1 or Purse.day() > int(s.day)):
+			return [key, tales.after_line(w, k, int(s.picks[str(k)]), _after(w)[k][int(s.picks[str(k)])])]
 	return []
+func _after(w: String) -> Dictionary:
+	return DUET_AFTER if route(w) == "duet" else AFTER.get(w, {})
 func pick_of(w: String, k: int) -> int:
 	return int(rec(w).picks.get(str(k), -1)) if has(w) else -1
-static func clean(o) -> Dictionary:
+static func clean(o, way := "story") -> Dictionary:
 	var s := {done = 0, day = -1, picks = {}, note = 0}
 	if o is Dictionary:
 		for k in ["done", "day", "note"]:
 			if o.get(k) is float or o.get(k) is int:
 				s[k] = int(o[k])
-		s.done = clampi(s.done, 0, Bond.STEPS.size())
-		for k in ["seat", "coda"]:
+		s.done = clampi(s.done, 0, steps(way).size())
+		for k in ["seat", "coda", "thread", "came"]:
 			if is_same(o.get(k), true):
 				s[k] = true
 		if o.get("picks") is Dictionary:
 			for k in o.picks:
-				if str(k).is_valid_int() and int(str(k)) in Bond.STEPS and (o.picks[k] is float or o.picks[k] is int):
+				if str(k).is_valid_int() and int(str(k)) in steps(way) and (o.picks[k] is float or o.picks[k] is int):
 					s.picks[str(k)] = clampi(int(o.picks[k]), 0, 1)
 	return s
 
@@ -216,13 +233,13 @@ func _finish(r: int, pick: int) -> void:
 	if r != run:
 		return
 	var s := rec(who)
-	s.done = Bond.STEPS.find(step_) + 1
+	s.done = steps(route(who)).find(step_) + 1
 	s.day = Purse.day()
 	s.picks[str(step_)] = pick
 	main.end_talk()
 	main.keep()
 	marks()
-	main.toast("%s의 이야기 · %s" % [main.bond.name_of(who), TITLES[who][step_]])
+	main.toast("%s의 이야기 · %s" % [main.bond.name_of(who), titles(who)[step_]])
 	main.hud.heart(her().fig)
 	mist = 0.
 	main.sky.scene = ""
