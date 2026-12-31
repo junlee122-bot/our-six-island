@@ -18,7 +18,10 @@ var state := "" # "" not walking; "ask" the door is being knocked at; "open" the
 var t := 0.
 var tries := 0
 var mates := {} # friend -> Mate
-var ahead := 0. # the server's clock less this one, in ms
+var ahead := 0.: # the server's clock less this one, in ms
+	set(v):
+		ahead = v
+		Kst.off = v / 1000.
 var heard := 0 # when the server last said anything, by this computer's own ticks: they go on while the game stands still
 var pause := 1. # until the next try
 var lag := {ms = 0., worst = 0., again = 0, sent = 0} # there and back
@@ -198,7 +201,7 @@ func _exit_tree() -> void:
 		ws.poll()
 
 func now() -> float: # the island's time, in seconds
-	return Time.get_unix_time_from_system() + ahead / 1000.
+	return Kst.now()
 func step(dt: float) -> void:
 	if loose:
 		_hold(dt)
@@ -425,6 +428,6 @@ func seen() -> Dictionary:
 static func sky(at: float) -> Array:
 	var u := fposmod(at, DAYS) / DAYS
 	var hour := int(floor(at / DAYS))
-	var kst := Time.get_datetime_dict_from_unix_time(int(at) + 9 * 3600)
+	var kst := Kst.clock(at)
 	var dice := posmod((hour * 1103515245 + 12345) >> 8, 100)
 	return ["day" if u < .55 else "dusk" if u < .72 else "night", "clear" if dice < 78 else "snow" if kst.month in [12, 1, 2] else "rain"]

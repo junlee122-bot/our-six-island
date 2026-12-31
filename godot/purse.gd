@@ -142,12 +142,14 @@ func cost(l: Dictionary) -> int:
 			sum += price(s, l[s])
 	return sum
 
-## The island's day turns at five in the morning.
-static var ahead := 0 # days, for the checks alone
+## The island's day turns at five in the morning, in Seoul (kst.gd).
+static var ahead: int: # days, for the checks alone
+	get: return Kst.ahead
+	set(v): Kst.ahead = v
 static func day() -> int:
-	return ahead + int((Time.get_unix_time_from_datetime_dict(Time.get_datetime_dict_from_system()) - 5 * 3600) / 86400.)
+	return Kst.day()
 static func season(month := 0) -> String:
-	var m: int = month if month else Time.get_datetime_dict_from_system().month
+	var m: int = month if month else Kst.date().month
 	return "winter" if m in [11, 12, 1, 2, 3] else "summer" if m in [5, 6, 7, 8, 9] else "always"
 ## Four things a day at the lantern shop, the same for everybody. One of yesterday's stays.
 static func today(d: int) -> Array:

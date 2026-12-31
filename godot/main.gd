@@ -611,6 +611,7 @@ func call_menu() -> void:
 func begin() -> void:
 	if not started:
 		started = true
+		Kst.lived = bond.last_day()
 		hud.hint.visible = true
 		hint_t = 6.
 func toast(s: String) -> void:

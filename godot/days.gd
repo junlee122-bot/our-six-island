@@ -58,7 +58,7 @@ func _init(story: Story) -> void:
 # ---- what is on today
 ## The island's day, the same for all: it begins at five in the morning.
 func day() -> int:
-	return floori((main.net.now() + 4. * 3600.) / 86400.) + Purse.ahead if main.net.url else Purse.day()
+	return Kst.day()
 ## Two things a day: two who chat and one alone, or, every third day, two each by themselves. In fourteen days or so it has been everybody's turn.
 static func today(d: int) -> Array:
 	var names: Array = SOLO.keys()

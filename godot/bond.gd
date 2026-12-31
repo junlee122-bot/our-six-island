@@ -51,6 +51,10 @@ func pair(who: String) -> bool:
 func me() -> String:
 	return main.NAMES[main.me.who]
 
+## The last island's day that is written down here.
+func last_day() -> int:
+	return int(all().values().reduce(func(d, r): return maxi(d, maxi(int(r.get("day", -1)), int(r.get("last", -1)))), -1))
+
 # ---- closer
 ## Adds what there is still room for today. Never less, never more than a hundred, and nothing is carried over to tomorrow.
 func add(who: String, want: int, late := 0.) -> int:
@@ -184,7 +188,7 @@ func text(who: String, k: String) -> String:
 func pool(who: String) -> Array:
 	var r := of(who)
 	var t: String = main.sky.time
-	var l := ["morning" if t == "day" and Time.get_datetime_dict_from_system().hour in range(5, 11) else t, "other", "joke"]
+	var l := ["morning" if t == "day" and Kst.clock().hour in range(5, 11) else t, "other", "joke"]
 	if main.sky.weather != "snow":
 		l.append("spring")
 	if t != "day":

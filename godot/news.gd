@@ -80,7 +80,7 @@ func calendar() -> String:
 	var now: float = main.net.now()
 	for e in live.events:
 		if now < e.until:
-			var d := Time.get_datetime_dict_from_unix_time(int(e.at) + Time.get_time_zone_from_system().bias * 60)
+			var d := Kst.clock(e.at)
 			return "%d월 %d일 %d시 %02d분, %s에서 %s." % [d.month, d.day, d.hour, d.minute, PLACES[e.place], e.title]
 	return ""
 func step(dt: float) -> void:

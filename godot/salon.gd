@@ -16,7 +16,7 @@ static func list() -> Dictionary:
 static func cuts() -> Dictionary:
 	return list().cuts
 static func month() -> int:
-	return today if today else Time.get_datetime_dict_from_system().month
+	return today if today else Kst.date().month
 static func on_board(id: String, m := month()) -> bool:
 	return not cuts().has(id) or m in cuts()[id].months.map(func(k): return int(k)) # the friends' own cuts are always there
 static func board(m := month()) -> Array:

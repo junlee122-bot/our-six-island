@@ -714,7 +714,7 @@ func _buttons() -> void:
 
 # ---- the standings
 static func season() -> String:
-	var d := Time.get_date_dict_from_system()
+	var d := Kst.date()
 	return "%d-%s" % [d.year if d.month > 2 else d.year - 1, ["겨울", "봄", "여름", "가을"][(d.month % 12) / 3]]
 func _table() -> Dictionary:
 	var c: Dictionary = main.purse.cards
