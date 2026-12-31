@@ -1,7 +1,7 @@
 extends SceneTree
 ## What the residents have between themselves (town.gd): who asks whom, that it follows from what has been, that it is written only when they really stood there,
 ## and the nine chapters of the first three stories, one a day, with what is left of them.
-##   godot --headless --path godot --script check_across.gd      (-- plan, meet, tales or page: one part of it)
+##   godot --headless --path godot --script check_across.gd      (-- plan, meet, tales, page or late: one part of it)
 var bad := 0
 var asked := 0
 var m: Node3D
@@ -75,6 +75,8 @@ func _go() -> void:
 		await tales()
 	if want("page"):
 		await page()
+	if want("late"):
+		await late()
 	print("asked %d problems %d" % [asked, bad])
 	quit(1 if bad else 0)
 
@@ -162,6 +164,8 @@ func meet() -> void:
 	var saw := {}
 	var most := 0.
 	for n in 14:
+		if n > 5 and saw.size() == 3: # every kind of answer has been
+			break
 		await process_frame
 		await to_slot()
 		var p := t.plan().duplicate(true)
@@ -199,13 +203,20 @@ func meet() -> void:
 	await secs(60.)
 	ok("who comes late finds nobody out, and nothing written", t._written().is_empty() and t.stop(p.a) == "")
 	# while nobody is here
-	var book := var_to_str([t.ties, t.acts])
+	t._fold(t.round_() + 1) # what has been is laid together, as it will be anyway
+	var book := var_to_str([t.ties, t.acts, t.now])
 	m.title.visible = true
-	Kst.pin += 86400. * 40
-	await secs(5.)
+	for i in 40: # the hours of forty days, and the time of day at which they would meet
+		Kst.pin += 86400.
+		t.turn += 24
+		d.beat = Days.START[2] + 60. + i
+		await secs(1.)
+		t._fold(t.round_())
 	m.title.visible = false
-	t._fold(t.round_())
-	ok("forty days with nobody here change nothing", var_to_str([t.ties, t.acts]).length() == book.length() or t.now.is_empty())
+	ok("forty days with nobody here change nothing at all", var_to_str([t.ties, t.acts, t.now]) == book)
+	t.now.append([2, "lux", "naru", "ask", "no"]) # and this would see it if they did
+	t._fold(t.round_() + 1)
+	ok("one meeting more would show", var_to_str([t.ties, t.acts, t.now]) != book)
 	# somebody speaks to one of them just then
 	none()
 	await to_slot()
@@ -266,8 +277,16 @@ func tales() -> void:
 		await to_slot()
 		ok("one a day", t.plan().get("k", "") != "act")
 		if "gabung" in p.values():
-			await secs(120.)
-			ok("가붕 is back on the square: %s" % m.G.p, m.G.errand.is_empty() and m.G.p.length() < 16.)
+			var by := 99. # how near he came to where his round begins, on his way back
+			var back := -1.
+			for i in 1200:
+				await secs(.1)
+				if not m.G.errand.is_empty():
+					by = minf(by, m.G.p.distance_to(Days.LAP))
+				elif back < 0.:
+					by = minf(by, m.G.p.distance_to(Days.LAP))
+					back = i * .1
+			ok("가붕 comes back to his round (%.1f s, %.3f m from its beginning) and walks on" % [back, by], back >= 0. and by < 1. and m.G.errand.is_empty())
 	print("order ", order)
 	ok("by turns: %s" % [order], order == ["HK02.1", "HK04.1", "HK01.1", "HK02.2", "HK04.2", "HK01.2", "HK02.3", "HK04.3", "HK01.3"])
 	# afterwards
@@ -336,3 +355,120 @@ func page() -> void:
 	ok("what was this round is laid to the rest: %s" % t.ties, t.ties.get("lux:naru") == [0, 1, n - 1, "naru", "no"] and t.now == [])
 	m.net.url = url
 	await process_frame
+
+# ---- one book for all, and answers that come late, never, or say no (GPT's review of c0e2411: T1 to T6)
+var calls := [] # what was told to the island, and who waits for the answer
+func answer(st: int, o := {}) -> void:
+	calls.pop_front()[3].call(st, o)
+func told() -> Dictionary: # as the server would have it when it has heard
+	return {r = t.r, ties = {}, acts = {"HK02.1": t.r}, now = [[2, "charong", "frieren", "act", "HK02.1"]]}
+func until_act(where: Callable) -> Dictionary: # a new round of the first chapter, with a server; `where` they stand when it is about to begin
+	Kst.pin = seoul(4, 20)
+	await start("yuchan")
+	m.purse.mine().erase("town")
+	var sc := GDScript.new()
+	sc.source_code = "extends Net\nvar calls\nfunc ask(path: String, method: int, body: String, then: Callable) -> void:\n\tif path == \"/town\": calls.append([path, method, body, then])\nfunc step(_dt: float) -> void: pass\nfunc walk() -> void: pass\n"
+	sc.reload()
+	calls = []
+	m.net.set_script(sc)
+	m.net.main = m
+	m.net.calls = calls
+	m.net.set_process(false)
+	m.net.url = "http://127.0.0.1:9"
+	heard = []
+	Kst.pin = floorf(Kst.pin / 3600.) * 3600. + Days.START[2]
+	d.going = {}
+	t.hear({r = t.round_(), ties = {}, now = [], acts = {}})
+	at(Vector2(0, 12))
+	var p := t.plan()
+	for i in 200:
+		await secs(1.)
+		if t.u() >= Town.OPEN and t._there(p.a, "@terrace.0") and t._there(p.b, "@terrace.1"):
+			break
+	ok("the first chapter: %s" % p.get("k"), p.get("k") == "act" and p.act.id == "HK02.1" and t.play.is_empty())
+	at(where.call(t._where(p.a), t._where(p.b)))
+	return p
+func lines(p: Dictionary) -> int:
+	return heard.filter(func(q): return q[0] in [p.a, p.b]).size()
+func late() -> void:
+	var beside := func(a: Vector2, _b: Vector2) -> Vector2: return Place.free_near(a + Vector2(1.7, 2.))
+	var behind := func(a: Vector2, b: Vector2) -> Vector2: # in hearing of the second one only
+		for i in 72:
+			var q := Place.free_near(b + (b - a).normalized().rotated((i - 36) * .04) * 8.75)
+			if q.distance_to(a) > Town.NEAR + .05 and q.distance_to(b) < Town.NEAR - .04:
+				return q
+		ok("there is such a place", false)
+		return b
+	# from the side of the second; the answer takes its time
+	var p := await until_act(behind)
+	await secs(16.8)
+	ok("heard from the second one's side: %d lines, %s" % [lines(p), t.page().get("saw", {})], lines(p) == 4 and t.page().get("saw", {}).has(p.act.id))
+	ok("told once, and what it leaves not before the island says so", calls.size() == 1 and not t.done(p.act.id))
+	await secs(30.)
+	ok("half a minute without a word: they do not begin again", lines(p) == 4 and t.play.is_empty() and calls.size() == 1)
+	answer(200, {town = told()})
+	await secs(8.)
+	ok("then it stands", lines(p) == 4 and t.done(p.act.id) and calls.is_empty() and t.owed.is_empty())
+	var other := Town.new(d)
+	other.hear(told())
+	ok("for who came only now as well, and they have not seen it", other.done(p.act.id))
+	# the line is cut: it is told again, and only told
+	p = await until_act(beside)
+	await secs(16.8)
+	for i in 3:
+		answer(0)
+		await secs(7.)
+	ok("nobody answered three times: said again each time (%d), never played again (%d lines)" % [calls.size(), lines(p)], calls.size() == 1 and lines(p) == 4 and t.play.is_empty())
+	answer(503)
+	await secs(1.)
+	t.hear(told()) # somebody else's word came first
+	await secs(9.)
+	ok("another was first: nothing more to say", calls.is_empty() and t.owed.is_empty() and lines(p) == 4)
+	# it says no
+	p = await until_act(beside)
+	await secs(16.8)
+	answer(409, {error = "one a day"})
+	await secs(30.)
+	ok("refused: neither told nor played again", calls.is_empty() and lines(p) == 4 and t.play.is_empty() and not t.done(p.act.id))
+	# the round is over before anybody answered
+	p = await until_act(beside)
+	await secs(16.8)
+	answer(0)
+	Kst.pin += 3600.
+	t.tried = 0.
+	await secs(1.)
+	ok("nothing is told of an hour that is over", calls.is_empty() and t.owed.is_empty())
+	# somebody else is done with it while you still listen
+	p = await until_act(beside)
+	await secs(5.)
+	t.hear(told())
+	ok("you go on listening", not t.play.is_empty() and not t.done(p.act.id))
+	await secs(16.)
+	ok("to the last line, once: %d, and then it lies there: %s" % [lines(p), t.done(p.act.id)], lines(p) == 4 and t.done(p.act.id) and calls.is_empty() and t.page().get("saw", {}).has(p.act.id))
+	# a table of the season
+	p = await until_act(beside)
+	m.shared.plan[Letters.KIND] = [Kst.day(), Kst.day()]
+	ok("she sits at the table of the letters, and nobody stands waiting on the terrace: %s, %s" % [d.stop(p.a), d.stop(p.b)], d.stop(p.a) == "f1.0" and d.stop(p.b) != "@terrace.1")
+	t._for = []
+	ok("another story goes on meanwhile: %s" % t.plan().get("act", {}).get("id", ""), t.plan().get("k") == "act" and t.plan().act.id == "HK04.1")
+	m.shared.plan.erase(Letters.KIND)
+	# whoever stands first in the list
+	m.net.url = ""
+	t.here = false
+	for s in Town.tales:
+		for a in s.acts:
+			t.acts[a.id] = 0
+	var differ := 0
+	var was: Array = Cast.rows.duplicate()
+	var turned := was.duplicate()
+	turned.reverse()
+	for n in 200:
+		t.turn += 1
+		t._for = []
+		var x := t.plan().duplicate()
+		Cast.read(turned)
+		t._for = []
+		var y := t.plan().duplicate()
+		Cast.read(was)
+		differ += int([x.a, x.b, x.at, x.yes] != [y.a, y.b, y.at, y.yes])
+	ok("the list turned round, the same two: %d of 200 differ" % differ, differ == 0)

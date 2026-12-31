@@ -48,6 +48,7 @@ var props := {}
 var beat := 1.
 var asking := false
 var tried := 0.
+var owed := [] # what you have seen the end of and the island has not yet answered: [round, a, b, kind, v]
 
 func _init(d: Days) -> void:
 	days = d
@@ -147,7 +148,7 @@ func due() -> Dictionary: # the chapter whose turn it is, or {}
 	var least := 99
 	for s in tales:
 		var n: int = s.acts.filter(func(a): return acts.get(a.id, r) < r).size()
-		if n < s.acts.size() and n < least and s.acts[n].who.all(func(w): return w == "gabung" or Cast.has(w)):
+		if n < s.acts.size() and n < least and s.acts[n].who.all(func(w): return w == "gabung" or Cast.has(w) and days.fair(w).is_empty()): # whoever sits at the table of a season is not to be had: the other stories go on meanwhile
 			least = n
 			best = s.acts[n]
 	return best
@@ -185,7 +186,7 @@ func plan() -> Dictionary: # {k: "act" | "ask", a, b, at, yes, on, act}
 		var top := -999
 		for w in l: # who likes to go up to others does so more often, and nobody all the time
 			var v: int = Cast.temper(w).first * 4 + _noise(n, "goes" + w) - (60 if _ago(w) < 4 else 0)
-			if v > top:
+			if v > top or v == top and w < a: # never by who stands first in the list: that may be another one on another computer
 				top = v
 				a = w
 		top = -999
@@ -193,7 +194,7 @@ func plan() -> Dictionary: # {k: "act" | "ask", a, b, at, yes, on, act}
 			var v := 0
 			if w != a:
 				v = _noise(n, "to" + a + w) + mini(4, tie(a, w)[0]) * 5 - (30 if _ago(w) < 4 else 0) + 14 * Cast.temper(w).likes.filter(func(q): return q in Cast.temper(a).likes).size()
-			if w != a and v > top:
+			if w != a and (v > top or v == top and w < b):
 				top = v
 				b = w
 	var good: String = Cast.temper(a).ask
@@ -208,6 +209,8 @@ static func ready_for(m: Node3D, w: String) -> bool: # for your eyes they may ha
 	return not (s.running() and s.who == w) and not (w == "mongeul" and (s.hung or s.visit.stage != "" or s.visit.wants()))
 func _both(p: Dictionary) -> bool:
 	for w in [p.a, p.b]:
+		if not days.fair(w).is_empty(): # one is at the table of a season: then the other does not go and wait for them
+			return false
 		if not ready_for(main, w) or p.k == "ask" and w in ["muzan", "mongeul"] and main.sky.weather != "clear" or p.k == "ask" and (main.story.ready(w) or main.story.coda(w) if w == "mongeul" else main.story.ready(w)):
 			return false
 		if w == "gabung":
@@ -296,6 +299,11 @@ func step(dt: float) -> void:
 	if play:
 		_on(dt)
 		return
+	if owed and not asking and tried <= 0.: # nobody answered: it is said again, and only said
+		if owed[0] == r and not _written(I):
+			_report(I, owed[1], owed[2], owed[3], owed[4])
+		else:
+			owed = []
 	var t := u()
 	if t < 0. or t > LONG:
 		_pairs()
@@ -305,9 +313,11 @@ func step(dt: float) -> void:
 		return
 	var at := ["@%s.0" % p.at, "@%s.1" % p.at]
 	var w := _written()
+	if w.is_empty() and over == "%s%d" % [p.k, r]: # you have seen it to its end, only the word of it is still on its way: they do not begin again
+		return
 	if p.k == "act":
 		if w.is_empty() and t >= OPEN and _there(p.a, at[0]) and _there(p.b, at[1]) and (t >= WAITS or _close(p.a) or _close(p.b)):
-			play = {id = "act", i = -1, t = 0., near = _close(p.a), l = p.act.lines, p = p}
+			play = {id = "act", i = -1, t = 0., near = _close(p.a) or _close(p.b), l = p.act.lines, p = p}
 		return
 	if w.is_empty():
 		if t >= OPEN and t < LATE and _there(p.a, at[0]) and _there(p.b, at[1]) and tried <= 0.:
@@ -381,10 +391,12 @@ func _report(i: int, a: String, b: String, k: String, v: String) -> void:
 		return
 	asking = true
 	tried = 6.
+	if i == I:
+		owed = [r, a, b, k, v]
 	main.net.ask("/town", HTTPClient.METHOD_POST, JSON.stringify({r = r, i = i, a = a, b = b, k = k, v = v}), func(st, o):
 		asking = false
-		if st != 200 and i == I: # it does not stand written, so it has not been
-			over = ""
+		if i == I and st >= 200 and st < 500: # it is written, or it will not be: either way there is nothing more to say
+			owed = []
 		if o is Dictionary and o.has("town") and main.net.newer(o, "town"):
 			hear(o.town))
 
@@ -424,7 +436,7 @@ func _errand(dt: float) -> void:
 ## For everybody, from the day the chapter has been. [the thing, where, which way, by day only]
 const LEFT := {HK02 = {"HK02.1": ["acrosscup", [27.2, -38.2], .3], "HK02.3": ["acrosscups", [27.2, -38.2], .3]}, HK04 = {"HK04.3": ["acrossclack", [41.9, -2.4], -.4]}, HK01 = {"HK01.1": ["acrossbook", [10.2, 36.7], .2], "HK01.3": ["acrossboats", [10.2, 36.7], .2]}}
 func done(id: String) -> bool:
-	return acts.has(id) and acts[id] < r or over == "act%d" % r and play.is_empty() and _written().size() == 5 and _written()[4] == id
+	return acts.has(id) and acts[id] <= r and not (play.get("id") == "act" and play.p.act.id == id) # the island's book says so, for all alike; only whoever is still listening to this very one has it a moment later
 func _props() -> void:
 	for s in tales:
 		var want := ""
@@ -501,6 +513,7 @@ func opening(who: String) -> Array:
 	return []
 func clear() -> void:
 	play = {}
+	owed = []
 	for k in props:
 		props[k].n.queue_free()
 		Place.drop_solid("across" + k)
