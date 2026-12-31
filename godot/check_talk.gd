@@ -37,6 +37,7 @@ func bring(who: String, k: String) -> void: # into this room, or outside
 	at(body(who).p + Vector2(.5, .8))
 	m.shop.step(.05)
 func _init() -> void:
+	Kst.pin = Time.get_unix_time_from_datetime_dict({year = 2027, month = 3, day = 2, hour = 3, minute = 0, second = 0}) # a season without small scenes of its own (check_faces has those)
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
 	await process_frame

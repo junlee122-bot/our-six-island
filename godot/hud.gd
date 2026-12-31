@@ -744,7 +744,7 @@ func _init() -> void:
 	root.add_child(box)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	pic.position = Vector2(-14, -412)
+	pic.position = Vector2(6, -412)
 	pic.size = Vector2(544, 440)
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(pic)
@@ -1037,11 +1037,8 @@ func _center(c: Control, y: float) -> void:
 
 ## The large drawing of whoever speaks, with the feeling of the moment if that one has been drawn.
 var shown := ""
-func face(who: String, k: String) -> void:
-	k = {joy = "laugh", hooray = "laugh", clap = "laugh", sleepy = "sad"}.get(k, k)
-	var at := "res://people/portrait-%s-%s.webp" % [who, k]
-	if k == "" or not ResourceLoader.exists(at):
-		at = "res://people/portrait-%s.webp" % who
+func face(who: String, k: String, close := false) -> void:
+	var at := Faces.path(who, Faces.on.get(who, ""), k, close)
 	if at != shown:
 		shown = at
 		pic.texture = load(at)

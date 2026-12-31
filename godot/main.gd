@@ -436,6 +436,7 @@ var spring: Spring
 var lights: Lights
 var harvest: Harvest
 var letters: Letters
+var moments: Moments
 var news: News
 var tea := 0 # sips left in your cup
 var sipped := true # this one has been drunk
@@ -488,6 +489,7 @@ func _extras() -> void:
 	lights = Lights.new(self)
 	harvest = Harvest.new(self)
 	letters = Letters.new(self)
+	moments = Moments.new(self)
 	letters.changed.connect(func(): LetterPage.heard(book))
 	add_child(net)
 	net.setup(self)
@@ -1230,11 +1232,12 @@ func next_line() -> void:
 	if say.is_empty():
 		after.call()
 		return
-	var l := hud.breaths(say.pop_front())
+	var asked := Faces.named(say.pop_front()) # a line may name the face it is said with
+	var l := hud.breaths(asked[1])
 	laid = l.pop_front()
 	full = laid.replace("\n", " ")
 	for i in range(l.size() - 1, -1, -1): # the rest of a long one comes next
-		say.push_front(l[i].replace("\n", " "))
+		say.push_front(("{%s}" % asked[0] if asked[0] else "") + l[i].replace("\n", " "))
 	typed = 0.
 	# how it is told: in a low voice, with both hands, or just so
 	mate.fig.say = 0
@@ -1243,7 +1246,9 @@ func next_line() -> void:
 	hud.picks.visible = false
 	hud.more.visible = true
 	var k := Feel.hear(full) # and what the words carry shows on the face, here and in the drawing
-	hud.face(mate.who, k if k else kept_face)
+	hud.face(mate.who, asked[0] if asked[0] else k if k in ["laugh", "gasp"] else kept_face if kept_face else Faces.hear(full), asked[0] != "")
+	if asked[0]:
+		k = {gasp = "gasp", laugh = "laugh", flutter = "joy", shy = "shy", tender = "joy"}.get(asked[0], "")
 	if k:
 		Feel.on(mate.who, mate.fig, k, true)
 	else:
@@ -1259,6 +1264,8 @@ func offer() -> void:
 	shown = asks_of(mate.who)
 	hud.offers(shown)
 func asks_of(who: String) -> Array:
+	if moments.on():
+		return moments.asks(who)
 	return story.asks(who) + harvest.asks(who) + letters.asks(who) + Talk.asks(who)
 func pick(i: int) -> void:
 	if story.picked(i):
@@ -1294,6 +1301,9 @@ func pick(i: int) -> void:
 		return
 	if ask[1] is String and str(ask[1]).begins_with("visit_"):
 		story.visit.answer(ask[1] == "visit_yes")
+		return
+	if ask[1] is String and str(ask[1]).begins_with("moment_"):
+		moments.answer(ask[1])
 		return
 	if ask[1] is String and str(ask[1]).begins_with("name_"):
 		harvest.answer(ask[1])
@@ -1354,6 +1364,7 @@ func talk_to(n: Dictionary) -> void:
 	var first: Array = [seen] if seen else o.l
 	if seen:
 		bond.instead()
+		moments.drop()
 		story.visit.shown = false # that can wait
 		offer()
 	if cards.soot > 0. and not mate.who in cards.told: # one word about your face, once from each
@@ -1365,8 +1376,11 @@ func talk_to(n: Dictionary) -> void:
 		if seen:
 			ride.heard()
 		bond.heard()
+		if moments.on() and moments.asks(mate.who).is_empty():
+			moments.finish()
 		choices())
 func end_talk() -> void:
+	moments.drop()
 	talking = false
 	carry.drop()
 	hud.box.visible = false
@@ -1974,7 +1988,7 @@ func tick(dt: float, now := false) -> void:
 			p.hi = 0.
 			continue
 		var see: float = angle_difference(p.fig.root.rotation.y, atan2(P.p.x - p.fig.root.position.x, P.p.y - p.fig.root.position.z)) if d < 3.6 else 0.
-		p.fig.parts.scarf.visible = cold
+		p.fig.parts.scarf.visible = cold and not Faces.warm(p.who, p.fig.wears.get("coat", ""))
 		var lit: bool = Figure.LANTERNS.has(p.who) and glow > .25
 		p.fig.parts.umbrella.visible = pours and not (story.seeds.cover and p.who == Seeds.WHO) and p.act != "dance" and not Figure.LANTERNS.has(p.who)
 		var home: float = p.home if p.act == "sit" else atan2(P.p.x - p.p.x, P.p.y - p.p.y) if talking and mate.who == p.who and not story.visit.view and not story.busy_with(p.who) else p.home
@@ -1996,6 +2010,7 @@ func tick(dt: float, now := false) -> void:
 	lights.step(dt)
 	harvest.step(dt)
 	letters.step(dt)
+	Faces.step(self)
 	renew.step(dt)
 	_catching(dt)
 	haul.step(dt)

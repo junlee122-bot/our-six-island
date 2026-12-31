@@ -53,9 +53,18 @@ static func on(who: String, f: Figure, k: String, plain := false) -> void:
 static func hear(s: String) -> String:
 	for q in [["laugh", ["하하", "호호", "후후", "크하", "푸하", "흐흐", "헤헤"]], ["gasp", ["깜짝", "어머", "세상에", "?!", "앗"]], ["think", ["글쎄", "흠", "음…", "음,"]], ["sleepy", ["하암", "졸려", "졸리"]], ["sad", ["슬프", "그리워", "그립"]]]:
 		for w in q[1]:
-			if s.contains(w):
+			if begins(s, w):
 				return q[0]
 	return ""
+## A word that carries something, at the head of a word: there is none in 씨앗, 마음 or 어머니.
+static func begins(s: String, w: String) -> bool:
+	var i := s.find(w)
+	while i >= 0:
+		var c := s.unicode_at(i - 1) if i else 0
+		if (c < 0xAC00 or c > 0xD7A3) and not (w == "어머" and s.substr(i + 2, 1) in ["니", "님"]):
+			return true
+		i = s.find(w, i + 1)
+	return false
 
 # ---- signs: small things of clay and glass, never letters
 static var mats := {}

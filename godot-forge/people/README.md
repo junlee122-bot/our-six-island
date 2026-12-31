@@ -101,4 +101,15 @@ node godot-forge/people/make.mjs godot/raw/friends
 godot --headless --path godot --script bake.gd
 ```
 
+## 철 옷과 여섯 얼굴
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `winter.mjs` | 스물네 명의 겨울옷과 세 명의 여름옷. `make.mjs`가 `<이름>_w`, `<이름>_s`로 함께 짓는다. `over`는 제 옷 위에 걸치는 조각이다 |
+| `cuts.mjs` | 원화 시트에서 여섯 얼굴을 오려 한 틀에 겹쳐 맞춘다. 표정이 바뀌어도 몸은 움직이지 않는다 |
+
+`WEAR=winter LOOK=1`(또는 `summer`)로 겨울옷 입은 모습을 먼저 본다. 짓고 나면 `bake.gd -- people mongeul_w …`처럼 바뀐 것만 굽는다.
+**옷만 구울 때는 `godot/people/friends.json`을 먼저 남겨 둔다.** 미용실 머리(`h_*`)와 `bare-*`가 빠진 채 다시 적히므로 새로 생긴 줄만 옮겨 넣는다.
+언제 무엇을 입는지는 `handover/design/island-3d/40-seasons-and-faces.md`.
+
 친구 모델이나 옷을 다시 만들었으면 `friends.mjs` → `clothes/make.mjs` → `people/make.mjs` → `bake.gd` 순서로 해요.

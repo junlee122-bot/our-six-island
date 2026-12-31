@@ -102,6 +102,7 @@ func context(b: Bond, all: Array) -> void:
 	on(231)
 	ok("and the next another day", b.opening("mongeul").key == "story30")
 func _init() -> void:
+	Kst.pin = Time.get_unix_time_from_datetime_dict({year = 2027, month = 3, day = 2, hour = 3, minute = 0, second = 0}) # a season without small scenes of its own (check_faces has those)
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
 	await process_frame

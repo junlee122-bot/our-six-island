@@ -1,5 +1,5 @@
 // What residents say and write, from the design papers into the game.
-//   node godot-forge/words.mjs     (13-lines.md, 18-stories.md, 19-letters.md → godot/words/*.json; the chapters themselves are only counted here)
+//   node godot-forge/words.mjs     (13-lines.md, 18-stories.md, 19-letters.md, 40-seasons-and-faces.md → godot/words/*.json; the chapters themselves are only counted here)
 // The papers are the original: change a line there and run this again.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 const at = new URL('../handover/design/island-3d/', import.meta.url), out = new URL('../godot/words/', import.meta.url);
@@ -30,6 +30,12 @@ for (const [w, o] of Object.entries(lines)) if (!o.again) throw Error(`${w}: not
 /** What comes instead while a chapter has not been lived through: [from when the real words hold, for whom, the words]. */
 const before = {};
 for (const [n, what, from, whom, t] of rows((await md('19-letters.md')).split('## 겪기 전에는 이렇게 쓴다')[1])) if (HERE[n] ?? GUESTS[n]) { const [kind, ...more] = what.split(' '), k = KEY[more.join(' ')] ?? more.join(' '), w = HERE[n] ?? GUESTS[n], o = kind === '편지' ? letters[w][k]?.[0] : lines[w][k]; if (!o) throw Error(`${n}: nothing under "${what}"`); ((before[w] ??= {})[(kind === '편지' ? '' : 'line') + k] ??= []).push([from === '없음' ? '-' : from, whom, t]); }
-await mkdir(out, { recursive: true }); await writeFile(new URL('before.json', out), JSON.stringify(before)); await writeFile(new URL('lines.json', out), JSON.stringify(lines)); await writeFile(new URL('letters.json', out), JSON.stringify(letters));
+/** Small scenes of a season (40-seasons-and-faces.md): three lines with what your hands do in between. What lovers and couples say waits in the paper. */
+const moments = { season: {}, help: {} }, WHEN = { 낮: 'day', 저녁: 'dusk', 밤: 'night', 비: 'rain', 눈: 'snow', 안: 'in', 밖: 'out' }, SEASON = { 여름: 'summer', 겨울: 'winter' }, faces = parts(await md('40-seasons-and-faces.md'), '###');
+const when = (t, n) => (t ? t.split(',').map((k) => WHEN[k.trim()] ?? (() => { throw Error(`${n}: when is "${k}"?`); })()) : []);
+for (const [n, s, w, a, h1, b, h2, c] of rows(faces['철마다 한 번']).slice(1)) (moments.season[HERE[n] ?? GUESTS[n]] ??= {})[SEASON[s]] = { when: when(w, n), say: [a, b, c], hand: [h1, h2] };
+for (const [n, s, w, need, first, h, a, b, c] of rows(faces['손을 보탠 날']).slice(1)) (moments.help[HERE[n] ?? GUESTS[n]] ??= {})[SEASON[s]] = { when: when(w, n), need: +need, say: [first, a, b, c], hand: [h, '', ''] };
+for (const n of [...Object.values(HERE), ...Object.values(GUESTS)]) if (!moments.season[n]?.summer || !moments.season[n]?.winter) throw Error(`${n}: no scene for a season`);
+await mkdir(out, { recursive: true }); await writeFile(new URL('moments.json', out), JSON.stringify(moments)); await writeFile(new URL('before.json', out), JSON.stringify(before)); await writeFile(new URL('lines.json', out), JSON.stringify(lines)); await writeFile(new URL('letters.json', out), JSON.stringify(letters));
 const n = (o) => Object.values(o).reduce((a, v) => a + Object.keys(v).length, 0); console.log(`residents ${Object.keys(lines).length}, lines ${n(lines)}, letters ${n(letters)}, chapters ${Object.values(stories).flat().length}, before ${n(before)}`); console.log(`waiting (${waits.length}):\n  ${waits.join('\n  ')}`);
 export { lines, letters, stories };

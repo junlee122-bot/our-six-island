@@ -437,7 +437,7 @@ func voice(s: String, at: Vector3) -> void:
 ## Her hat, on her head or off it.
 func _hat(on: bool) -> void:
 	for n in mongeul().fig.sk.get_children():
-		if n is MeshInstance3D and n.mesh and n.mesh.resource_path.ends_with("mongeul-hat.res"):
+		if n is MeshInstance3D and n.mesh and n.mesh.resource_path.ends_with("-hat.res"):
 			n.visible = on
 	if on and hung:
 		hung.queue_free()
@@ -754,7 +754,7 @@ func _strolls() -> void:
 	hung = Node3D.new()
 	main.add_child(hung)
 	var m := MeshInstance3D.new()
-	m.mesh = load("res://people/mongeul-hat.res")
+	m.mesh = load("res://people/%s-hat.res" % ("mongeul_w" if q.fig.wears.get("coat", "") == "mongeul_w" else "mongeul"))
 	var mt := ShaderMaterial.new()
 	mt.shader = preload("res://shaders/doll.gdshader")
 	mt.set_shader_parameter("tex", m.mesh.get_meta("tex")[0])

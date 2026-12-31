@@ -135,7 +135,7 @@ static func friend(who: String, props: Node3D) -> Figure:
 		hold.add_child(p)
 		f.parts[a] = p
 	f.parts.scarf.position = Vector3(0, -.13, .01)
-	f.dress({hair = who, head = who, glasses = who, top = who, bottom = who, shoes = who})
+	f.dress({hair = who, head = who, glasses = who, top = who, bottom = who, shoes = who, coat = Faces.coat(who)})
 	props.free() # only the four things in their hands and round their neck were wanted; the rest of the model would lie about for ever
 	return f
 
@@ -236,13 +236,19 @@ func dress(what: Dictionary) -> void:
 	loose = {hair = [], cloth = []}
 	if hang.is_empty() and FileAccess.file_exists("res://people/sway.res"):
 		hang = load("res://people/sway.res").get_meta("of")
+	var coat: String = wears.get("coat", "")
+	var whose := coat.get_slice("_", 0)
+	if Feel.TEMPER.has(wears.head):
+		Faces.on[wears.head] = coat
 	var mine: Array = kit.people[wears.head].tones.get("head", [215, 165, 120])
 	# Somebody else's cut, or a colour of your own choosing: then your whole face is needed, forehead, brows and all.
 	var done_up: bool = Salon.list().friends.has(wears.head) and (wears.hair != wears.head or wears.get("dye", "") != "" or wears.get("tips", "") != "")
-	for part in [["hair", "hair"], ["tie", "hair"], ["head", "head"], ["brow", "head"], ["glasses", "glasses"], ["hat", "head"], ["held", "head"], ["hang", "head"], ["top", "top"], ["arms", "top"], ["bottom", "bottom"], ["legs", "bottom"], ["shoes", "shoes"]]:
+	for part in [["hair", "hair"], ["tie", "hair"], ["head", "head"], ["brow", "head"], ["glasses", "glasses"], ["hat", "head"], ["held", "head"], ["hang", "head"], ["top", "top"], ["over", "top"], ["arms", "top"], ["bottom", "bottom"], ["legs", "bottom"], ["shoes", "shoes"]]:
 		var from: String = wears.get(part[1], "")
 		if done_up and part[1] == "head" and part[0] in ["head", "brow"]:
 			from = "bare-" + from
+		if coat and from == whose and part[0] in kit.people[coat].slots: # what the season puts in its place
+			from = coat
 		if from == "" or not part[0] in kit.people[from].slots:
 			continue
 		if part[0] == "legs":
@@ -270,7 +276,7 @@ func dress(what: Dictionary) -> void:
 			elif part[0] == "hair" and not from in FAIR: # the evening sun is warm: keep black hair black, not brown
 				mt.set_shader_parameter("tint", Vector3(.84, .93, 1.16))
 			mt.set_shader_parameter("rough", .5 if part[0] in ["hair", "glasses", "tie"] else .66)
-			mt.set_shader_parameter("soft", .0 if part[0] in ["hair", "tie", "brow", "glasses", "hat", "held", "hang", "top", "bottom", "shoes"] else .16)
+			mt.set_shader_parameter("soft", .0 if part[0] in ["hair", "tie", "brow", "glasses", "hat", "held", "hang", "top", "over", "bottom", "shoes"] else .16)
 			mt.set_shader_parameter("slim", .004 if part[0] in ["arms", "legs"] else 0.)
 			mt.set_shader_parameter("lift", .3 if part[0] in ["head", "arms", "legs"] else .06)
 			var free: Array = hang.get("%s-%s" % [kit.stand.get(from, from), part[0]], [])

@@ -67,7 +67,7 @@ func walk_to(f: Callable) -> bool:
 	m.P.p = was
 	return false
 func hatted() -> bool:
-	return st.mongeul().fig.sk.get_children().filter(func(n): return n is MeshInstance3D and n.mesh and n.mesh.resource_path.ends_with("mongeul-hat.res")).all(func(n): return n.visible)
+	return st.mongeul().fig.sk.get_children().filter(func(n): return n is MeshInstance3D and n.mesh and n.mesh.resource_path.ends_with("-hat.res")).all(func(n): return n.visible)
 func evenings(_pick: int) -> void:
 	at(Story.HOME + Vector2(2., 1.))
 	m.choose("day", "clear", true)
