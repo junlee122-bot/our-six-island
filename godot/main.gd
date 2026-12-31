@@ -46,6 +46,7 @@ var say: Array = []
 var after := Callable()
 var full := ""
 var typed := 0.
+var laid := "" # the same words as they lie on the paper: hud.breaths
 var drag := 0.
 var held := false
 
@@ -1194,12 +1195,16 @@ func next_line() -> void:
 		return
 	if typed < full.length():
 		typed = full.length()
-		hud.line.text = full
+		hud.line.text = laid
 		return
 	if say.is_empty():
 		after.call()
 		return
-	full = say.pop_front()
+	var l := hud.breaths(say.pop_front())
+	laid = l.pop_front()
+	full = laid.replace("\n", " ")
+	for i in range(l.size() - 1, -1, -1): # the rest of a long one comes next
+		say.push_front(l[i].replace("\n", " "))
 	typed = 0.
 	# how it is told: in a low voice, with both hands, or just so
 	mate.fig.say = 0
@@ -2003,7 +2008,7 @@ func tick(dt: float, now := false) -> void:
 				P.fig.tilt = 1.
 			elif full[i] in ".!" and P.fig.nod < .2:
 				P.fig.nod = 1.
-		hud.line.text = full.substr(0, int(typed))
+		hud.line.text = laid.substr(0, int(typed))
 	move_cam(dt, now)
 	labels(dt)
 

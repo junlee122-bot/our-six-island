@@ -814,6 +814,47 @@ func offers(asks: Array) -> void:
 	picks.size = Vector2(WIDE, 0)
 	box.offset_top = -196 - (l[0].get_combined_minimum_size().y + 8 if two else 0.)
 const WIDE := 904.
+## What is said, laid on the paper: two rows at the most, and broken where one would draw breath. A line-break takes the place of a space, so that
+## every letter keeps its number. More than two rows is told in more than one breath: [what fits, what fits next, ...].
+func breaths(t: String) -> Array:
+	var f := line.get_theme_font("font")
+	var px := line.get_theme_font_size("font_size")
+	var long := func(q: String) -> float: return f.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var o: Array = []
+	var rest := t.strip_edges()
+	while rest:
+		if long.call(rest) <= WIDE:
+			o.append(rest)
+			break
+		var gaps: Array = [] # where a row may end
+		for i in rest.length():
+			if rest[i] == " ":
+				gaps.append(i)
+		var first: Array = gaps.filter(func(i): return long.call(rest.substr(0, i)) <= WIDE)
+		if first.is_empty(): # one word longer than the paper: there is none, but nothing may stand still for it
+			o.append(rest)
+			break
+		var stops := func(l: Array, from: int) -> Array: # after a sentence or at a comma, and not too soon
+			return l.filter(func(i): return rest[i - 1] in ".?!…,’”" and long.call(rest.substr(from, i - from)) > WIDE * .4)
+		var whole: Array = first.filter(func(i): return long.call(rest.substr(i + 1)) <= WIDE)
+		if whole: # two rows
+			var good: Array = stops.call(whole, 0)
+			var at: int = good[-1] if good else whole[-1]
+			if not good and long.call(rest.substr(at + 1)) < WIDE * .22: # not one word alone below
+				for i in whole:
+					if long.call(rest.substr(i + 1)) < WIDE * .45:
+						at = i
+						break
+			o.append(rest.substr(0, at) + "\n" + rest.substr(at + 1))
+			break
+		var a: int = first[-1] # it goes on after this breath: two rows full, ended where a sentence ends if one does
+		var second: Array = gaps.filter(func(i): return i > a and long.call(rest.substr(a + 1, i - a - 1)) <= WIDE)
+		var ends: Array = second.filter(func(i): return rest[i - 1] in ".?!…")
+		var early: Array = first.filter(func(i): return rest[i - 1] in ".?!…" and long.call(rest.substr(0, i)) > WIDE * .5)
+		var cut: int = ends[-1] if ends else early[-1] if early else second[-1] if second else a
+		o.append(rest.substr(0, cut) if cut <= a else rest.substr(0, a) + "\n" + rest.substr(a + 1, cut - a - 1))
+		rest = rest.substr(cut + 1).strip_edges()
+	return o if o else [""]
 
 ## A word at the lower left for two breaths: what came in, what went out.
 var gained := Label.new()

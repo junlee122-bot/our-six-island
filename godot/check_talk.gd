@@ -79,6 +79,7 @@ func _init() -> void:
 						if a != b and a.get_global_rect().intersects(b.get_global_rect()):
 							ok("%s: two answers on one spot" % who, false)
 				var line: Rect2 = m.hud.line.get_global_rect()
+				ok("%s: the words are on the paper: %s" % [who, m.hud.line.text], paper.encloses(line))
 				rows += int(buttons()[0].position.y != buttons()[-1].position.y)
 				ok("%s: below the words" % who, buttons().all(func(b): return b.get_global_rect().position.y > line.position.y + 30.))
 				if size_.x != 1600:
@@ -143,6 +144,33 @@ func _init() -> void:
 			m.tick(.05)
 			ok("it goes on into the morning", m.story.running())
 		m.story.stop()
+	# everything there is to say, and every other sentence in the game besides, laid on the paper: two rows, inside it, not a letter lost
+	var all := {}
+	var dig := func(d, me: Callable) -> void:
+		for q in d.values() if d is Dictionary else d if d is Array else [d]:
+			if q is String:
+				all[q] = true
+			else:
+				me.call(q, me)
+	dig.call(JSON.parse_string(FileAccess.get_file_as_string("res://words/lines.json")), dig)
+	var quoted := RegEx.create_from_string("\"([^\"\\n%]*[가-힣][^\"\\n%]*)\"")
+	for n in DirAccess.get_files_at("res://"):
+		if n.ends_with(".gd") and not n.begins_with("check"):
+			for q in quoted.search_all(FileAccess.get_file_as_string("res://" + n)):
+				all[q.get_string(1)] = true
+	var f: Font = m.hud.line.get_theme_font("font")
+	var px: int = m.hud.line.get_theme_font_size("font_size")
+	var folded := 0
+	for q: String in all:
+		var t := q.replace("{me}", "호현").strip_edges()
+		var l: Array = m.hud.breaths(t)
+		folded += int(l[0].contains("\n"))
+		if " ".join(l).replace("\n", " ") != t or not l.all(func(b): return b.split("\n").size() <= 2 and Array(b.split("\n")).all(func(r): return f.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= Hud.WIDE)):
+			ok("on the paper: %s" % [l], false)
+	ok("%d sentences, %d of them in two rows" % [all.size(), folded], all.size() > 2000 and folded > 30)
+	ok("and two rows end above the answers", m.hud.line.position.y + 2. * f.get_height(px) <= m.hud.picks.position.y + 1.)
+	var very := "처음부터 다시 말씀드리겠습니다. ".repeat(9).strip_edges()
+	ok("what is longer still is told in more than one breath: %s" % [m.hud.breaths(very)], m.hud.breaths(very).size() > 1 and " ".join(m.hud.breaths(very)).replace("\n", " ") == very)
 	print("asked %d, problems %d; at most %d answers, two rows %d times" % [asked, bad, most, rows])
 	ok("more than seven happens", most >= 8)
 	quit(1 if bad else 0)
