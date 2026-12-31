@@ -13,7 +13,7 @@ var skin: MeshInstance3D
 var bone := {}
 var hat: Node3D
 var hat_in := 0.
-const HAT := Transform3D(Basis(Vector3(1.5, 0, 0), Vector3(0, 1.5, 0), Vector3(0, 0, 1.5)), Vector3(0, .3, .12))
+const HAT := Transform3D(Basis(Vector3(2.35, -.42, 0), Vector3(.42, 2.35, .3), Vector3(-.05, -.3, 2.35)), Vector3(.07, .285, .17)) # a little to one side, before the crest
 var up := {}
 var home := {} # where every joint is when it stands still
 var turns := {} # how each joint is turned now, in the creature's own space
