@@ -31,7 +31,7 @@ const BENCH := Vector2(-2.8, .55) # in the glass room, its long side to the sea
 const BENCH_A := 1.471
 const DRUM := Vector2(0, -.55) # the great lens on it
 const STOOLS := Vector3(-1.75, .02, -2.45)
-const TOP := Vector3(-1.62, 2.72, -4.1) # above every other line of the board
+const TOP := Vector3(0., 3.13, -4.14) # above every other line of the board
 const OUT := [Vector2(38, 104), Vector2(-4, 116)] # the way she sails: past five buoys, the light behind her
 const DECK := [Vector3(-.34, .62, -.5), Vector3(.3, .62, -.72)] # you, and her: both before the mast
 const DESK := Vector2(2.75, -.95) # in his room at the foot of the tower
@@ -141,7 +141,7 @@ func marks() -> void:
 	if a >= 0:
 		_name(a)
 func _name(a: int) -> void:
-	var n := _lay(["farline", "farhome"][a], "harbor", TOP, 0.)
+	var n := _lay(["farline", "farhome"][a], "harbor", TOP, 0., 1.3)
 	n.rotation.z = [.055, 0.][a]
 	_write(n, "가장 멀리 간 줄", Vector3(-.17, 0, .021), 34, "#6b7a83")
 	_write(n, "럭스", Vector3(.17, 0, .021), 54, "#2c4157")
@@ -764,7 +764,7 @@ func _record(r: int) -> void:
 		_go("harbor", Shop.base("harbor") + Vector2(-1.5, -2.75), PI, Shop.base("harbor") + Vector2(-.55, -2.75), PI)
 		place = "harbor")
 	s.shut()
-	await s.press("기록판 위에 걸어 주기", _at("harbor", Vector2(-1.2, -2.9), 2.))
+	await s.press("기록판 위에 걸어 주기", _at("harbor", Vector2(-.6, -2.9), 2.))
 	main.face(main.P, Shop.base("harbor") + Vector2(TOP.x, TOP.z))
 	await s.hands("door")
 	_name(a)
