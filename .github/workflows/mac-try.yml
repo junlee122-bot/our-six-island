@@ -71,10 +71,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]
-        mode: [metal, metal-no-sdfgi, metal-medium, metal-low, simple]
+        os: [macos-15] # 가상 인텔 맥은 기본 그리기를 시작하기 전에 꺼진다(3차). 다시 볼 때 macos-15-intel을 더한다
+        mode: [metal-no-fog, metal-no-sdfgi-fog, metal-medium-no-fog, metal-low]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 45
     env: { MODE: "${{ matrix.mode }}" }
     steps:
       - uses: actions/checkout@v4

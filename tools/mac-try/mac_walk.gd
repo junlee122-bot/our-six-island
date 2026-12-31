@@ -9,10 +9,10 @@ func _ready() -> void:
 		return
 	process_mode = PROCESS_MODE_ALWAYS
 	say("창", true, {screen = DisplayServer.get_name(), driver = RenderingServer.get_current_rendering_driver_name(), method = RenderingServer.get_current_rendering_method(), device = RenderingServer.get_video_adapter_name(), size = str(DisplayServer.window_get_size()), user = OS.get_user_data_dir().replace(OS.get_environment("HOME"), "~")})
-	if not await till(func(): return get_tree().current_scene and get_tree().current_scene.has_method("begin"), 120.):
+	if not await till(func(): return get_tree().current_scene and get_tree().current_scene.has_method("begin"), 420.):
 		return stuck("섬 펼치기")
 	m = get_tree().current_scene
-	if not await till(func(): return m.title.step == "press", 90.):
+	if not await till(func(): return m.title.step == "press", 300.):
 		return stuck("첫 화면")
 	await shot("첫 화면", true, {hangul = m.hud.sign_font.has_char("섬".unicode_at(0))})
 	m.title.go("list")

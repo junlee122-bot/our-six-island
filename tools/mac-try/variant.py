@@ -1,6 +1,6 @@
 """게임 사본(저장소가 아니라 내려받은 폴더)을 맥 대조판으로 바꾼다. 게임 브랜치는 고치지 않는다.
   name  안쪽 이름(실행 파일, 꾸러미)만 영문. 보이는 이름, 저장 자리, 앱 식별자는 그대로
-  probe 계측용: 화질 첫 값과 SDFGI를 환경 변수로 고르고, 걸어 보는 시험을 함께 넣는다. 전달하지 않는다"""
+  probe 계측용: 화질 첫 값, SDFGI, 입체 안개를 환경 변수로 고르고, 걸어 보는 시험을 함께 넣는다. 전달하지 않는다"""
 import shutil, sys, pathlib
 root, what = pathlib.Path(sys.argv[1]), sys.argv[2:]
 def change(f, a, b, many=1):
@@ -14,4 +14,5 @@ if "probe" in what:
     change("atmosphere.gd", "\tset_quality(0)\n", '\tset_quality(int(OS.get_environment("MAC_Q")))\n')
     change("main.gd", "\tquality(0)\n", '\tquality(int(OS.get_environment("MAC_Q")))\n')
     change("atmosphere.gd", "env.sdfgi_enabled = q == 0", 'env.sdfgi_enabled = q == 0 and OS.get_environment("MAC_SDFGI") != "off"')
+    change("atmosphere.gd", "env.volumetric_fog_enabled = q < 2", 'env.volumetric_fog_enabled = q < 2 and OS.get_environment("MAC_FOG") != "off"')
     shutil.copy(pathlib.Path(__file__).with_name("mac_walk.gd"), root / "mac_walk.gd")
