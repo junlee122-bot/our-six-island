@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { within } from './where.mjs';
+import { paper } from './lan.mjs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +27,11 @@ const w = JSON.parse(fs.readFileSync(path.join(at, 'want.json'))); console.log('
   { const out = join(dir, 'twice'), make = (...x) => spawnSync(process.execPath, [join(here, 'build.mjs'), godot, '--for', 'solo', '--dirty', '--out', out, ...x], { encoding: 'utf8', env: { ...process.env, ILL: '', MOSHI_EXIT_CHECK: good } }), a = make('--seq', '5'), one = readdirSync(out)[0], page = readFileSync(join(out, one, 'made.json'), 'utf8'), b = make('--seq', '5');
     ok('what was made once is never made over', a.status === 0 && b.status === 1 && /이미 만든 판/.test(b.stderr) && readFileSync(join(out, one, 'made.json'), 'utf8') === page && readdirSync(out).length === 1, b.stdout + b.stderr); const e = make('--seq', '6'); ok('another number has a place of its own, and the first stays', e.status === 0 && readdirSync(out).length === 2 && readFileSync(join(out, one, 'made.json'), 'utf8') === page, readdirSync(out).join());
     const f = spawnSync(process.execPath, [join(here, 'build.mjs'), godot, '--for', 'solo', '--dirty', '--out', join(here, 'x')], { encoding: 'utf8' }); ok('not into this repository', f.status === 1 && /공개/.test(f.stderr)); }
+  { // an address about the house, or one that is not: each only where it belongs
+    const crt = join(dir, 'line.crt'); writeFileSync(crt, paper('192.168.0.9').crt); const make = (url, ...x) => spawnSync(process.execPath, [join(here, 'build.mjs'), godot, '--for', 'test', '--dirty', '--out', join(dir, 'drill'), ...x], { encoding: 'utf8', env: { ...process.env, MOSHI_URL_TEST: url } }).stderr;
+    ok('no game to hand out for an address about the house', /집 안에서만 통하는/.test(make('https://192.168.0.9:1'))); ok('no practice game for one out in the world', /집 안 주소로만/.test(make('https://example.com', '--practice', crt)));
+    ok('and none for friends alone or for the real island', ['solo', 'main'].every((w) => /--for test와 함께/.test(spawnSync(process.execPath, [join(here, 'build.mjs'), godot, '--for', w, '--dirty', '--practice', crt], { encoding: 'utf8' }).stderr))); ok('nothing was made of it', !existsSync(join(dir, 'drill')));
+  }
   // ---- where things lie: as Windows writes it, and through links
   { const W = path.win32, really = (f) => W.resolve(f), R = 'C:\\games\\모시'; for (const [f, yes] of [[R, true], [R + '\\build\\k.pem', true], ['c:\\GAMES\\모시\\k.pem', true], [R + '/release/k.pem', true], ['C:\\games\\모시-열쇠\\k.pem', false], ['C:\\games\\k.pem', false], ['D:\\games\\모시\\k.pem', false], [R + '\\..k\\k.pem', true]]) ok(`${f}: ${yes ? 'inside' : 'outside'}`, within(R, f, W, really) === yes);
     const repo = join(dir, 'repo'), far = join(dir, 'far'); mkdirSync(repo); mkdirSync(far); symlinkSync(repo, join(far, 'link')); symlinkSync(far, join(repo, 'out')); for (const [f, yes] of [[join(far, 'k.pem'), false], [join(far, 'link/k.pem'), true], [join(far, 'link/not/yet/k.pem'), true], [join(repo, 'out/k.pem'), true]]) ok(`by a link: ${f.slice(dir.length)}`, within(repo, f) === yes); }
