@@ -28,10 +28,7 @@ func parcel(m: Node3D) -> void:
 		m.title.go("code")
 		m.title.code.text = card
 		m.title._enter_code()
-		for i in 1200:
-			await tree.process_frame
-			if m.net.key and not m.title.visible:
-				break
+		await _until(func(): return m.net.key and not m.title.visible, 90.)
 	if not m.started or m.title.visible:
 		m.begin()
 	m.story.stop()
@@ -50,33 +47,35 @@ func parcel(m: Node3D) -> void:
 		get_viewport().get_texture().get_image().save_png("%s-%d.png" % [shot, Renew.seq()])
 		m.hud.root.visible = true
 	_fact({at = "stands", seq = Renew.seq(), show = Renew.shown(), things = m.news.things.map(func(q): return q.name), stamps = m.news.tells("stamps", ["as it was"])[0], who = m.me.who, key = m.net.key != "", state = m.net.state, beom = m.purse.mine().beom, args = OS.get_cmdline_user_args().size(), kept = m.kept()})
-	for i in int(OS.get_environment("MOSHI_MEET")) * 60: # somebody else is coming
-		if m.net.mates:
+	if OS.get_environment("MOSHI_MEET"): # somebody else is coming
+		if await _until(func(): return m.net.mates.size() > 0, float(OS.get_environment("MOSHI_MEET"))):
 			_fact({at = "met", seq = Renew.seq(), who = m.me.who, mates = m.net.mates.keys()})
-			for j in 120:
-				await tree.process_frame
-			break
-		await tree.process_frame
+			await tree.create_timer(12.).timeout
 	if stay <= Renew.seq():
 		m.bye()
 		return
-	for i in 6000:
-		if i % 60 == 0:
+	var n := [0]
+	if await _until(func():
+		n[0] += 1
+		if n[0] % 60 == 1:
 			m.renew.t = Renew.EVERY + 1.
-		if m.renew.card.visible:
-			if shot:
-				await RenderingServer.frame_post_draw
-				get_viewport().get_texture().get_image().save_png(shot + "-card.png")
-			_fact({at = "card", seq = Renew.seq(), news = m.renew.ready_.list.news})
-			m.renew.begin()
-			break
-		await tree.process_frame
-	for i in 3000:
-		await tree.process_frame
-		if m.renew.why:
+		return m.renew.card.visible, 600.):
+		if shot:
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(shot + "-card.png")
+		_fact({at = "card", seq = Renew.seq(), news = m.renew.ready_.list.news})
+		m.renew.begin()
+		if await _until(func(): return m.renew.why != "", 120.):
 			_fact({at = "stayed", why = m.renew.why})
-			break
 	m.bye()
+## By the clock and not by the picture: without a window there are thousands of pictures a second, and without a graphics card there is hardly one.
+func _until(f: Callable, seconds: float) -> bool:
+	var end := Time.get_ticks_msec() + int(seconds * 1000.)
+	while Time.get_ticks_msec() < end:
+		if f.call():
+			return true
+		await get_tree().process_frame
+	return false
 func _fact(d: Dictionary) -> void:
 	var at := OS.get_environment("MOSHI_FACTS")
 	var f := FileAccess.open(at, FileAccess.READ_WRITE) if FileAccess.file_exists(at) else FileAccess.open(at, FileAccess.WRITE)
