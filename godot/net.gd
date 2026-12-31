@@ -1,7 +1,7 @@
 class_name Net extends Node
 ## The line to the island's server: who you are by your key, where the others walk, what is said, and one sky for everybody.
 ## Without an address in server.json the game is played alone, as before. Your page is written down here first, always, and on the island as soon as it can be.
-const V := 1
+const V := 2 # 2: it knows that not everybody lives on every island (ledger.gd)
 const EVERY := .1 # how often you say where you are, while it changes
 const PING := 8. # a sign of life, and how long it takes
 const SILENT := 20000 # ms without an answer: the line is dead, however open it looks
@@ -257,6 +257,7 @@ func _hear(raw: String) -> void:
 			ws.set_no_delay(true) # small words at once, not gathered up by the computer
 			sent_at = []
 			sent = {}
+			main.ledger.hear(m.get("isle"))
 			ahead = float(m.now) - Time.get_unix_time_from_system() * 1000.
 			var here := []
 			for q in m.friends:
@@ -283,6 +284,8 @@ func _hear(raw: String) -> void:
 			for q in m.get("l", []):
 				if q is Dictionary and mates.has(q.get("who")):
 					mates[q.who].see(q)
+		"isle":
+			main.ledger.hear(m.get("isle"))
 		"home":
 			if w in main.FRIENDS:
 				main.homes.live[w] = main.homes.round_

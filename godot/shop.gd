@@ -175,6 +175,7 @@ func setup(m: Node3D) -> void:
 					out += Vector2(sin(b.r), cos(b.r)) * .2
 				doors.append({id = b.id, p = Vector2(b.door[0], b.door[1]), out = out, a = b.r})
 	floors = info
+	houses()
 	veil.color = Color(CREAM, 0.)
 	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -182,6 +183,13 @@ func setup(m: Node3D) -> void:
 	main.hud.root.add_child(veil)
 
 var floors := {}
+## A house that stands empty has no door to knock at: it comes when somebody has moved in (ledger.gd).
+var shut_doors: Array = []
+func houses() -> void:
+	var open: Callable = func(d): return main.ledger == null and not Ledger.HOUSE.values().has(d.id) or main.ledger != null and main.ledger.room_open(d.id)
+	var l := doors + shut_doors
+	doors = l.filter(open)
+	shut_doors = l.filter(func(d): return not open.call(d))
 ## The floor plan a home has now; after building, the room is made anew.
 func lay_floor(k: String) -> void:
 	Place.set_room(base(k), floors[main.homes.shell(k)].floor, HOUSES[k].name)
@@ -225,7 +233,7 @@ func offer() -> Array:
 		var d: float = P.p.distance_to(base(id) + Vector2(q[1], q[2])) / float(q[3])
 		if d < 1. and d < least:
 			least = d
-			best = [q[0], q[4]]
+			best = [q[0], "빈집의 깃발 뒤집기" if q[0] == "model" and main.story.stay.may_flip() else q[4]]
 	for k in Nests.INNER: # the small door at the back
 		if Nests.INNER[k][0] == id and P.p.distance_to(Nests.before(k)) < .8 and P.p.distance_to(Nests.before(k)) / .8 < least:
 			least = P.p.distance_to(Nests.before(k)) / .8
@@ -319,6 +327,10 @@ func hours(now := false) -> void:
 		if k == null or q.get("secret", false) or is_same(coming.get("q"), q) or main.yut.on and q.who == YutTable.HOST or main.talking and main.mate.get("who") == q.who or main.story and (main.story.nests.stays(q) or main.story.running() and main.story.who == q.who):
 			continue
 		var to: Array = Nests.spot(main, q.who, k)
+		if k == Nests.BOAT:
+			if q.p != Guests.AWAY and (now or main.P.p.distance_to(q.p) > 40.):
+				main.guests.put(q, Guests.AWAY, 0.)
+			continue
 		if (q.p.distance_to(to[0]) > 1. or q.act == "sit" and to[2] < 0) and (now or main.P.p.distance_to(q.p) > 40. and main.P.p.distance_to(to[0]) > 40.):
 			settle(q, to, k)
 func keeper_in(who: String) -> bool:
@@ -377,7 +389,11 @@ func doing(k: String) -> bool:
 	if TELL.has(k):
 		var o: Array = TELL[k]
 		look(Vector2(P.p.x - base(id).x if k in ["drawer", "stamps"] else o[3][0], o[3][1]))
-		main.play._work(o[1], func(): say(o[0], next(k, main.story.nests.tells(k, o[4]))), o[2])
+		main.play._work(o[1], func():
+			if k == "model" and main.story.stay.may_flip():
+				main.story.stay.flip()
+			else:
+				say(o[0], next(k, main.story.stay.tells(o[4]) if k == "model" else main.story.nests.tells(k, o[4]))), o[2])
 		return true
 	if k.begins_with("seed_"):
 		var c := k.trim_prefix("seed_")
@@ -601,7 +617,7 @@ func through(k: String, inward: bool) -> void:
 		going = {t = 0., to = mats[k] if inward else Nests.before(k), a = PI if inward else Nests.INNER[k][3], went = false}
 		main.hud.note("", "")
 		return
-	var d: Dictionary = doors.filter(func(q): return q.id == k)[0]
+	var d: Dictionary = (doors + shut_doors).filter(func(q): return q.id == k)[0]
 	if inward:
 		if is_home(k):
 			lay_floor(k)

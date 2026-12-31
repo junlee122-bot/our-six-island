@@ -39,7 +39,12 @@ func _go() -> void:
 	m.begin()
 	var sh: Shop = m.shop
 	var only := OS.get_cmdline_user_args()
-	ok("a door for every room and home", sh.doors.size() == Shop.ROOMS.values().filter(func(q): return q.door != "").size() + m.FRIENDS.size()) # the others are reached from inside: the glass room, the rooms behind the shops
+	if "dock" in only: # there is such a door only where 나루 lives
+		var l := {}
+		for w in Nests.HOST.values() + Nests.ALSO.values():
+			l[w] = ["house", 0]
+		m.ledger.hear({way = "few", day = 1, live = l, coming = null})
+	ok("a door for every room and home", sh.doors.size() == Shop.ROOMS.keys().filter(func(k): return Shop.ROOMS[k].door != "" and m.ledger.room_open(k)).size() + m.FRIENDS.size()) # the others are reached from inside: the glass room, the rooms behind the shops
 	var n := {seats = 0, things = 0, steps = 0, talks = 0, doors = 0}
 	for d in sh.doors:
 		if only and not d.id in only:

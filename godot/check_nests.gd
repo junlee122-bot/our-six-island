@@ -148,6 +148,8 @@ func _init() -> void:
 		dawn()
 		keeping()
 		m.become("minseo")
+	if "dock" in only: # on an island where everybody has moved in: else there is no such door
+		m.ledger.hear({way = "few", day = Purse.day(), live = _everybody(), coming = null})
 	doors_()
 	things()
 	scenes()
@@ -155,6 +157,11 @@ func _init() -> void:
 	print("asked %d   problems %d" % [asked, bad])
 	quit(bad)
 var only: Array = []
+func _everybody() -> Dictionary:
+	var l := {}
+	for w in Nests.HOST.values() + Nests.ALSO.values():
+		l[w] = ["house", 0]
+	return l
 
 func hours_() -> void:
 	fresh("jeong", 0)
@@ -218,6 +225,8 @@ func doors_() -> void:
 		m.end_talk()
 		# invited
 		fresh(w, 32)
+		if w == "naru": # the news of the move comes first (check_stay.gd)
+			m.bond.of(w).said.moved = Purse.day() - 9
 		hour_of(k, false)
 		at(b.p + Vector2(.9, .7))
 		m.talk_to(b)

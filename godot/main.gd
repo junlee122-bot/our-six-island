@@ -435,6 +435,7 @@ var title := Title.new()
 var net := Net.new()
 var ride := Ride.new()
 var bond: Bond
+var ledger: Ledger # who lives here
 var guests: Guests
 var flock := Flock.new()
 var story: Story
@@ -464,6 +465,8 @@ func _extras() -> void:
 	play.lay()
 	add_child(net)
 	net.setup(self)
+	ledger = Ledger.new(self)
+	ledger.recall()
 	bond = Bond.new(self)
 	_flag()
 	add_child(flock)
@@ -1200,6 +1203,9 @@ func pick(i: int) -> void:
 	if ask[1] is String and ask[1] == "nest":
 		story.nests.begin(mate.who)
 		return
+	if ask[1] is String and str(ask[1]).begins_with("stay_"):
+		story.stay.answer(ask[1])
+		return
 	if ask[1] is String and str(ask[1]).begins_with("visit_"):
 		story.visit.answer(ask[1] == "visit_yes")
 		return
@@ -1722,6 +1728,7 @@ func move_cam(dt: float, now: bool) -> void:
 		yut.look(cam, dt)
 	story.visit.look(cam)
 	story.tales.look(cam)
+	story.stay.frame(cam)
 	if eye:
 		cam.rotation.x = -c.pitch
 	elif sky_ > .001 and c.sky < .5:

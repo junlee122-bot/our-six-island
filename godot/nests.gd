@@ -96,6 +96,12 @@ func host(k: String) -> Dictionary:
 static func where(m: Node3D, who: String):
 	var t: String = m.sky.time
 	var odd := Purse.day() % 2 == 1
+	if who in m.FRIENDS:
+		return null
+	if m.ledger and not m.ledger.lives(who):
+		return null if Guests.is_guest(who) else _by_day(m, who, t)
+	if Guests.is_guest(who):
+		return room_of(who) if t == "night" else ""
 	match who:
 		"muzan": # behind his shop while it opens, at the counter when it is dark
 			return {day = "", dusk = "parlor", night = "antique"}[t]
@@ -119,8 +125,27 @@ static func where(m: Node3D, who: String):
 	if k == "":
 		return null
 	return k if t == "night" else WORK[who]
+## Who has no house here yet comes to work with the first boat and goes home with the last, whoever they are. What a shop opens for stays open:
+## the two who begin when it grows dark stay through the night and take the morning boat instead.
+const BOAT := "boat"
+static func _by_day(m: Node3D, who: String, t: String):
+	match who:
+		"muzan":
+			return "antique" if t == "night" else ""
+		"shanks":
+			return "tavern"
+		"charong":
+			return "tea" if t != "night" else BOAT
+		"mongeul": # for a chapter of hers she stays with the sheep
+			return BOAT if t == "night" and m.story and not (m.story.running() or m.story.hung or m.story.visit.stage or m.story.ready("mongeul") or m.story.coda("mongeul")) else ""
+	return BOAT if t == "night" else WORK.get(who, "")
 const WORK := {nasera = "seed", lux = "harbor", jjajang = "post", hyungman = "realty", bongmison = "realty", valkyrie = "wood", gwen = "clothes", makima = "clothes", himmel = "bakery", frieren = "bakery", thresh = "lamps", beatrice = "museum"}
 static func spot(m: Node3D, who: String, k: String) -> Array: # [where, which way, which seat or -1]
+	if k == BOAT:
+		return [Guests.AWAY, 0., -1]
+	if k == "" and Guests.is_guest(who): # who came as a guest keeps the places they are fond of
+		var g: Array = Guests.due(who, "dusk" if m.sky.time != "day" else "day")
+		return [Vector2(g[0], g[1]), g[2], -1]
 	if k:
 		var q: Array = Shop.ROOMS[k].folk[who]
 		return [Shop.base(k) + Vector2(q[0], q[1]), q[2], q[3] if q.size() > 3 else -1]
@@ -165,6 +190,9 @@ func knock(k: String) -> void:
 	if s.running() or not out.is_empty() or main.haul.busy():
 		if main.haul.busy():
 			main.toast("두 손이 차 있어요")
+		return
+	if not people(k).any(func(w): return main.ledger.lives(w)):
+		main.hud.note(Shop.about(INNER[k][0]).name if INNER.has(k) else Shop.ROOMS[k].name, "안쪽 방은 아직 비어 있어요. %s 낮에만 섬에 와요." % Talk.topic(main.bond.name_of(HOST[k])))
 		return
 	var d: Vector2 = _door(k)[0]
 	main.play.empty()
@@ -236,7 +264,7 @@ func opening(who: String) -> Array:
 		return ["nested", [AFTER[who][int(rec(who).pick)]]]
 	if who == "mongeul" and (s.ready(who) or s.coda(who)): # that comes first, and out in the field
 		return []
-	if welcome(who) and not _known(who) and not main.bond.of(who).said.has("invited"):
+	if main.ledger.lives(who) and welcome(who) and not _known(who) and not main.bond.of(who).said.has("invited"):
 		return ["invited", [INVITE[who]]]
 	return []
 func asks(who: String) -> Array:
@@ -290,6 +318,9 @@ func _dark(k: String) -> void:
 	if l.any(func(w): return Shop.inside_at(body(w).p) == k):
 		return
 	told[k] = Purse.day()
+	if not l.any(func(w): return main.ledger.lives(w)):
+		main.hud.note(Shop.about(k).name, "모두 막배로 돌아갔어요. 볼일은 그대로 봐도 돼요.")
+		return
 	var in_: bool = INNER.values().any(func(q): return q[0] == k)
 	main.hud.note(Shop.about(k).name, ("안쪽 문에 불이 켜져 있어요. " if in_ else "") + "볼일은 그대로 봐도 돼요.")
 

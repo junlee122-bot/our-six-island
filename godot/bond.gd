@@ -108,6 +108,8 @@ func gave(who: String, k: String) -> int:
 
 # ---- what they say first
 func _line(who: String, k: String) -> String:
+	if main.story and main.story.stay.line(who, k):
+		return main.story.stay.line(who, k)
 	var i := wording(who, "line" + k)
 	return str(before[who]["line" + k][i][2] if i >= 0 else said[who].get(k, "")).replace("{me}", me())
 func _lately(r: Dictionary, k: String) -> bool:
@@ -138,6 +140,10 @@ func opening(who: String) -> Dictionary:
 			var v: Array = main.story.visit.opening()
 			if v:
 				o = {key = v[0], l = v[1]}
+		if o.is_empty() and main.story:
+			var v: Array = main.story.stay.opening(who)
+			if v:
+				o = {key = v[0], l = v[1]}
 		if o.is_empty() and main.story and main.story.nests.opening(who):
 			var v: Array = main.story.nests.opening(who)
 			o = {key = v[0], l = v[1]}
@@ -153,7 +159,7 @@ func opening(who: String) -> Dictionary:
 				var k: String = l[0] if l[0] in ["morning", "day", "dusk", "night"] and int(r.hi) != Purse.day() else l.pick_random()
 				o = {key = k, l = [text(who, k)]}
 		if o.is_empty(): # everything has been said this week
-			var l = w.open.get(sky.weather, w.open.get(sky.time)) # never `any`: those are the words for somebody new
+			var l = [main.story.stay.line(who, sky.time)] if main.story and main.story.stay.line(who, sky.time) else w.open.get(sky.weather, w.open.get(sky.time)) # never `any`: those are the words for somebody new
 			o = {key = "", l = l if l and l[0] != _line(who, "hello") else [_line(who, "again")]}
 	told = {who = who, key = o.key}
 	return o
@@ -237,7 +243,7 @@ func post() -> Dictionary:
 func next_letter(who: String) -> String:
 	var r := of(who)
 	var today := Purse.day()
-	if int(r.met) < 0 or today <= int(r.met) or not wrote.has(who): # guests write once they have settled
+	if int(r.met) < 0 or today <= int(r.met) or not wrote.has(who) or not main.ledger.lives(who): # whoever goes home at night writes once they have settled
 		return ""
 	var own: bool = who == "nasera" and main.me.who == "hohyeon"
 	var l: Dictionary = wrote["nasera-hohyeon"] if own else wrote[who]
@@ -327,6 +333,8 @@ static func clean(o) -> Dictionary:
 				r.visit = Visit.clean(q.visit)
 			if q.get("nest") is Dictionary:
 				r.nest = Nests.clean(q.nest)
+			if q.get("stay") is Dictionary:
+				r.stay = Stay.clean(q.stay)
 			if is_same(q.get("wrote"), true):
 				r.wrote = true
 			for k in ["said", "reached"]:

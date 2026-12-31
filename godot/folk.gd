@@ -110,7 +110,7 @@ static func folk(b: Book) -> void:
 	plate(b, p, Rect2(710, 44, 220, 250), Book.CELL, 28)
 	portrait(p, who, Rect2(716, 48, 208, 242))
 	b._words(p, name, Rect2(956, 60, 300, 62), 48, Book.INK, false, true)
-	b._words(p, WORK[who], Rect2(958, 128, 340, 34), 22, Book.SOFT)
+	b._words(p, WORK[who].trim_suffix(", 손님") if b.main.ledger.lives(who) else WORK[who], Rect2(958, 128, 340, 34), 22, Book.SOFT)
 	b._words(p, Bond.NAMED[Bond.step(r.n)], Rect2(958, 184, 340, 40), 29, CORAL)
 	bar(p, int(r.n), Rect2(958, 232, 330, 14))
 	b._press(p, "간단히 보기" if full else "사이 자세히", Rect2(954, 256, 176, 44), func(): full = not full; b.draw_all())

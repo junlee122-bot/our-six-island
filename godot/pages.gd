@@ -151,6 +151,16 @@ func step(dt: float) -> void:
 	t += dt
 	if owed and t > REST and not busy and not clash:
 		write()
+## Everything as it is now, on the island before anything else is asked of it. Two or three goes at most; then it is asked all the same.
+func flush(then: Callable, goes := 3) -> void:
+	if busy:
+		net.get_tree().create_timer(.3).timeout.connect(flush.bind(then, goes))
+		return
+	write(func():
+		if (owed or under) and goes > 1 and not clash:
+			flush(then, goes - 1)
+		else:
+			then.call())
 func write(then := Callable()) -> void:
 	t = 0.
 	if busy or clash or not net.key or net.who != main.me.who:

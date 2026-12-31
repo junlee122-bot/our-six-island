@@ -35,7 +35,7 @@ func step(dt: float, now := false) -> void:
 	next = 1.
 	for g in ALL:
 		var q := body(g[0])
-		if q.is_empty() or main.talking and main.mate.get("who", "") == g[0]:
+		if q.is_empty() or main.ledger.lives(g[0]) or q.get("secret", false) or main.talking and main.mate.get("who", "") == g[0]:
 			continue
 		var want := due(g[0], main.sky.time)
 		var to := Vector2(want[0], want[1]) if want else AWAY

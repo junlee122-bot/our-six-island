@@ -47,6 +47,7 @@ var lamb_with := false
 var visit: Visit # an outing of its own: visit.gd
 var arrival: Arrival # the first day: arrival.gd
 var nests: Nests # where residents live: nests.gd
+var stay: Stay # 나루, who came as a guest: stay.gd
 var tales: Tales # what the others have to tell: tales.gd
 var hung: Node3D # her hat on the fence, one morning
 var evening := -1 # the day whose gate has been shut before your eyes
@@ -60,6 +61,7 @@ func _init(m: Node3D, f: Flock) -> void:
 	arrival = Arrival.new(self)
 	nests = Nests.new(self)
 	tales = Tales.new(self)
+	stay = Stay.new(self)
 	marks()
 
 # ---- the record: r.story = {done, day, picks: {"14": 0 or 1}, note, seat}
@@ -82,6 +84,8 @@ func ready(w: String) -> int:
 	if not TITLES[w].has(k): # not written yet
 		return 0
 	var today := Purse.day()
+	if not main.ledger.lives(w) and Tales.ROOM.has(w) and Nests.HOST.has(Tales.room_for(w, k)): # it is played in a room of their own, and they have none yet
+		return 0
 	if int(r.n) < k or int(r.reached.get(str(k), -1)) >= today or int(s.day) >= 0 and today - int(s.day) < GAP:
 		return 0
 	return k
@@ -143,6 +147,8 @@ func coda(w: String) -> bool:
 	return int(r.story.done) >= Bond.STEPS.size() and not r.story.get("coda", false) and r.said.has("story100") and Purse.day() > int(r.said.story100)
 ## An extra thing to say when a chapter is open.
 func asks(w: String) -> Array:
+	if stay.asks(w) and not running():
+		return stay.asks(w)
 	var own: Array = [[open_with(w), "story"]] if w != "mongeul" and not running() and ready(w) and tales.here(w) else [] # some of hers are for her own room
 	if nests.asks(w):
 		return own + nests.asks(w)
@@ -189,6 +195,7 @@ func stop() -> void:
 	nests.stop()
 	arrival.stop()
 	tales.stop()
+	stay.stop()
 	if step_ > 0 and TITLES.has(who) and who != "mongeul": # back to where the hour has them
 		_settle(her())
 	var q := mongeul()
@@ -890,6 +897,7 @@ func step(dt: float) -> void:
 	nests.step(dt)
 	arrival.step(dt)
 	tales.step(dt)
+	stay.step(dt)
 	main.sky.mist = move_toward(main.sky.mist, mist, dt * .45)
 	for g in glints:
 		g.n.rotation.z += dt * 1.6
