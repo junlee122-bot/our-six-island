@@ -1,0 +1,66 @@
+# 범타듀밸리2를 GitHub의 맥에서 켜 본다. 섬 서버에 잇지 않는 혼자 하기 판만 쓴다. 비밀 값은 하나도 쓰지 않는다.
+# 이 파일이나 tools/mac-try/를 이 브랜치에 올릴 때만 돈다. 무엇도 배포하지 않는다.
+name: Mac try
+
+on:
+  push:
+    branches: [claude/dazzling-volta-yqxca8]
+    paths: ['.github/workflows/mac-try.yml', 'tools/mac-try/**']
+
+concurrency:
+  group: mac-try
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GAME: dd6a37fa5dd48025f903d7a65de117e50d96382d
+  GODOT: https://github.com/godotengine/godot/releases/download/4.8-stable
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: claude/dreamy-einstein-x142a5, path: game, fetch-depth: 50 }
+      - run: git -C game checkout -q "$GAME" && git -C game log -1 --format='%h %s'
+      - uses: actions/cache@v4
+        id: app
+        with: { path: app.zip, key: "mac-app-${{ env.GAME }}" }
+      - if: steps.app.outputs.cache-hit != 'true'
+        run: |
+          set -eo pipefail
+          curl -sSLO $GODOT/Godot_v4.8-stable_linux.x86_64.zip && unzip -q Godot_*.zip
+          curl -sSLo t.tpz $GODOT/Godot_v4.8-stable_export_templates.tpz
+          T=~/.local/share/godot/export_templates/4.8.stable; mkdir -p $T; unzip -qj t.tpz templates/macos.zip templates/version.txt -d $T; rm t.tpz
+          G=$PWD/Godot_v4.8-stable_linux.x86_64
+          mkdir nm && (cd nm && npm init -y >/dev/null && npm i --silent three@0.186.0 esbuild@0.27.3 playwright-core@1.56.1) && ln -s ../nm/node_modules game/node_modules
+          cd game; mkdir -p godot/raw godot/baked
+          node godot-forge/moshi/forge.mjs /usr/bin/google-chrome godot/raw | tail -1 | cut -c1-80
+          node godot-forge/rooms/forge.mjs /usr/bin/google-chrome godot/raw | tail -1 | cut -c1-80
+          $G --headless --path godot --import >/dev/null 2>&1 || true
+          for w in island rooms leans; do $G --headless --path godot --script bake.gd -- $w 2>&1 | tail -1; done
+          git clean -fq godot
+          node godot-forge/release/build.mjs $G --for solo --platform mac-universal --seq 0 --show 0.4.1 --out ../out
+          mv ../out/*/*.zip ../app.zip
+
+  try:
+    needs: make
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-15-intel] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: claude/dreamy-einstein-x142a5, path: game, fetch-depth: 50, sparse-checkout: godot-forge/release }
+      - run: git -C game checkout -q "$GAME"
+      - uses: actions/cache/restore@v4
+        with: { path: app.zip, key: "mac-app-${{ env.GAME }}", fail-on-cache-miss: true }
+      - run: bash tools/mac-try/try.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "mac-${{ matrix.os }}", path: seen, retention-days: 7 }
