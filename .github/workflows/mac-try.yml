@@ -8,8 +8,7 @@ on:
     paths: ['.github/workflows/mac-try.yml', 'tools/mac-try/**']
 
 concurrency:
-  group: mac-try
-  cancel-in-progress: true
+  group: mac-try-${{ github.sha }}
 
 permissions:
   contents: read
@@ -24,11 +23,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with: { ref: claude/dreamy-einstein-x142a5, path: game, fetch-depth: 50 }
-      - run: git -C game checkout -q "$GAME" && git -C game log -1 --format='%h %s'
+      - run: git -C game checkout -q "$GAME" && { git -C game log -1 --format='시험하는 게임 %h %s'; git -C game log -1 --format='지금 작업 브랜치의 끝 %h %s' origin/claude/dreamy-einstein-x142a5; }
       - uses: actions/cache@v4
         id: app
-        with: { path: "*.zip", key: "mac-apps2-${{ env.GAME }}" }
+        with: { path: "*.zip", key: "mac-apps3-${{ env.GAME }}-${{ hashFiles('tools/mac-try/variant.py', 'tools/mac-try/mac_walk.gd') }}" }
       - if: steps.app.outputs.cache-hit != 'true'
         run: |
           set -eo pipefail
@@ -43,31 +43,44 @@ jobs:
           $G --headless --path godot --import >/dev/null 2>&1 || true
           for w in island rooms leans; do $G --headless --path godot --script bake.gd -- $w 2>&1 | tail -1; done
           git clean -fq godot
-          node godot-forge/release/build.mjs $G --for solo --platform mac-universal --seq 0 --show 0.4.1 --out ../out
-          mv ../out/*/*.zip ../app.zip; cd ..
-          # 이름만 다른 아주 작은 앱 둘: 한글 이름이 맥의 서명을 깨는지 보려는 것
-          for q in ko:범타 en:Bumta; do
-            d=tiny-${q%%:*}; mkdir $d; cp game/godot/export_presets.cfg $d/
-            printf 'config_version=5\n[application]\nconfig/name="%s"\nrun/main_scene="res://a.tscn"\n[rendering]\ntextures/vram_compression/import_etc2_astc=true\n' "${q#*:}" > $d/project.godot
-            printf '[gd_scene format=3]\n[node name="A" type="Node"]\n' > $d/a.tscn
-            $G --headless --path $d --export-release macOS "$PWD/$d.zip" 2>&1 | grep ERROR || true; ls -la $d.zip
-          done
+          make() { node godot-forge/release/build.mjs $G --for solo --platform mac-universal --seq 0 --show 0.4.1 --out ../out-$1 $2 && mv ../out-$1/*/*.zip ../$1.zip; }
+          V=../tools/mac-try/variant.py
+          make app                                                          # 지금 만들어지는 그대로
+          python3 $V godot name; make name --dirty                          # 안쪽 이름만 영문
+          python3 $V godot probe; make probe --dirty                        # 거기에 계측을 더한 것. 전달하지 않는다
+          ls -la ../*.zip
 
-  try:
+  sign:
     needs: make
     strategy:
       fail-fast: false
       matrix: { os: [macos-15, macos-15-intel] }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with: { ref: claude/dreamy-einstein-x142a5, path: game, fetch-depth: 50, sparse-checkout: godot-forge/release }
-      - run: git -C game checkout -q "$GAME"
       - uses: actions/cache/restore@v4
-        with: { path: "*.zip", key: "mac-apps2-${{ env.GAME }}", fail-on-cache-miss: true }
-      - run: bash tools/mac-try/try.sh
+        with: { path: "*.zip", key: "mac-apps3-${{ env.GAME }}-${{ hashFiles('tools/mac-try/variant.py', 'tools/mac-try/mac_walk.gd') }}", fail-on-cache-miss: true }
+      - run: bash tools/mac-try/sign.sh
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "mac-${{ matrix.os }}", path: seen, retention-days: 7 }
+        with: { name: "sign-${{ matrix.os }}", path: seen, retention-days: 30 }
+
+  play:
+    needs: make
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+        mode: [metal, metal-no-sdfgi, metal-medium, metal-low, simple]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env: { MODE: "${{ matrix.mode }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with: { path: "*.zip", key: "mac-apps3-${{ env.GAME }}-${{ hashFiles('tools/mac-try/variant.py', 'tools/mac-try/mac_walk.gd') }}", fail-on-cache-miss: true }
+      - run: bash tools/mac-try/play.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "play-${{ matrix.os }}-${{ matrix.mode }}", path: seen, retention-days: 30 }
