@@ -97,6 +97,7 @@ godot --headless --path godot --script check_talk.gd  # 모두의 모든 대답 
 godot --headless --path godot --script check_invite.gd  # 초대 정보를 못 적었을 때
 godot --headless --path godot --script check_nests.gd  # 주민 집: 때마다 어디 있는지, 문 두드리기, 함께 하는 일, 다음 날 (-- hours, 또는 방 이름 몇 개씩)
 godot --headless --path godot --script check_snags.gd  # 문, 부두, 개울, 지도, 미용실, 뛰는 중, 벽 앞, 비와 눈, 화질
+godot --headless --path godot --script check_apart.gd  # 내 이야기 중에는 남에게 안 보이기: 모든 주민의 모든 장 (-- friends, 또는 주민 이름 몇 개씩)
 godot --headless --path godot --script check_mates.gd  # 거친 줄에서 친구가 튀지 않고 걷는지
 node --experimental-strip-types --no-warnings moshi-server/check.mjs  # 섬 서버만: 열쇠, 기록, 되돌리기, 사본
 node --experimental-strip-types --no-warnings moshi-server/check_ledger.mjs  # 섬 장부: 동시에 묻기, 활동일, 사본, 옛 섬

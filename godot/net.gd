@@ -289,17 +289,17 @@ func _hear(raw: String) -> void:
 					_gone(x)
 			_wear()
 			main.homes.anew()
-			main.hud.friends(mates.keys().map(func(x): return main.NAMES[x]))
+			_list()
 		"came":
 			if w in main.FRIENDS and w != main.me.who:
 				var new_: bool = not mates.has(w)
 				_mate(w)
-				main.hud.friends(mates.keys().map(func(x): return main.NAMES[x]))
+				_list()
 				if new_ and Time.get_ticks_msec() - int(left.get(w, -1000000)) > 60000: # not every time a line stumbles
 					main.toast("%s%s 섬에 왔어요" % [main.NAMES[w], "이" if (main.NAMES[w].unicode_at(main.NAMES[w].length() - 1) - 0xAC00) % 28 else "가"])
 		"gone":
 			_gone(w)
-			main.hud.friends(mates.keys().map(func(x): return main.NAMES[x]))
+			_list()
 		"ats":
 			for q in m.get("l", []):
 				if q is Dictionary and mates.has(q.get("who")):
@@ -317,7 +317,10 @@ func _hear(raw: String) -> void:
 				main.homes.fresh = true
 		"at", "as", "wear":
 			if mates.has(w):
+				var was: bool = mates[w].off
 				mates[w].see(m)
+				if mates[w].off != was:
+					_list()
 		"call":
 			if mates.has(w):
 				main.shop.ring_bell()
@@ -327,6 +330,9 @@ func _hear(raw: String) -> void:
 				main.hud.said(main.NAMES[w], m.text, false)
 				main.hud.bubble(w, m.text)
 				mates[w].talks = 1.2 + .07 * m.text.length()
+## Who is here, by name.
+func _list() -> void:
+	main.hud.friends(mates.keys().map(func(x): return main.NAMES[x] + (" · 이야기 중" if mates[x].off else "")))
 func _mate(w: String) -> Mate:
 	if not mates.has(w):
 		mates[w] = Mate.new(main, w)
@@ -359,6 +365,12 @@ func _tell(dt: float) -> void:
 	if at_t < EVERY:
 		return
 	at_t = 0.
+	if main.story.apart: # only that you are busy: not with whom, nor where
+		sent_at = []
+		if sent != OFF:
+			sent = OFF
+			_say({"t": "as", "as": OFF})
+		return
 	var P = main.P
 	var r: Vector3 = P.fig.root.position
 	var p := [snappedf(r.x, .01), snappedf(r.y, .01), snappedf(r.z, .01), snappedf(wrapf(P.a, -PI, PI), .01), snappedf(P.stride, .1)]
@@ -374,6 +386,7 @@ func _tell(dt: float) -> void:
 		w[k] = main.me[k]
 	if JSON.stringify(w) != worn:
 		_wear()
+const OFF := {act = "idle", off = true}
 ## Only what can be seen. `n` goes up whenever a movement or a feeling begins anew.
 func seen() -> Dictionary:
 	var P = main.P

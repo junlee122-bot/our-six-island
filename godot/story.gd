@@ -170,6 +170,20 @@ func mongeul() -> Dictionary:
 	return main.crowd.filter(func(q): return q.who == "mongeul")[0]
 func running() -> bool:
 	return who != ""
+## What is seen by one friend alone (design paper 39): while a resident stands somewhere, or a sky hangs there, for your eyes only, the others would see you
+## talk to nobody. So they do not see you either, nor you them; the resident goes about the usual day for them. Walk away from a scene that waits, and you are back.
+## Every scene comes under this by itself: whoever takes part in one is marked `secret`.
+const NEAR := [12., 16.]
+var apart := false
+func _apart() -> bool:
+	if not main.started or main.title.visible:
+		return false
+	if arrival.stage: # nobody else sees that boat; on the pier they may come and say hello
+		return arrival.stage in ["boat", "land"]
+	if not running() or mode == "home":
+		return false
+	var q := her()
+	return q.get("secret", false) and q.p.distance_to(main.P.p) < NEAR[int(apart)]
 ## The morning after everything: they have heard and said it all, and one more thing can happen. It waits for ever, too.
 func coda(w: String) -> bool:
 	if not CODA.has(w) or not has(w):
@@ -945,6 +959,7 @@ func picked(i: int) -> bool:
 		_done(i)
 	return true
 func step(dt: float) -> void:
+	apart = _apart()
 	visit.step(dt)
 	nests.step(dt)
 	arrival.step(dt)

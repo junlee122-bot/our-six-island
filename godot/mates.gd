@@ -18,7 +18,10 @@ var is_ := {act = "idle"}
 var hop := -1.
 var talks := 0.
 var arms: Node3D # what they carry
-var here := false # we know where they are
+var here := false # we know where they are, and they are to be seen
+var off := false # in a story of their own (story.gd, `apart`)
+var hold := 0. # and just back from it: where they are comes a moment later
+var veil := 0. # 1: not to be seen
 var rod: MeshInstance3D # and its line, while they fish
 var line: MeshInstance3D
 var beast: Yodongi # 민재 comes riding
@@ -121,6 +124,9 @@ func see(m: Dictionary) -> void:
 		gap = minf(gap, Time.get_ticks_msec() - s) if here else Time.get_ticks_msec() - s
 		rough = maxf(rough * .985, Time.get_ticks_msec() - s - gap)
 		steps.append([s, Vector3(q[0], q[1], q[2]), float(q[3]), float(q[4])])
+		if off or hold > 0.:
+			steps = [steps[-1]]
+			return
 		if steps.size() > 40:
 			steps.pop_front()
 		here = true
@@ -128,6 +134,13 @@ func see(m: Dictionary) -> void:
 func _do(o: Dictionary) -> void:
 	var was := is_
 	is_ = o
+	if (o.get("off") == true) != off:
+		off = not off
+		here = here and not off
+		steps = []
+		hold = 0. if off else .3
+		if off:
+			main.hud.hush(who)
 	is_.act = str(o.get("act", "idle"))
 	fig.pose = str(o.get("pose", "chair")) if is_.act == "sit" and Figure.SITS.has(o.get("pose", "chair")) else fig.pose
 	fig.seat = float(o.get("seat", .48))
@@ -163,10 +176,19 @@ func _do(o: Dictionary) -> void:
 	fig.load_on = arms != null
 
 func step(dt: float) -> void:
-	_where(dt)
+	if hold > 0.:
+		hold -= dt
+		if hold <= 0. and steps: # they step out where they are now, not from where they were
+			p = Vector2(steps[-1][1].x, steps[-1][1].z)
+			y = steps[-1][1].y
+			a = steps[-1][2]
+			here = true
+	if here:
+		_where(dt)
+	_fade(dt)
 	var r := fig.root
 	var inside: bool = main.shop.inside()
-	r.visible = here and p.distance_to(main.P.p) < (30. if inside else 200.) and (p.x > Place.ROOMS_AT) == (main.P.p.x > Place.ROOMS_AT)
+	r.visible = (here or off) and veil < 1. and p.distance_to(main.P.p) < (30. if inside else 200.) and (p.x > Place.ROOMS_AT) == (main.P.p.x > Place.ROOMS_AT)
 	if arms:
 		arms.visible = r.visible
 	if beast:
@@ -176,7 +198,7 @@ func step(dt: float) -> void:
 		return
 	r.position = Vector3(p.x, y, p.y)
 	r.rotation.y = a
-	var act: String = is_.act
+	var act: String = "wave" if off else is_.act # a small goodbye
 	var pt := fig.parts
 	pt.scarf.visible = main.sky.snow > .35 and not inside
 	pt.umbrella.visible = main.sky.rain > .3 and not inside and act in ["idle", "wave"] and not fig.cup and fig.tool_k == "" and not arms
@@ -203,6 +225,12 @@ func step(dt: float) -> void:
 	_rod(act == "fish")
 	if arms:
 		arms.global_transform = main.haul.in_arms(fig, Haul.KINDS[is_.carry], 0.)
+func _fade(dt: float) -> void:
+	var was := veil
+	veil = move_toward(veil, 1. if off or not here or main.story.apart else 0., dt / .8)
+	if veil != was:
+		for n: GeometryInstance3D in fig.root.find_children("*", "GeometryInstance3D", true, false):
+			n.transparency = smoothstep(.35, 1., veil)
 ## Between the two steps that lie on either side of a moment ago.
 func _where(dt: float) -> void:
 	if steps.is_empty():

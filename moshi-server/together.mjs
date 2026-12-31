@@ -52,6 +52,12 @@ try {
   await b.gd('go(shop.mats.tavern)'); ok('gone into a room: out of sight', await seen(a, 'jaemin', (e) => !e.seen && e.p[0] > 600)); await a.gd('go(shop.mats.tavern + Vector2(0.0, -1.0))'); ok('and in the same room again', await seen(a, 'jaemin', (e) => e.seen));
   await a.gd('go(Vector2(1.0, 5.4))'); await b.gd('go(Vector2(2.0, 6.0))');
 
+  // a story of one's own: the other sees them go, and not where; and is not seen in it
+  const her = await b.gd('[story.seeds.body().p.x, story.seeds.body().p.y]'); await b.gd(`go(Vector2(${her[0] + 0.9}, ${her[1] + 0.4}))`); await b.gd('bond.of("nasera").set("met", 1)'); await b.gd('bond.of("nasera").set("n", 20)'); await a.gd(`go(Vector2(${her[0] + 0.4}, ${her[1] + 1.2}))`);
+  ok('both beside 나세라', await seen(a, 'jaemin', (e) => e.seen) && await seen(b, 'minjae', (e) => e.seen)); await b.gd('story.begin("nasera")');
+  ok('a story begins: gone for the other, and the list says so', await b.gd('story.running()') && await seen(a, 'jaemin', (e) => !e.seen && !e.here) && (await a.look()).here.join() === '유하 · 이야기 중'); ok('and the other is not in it', await seen(b, 'minjae', (e) => !e.seen && e.here));
+  await b.gd('story.stop()'); ok('broken off: both there again', await seen(a, 'jaemin', (e) => e.seen && e.here) && await seen(b, 'minjae', (e) => e.seen) && (await a.look()).here.join() === '유하'); await a.gd('go(Vector2(1.0, 5.4))'); await b.gd('go(Vector2(2.0, 6.0))');
+
   // the server goes away and comes back
   k.kill(); s = await until(async () => { const l = await a.look(); return l.state !== 'on' && l; }, 60000);
   ok(`cut off, and told so: ${s?.here}`, s?.here?.[0]?.includes('다시 잇는'));

@@ -260,7 +260,7 @@ func _walk(q: Dictionary, g: Dictionary, dt: float) -> void:
 	if main.shop.inside() == (here_.x > Place.ROOMS_AT):
 		side = _round(main.P.p - here_, fwd, false)
 		for w in main.net.mates: # and the friends who are here
-			side = side if side else _round(main.net.mates[w].p - here_, fwd, false)
+			side = side if side or not main.net.mates[w].here else _round(main.net.mates[w].p - here_, fwd, false)
 	for o in main.crowd:
 		if o == q or absf(o.p.x - here_.x) > 1.6 or absf(o.p.y - here_.y) > 1.6:
 			continue
