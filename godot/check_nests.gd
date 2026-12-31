@@ -233,8 +233,9 @@ func doors_() -> void:
 		m.end_talk()
 		# invited
 		fresh(w, 32)
-		if w == "naru": # the news of the move comes first (check_stay.gd)
+		if w in ["naru"] + Settle.WHO: # the news of the move comes first (check_stay.gd, check_settle.gd)
 			m.bond.of(w).said.moved = Purse.day() - 9
+			m.bond.of(w).said.settled = Purse.day() - 8
 		hour_of(k, false)
 		at(b.p + Vector2(.9, .7))
 		m.talk_to(b)
