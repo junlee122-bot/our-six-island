@@ -34,6 +34,8 @@ func know(w: String, n: int, more := {}) -> Dictionary:
 			r.said[str(k)] = Purse.day() - 2
 			r.reached[str(k)] = Purse.day() - 2
 	r.merge(more, true)
+	if r.has("stay"):
+		r.stay = Settle.clean(r.stay) if w in Settle.WHO else Stay.clean(r.stay)
 	b.all()[w] = r
 	return r
 func hour(t: String, sky := "clear") -> void: # everybody where they belong, with you far away
@@ -251,6 +253,7 @@ func go() -> void:
 	hour("day")
 	ok("a name, the crates, and a door", S.lives() and S.left.size() == 2 and m.shop.doors.filter(func(d): return d.id == "dock").size() == 1)
 	ok("they are at the pier, as every day", body("naru").p.distance_to(Vector2(8.6, 35.55)) < .1)
+	S.rec().flag = Purse.day() - 1
 	l0 = say_to("naru")
 	ok("to the one who turned the flag: " + l0, l0.begins_with("왔어! 어젯밤엔"))
 	m.end_talk()

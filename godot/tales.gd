@@ -214,7 +214,8 @@ func _hinge(r: int) -> void:
 	var seen := is_same(s.rec("ttukkang").get("thread"), true) # only who has stood before it can speak of it
 	var a: int = await s.ask("문 앞에 파란 실이 떨어져 있던데." if seen else "근데 왜 그렇게 빨리 아니래?", "그럼 그 사람한테 고맙다고 전해 줘.")
 	await s.say(["…바람이 떨어뜨린 거야. 내 머리띠는 원래 한 올 모자라."] if a == 0 and seen else ["원래 남의 일은 빨리 대답해야 돼.", "…느리게 대답하면 아는 사람 같잖아."] if a == 0 else ["내가 어떻게 전해. 모르는 사람인데.", "…들으면 좋아하겠네. 그 사람."])
-	await s.say(["이왕 온 거, 문 하나만 봐 줘. 우리 집 거."])
+	var mine: bool = main.ledger.lives("ttukkang") # until she lives here it is the door of an empty room
+	await s.say(["이왕 온 거, 문 하나만 봐 줘. " + ("우리 집 거." if mine else "뒷방 거. 아무도 안 사는 방.")])
 	s.shut()
 	await s.to(DOOR + Vector2(1.35, .75), 1.7)
 	s.turn_to(DOOR)
@@ -223,7 +224,7 @@ func _hinge(r: int) -> void:
 	s.voice("끼이이익—", _at_door())
 	await s.hands("door")
 	s.turn_to(main.P.p)
-	await s.say(["섬에서 제일 삐걱대지.", "남의 건 다 고치… 다 고쳐져 있던데. 내 건 고쳐 준다는 사람이 없어서."])
+	await s.say(["섬에서 제일 삐걱대지.", "남의 건 다 고치… 다 고쳐져 있던데. 내 건 고쳐 준다는 사람이 없어서." if mine else "남의 건 다 고치… 다 고쳐져 있던데. 빈방 문은 고쳐 달라는 사람이 없어서."])
 	a = await s.ask("내가 고쳐 줄게.", "이 소리는 그냥 두자.")
 	if a == 0:
 		await s.say(["…네가? 어. 거기 기름 있어. 경첩은 아래 것부터."])
@@ -715,6 +716,8 @@ func marks() -> void:
 # ---- in the main loop
 ## Nobody speaks of a visit there never was.
 func after_line(w: String, k: int, pick: int, line: String) -> String:
+	if w == "ttukkang" and k == 30 and pick == 0 and not main.ledger.lives(w): # and nobody lives behind it yet
+		return "뒷문이 너무 조용해. 빈방인 게 이제야 티가 나."
 	return "문이 너무 조용해. 이제 네가 오면… 두드려. 한 번만." if w == "ttukkang" and k == 30 and pick == 0 and not s.rec(w).has("came") else line
 func offer() -> Array:
 	return ["story", "깡, 깡깡"] if due < 0. and ring.is_empty() and _mine() and s.pick_of("ttukkang", 14) == 0 and int(main.bond.of("ttukkang").said.get("anvil_reply", -1)) != Purse.day() and main.P.p.distance_to(STAND) < .7 else []

@@ -345,7 +345,7 @@ static func clean(o) -> Dictionary:
 			if q.get("nest") is Dictionary:
 				r.nest = Nests.clean(q.nest)
 			if q.get("stay") is Dictionary:
-				r.stay = Stay.clean(q.stay)
+				r.stay = Settle.clean(q.stay) if str(w) in Settle.WHO else Stay.clean(q.stay)
 			if is_same(q.get("wrote"), true):
 				r.wrote = true
 			for k in ["said", "reached"]:

@@ -40,6 +40,11 @@ const nothing = () => { const db = new DatabaseSync(':memory:'), sql = { exec: (
   ok('whoever only lives here is nothing somebody has been to', bare(sql));
 }
 { // ---- three days with somebody here between the first four, a fortnight after
+  // the two who live behind their work: a sign and a nearness of their own, and never the word of another
+  { const q = nothing(), i = new Ledger(q), two = (folk, n, did, sign = 'did') => JSON.stringify({ who: 'minjae', v: 1, mine: { beom: 5, bond: { [folk]: { n, stay: { [sign]: did } } } } }); let d = Date.UTC(2026, 0, 5, 3); i.open(d); i.wake(d);
+    ok('차롱 and 뚜깡: thirty, and what they did together', ['charong', 'ttukkang'].every((f, k) => i.ask('minjae', `asking-r${k}-1`, f, two(f, 29, 5), d) === 'not close enough' && i.ask('minjae', `asking-r${k}-2`, f, two(f, 99, -1), d) === 'not close enough' && i.ask('minjae', `asking-r${k}-3`, f, two(f, 99, 5, 'boat'), d) === 'not close enough') && i.ask('minjae', 'asking-r0-4', 'charong', two('ttukkang', 99, 5), d) === 'not close enough');
+    ok('one at a time', i.ask('minjae', 'asking-r0-5', 'charong', two('charong', 30, 5), d) === '' && i.ask('dowon', 'asking-r1-5', 'ttukkang', two('ttukkang', 30, 5), d) === 'one at a time'); d += DAY; ok('the pantry is hers', i.wake(d) && i.state(d).live.charong[0] === 'pantry');
+    ok('and the other not before the crates are unpacked', i.ask('dowon', 'asking-r1-6', 'ttukkang', two('ttukkang', 30, 5), d) === 'so soon after the last'); for (let k = 0; k < 3; k++) i.wake(d += DAY); ok('then she too', i.ask('dowon', 'asking-r1-7', 'ttukkang', two('ttukkang', 30, 5), d) === '' && i.wake(d += DAY) && i.state(d).live.ttukkang[0] === 'mend' && Object.keys(i.state(d).live).length === 10); }
   const { COMING } = await import('./src/ledger.ts'), sql = nothing(), l = new Ledger(sql); let t = Date.UTC(2026, 0, 5, 3), n = 0; const came = [], was = { ...COMING };
   for (const f of ['aa', 'bb', 'cc', 'dd', 'ee']) COMING[f] = { nest: `house_${f}`, need: 15, sign: 'boat' };
   l.open(t); for (let i = 0; i < 60; i++, t += DAY) { if (i % 5 === 3) continue; if (l.wake(t)) came.push(i); const next = ['naru', 'aa', 'bb', 'cc', 'dd', 'ee'][came.length]; if (next) l.ask('dowon', `asking-${n++}-000`, next, page('dowon', 50, 1, next), t); }

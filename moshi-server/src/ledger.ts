@@ -14,7 +14,9 @@ export const KEYS: Record<string, string[]> = { isle: ['k'], homes: ['folk'], mo
 /** Who lives here from the first day, and where: eight of them in seven houses. */
 export const FIRST: Record<string, string> = { fortune: 'prow', jjajang: 'quarters', hyungman: 'couple', bongmison: 'couple', gabung: 'lighthouse', nasera: 'ward', thresh: 'nest', jeong: 'plum' };
 /** Who may move in, to which house, how well one friend must know them (정), and what the two must have done together. */
-export const COMING: Record<string, { nest: string; need: number; sign: string }> = { naru: { nest: 'nh3', need: 15, sign: 'boat' } };
+export const COMING: Record<string, { nest: string; need: number; sign: string }> = {
+  naru: { nest: 'nh3', need: 15, sign: 'boat' }, ttukkang: { nest: 'mend', need: 30, sign: 'did' }, charong: { nest: 'pantry', need: 30, sign: 'did' }, // the last two: the rooms behind their work
+};
 const QUICK = 4, SOON = 3, LATER = 14; // the first four with three days between on which somebody was here; after that a fortnight by the calendar
 export type State = { way: 'all' } | { way: 'few'; day: number; live: Record<string, [string, number]>; coming: { folk: string; nest: string; day: number } | null };
 

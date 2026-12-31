@@ -1236,7 +1236,7 @@ func pick(i: int) -> void:
 	if ask[1] is String and ask[1] == "nest":
 		story.nests.begin(mate.who)
 		return
-	if ask[1] is String and str(ask[1]).begins_with("stay_"):
+	if ask[1] is String and (str(ask[1]).begins_with("stay_") or str(ask[1]).begins_with("settle_")):
 		story.stay.answer(ask[1])
 		return
 	if ask[1] is String and str(ask[1]).begins_with("visit_"):

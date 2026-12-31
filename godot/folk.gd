@@ -151,6 +151,10 @@ static func folk(b: Book) -> void:
 		told.append(Visit.TITLE)
 	if story.nests.done(who):
 		told.append(Nests.TITLE[who])
+	if who in Settle.WHO and story.settle.did(who):
+		told.append(Settle.NAME[who])
+	if told.size() > 5: # the line holds no more: the latest of them
+		told = ["…"] + told.slice(-5)
 	if told:
 		b._words(p, "함께한 이야기   " + " · ".join(told), Rect2(714, 700, 590, 32), 20, Book.BLUE)
 	b._press(p, "×", Rect2(1262, 24, 52, 52), b.close)

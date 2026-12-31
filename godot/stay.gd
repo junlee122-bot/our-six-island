@@ -1,7 +1,8 @@
 class_name Stay extends RefCounted
 ## 나루 stays (design paper 35). A guest who has always raced two paper boats alone gets somebody to race with; and one day misses no boat home any more.
 ## The boats are between the two of you, on every island. That they then live here is the island's own affair: the ledger says so, once, for everybody.
-## The record: r.stay = {boat: the day of the first race, pick: 0 or 1, word: the day they told you of the house, last: the day of the latest race}
+## The record: r.stay = {boat: the day of the first race, pick: 0 or 1, word: the day they told you of the house, last: the day of the latest race,
+## flag: the day it was you who turned the flag}. The two who follow, 뚜깡 and 차롱, have their own: settle.gd. The model of the island is here, for all three.
 const FROM := 14
 const HOME := 15 # how near one friend must be; the island looks for itself (ledger.ts)
 const WHO := "naru"
@@ -34,13 +35,13 @@ func rec() -> Dictionary:
 		r.stay = clean(null)
 	return r.stay
 static func clean(o) -> Dictionary:
-	var n := {boat = -1, pick = -1, word = -1, last = -1}
+	var n := {boat = -1, pick = -1, word = -1, last = -1, flag = -1}
 	if o is Dictionary:
 		for k in n:
 			if o.get(k) is float or o.get(k) is int:
 				n[k] = int(o[k])
 		if n.boat < 0 or not n.pick in [0, 1]:
-			n = {boat = -1, pick = -1, word = -1, last = -1}
+			n = {boat = -1, pick = -1, word = -1, last = -1, flag = -1}
 	return n
 func raced() -> bool:
 	return has() and int(rec().boat) >= 0
@@ -58,14 +59,16 @@ func may_race() -> bool:
 func may_ask() -> bool:
 	return main.ledger.few() and not lives() and not expected() and raced() and Purse.day() > int(rec().boat) and int(main.bond.of(WHO).n) >= HOME and int(rec().word) < 0
 func asks(who: String) -> Array:
-	return [] if who != WHO else ([[ASK_HOME, "stay_home"]] if may_ask() else []) + ([["한 판 더 할래" if raced() else ASK_RACE, "stay_race"]] if may_race() else [])
+	return s.settle.asks(who) if who != WHO else ([[ASK_HOME, "stay_home"]] if may_ask() else []) + ([["한 판 더 할래" if raced() else ASK_RACE, "stay_race"]] if may_race() else [])
 ## For Bond.opening.
 func opening(who: String) -> Array:
-	if who != WHO or not main.bond.met(WHO):
+	if who != WHO:
+		return s.settle.opening(who)
+	if not main.bond.met(WHO):
 		return []
 	var said: Dictionary = main.bond.of(WHO).said
 	if lives() and not said.has("moved"):
-		if has() and int(rec().word) >= 0:
+		if has() and int(rec().flag) >= 0:
 			return ["moved", ["왔어! 어젯밤엔 막배 소리 듣고도 안 뛰었어. …누워서 다리만 움찔했지.", "깃발 뒤집은 거 너지? 연꽃못까지 다섯 걸음이야. 재 봤어."]]
 		if raced() and int(rec().pick) == 0: # they lost, and have not forgotten it
 			return ["moved", ["나 이제 여기 살아. 지난번에 진 거, 한 판 더 하자!", "집은 서쪽 길 끝, 연꽃못 옆. 문 옆에 빨간 배 걸린 집."]]
@@ -82,7 +85,9 @@ const SAYS := {hello = "나루야. 연꽃못 옆에 빨간 배 걸린 집 있지
 func line(who: String, k: String) -> String:
 	return SAYS.get(k, "") if who == WHO and lives() else ""
 func answer(k: String) -> void:
-	if k == "stay_race":
+	if k.begins_with("settle_"):
+		s.settle.answer(k)
+	elif k == "stay_race":
 		_race()
 	elif k == "stay_home":
 		main.show_lines(["여기 살면 매일 네 배랑 붙을 수 있지? 접는 법은 내가 가르쳐 줄게.", "서쪽 길 끝에 빈집 하나 있잖아. 문 열면 연꽃못이고. 거기 물, 배 띄우기 딱 좋은데.",
@@ -224,17 +229,29 @@ func frame(cam: Camera3D) -> void:
 	cam.global_transform = cam.global_transform.interpolate_with(want, k)
 
 # ---- the flag on the model of the island
+## Whose flag it is that you could turn now, or "": of those who have told you, whoever told you first.
+func flag() -> String:
+	var l: Array = ([WHO] if main.ledger.few() and has() and int(rec().word) >= 0 and not lives() and not expected() else []) + s.settle.flags()
+	l.sort_custom(func(a, b): return int(main.bond.of(a).stay.word) < int(main.bond.of(b).stay.word))
+	return l[0] if l else ""
 func may_flip() -> bool:
-	return main.ledger.few() and has() and int(rec().word) >= 0 and not lives() and not expected()
+	return flag() != ""
+func label() -> String:
+	return "빈집의 깃발 뒤집기" if flag() == WHO else s.settle.label(flag())
 func flip() -> void:
-	if asking:
+	if asking or not may_flip():
 		return
 	asking = true
-	main.ledger.ask(WHO, _flipped)
-func _flipped(why: String) -> void:
+	var who := flag()
+	main.ledger.ask(who, func(why): _flipped(who, why))
+func _flipped(who: String, why: String) -> void:
 	asking = false
 	match why:
+		"" when who != WHO:
+			s.settle.up(who)
 		"":
+			rec().flag = Purse.day()
+			main.keep()
 			main.hud.note("섬 모형", "톡. 연꽃못 옆 빈집의 깃발이 빨간 쪽으로 넘어갔어요. 다음 첫배에 짐이 와요.")
 		"one at a time", "so soon after the last":
 			main.hud.note("섬 모형", "깃발이 뻑뻑해요. 먼저 온 이웃의 짐이 다 풀리면 다시 와 봐요.")
@@ -246,8 +263,8 @@ func tells(l: Array) -> Array: # of the model
 	if expected():
 		return ["연꽃못 옆 빈집의 깃발이 빨간 쪽이에요. 다음 첫배에 새 이웃이 와요."]
 	if lives():
-		return ["연꽃못 옆 집에 깃발 대신 작은 빨간 배가 붙어 있어요."] + l.slice(1)
-	return l
+		l = ["연꽃못 옆 집에 깃발 대신 작은 빨간 배가 붙어 있어요."] + l.slice(1)
+	return s.settle.tells(l)
 
 # ---- the house
 ## What stands at the door: the name beside it, a lamp of their own, and on the first day the crates.

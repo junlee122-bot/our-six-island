@@ -53,6 +53,7 @@ func _take(o: Dictionary) -> void:
 		main.shop.houses()
 	if main.story:
 		main.story.stay.marks()
+		main.story.settle.marks()
 ## Asks the island whether somebody may stay. Your page goes first, for the island looks into it. then("" | why)
 func ask(who: String, then: Callable) -> void:
 	if not main.net.on():

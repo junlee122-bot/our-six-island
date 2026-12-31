@@ -233,7 +233,7 @@ func offer() -> Array:
 		var d: float = P.p.distance_to(base(id) + Vector2(q[1], q[2])) / float(q[3])
 		if d < 1. and d < least:
 			least = d
-			best = [q[0], "빈집의 깃발 뒤집기" if q[0] == "model" and main.story.stay.may_flip() else q[4]]
+			best = [q[0], main.story.stay.label() if q[0] == "model" and main.story.stay.may_flip() else q[4]]
 	for k in Nests.INNER: # the small door at the back
 		if Nests.INNER[k][0] == id and P.p.distance_to(Nests.before(k)) < .8 and P.p.distance_to(Nests.before(k)) / .8 < least:
 			least = P.p.distance_to(Nests.before(k)) / .8

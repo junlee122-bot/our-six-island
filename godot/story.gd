@@ -48,6 +48,7 @@ var visit: Visit # an outing of its own: visit.gd
 var arrival: Arrival # the first day: arrival.gd
 var nests: Nests # where residents live: nests.gd
 var stay: Stay # 나루, who came as a guest: stay.gd
+var settle: Settle # and 뚜깡 and 차롱, who came only to work: settle.gd
 var days: Days # how everybody gets from one place to the next, and what is on today: days.gd
 var tales: Tales # what the others have to tell: tales.gd
 var hung: Node3D # her hat on the fence, one morning
@@ -63,6 +64,7 @@ func _init(m: Node3D, f: Flock) -> void:
 	nests = Nests.new(self)
 	tales = Tales.new(self)
 	stay = Stay.new(self)
+	settle = Settle.new(self)
 	days = Days.new(self)
 	marks()
 
@@ -166,9 +168,11 @@ func coda(w: String) -> bool:
 	return int(r.story.done) >= Bond.STEPS.size() and not r.story.get("coda", false) and r.said.has("story100") and Purse.day() > int(r.said.story100)
 ## An extra thing to say when a chapter is open.
 func asks(w: String) -> Array:
-	if stay.asks(w) and not running():
+	if w == Stay.WHO and stay.asks(w) and not running():
 		return stay.asks(w)
 	var own: Array = [[open_with(w), "story"]] if w != "mongeul" and not running() and ready(w) and tales.here(w) else [] # some of hers are for her own room
+	if w in Settle.WHO and not running():
+		own += settle.asks(w)
 	if nests.asks(w):
 		return own + nests.asks(w)
 	if own:
@@ -203,6 +207,7 @@ func begin(w: String) -> void:
 		100: _five(run)
 ## Broken off for good: another friend, bed, the title page. Nothing of it is written down.
 func stop() -> void:
+	var homing := mode == "home"
 	run += 1
 	mode = ""
 	page = Page.new()
@@ -215,12 +220,13 @@ func stop() -> void:
 	arrival.stop()
 	tales.stop()
 	stay.stop()
-	if step_ > 0 and TITLES.has(who) and who != "mongeul": # back to where the hour has them
+	if (step_ > 0 or settle.on or homing) and TITLES.has(who) and who != "mongeul": # back to where the hour has them
 		_settle(her())
 	var q := mongeul()
 	if q.get("secret", false): # curled up in the field, or out without her hat: only for the one who was here
 		_stand(q, HOME, .7)
 		q.erase("secret")
+	settle.stop()
 	who = ""
 	walk = null
 	way = []
@@ -246,6 +252,8 @@ func _finish(r: int, pick: int) -> void:
 	mist = 0.
 	main.sky.scene = ""
 	heel = false
+	go_home()
+func go_home() -> void: # on their feet when it is a step away
 	mode = "home"
 	var to_: Vector2 = HOME if who == "mongeul" else tales.home(who)[0][0]
 	if her().p.distance_to(to_) < 1. or her().p.distance_to(to_) > 30.:
@@ -917,6 +925,7 @@ func step(dt: float) -> void:
 	arrival.step(dt)
 	tales.step(dt)
 	stay.step(dt)
+	settle.step(dt)
 	days.step(dt)
 	main.sky.mist = move_toward(main.sky.mist, mist, dt * .45)
 	for g in glints:

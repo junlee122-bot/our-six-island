@@ -1,4 +1,4 @@
-// node moshi-server/move.mjs <godot> : an island that begins with eight, three real games on it, and 나루 who moves in.
+// node moshi-server/move.mjs <godot> : an island that begins with eight, three real games on it, 나루 who moves in, and 차롱 and 뚜깡 after them.
 // Two ask in the same moment; the night goes by; the one who was not there comes in the morning; the server falls over; an older copy is put back.
 import { inside, kit, letter, nap, until } from './kit.mjs';
 const k = await kit(process.argv[2]), { ok, owner, game, serve } = k; k.few = true;
@@ -16,6 +16,16 @@ try {
   const c1 = structuredClone(c0); for (const q of [...c1.moves, ...c1.homes, ...c1.awake]) q.day--; ok('the night', (await k.ask('/owner/import', { copy: c1, over: true })).status === 200);
   await all('they come in again, and 나루 lives here', lives, [a, b], true, 40000); await all('a door to knock at', door, [a, b], true); await all('the crates, for both', (g) => g.gd('story.stay.left.size()'), [a, b], 2);
   const c = await game('c'); await letter(c, cc); await inside(c); await all('who comes later finds the same', async (g) => (await lives(g)) && (await door(g)) && (await g.gd('ledger.since("naru")')) === (await a.gd('ledger.since("naru")')), [a, b, c], true); ok('and has no part of what the others did', (await c.gd('bond.all().has("naru")')) === false);
+  // and the two who only came to work: one friend's tea, another's embers
+  const past = async (n) => { const o = await copy(); for (const q of [...o.moves, ...o.homes, ...o.awake]) { q.day -= n; if (q.came) q.came -= n; } const last = Math.max(...o.awake.map((q) => q.day)); for (let i = 1; i < n; i++) o.awake.push({ day: last + i }); return (await k.ask('/owner/import', { copy: o, over: true })).status; };
+  const two = (w, pick) => `bond.all().set("${w}", {"n": 60, "met": 1, "last": 1, "day": -1, "up": 0, "hi": -1, "gift": -1, "said": {"known": 1}, "tastes": {}, "reached": {}, "story": {"done": ${w === 'charong' ? 2 : 3}, "day": 1, "picks": {"14": 0, "30": 0}, "note": 0}, "stay": {"did": 1, "pick": ${pick}, "word": 1, "flag": -1}})`;
+  for (const [i, [g, w, room, step, n]] of [[a, 'charong', 'pantry', 45, 9], [b, 'ttukkang', 'mend', 60, 10]].entries()) {
+    ok(`${w}: four days on`, (await past(4)) === 200); await all('they are all back', async (q) => (await q.look()).state === 'on', [a, b, c], true, 40000); await nap(400);
+    await g.gd(two(w, i)); await g.gd('keep()'); ok(`${w}: near enough, and still no room to play it in`, (await g.gd(`story.ready("${w}")`)) === 0 && (await g.gd('story.stay.flag()')) === w);
+    await g.gd('story.stay.flip()'); await all(`${w}: the flag, for everybody`, (q) => q.gd(`story.settle.expected("${w}")`), [a, b, c], true); ok(`${w}: it was theirs`, (await g.gd(`story.settle.rec("${w}").flag`)) > 0);
+    ok(`${w}: the night`, (await past(1)) === 200); await all(`${w} lives here`, (q) => q.gd(`ledger.lives("${w}")`), [a, b, c], true, 40000); ok(`${w}: in the ${room}, the ${n + 1}th`, await until(async () => (await copy()).homes.length === n + 1 && (await copy()).homes.some((h) => h.folk === w && h.nest === room)));
+    ok(`${w}: the chapter opens, for the one who is near`, await until(async () => (await g.gd(`story.ready("${w}")`)) === step)); ok(`${w}: and for nobody by it`, (await c.gd(`story.ready("${w}")`)) === 0 && !(await c.gd(`bond.all().has("${w}")`)));
+  }
   // their page is turned back: the house stays
   const olds = (await k.ask('/owner/olds?who=minjae')).olds; if (olds?.length) await k.owner('turn', 'minjae', { rev: olds.at(-1).rev }); await nap(500); await all('a page turned back moves nobody out', lives, [b, c], true);
   // the server falls over; and comes up without the word that made it begin with a few
