@@ -101,12 +101,16 @@ godot --headless --path godot --script check_snags.gd  # 문, 부두, 개울, �
 godot --headless --path godot --script check_day.gd  # 섬의 하루: 한국 새벽 5시, 달과 해의 끝, 윤년, 빠른 시계 (TZ=America/New_York 등을 앞에 붙여 다른 시간대로도)
 godot --headless --path godot --script check_year.gd  # 회관 달력과 내 수첩: 여섯 친구의 생일, 명절, 모임, 내 것만 보이는 것
 godot --headless --path godot --script check_feast.gd  # 친구 생일: 케이크와 초, 새벽 5시, 7월 10일의 씨앗 가게, 요동이 고깔
+godot --headless --path godot --script check_signs.gd  # 생일 방명록: 케이크 옆, 일주일 동안 달력에서, 저마다 한 권
+godot --headless --path godot --script check_hearth.gd  # 화롯가 수프: 혼자, 친구와, 늦게, 줄이 끊겼을 때, 다음 날
 godot --headless --path godot --script check_sky.gd  # 천천히 바뀌는 하늘: 매시 33분, 43분 12초, 57분의 새벽빛
 godot --headless --path godot --script check_hours.gd  # 남은 시간, 닫힌 문, 이야기가 기다리는 때, 낮의 연습
 godot --headless --path godot --script check_apart.gd  # 내 이야기 중에는 남에게 안 보이기: 모든 주민의 모든 장 (-- friends, 또는 주민 이름 몇 개씩)
 godot --headless --path godot --script check_mates.gd  # 거친 줄에서 친구가 튀지 않고 걷는지
 node --experimental-strip-types --no-warnings moshi-server/check.mjs  # 섬 서버만: 열쇠, 기록, 되돌리기, 사본
 node --experimental-strip-types --no-warnings moshi-server/check_ledger.mjs  # 섬 장부: 동시에 묻기, 활동일, 사본, 옛 섬
+node --experimental-strip-types --no-warnings moshi-server/check_shared.mjs  # 함께한 일: 수프, 방명록, 새벽 5시, 사본
+node moshi-server/supper.mjs <고도>                 # 게임 두 개로 수프 한 저녁 (서버 시계를 1월로 맞춰서)
 node moshi-server/move.mjs <고도>                   # 게임 세 개로 나루, 차롱, 뚜깡의 이사
 node moshi-server/crowd.mjs                         # 봇 아홉: 들락날락, 서버 쓰러짐, 거친 줄
 node moshi-server/pages.mjs <고도>                  # 진짜 게임의 기록: 끊김, 두 번째 컴퓨터, 갈라진 기록

@@ -1,7 +1,7 @@
 class_name SignPage extends RefCounted
 ## The book of a birthday: one for each friend, though two have the same day. It lies by the cake, and for a week after it can be opened from the calendar.
 ## One line is chosen of six, once. What stands in it the server keeps (shared.gd); your own book goes into your own page, and stays there.
-const LINES := ["생일 축하해. 오늘은 네 이름이 제일 먼저 불리는 날이야.", "케이크 한 조각 몰래 더 먹어도 모른 척할게.", "태어나 줘서 고마워. 올해도 같이 놀자.", "좋은 일이 네 집 문을 자꾸 두드리길.", "소원은 비밀로 해. 이루어지면 그때 말해 줘.", "늦게 왔어도 축하는 조금도 안 늦었어."]
+const LINES := ["생일 축하해. 오늘은 네 이름부터 부를게.", "케이크 한 조각 몰래 더 먹어도 모른 척할게.", "태어나 줘서 고마워. 올해도 같이 놀자.", "좋은 일이 네 집 문을 자꾸 두드리길.", "소원은 비밀로 해. 이루어지면 그때 말해 줘.", "늦게 왔어도 축하는 조금도 안 늦었어."]
 static func line(v: String) -> String:
 	return LINES[int(v)] if v.is_valid_int() and int(v) >= 0 and int(v) < LINES.size() else ""
 static func id(w: String, year: int) -> String:

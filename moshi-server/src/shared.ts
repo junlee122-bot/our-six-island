@@ -22,7 +22,19 @@ export const PLANS: Record<string, Plan> = {
     stir: (_, t) => (t >= 20 * SEC && t < 62 * SEC ? 'yes' : ''),
     eat: (_, t) => (t < 60 * SEC ? '' : t < 150 * SEC ? 'warm' : 'kept'), // together round the fire, or the bowl that was kept for whoever comes later
   } },
+  // Ninety seconds over the bay, three times a day. Each sends up one shape, in the order they came; then a colour for the ripples; and who was looking when all of it opened.
+  lights: { from: [8, 10], to: [8, 16], hours: [clock(12, 50), clock(20, 50), clock(21, 50)], doing: {
+    send: (v, t) => (t >= -600 * SEC && t < 20 * SEC ? one('coral', 'ring', 'star')(v) || cloth(v) : ''),
+    wave: (v, t) => (t >= 20 * SEC && t < 64 * SEC ? one('coral', 'teal', 'honey', 'violet')(v) : ''),
+    see: (_, t) => (t >= 66 * SEC && t < 90 * SEC ? 'yes' : ''),
+  } },
 };
+/** Petals on one half of a handkerchief, three to eight: which, across, up, turned how. Numbers and places, never words. */
+export const cloth = (v: string): string => (/^(?:[0-3][0-9a-z]{2}[0-7]){3,8}$/.test(v) ? v : '');
+/** The line between the cherry trees on which the handkerchiefs hang for a week. */
+export const WING: { from: [number, number]; to: [number, number] } = { from: [4, 8], to: [4, 14] };
+/** What may be thought better of while there is time: another shape, another cloth. The place in the row stays. */
+const AGAIN = ['hang', 'send'];
 /** Month and day of those who told us; of the other three nobody knows. The same as godot/year.gd. */
 export const BORN: Partial<Record<Who, [number, number]>> = { seungjun: [1, 22], hohyeon: [7, 10], dowon: [8, 2], minseo: [8, 2], gangjae: [10, 6], minjae: [11, 12] };
 export const LATE = 7; // days in which a birthday's book may still be signed
@@ -50,6 +62,9 @@ export class Shared {
     const p = PLANS[kind], y = date(d)[0], to = day(y, p.to);
     return d <= to ? [day(y, p.from), to] : [day(y + 1, p.from), day(y + 1, p.to)];
   }
+  /** This spring's line, on the days it hangs; and when it hangs, or hangs next. */
+  static wing(d: number): string { const y = date(d)[0]; return d >= day(y, WING.from) && d <= day(y, WING.to) ? `wing-${y}` : ''; }
+  static spring(d: number): [number, number] { const y = date(d)[0] + (d > day(date(d)[0], WING.to) ? 1 : 0); return [day(y, WING.from), day(y, WING.to)]; }
   /** Whose books lie open: from the morning of the day until a week later. */
   static open(d: number): [string, Who][] {
     const y = date(d)[0], l: [string, Who][] = [];
@@ -63,17 +78,22 @@ export class Shared {
       if (d >= a && d <= b) s.rounds[kind] = PLANS[kind].hours.map((_, i) => this.round(kind, d, i));
       if (d - 1 >= Shared.when(kind, d - 1)[0]) { const r = this.round(kind, d - 1, PLANS[kind].hours.length - 1); if (Object.keys(r.did).length) s.was[kind] = r; }
     }
+    s.plan.wing = Shared.spring(d); const line = Shared.wing(d); if (line) s.books[line] = this.did(line).hang ?? {};
     for (const [id] of Shared.open(d)) s.books[id] = this.did(id).sign ?? {};
     return s;
   }
   /** One friend did one thing. "" when it stands written, whoever asks how often; or why not. */
   do(who: Who, id: string, k: string, v: string, now: number): string {
-    if (this.sql.exec('SELECT v FROM deeds WHERE id = ? AND who = ? AND k = ?', id, who, k).toArray().length) return ''; // it is written already, and stays as it is
+    const was = this.sql.exec<{ v: string }>('SELECT v FROM deeds WHERE id = ? AND who = ? AND k = ?', id, who, k).toArray()[0];
+    if (was && (!AGAIN.includes(k) || was.v === v)) return ''; // it is written already, and stays as it is
     const d = dayOf(now), book = Shared.open(d).find((b) => b[0] === id);
     let w = '';
     if (book) {
       if (k !== 'sign' || !/^\d$/.test(v) || Number(v) >= LINES) return 'not a line we know';
       if (book[1] === who) return 'your own book';
+      w = v;
+    } else if (id && id === Shared.wing(d)) {
+      if (k !== 'hang' || !cloth(v)) return 'nothing we know';
       w = v;
     } else {
       const [kind, on, i] = id.split('-'), p = Object.hasOwn(PLANS, kind) ? PLANS[kind] : undefined;
@@ -82,7 +102,7 @@ export class Shared {
       w = p.doing[k](v, now - (d * DAY - FIVE + p.hours[Number(i)]));
       if (!w) return 'not the hour';
     }
-    this.sql.exec('INSERT INTO deeds (id, who, k, v, at) VALUES (?, ?, ?, ?, ?)', id, who, k, w, now);
+    this.sql.exec('INSERT INTO deeds (id, who, k, v, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id, who, k) DO UPDATE SET v = excluded.v', id, who, k, w, now);
     return '';
   }
 }
@@ -90,8 +110,8 @@ export class Shared {
 export function wrong(o: Record<string, unknown>): string {
   for (const r of (o.deeds ?? []) as Record<string, unknown>[]) {
     const id = String(r.id), k = String(r.k), kind = id.split('-')[0];
-    const fits = /^born-\d{4}-[a-z]+$/.test(id) ? k === 'sign' && isFriend(id.split('-')[2]) && id.split('-')[2] !== r.who && /^\d$/.test(String(r.v)) : /^[a-z]+-\d{5}-\d$/.test(id) && Object.hasOwn(PLANS, kind) && Object.hasOwn(PLANS[kind].doing, k);
-    if (!fits || !(FRIENDS as readonly unknown[]).includes(r.who) || !/^[a-z0-9]{1,12}$/.test(String(r.v))) return 'a deed that does not fit';
+    const v = String(r.v), fits = /^wing-\d{4}$/.test(id) ? k === 'hang' && !!cloth(v) : /^born-\d{4}-[a-z]+$/.test(id) ? k === 'sign' && isFriend(id.split('-')[2]) && id.split('-')[2] !== r.who && /^\d$/.test(v) : /^[a-z]+-\d{5}-\d$/.test(id) && Object.hasOwn(PLANS, kind) && Object.hasOwn(PLANS[kind].doing, k);
+    if (!fits || !(FRIENDS as readonly unknown[]).includes(r.who) || !(/^[a-z0-9]{1,12}$/.test(v) || (k === 'hang' || k === 'send') && cloth(v))) return 'a deed that does not fit';
   }
   return '';
 }

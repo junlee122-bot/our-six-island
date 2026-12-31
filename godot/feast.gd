@@ -113,7 +113,7 @@ func _lay() -> void:
 		l.rotation.x = -.16
 		card.add_child(l)
 		if main.shared.books.has(SignPage.id(up[i], Kst.date().year)):
-			_put("feastbook", Vector3(x * .52 + (.3 if up.size() == 1 else 0.), TOP, .28)).rotation.y = x * .5 + .12
+			_put("feastbook", Vector3(x * .94 if up.size() > 1 else .34, TOP, .24 if up.size() > 1 else .32)).rotation.y = x * .8 + .1
 	glow = OmniLight3D.new()
 	glow.light_color = Color("#ffca7a")
 	glow.omni_range = 2.6

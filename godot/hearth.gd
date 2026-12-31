@@ -99,7 +99,7 @@ func _lay() -> void:
 		slate.text = "어젯밤 냄비\n" + "\n".join(l)
 		slate.font = main.hud.ui
 		slate.font_size = 40
-		slate.pixel_size = .00135
+		slate.pixel_size = .00112
 		slate.modulate = Color("#f7f2e4")
 		slate.outline_size = 0
 		slate.double_sided = false

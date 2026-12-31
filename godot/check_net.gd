@@ -3,6 +3,8 @@ extends SceneTree
 ## MOSHI_URL the server, MOSHI_CODE the invitation, MOSHI_AS a name for the folder; it does what it is told on MOSHI_ORDERS, a file that grows by a line at a time, and answers on its own output.
 ## What the checks look at and do in a game: what stands in the room and in a yard, one thing moved, one seed sown, one thing put away.
 const HANDS := """
+func t_since() -> float:
+	return Kst.now() - float(shared.now("soup").get("at", 0.))
 func _said(l: Array, b := Vector2.ZERO) -> Array:
 	var o: Array = l.map(func(q): return "%s %.2f %.2f %.2f" % [q.k, q.p.x - b.x, q.p.y - b.y, snappedf(fposmod(q.a, TAU), .01)])
 	o.sort()
