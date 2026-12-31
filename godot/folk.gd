@@ -151,6 +151,8 @@ static func folk(b: Book) -> void:
 		told.append(Visit.TITLE)
 	if story.nests.done(who):
 		told.append(Nests.TITLE[who])
+	if who == Supper.WHO and story.supper.times():
+		told.append(Supper.TITLE)
 	if who in Settle.WHO and story.settle.did(who):
 		told.append(Settle.NAME[who])
 	if told.size() > 5: # the line holds no more: the latest of them

@@ -48,6 +48,7 @@ var visit: Visit # an outing of its own: visit.gd
 var arrival: Arrival # the first day: arrival.gd
 var nests: Nests # where residents live: nests.gd
 var stay: Stay # 나루, who came as a guest: stay.gd
+var supper: Supper # carrot soup with 몽글: supper.gd
 var settle: Settle # and 뚜깡 and 차롱, who came only to work: settle.gd
 var days: Days # how everybody gets from one place to the next, and what is on today: days.gd
 var tales: Tales # what the others have to tell: tales.gd
@@ -65,6 +66,7 @@ func _init(m: Node3D, f: Flock) -> void:
 	tales = Tales.new(self)
 	stay = Stay.new(self)
 	settle = Settle.new(self)
+	supper = Supper.new(self)
 	days = Days.new(self)
 	marks()
 
@@ -173,6 +175,8 @@ func asks(w: String) -> Array:
 	var own: Array = [[open_with(w), "story"]] if w != "mongeul" and not running() and ready(w) and tales.here(w) else [] # some of hers are for her own room
 	if w in Settle.WHO and not running():
 		own += settle.asks(w)
+	if supper.asks(w):
+		return supper.asks(w)
 	if nests.asks(w):
 		return own + nests.asks(w)
 	if own:
@@ -227,6 +231,7 @@ func stop() -> void:
 		_stand(q, HOME, .7)
 		q.erase("secret")
 	settle.stop()
+	supper.stop()
 	who = ""
 	walk = null
 	way = []
@@ -926,6 +931,7 @@ func step(dt: float) -> void:
 	tales.step(dt)
 	stay.step(dt)
 	settle.step(dt)
+	supper.step(dt)
 	days.step(dt)
 	main.sky.mist = move_toward(main.sky.mist, mist, dt * .45)
 	for g in glints:

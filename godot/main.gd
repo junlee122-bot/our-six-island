@@ -1233,6 +1233,9 @@ func pick(i: int) -> void:
 	if ask[1] is String and ask[1] == "story":
 		story.begin(mate.who)
 		return
+	if ask[1] is String and ask[1] == "supper":
+		story.supper.begin(mate.who)
+		return
 	if ask[1] is String and ask[1] == "nest":
 		story.nests.begin(mate.who)
 		return

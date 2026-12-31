@@ -146,6 +146,10 @@ func opening(who: String) -> Dictionary:
 			if v:
 				o = {key = v[0], l = v[1]}
 		if o.is_empty() and main.story:
+			var v: Array = main.story.supper.opening(who)
+			if v:
+				o = {key = v[0], l = v[1]}
+		if o.is_empty() and main.story:
 			var v: Array = main.story.stay.opening(who)
 			if v:
 				o = {key = v[0], l = v[1]}
@@ -342,6 +346,8 @@ static func clean(o) -> Dictionary:
 				r.duet = Story.clean(q.duet, "duet")
 			if q.get("visit") is Dictionary:
 				r.visit = Visit.clean(q.visit)
+			if q.get("supper") is Dictionary:
+				r.supper = Supper.clean(q.supper)
 			if q.get("nest") is Dictionary:
 				r.nest = Nests.clean(q.nest)
 			if q.get("stay") is Dictionary:

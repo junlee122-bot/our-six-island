@@ -21,7 +21,7 @@ const MORE := {
 	seed_strawberry = {name = "딸기 씨앗", sell = 20, say = "사흘이면 열리고, 그 뒤로 이틀마다 또 열려요."}, seed_carrot = {name = "당근 씨앗", sell = 15, say = "사흘이면 세 뿌리."}, seed_radish = {name = "무 씨앗", sell = 25, say = "사흘이면 두 개."}, seed_pumpkin = {name = "호박 씨앗", sell = 70, say = "닷새를 기다리면 커다란 하나."},
 	strawberry = {name = "딸기", sell = 130, say = "씨가 콕콕 박혀 있어요."}, carrot = {name = "당근", sell = 130, say = "쑥 뽑힐 때 소리가 좋았어요."}, radish = {name = "무", sell = 180, say = "묵직하고 시원해요."}, pumpkin = {name = "호박", sell = 620, say = "품에 꽉 차요."},
 	chime = {name = "조개 풍경", sell = 380, say = "바람이 불면 바다 소리가 나요."}, duck = {name = "나무 오리", sell = 420, say = "아직 물에 띄워 본 적은 없어요."}, wreath = {name = "솔방울 리스", sell = 300, say = "문에 걸면 솔숲 냄새가 나요."},
-	stew = {name = "생선 맑은탕", sell = 640, say = "무를 넣어 국물이 달아요."}, compote = {name = "사과 꿀조림", sell = 560, say = "뚜껑을 열면 가을 냄새."}, soup = {name = "당근 수프", sell = 520, say = "끝까지 저은 보람이 있어요."}}
+	stew = {name = "생선 맑은탕", sell = 640, say = "무를 넣어 국물이 달아요."}, compote = {name = "사과 꿀조림", sell = 560, say = "뚜껑을 열면 가을 냄새."}, soup = {name = "당근 수프", sell = 520, say = "끝까지 저은 보람이 있어요. 둘이 먹으면 딱 맞겠어요."}}
 static var isle: Island
 static var said := {}
 

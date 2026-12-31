@@ -408,7 +408,7 @@ func _dish(act: String) -> void:
 	dish.transform = Transform3D((sk.transform.basis * Basis(Vector3.RIGHT, -.7 * _sip() if food == "broth" else .25)).scaled(dish.scale), sk.transform * ((l + r) * .5 + (Vector3(0, -.05, .01) if food == "broth" else Vector3(0, .02, .075))))
 func _sip() -> float: # out of every three seconds a breath over the bowl, and then a sip
 	return _in(fposmod(t, 3.), 1.1, 1.4, 2.1, 2.5)
-func hold_cup(yes: bool) -> void:
+func hold_cup(yes: bool, what := "cup") -> void:
 	if cup:
 		cup.queue_free()
 	cup = null
@@ -418,9 +418,9 @@ func hold_cup(yes: bool) -> void:
 	if clip == "sip":
 		clip = ""
 	if yes:
-		cup = Goods.make("cup")
+		cup = Goods.make(what)
 		for c in cup.get_children():
-			c.scale = Vector3.ONE * 1.22
+			c.scale = Vector3.ONE * (1.22 if what == "cup" else 1.)
 		root.add_child(cup)
 		for i in 3:
 			var b := Feel.ball(.02 + i * .005, "#fffffe", true)
