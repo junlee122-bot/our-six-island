@@ -1,25 +1,37 @@
 class_name Beam extends RefCounted
-## The chapters of the brother and the sister: 가붕 at his light, 럭스 at her counter (design paper 18). So far the first of each; the rest is written
+## The chapters of the brother and the sister: 가붕 at his light, 럭스 at her counter (design paper 18). What is not in TITLES yet is written
 ## there, line for line, and waits. The words are here; the steps they are made of are in story.gd.
 const WHO := ["gabung", "lux"]
-const TITLES := {gabung = {14: "세 번 깜빡"}, lux = {14: "첫 손님 값"}}
-const ROOM := {gabung = {14: "lens"}, lux = {14: "harbor"}}
-const NOTES := {gabung = {14: "밤에 등대 꼭대기로 와라! 계단은 백서른두 칸이다! 네 신호를 하나 정해야겠다!"}, lux = {14: "오늘 첫 손님 하러 오실래요? 벌써 네 분 다녀가셨지만요! 낮에 기록소에 있을게요!"}}
-const COLD := {gabung = {14: "왜 꼭 세 번이야?"}, lux = {14: "오늘도 첫 손님 값이야?"}}
+const TITLES := {gabung = {14: "세 번 깜빡"}, lux = {14: "첫 손님 값", 30: "저울의 비밀", 45: "진짜 무게", 60: "오빠 몰래"}}
+const ROOM := {gabung = {14: "lens"}, lux = {14: "harbor", 30: "harbor", 45: "harbor", 60: "glint"}}
+const NOTES := {gabung = {14: "밤에 등대 꼭대기로 와라! 계단은 백서른두 칸이다! 네 신호를 하나 정해야겠다!"}, lux = {14: "오늘 첫 손님 하러 오실래요? 벌써 네 분 다녀가셨지만요! 낮에 기록소에 있을게요!", 30: "저울 한번 봐 주실래요? 고장은 아니에요! 고장보다 조금 부끄러운 거예요! 낮에 기록소로요!",
+	45: "고백할 거 있어요! 무게 얘기예요! 제 무게 말고요! 낮에 기록소로 와요!", 60: "밤에 안쪽 구슬방으로 와 줄래요? 파는 거 없어요. 보여 드릴 게 있어서요."}}
+const COLD := {gabung = {14: "왜 꼭 세 번이야?"}, lux = {14: "오늘도 첫 손님 값이야?", 30: "저울 바늘이 왜 저기 있어?", 45: "오늘은 왜 조용해?", 60: "저기 말아 둔 종이는 뭐야?"}}
 const AFTER := {gabung = {14: ["어젯밤 네 신호를 보냈다! 짧게, 길게! 갈매기가 먼저 대답했다! 너는 대답 안 해도 된다!", "어젯밤 두 번 깜빡였다! 봤으면 됐다! 못 봤으면 잘 잔 것이니 더 됐다!"]},
-	lux = {14: ["두 번째 손님 값, 벌써 세 분이 물어보셨어요! 웃음이 두 배로 들어와요. 저 부자예요!", "어제 첫 손님이었던 사람이에요! …저요! 아직도 좀 신나요."]}}
+	lux = {14: ["두 번째 손님 값, 벌써 세 분이 물어보셨어요! 웃음이 두 배로 들어와요. 저 부자예요!", "어제 첫 손님이었던 사람이에요! …저요! 아직도 좀 신나요."],
+		30: ["공범님! 오늘도 세 분이 기뻐하셨어요. 저울한테는 제가 잘 말해 둘게요!", "조약돌이요, 밖에 꺼내 놨더니 다들 물어봐요. 대답은 아직 못 했어요. 언젠가 할게요!"],
+		45: ["셋째 줄, 지나갈 때마다 봐요. 줄었는데 안 부끄러워요. 이상하죠?", "기뻤던 무게 쪽은요, 제가 밑줄도 그었어요. 연하게요!"],
+		60: ["어제 같이 가 준다고 했을 때요, 발소리가 둘이라고 생각하니까 안 떨렸어요. 말은 아직 반이에요.", "구슬이요, 어제도 안 굴러갔어요. 제가 눌러 놨거든요. 내일은 손 떼 볼래요."]}}
 const LEVER := Vector2(1.75, -1.55) # in the glass room: what makes it blink
 const PLATE := Vector3(1.702, .985, -1.482)
 const COUNTER := Vector2(2.75, -2.15)
 const FRONT := Vector2(2.35, -1.25) # before it, where you stand
 const BOOK := Vector3(2.42, .98, -2.2)
 const CARD := Vector3(3.596, .946, -1.586)
+const SCALE := Vector3(1.86, .946, -2.36)
+const STONE := [Vector3(1.99, .95, -2.24), Vector3(2.08, .946, -2.12)] # half under it, and out beside it
+const BOARD := Vector3(-.4, 1.42, -4.12) # the third line
+const READ := Vector2(-.6, -3.05) # before the board
+const FLOOR := Vector2(.15, .35) # of her own room, where a big sheet can be unrolled
+const RUG := .06 # how high its rug lies
+const HUNG := Vector3(-1.62, 1.72, -2.94)
 ## When the great light goes dark, in seconds: [from, to, …]. Short and long; and twice, which means: how are you.
 const MINE := [[0., .32, .8, 1.95], [0., .4, .95, 1.35]]
 var s: Story
 var main: Node3D
 var keeper := {} # 가붕 is not one of the crowd: he walks by himself (main.G). This is how the story sees him
 var things: Array[Node3D] = []
+var place = null # where the two of you have gone from the room it began in: another room, or a spot outside. null: nowhere
 var greeted := -1 # the day of the last night on which it blinked for you
 var out_t := 0.
 
@@ -36,12 +48,19 @@ func him() -> Dictionary:
 func here(w: String) -> bool:
 	var k: String = ROOM[w].get(s.ready(w), "")
 	return k != "" and main.shop.id == k and (main.G.post == k if w == "gabung" else Shop.inside_at(s.tales.body(w).p) == k)
-func begin(w: String, _step: int, r: int) -> void:
-	if w == "gabung":
-		_three(r)
-	else:
-		_first(r)
+func begin(w: String, step_: int, r: int) -> void:
+	match "%s%d" % [w, step_]:
+		"gabung14": _three(r)
+		"lux14": _first(r)
+		"lux30": _kind(r)
+		"lux45": _true(r)
+		"lux60": _far(r)
+func _gone() -> bool:
+	if place is Vector2:
+		return main.shop.inside() or main.P.p.distance_to(place) > 16.
+	return main.shop.id != (place if place is String else ROOM[s.who].get(s.step_, ""))
 func stop() -> void:
+	place = null
 	him().erase("secret")
 	main.P.fig.give_prop(null)
 	marks()
@@ -54,6 +73,24 @@ func marks() -> void:
 		_lay(["signalmine", "signaltwo"][s.pick_of("gabung", 14)], "lens", PLATE, -.6)
 	if s.pick_of("lux", 14) >= 0:
 		_lay(["pricetwice", "pricefirst"][s.pick_of("lux", 14)], "harbor", CARD, -.35, 1.15)
+	var a := s.pick_of("lux", 30)
+	if a >= 0 or s.ready("lux") == 30:
+		_lay("scale", "harbor", SCALE, -.35, 1.1)
+	if a >= 0:
+		_lay("pebble", "harbor", STONE[a], .4)
+	a = s.pick_of("lux", 45)
+	if a >= 0:
+		_lay(["lineone", "linetwo"][a], "harbor", BOARD, 0.)
+	a = s.pick_of("lux", 60)
+	if a == 0:
+		_lay("wallmap", "glint", HUNG, 0.)
+	elif a == 1:
+		_lay("seamap", "glint", Vector3(FLOOR.x, RUG, FLOOR.y), .12, 1.25)
+		_lay("marble", "glint", Vector3(FLOOR.x + .27, RUG + .01, FLOOR.y - .16), 0.)
+func _take(n: Node3D) -> void: # away again
+	things.erase(n)
+	if is_instance_valid(n):
+		n.queue_free()
 func _lay(k: String, room: String, p: Vector3, a: float, size := 1.) -> Node3D:
 	var n := Goods.make(k)
 	main.add_child(n)
@@ -155,16 +192,132 @@ func _first(r: int) -> void:
 		s.her().fig.smile = 3.4
 		await s.wait(2.6)
 		await s.say(["…아. 이런 기분이구나.", "저 지금 한 번 더 웃었죠? 봤죠? 그거예요! 제가 사는 게 그거예요!"])
-	if is_instance_valid(book):
-		things.erase(book)
-		book.queue_free()
+	_take(book)
 	_lay(["pricetwice", "pricefirst"][a], "harbor", CARD, -.35, 1.15)
 	await s.say(["이거 계산대에 세워 둘래요! 오늘은 안 팔아요. 구경만 하세요!"])
 	s._finish(r, a)
 
+# ---- 럭스, 30: why everybody's fish is a little bigger than they thought
+func _kind(r: int) -> void:
+	await s.say(["어, 손님! 잠깐만요. 저울 좀 봐 주실래요? 고장은 아니에요!"])
+	s.shut()
+	await s.press("빈 저울에 손가락 올려 보기", _at("harbor", FRONT, 1.5))
+	main.face(main.P, Shop.base("harbor") + Vector2(SCALE.x, SCALE.z))
+	await s.hands("door")
+	await s.say(["손 떼 보세요. …아무것도 안 올렸는데 바늘이 조금 가 있죠? 봤어요? 봤구나."])
+	s.quiet()
+	await s.theirs("peep")
+	var stone := _lay("pebble", "harbor", STONE[1], .4)
+	await s.wait(.7)
+	await s.say(["접시 밑에 조약돌이 하나 있어요.", "다들 ‘이렇게 컸나?’ 하고 좋아하시잖아요. 저 그 얼굴 하루에 여섯 번 봐요.", "작은 거 들고 시무룩하게 가시면요, 저까지 저녁밥이 안 넘어가요."])
+	var a: int = await s.ask("모른 척해 줄게.", "나는 진짜로 재 줘.")
+	if a == 0:
+		s.quiet()
+		await s.theirs("drawer")
+		_take(stone)
+		stone = _lay("pebble", "harbor", STONE[0], .4)
+		await s.wait(.6)
+		await s.say(["공범이에요, 이제! 공범 값은… 없어요. 공범은 처음이라.", "‘내가 이만한 걸 잡았어!’ 할 때 그 이만한이요, 우리가 요만큼 도운 거예요."])
+	else:
+		await s.say(["…작아져요. 괜찮아요?"])
+		s.shut()
+		await s.press("오늘 들어온 물고기 올려 보기", _at("harbor", FRONT, 1.5))
+		main.face(main.P, Shop.base("harbor") + Vector2(SCALE.x, SCALE.z))
+		await s.hands("drawer")
+		s.quiet()
+		s.her().fig.clip = "peep"
+		await s.wait(1.8)
+		s.her().fig.clip = ""
+		await s.say(["조금 작아졌는데요. 이상하다. {me} 님 얼굴은 똑같네요.", "그럼 이 돌은 오늘 밖에서 자는 걸로 할게요."])
+	s._finish(r, a)
+
+# ---- 럭스, 45: what weighs most
+func _true(r: int) -> void:
+	await s.say(["기록판 셋째 줄이요. 누구 건지 아세요? {me} 님 거예요. 제가 몰래 올려 놨어요. 자랑하고 싶어서요!", "…그런데 그 무게에요, 조약돌이 들어 있어요."])
+	s.quiet()
+	await s.wait(1.2)
+	await s.say(["말 안 하면 아무도 몰라요. 저만 알아요.", "그게 제일 무거워요. 저울에 안 올라가는데."])
+	s.shut()
+	await s.press("조약돌 빼고 다시 재기", _at("harbor", FRONT, 1.5))
+	main.face(main.P, Shop.base("harbor") + Vector2(SCALE.x, SCALE.z))
+	await s.hands("drawer")
+	s.quiet()
+	s.her().fig.clip = "peep"
+	await s.wait(2.)
+	s.her().fig.clip = ""
+	await s.say(["…나왔어요. 조금 작아요. 진짜 조금이요."])
+	var a: int = await s.ask("작은 쪽으로 고쳐 적자.", "두 줄 다 적자.")
+	if a == 0:
+		await s.say(["지울게요. 아니다, {me} 님이 적어 주세요. 저는 손이 자꾸 커져요."])
+	else:
+		await s.say(["기뻤던 무게랑, 진짜 무게요? …좋다. 둘 다 있었던 일이니까."])
+	s.shut()
+	await s.press(["셋째 줄 고쳐 적기", "셋째 줄에 두 줄 적기"][a], _at("harbor", READ, 1.2))
+	main.face(main.P, Shop.base("harbor") + Vector2(BOARD.x, BOARD.z))
+	await s.hands("door")
+	_lay(["lineone", "linetwo"][a], "harbor", BOARD, 0.)
+	s.quiet()
+	await s.wait(1.2)
+	if a == 0:
+		await s.say(["…어? 다시 봐도 셋째예요. 조약돌 빼도 셋째예요!", "저 왜 겁먹었지?"])
+	else:
+		await s.say(["나란히 있으니까 사이좋아 보여요. 어느 쪽도 거짓말 같지가 않아요."])
+	await s.say(["아, 가볍다. 이건 저울에 안 올려도 알겠어요!"])
+	s._finish(r, a)
+
+# ---- 럭스, 60: a sheet that has been kept rolled up
+func _far(r: int) -> void:
+	var map: Vector2 = Shop.base("glint") + FLOOR
+	await s.say(["아, 그거요? …펴 봐도 돼요. {me} 님이면요."])
+	s.shut()
+	await s.press("말아 둔 종이 펴기", _at("glint", FLOOR, 1.25))
+	main.face(main.P, map)
+	await s.hands("drawer")
+	_lay("seamap", "glint", Vector3(FLOOR.x, RUG, FLOOR.y), .12, 1.25)
+	main.glide(map + Vector2(-.72, -.4))
+	main.P.want = .9
+	await s.to(map + Vector2(.66, -.44), 1.3)
+	s.turn_to(map)
+	await s.say(["저 바다 나갈 거예요. 항구 말고, 바다요.", "부표 다섯 개 지나서요. 그다음은 아무도 안 재 본 데예요."])
+	s.quiet()
+	s.turn_to(map)
+	main.face(main.P, map)
+	var ball := _lay("marble", "glint", Vector3(FLOOR.x - .3, RUG + .01, FLOOR.y + .2), 0.)
+	main.toast("구슬 하나가 지도 위를 굴러가요. 부표 하나, 둘, 셋…")
+	var roll := ball.create_tween()
+	roll.tween_property(ball, "position", s.tales._in("glint", Vector3(FLOOR.x + .27, RUG + .01, FLOOR.y - .16)), 2.4).set_trans(Tween.TRANS_SINE)
+	roll.parallel().tween_property(ball, "rotation:z", -9., 2.4).set_trans(Tween.TRANS_SINE)
+	await s.wait(2.8)
+	s.shut()
+	await s.press("구슬 멈춰 주기", _at("glint", FLOOR, 1.25))
+	main.face(main.P, map)
+	await s.hands("drawer")
+	await s.say(["오빠한테는 말 못 했어요. 옛날에 바다에서 밤을 보낸 적이 있는데, 그 얘기만 하면 오빠 목소리가 커지거든요.", "커지는 게 아니라… 커져야 되는 거예요, 그건."])
+	var a: int = await s.ask("가붕한테 말하자. 같이 가 줄게.", "말할 날은 네가 골라.")
+	if a == 0:
+		await s.say(["…문 앞까지만요. 말은 제가 할게요.", "그럼 이거 이제 말아 두면 안 되겠다. 벽에 걸래요. 숨긴 게 아닌 것처럼요!"])
+		s.shut()
+		await s.press("지도 벽에 걸어 주기", _at("glint", FLOOR, 2.2))
+		await s.hands("drawer")
+		marks()
+		_lay("wallmap", "glint", HUNG, 0.)
+		s.quiet()
+		s.turn_to(Shop.base("glint") + Vector2(HUNG.x, HUNG.z))
+		await s.wait(1.6)
+		s.turn_to(main.P.p)
+		await s.say(["걸어 놓으니까 진짜 갈 사람 방 같아요. …갈 거지만요!"])
+	else:
+		await s.say(["그럼 이 구슬이 저절로 굴러가는 날이요. 안 굴러가면 안 가는 거고."])
+		s.quiet()
+		s.turn_to(map)
+		await s.theirs("drawer")
+		s.turn_to(main.P.p)
+		await s.say(["…안 굴러가게 눌러 놓는 거, 봤죠.", "겁쟁이네, 저. 그래도 말아 두지는 않을게요. 오늘은 여기까지요."])
+	s._finish(r, a)
+
 ## Every night, once, when you are out under the sky: it blinks the way you have agreed on.
 func step(dt: float) -> void:
-	if s.running() and s.who in WHO and s.step_ > 0 and main.shop.going.is_empty() and main.shop.id != ROOM[s.who].get(s.step_, ""):
+	if s.running() and s.who in WHO and s.step_ > 0 and main.shop.going.is_empty() and s.seeds.dim_to < .5 and s.seeds.dim < .5 and _gone():
 		s.stop() # you have gone; it can be begun again any day
 	if greeted == Purse.day() or main.sky.time != "night" or main.sky.scene != "" or main.shop.inside() or not main.started or main.title.visible or main.talking or s.running() or main.c.wide or s.pick_of("gabung", 14) < 0 or int(s.rec("gabung").day) == Purse.day():
 		out_t = 0.

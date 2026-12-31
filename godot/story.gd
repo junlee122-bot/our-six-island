@@ -109,7 +109,7 @@ func ready(w: String) -> int:
 	if not l.has(k): # not written yet
 		return 0
 	var today := Purse.day()
-	if not main.ledger.lives(w) and Tales.ROOM.has(w) and Nests.HOST.has(Tales.room_for(w, k)): # it is played in a room of their own, and they have none yet
+	if not main.ledger.lives(w) and Nests.HOST.has(Beam.ROOM[w].get(k, "") if w in Beam.WHO else Tales.room_for(w, k) if Tales.ROOM.has(w) else ""): # it is played in a room of their own, and they have none yet
 		return 0
 	if int(r.n) < k or int(r.reached.get(str(k), -1)) >= today or int(s.day) >= 0 and today - int(s.day) < (DUET_GAP if way == "duet" else GAP):
 		return 0

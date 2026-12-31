@@ -23,28 +23,38 @@ func at(p: Vector2) -> void:
 	m.shop.going = {}
 func body(w: String) -> Dictionary:
 	return B.him() if w == "gabung" else st.tales.body(w)
-func fresh(w: String) -> void: # near enough, and nothing told yet
+const HOUR := {gabung = {14: "night", 30: "day", 45: "night", 60: "dusk", 100: "night"}, lux = {14: "day", 30: "day", 45: "day", 60: "night", 100: "day"}}
+func room(w: String, k: int) -> String:
+	return Beam.ROOM[w][k]
+func fresh(w: String, k := 14, pick := 0) -> void: # near enough for chapter k, and the ones before it told
 	var r := Bond.fresh()
-	r.n = 14
+	r.n = k
 	r.met = Purse.day() - 20
 	r.last = Purse.day() - 1
 	r.said = {"known": 1}
-	r.reached = {"14": Purse.day() - 3}
+	r.reached = {}
+	var before := Bond.STEPS.filter(func(q): return q < k)
+	for q in before + [k]:
+		r.reached[str(q)] = Purse.day() - 9
+	if before:
+		r.story = {done = before.size(), day = Purse.day() - 5, picks = {}, note = before[-1]}
+		for q in before:
+			r.story.picks[str(q)] = pick
+			r.said["story" + str(q)] = Purse.day() - 2
 	for q in Beam.WHO:
 		b.all().erase(q)
 	b.all()[w] = r
 	st.marks()
-func come(w: String, hour := "") -> void:
+func come(w: String, k := 14) -> void:
 	m.end_talk()
 	at(Vector2(0, 12))
 	secs(.2)
-	m.choose(hour if hour else "night" if w == "gabung" else "day", "clear", true)
+	m.choose(HOUR[w][k], "clear", true)
 	st.days.was = m.sky.time
 	st.days.beat = 0.
 	m.shop.hours(true)
 	secs(.3)
-	var k: String = Beam.ROOM[w][14]
-	at(m.shop.mats[k])
+	at(m.shop.mats[room(w, k)] if room(w, k) else body(w).p + Vector2(.9, .9))
 	secs(.3)
 func labels() -> Array:
 	return m.hud.picks.get_children().filter(func(q): return q.visible).map(func(q): return q.text)
@@ -55,25 +65,26 @@ func talk(w: String) -> void:
 			break
 		m.typed = m.full.length()
 		m.next_line()
-func start(w: String) -> bool:
+func start(w: String, k := 14) -> bool:
 	talk(w)
-	var i := labels().find(Beam.COLD[w][14])
+	var i := labels().find(Beam.COLD[w][k])
 	if i < 0:
 		return false
 	m.pick(i)
 	secs(.1)
 	return st.running()
 func spot() -> Vector2:
-	var c: Vector2 = Shop.base(m.shop.id)
+	var c: Vector2 = Shop.base(m.shop.id) if m.shop.inside() else m.P.p
 	for r in 60:
 		for a in 12:
 			var q := c + Vector2.from_angle(a * TAU / 12. + r * .3) * (r * .09)
-			if Place.stand(q, .24) and Shop.inside_at(q) == m.shop.id:
+			if Place.stand(q, .24) and (not m.shop.inside() or Shop.inside_at(q) == m.shop.id):
 				m.P.p = q
 				if st.press_at.call():
 					return q
 	return Vector2.INF
 var heard: Array = []
+var said := {}
 var dark: Array = [] # what the light did, as [seconds from the first, dark or not]
 func play(pick: int, quit := -1, how := "") -> void:
 	heard = []
@@ -149,42 +160,58 @@ func _init() -> void:
 	B = st.beam
 	st.stop()
 	for w in Beam.WHO:
-		for pick in 2:
-			m.become("minseo")
-			fresh(w)
-			ok("%s: it opens" % w, st.ready(w) == 14)
-			ok("%s: with a note of its own" % w, st.note(w, 14).length() > 10 and not st.note(w, 14).contains("{"))
-			come(w)
-			ok("%s: begun where it is played: %s" % [w, m.shop.id], start(w))
-			play(pick)
-			ok("%s/%d: to its end, %d lines" % [w, pick, heard.size()], not st.running() and int(st.rec(w).done) == 1 and st.pick_of(w, 14) == pick and heard.size() >= 7 and not heard.any(func(l): return l.contains("{")))
-			ok("%s/%d: nothing is left hanging" % [w, pick], not body(w).get("secret", false) and not m.talking and m.P.fig.prop == null and m.P.fig.clip in ["", "drawer"] and B.things.size() == 1)
-			ok("%s/%d: no second one yet" % [w, pick], st.ready(w) == 0)
-			secs(1.)
-			ok("%s/%d: nothing of it is said the same day" % [w, pick], st.after(w).is_empty())
-			st.rec(w).day -= 1
-			ok("%s/%d: and the next day, once" % [w, pick], st.after(w).size() == 2 and st.after(w)[1] == Beam.AFTER[w][14][pick])
-			m.end_talk()
-			at(Vector2(0, 12))
-			secs(1.)
-			var n: Node3D = B.things[0]
-			ok("%s/%d: what stays is in the room: %s" % [w, pick, n.position], Shop.inside_at(Vector2(n.position.x, n.position.z)) == Beam.ROOM[w][14])
-			m.become("chaerin")
-			ok("%s/%d: and only for who was there" % [w, pick], B.things.is_empty())
+		for k: int in Beam.TITLES[w]:
+			var i: int = Bond.STEPS.find(k)
+			for pick in 2:
+				var name_ := "%s %d/%d" % [w, k, pick]
+				m.become("minseo")
+				fresh(w, k, pick)
+				ok("%s: it opens" % name_, st.ready(w) == k)
+				ok("%s: with a note of its own" % name_, st.note(w, k).length() > 10 and not st.note(w, k).contains("{"))
+				come(w, k)
+				if not start(w, k):
+					ok("%s: begun where it is played: '%s', %s" % [name_, m.shop.id, labels()], false)
+					continue
+				play(pick)
+				ok("%s: to its end, %d lines" % [name_, heard.size()], not st.running() and int(st.rec(w).done) == i + 1 and st.pick_of(w, k) == pick and heard.size() >= 7 and not heard.any(func(l): return l.contains("{")))
+				said[name_] = heard
+				ok("%s: nothing is left hanging: %s" % [name_, [body(w).get("secret", false), m.talking, m.P.fig.prop, m.P.fig.clip, m.P.fig.cup, m.sky.scene, m.sky.scene_sky, B.place, st.beside]], not body(w).get("secret", false) and not m.talking and m.P.fig.prop == null and m.P.fig.cup == null and m.sky.scene == "" and m.sky.scene_sky == "" and B.place == null and not st.beside)
+				var lie := B.things.map(func(n): return n.position)
+				st.marks()
+				ok("%s: what stays is what will be there tomorrow: %s | %s" % [name_, lie, B.things.map(func(n): return n.position)], lie.size() == B.things.size() and lie.size() > 0 and range(lie.size()).all(func(q): return B.things.any(func(n): return n.position.distance_to(lie[q]) < .3)))
+				ok("%s: no other on the same day" % name_, st.ready(w) == 0)
+				secs(3.)
+				ok("%s: nothing of it is said the same day" % name_, st.after(w).is_empty())
+				ok("%s: you can walk" % name_, Place.stand(m.P.p, .2) or m.P.act != "idle")
+				ok("%s: and they are where the hour has them" % name_, w != "gabung" or m.G.post == {"night": "lens", "dusk": "light", "day": ""}[HOUR[w][k]] and (m.G.post == "" or Shop.inside_at(m.G.p) == m.G.post))
+				st.rec(w).day -= 1
+				ok("%s: and the next day, once" % name_, st.after(w).size() == 2 and st.after(w)[1] == Beam.AFTER[w][k][pick])
+				m.end_talk()
+				at(Vector2(0, 12))
+				secs(1.)
+				m.become("chaerin")
+				ok("%s: and only for who was there" % name_, B.things.is_empty())
+			ok("%s %d: two answers, two tales" % [w, k], said.get("%s %d/0" % [w, k]) != said.get("%s %d/1" % [w, k]))
 	# leaving
 	for w in Beam.WHO:
-		for how in ["walk", "bed", "friend", "night"]:
-			for quit in 2:
-				m.become("minseo")
-				fresh(w)
-				come(w)
-				if not start(w):
-					ok("%s can be begun again after '%s'" % [w, how], false)
-					continue
-				play(0, quit, how)
-				m.become("minseo")
-				ok("%s left at %d by %s: nothing is written down, nothing left: %s" % [w, quit, how, [st.running(), B.things.size(), m.talking]], not st.running() and int(st.rec(w).done) == 0 and B.things.is_empty() and not body(w).get("secret", false))
-				m.end_talk()
+		for k: int in Beam.TITLES[w]:
+			var turn := 0
+			for how in ["walk", "bed", "friend", "night"]:
+				for quit in [turn % 3, 3 + turn % 2]:
+					turn += 1
+					m.become("minseo")
+					fresh(w, k)
+					var had := B.things.size()
+					come(w, k)
+					if not start(w, k):
+						ok("%s %d can be begun again after '%s'" % [w, k, how], false)
+						continue
+					play(0, quit, how)
+					m.become("minseo")
+					if int(st.rec(w).done) > Bond.STEPS.find(k):
+						continue # it has not so many things to press: played out
+					ok("%s %d left at %d by %s: nothing is written down, nothing left: %s" % [w, k, quit, how, [st.running(), B.things.size(), had, m.talking, B.place, m.sky.scene, m.sky.scene_sky]], not st.running() and not st.rec(w).picks.has(str(k)) and B.things.size() == had and not body(w).get("secret", false) and B.place == null and m.sky.scene == "" and m.sky.scene_sky == "")
+					m.end_talk()
 	# not where it is not played
 	for q in [["gabung", "day"], ["lux", "night"]]:
 		m.become("minseo")
@@ -226,7 +253,8 @@ func _init() -> void:
 	secs(12.)
 	ok("not by day", B.greeted == -1)
 	for w in Beam.WHO:
-		for l in [Beam.NOTES[w][14], Beam.COLD[w][14]] + Beam.AFTER[w][14]:
-			ok("on the paper: %s" % l, m.hud.breaths(l).size() == 1)
+		for k: int in Beam.TITLES[w]:
+			for l in [Beam.NOTES[w][k], Beam.COLD[w][k]] + Beam.AFTER[w][k]:
+				ok("on the paper: %s" % l, m.hud.breaths(l).size() == 1)
 	print("asked %d problems %d" % [asked, bad])
 	quit(int(bad > 0))
