@@ -4,13 +4,14 @@ import { DurableObject } from 'cloudflare:workers';
 import { Books, LONGEST, bare, dump, putBack, sound, whole } from './books.ts';
 import { health, keep, vouch } from './copies.ts';
 import { home } from './homes.ts';
-import { Ledger } from './ledger.ts';
+import { Ledger, dayOf } from './ledger.ts';
 import { give, long } from './pass.ts';
 import { Release } from './release.ts';
+import { Shared } from './shared.ts';
 import { bearer, newCode, newKey, print, readCode, same, spoken } from './keys.ts';
 import { FRIENDS, NAMES, VERSION, hear, isFriend, type As, type At, type How, type Wear, type Who } from './words.ts';
 
-export interface Env { ISLAND: DurableObjectNamespace<Island>; OWNER_KEY?: string; STAGE?: string; BUILD?: string; COMMIT?: string; BACKUPS?: R2Bucket; ISLE?: string; PASS_KEY?: string }
+export interface Env { ISLAND: DurableObjectNamespace<Island>; OWNER_KEY?: string; STAGE?: string; BUILD?: string; COMMIT?: string; BACKUPS?: R2Bucket; ISLE?: string; CLOCK?: string; PASS_KEY?: string }
 
 /** What an open line remembers of its friend, so that the object may sleep between messages. */
 type Line = { who: Who; key: string; at?: At; as?: As; wear?: Wear; how?: How; n: number; since: number };
@@ -29,6 +30,9 @@ export class Island extends DurableObject<Env> {
   books = new Books(this.sql);
   ledger = new Ledger(this.sql);
   release = new Release(this.sql);
+  shared = new Shared(this.sql);
+  /** What o'clock it is. Only on an island of one's own computer may a check set the clock forward or back. */
+  now(): number { return Date.now() + (this.env.STAGE === 'local' ? Number(this.env.CLOCK ?? 0) || 0 : 0); }
   moved = new Set<WebSocket>();
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -61,7 +65,7 @@ export class Island extends DurableObject<Env> {
     const row = key ? this.sql.exec<{ who: string }>('SELECT who FROM keys WHERE key = ?', key).toArray()[0] : undefined;
     if (!row || !isFriend(row.who)) return no(401, 'no such key');
     const now = Date.now();
-    if (pathname === '/hello') return Response.json({ who: row.who, v: VERSION, now, build: this.env.BUILD ?? '', release: this.release.rule(), live: this.release.live() });
+    if (pathname === '/hello') return Response.json({ who: row.who, v: VERSION, now: this.now(), build: this.env.BUILD ?? '', release: this.release.rule(), live: this.release.live() });
     if (pathname === '/homes') return Response.json({ homes: FRIENDS.flatMap((w) => { const b = w === row.who ? undefined : this.books.read(w); return b ? [{ who: w, rev: b.rev, home: home(b.page) }] : []; }) });
     if (pathname === '/isle') {
       const { id, folk } = body;
@@ -69,6 +73,14 @@ export class Island extends DurableObject<Env> {
       const before = JSON.stringify(this.ledger.state(now)), why = this.ctx.storage.transactionSync(() => this.ledger.ask(row.who as Who, id, folk, this.books.read(row.who as Who)?.page, now)), isle = this.ledger.state(now);
       if (JSON.stringify(isle) !== before) this.tell({ t: 'isle', isle });
       return why ? no(409, why, { isle }) : Response.json({ isle });
+    }
+    if (pathname === '/did') { // something done together, by whoever stands on the island
+      const { id, k, v } = body, at = this.now();
+      if (![id, k, v].every((q) => typeof q === 'string' && q.length < 40)) return no(400, 'what?');
+      if (!this.lines(row.who).length) return no(409, 'not here');
+      const before = JSON.stringify(this.shared.state(at)), why = this.ctx.storage.transactionSync(() => this.shared.do(row.who as Who, id as string, k as string, v as string, at)), shared = this.shared.state(at);
+      if (JSON.stringify(shared) !== before) this.tell({ t: 'shared', shared });
+      return why ? no(409, why, { shared }) : Response.json({ shared });
     }
     if (pathname === '/book') return this.book(req, body, row.who, key as string, no);
 
@@ -80,7 +92,7 @@ export class Island extends DurableObject<Env> {
     this.ctx.acceptWebSocket(ours, [row.who]);
     ours.serializeAttachment(line);
     this.sql.exec('UPDATE keys SET seen = ? WHERE key = ?', now, key);
-    ours.send(JSON.stringify({ t: 'here', you: row.who, v: VERSION, now, isle: this.ledger.state(now), release: this.release.rule(), live: this.release.live(), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
+    ours.send(JSON.stringify({ t: 'here', you: row.who, v: VERSION, now: this.now(), isle: this.ledger.state(now), shared: this.shared.state(this.now()), release: this.release.rule(), live: this.release.live(), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
     this.tell({ t: 'came', who: row.who }, row.who);
     this.count('in');
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + LOOK);
@@ -268,6 +280,7 @@ export class Island extends DurableObject<Env> {
       if (now - heard > SILENT) this.close(ws, QUIET, 'not heard for a while');
     }
     if (this.lines().length) this.wake(now); // the night they stayed up through
+    if (dayOf(this.now()) !== dayOf(this.now() - 2 * LOOK)) this.tell({ t: 'shared', shared: this.shared.state(this.now()) }); // the pot of the evening is washed
     if (this.lines().length) await this.ctx.storage.setAlarm(now + LOOK);
   }
 }

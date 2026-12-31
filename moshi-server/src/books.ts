@@ -2,6 +2,7 @@
 // which one it had read before; a page nobody has read is never written over.
 // Pages that were written over are kept: by the hour for two days, by the day for a month.
 import { COLUMNS, KEYS, TABLES as HOMES, wrong } from './ledger.ts';
+import { COLUMNS as DEEDS, KEYS as DEED, TABLES as DID, wrong as odd } from './shared.ts';
 import { isFriend, type Who } from './words.ts';
 
 export const LONGEST = 256 * 1024; // a page, in letters; a full one today is about 20 thousand
@@ -12,7 +13,8 @@ export type Page = { who: Who; v: number; mine: { beom: number } };
 export const TABLES = `CREATE TABLE IF NOT EXISTS books (who TEXT PRIMARY KEY, rev INTEGER NOT NULL, at INTEGER NOT NULL, id TEXT NOT NULL, page TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS olds (who TEXT NOT NULL, rev INTEGER NOT NULL, at INTEGER NOT NULL, page TEXT NOT NULL, PRIMARY KEY (who, rev));
   CREATE TABLE IF NOT EXISTS writes (id TEXT PRIMARY KEY, who TEXT NOT NULL, rev INTEGER NOT NULL);
-  ${HOMES}`;
+  ${HOMES}
+  ${DID}`;
 
 /** Only the shape: the game knows its own things best. But it must be this friend's own page. */
 export function sound(v: unknown, who: Who): v is Page {
@@ -60,11 +62,11 @@ export class Books {
 }
 
 /** Everything the island knows, as one text; and back again, all or nothing. */
-const KEEP: Record<string, string[]> = { invites: ['code', 'who', 'until'], keys: ['key', 'who', 'made', 'seen'], books: ['who', 'rev', 'at', 'id', 'page'], olds: ['who', 'rev', 'at', 'page'], days: ['day', 'k', 'n'], writes: ['id', 'who', 'rev'], ...COLUMNS };
-const NUMBERS = ['until', 'made', 'seen', 'rev', 'at', 'n', 'came'], ONCE: Record<string, string[]> = { invites: ['code'], keys: ['key'], books: ['who'], olds: ['who', 'rev'], days: ['day', 'k'], writes: ['id'], ...KEYS }; // as the tables have it: what is no number there, and what may not be there twice
+const KEEP: Record<string, string[]> = { invites: ['code', 'who', 'until'], keys: ['key', 'who', 'made', 'seen'], books: ['who', 'rev', 'at', 'id', 'page'], olds: ['who', 'rev', 'at', 'page'], days: ['day', 'k', 'n'], writes: ['id', 'who', 'rev'], ...COLUMNS, ...DEEDS };
+const NUMBERS = ['until', 'made', 'seen', 'rev', 'at', 'n', 'came'], ONCE: Record<string, string[]> = { invites: ['code'], keys: ['key'], books: ['who'], olds: ['who', 'rev'], days: ['day', 'k'], writes: ['id'], ...KEYS, ...DEED }; // as the tables have it: what is no number there, and what may not be there twice
 export function dump(sql: SqlStorage, now = Date.now()): string {
   // An island without a book of homes says nothing of one: its copies are what they always were, and an older server can read them.
-  return JSON.stringify({ moshi: 1, at: now, ...Object.fromEntries(Object.entries(KEEP).map(([t, c]) => [t, sql.exec(`SELECT ${c.join(', ')} FROM ${t}`).toArray()] as const).filter(([t, l]) => l.length || !COLUMNS[t])) });
+  return JSON.stringify({ moshi: 1, at: now, ...Object.fromEntries(Object.entries(KEEP).map(([t, c]) => [t, sql.exec(`SELECT ${c.join(', ')} FROM ${t}`).toArray()] as const).filter(([t, l]) => l.length || !(COLUMNS[t] ?? DEEDS[t]))) });
 }
 /** Whether nobody has ever come here or been asked to. */
 export const bare = (sql: SqlStorage): boolean => ['books', 'olds', 'keys', 'invites'].every((t) => !sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`).one().n);
@@ -75,7 +77,7 @@ export function whole(d: unknown): string {
   const more = Object.keys(o).find((t) => Array.isArray(o[t]) && !KEEP[t]);
   if (more) return `a newer island's copy: ${more.slice(0, 20)}`; // to put it back here would lose that without a word
   for (const [t, cols] of Object.entries(KEEP)) {
-    const rows = o[t] === undefined && COLUMNS[t] ? [] : o[t], seen = new Set<string>();
+    const rows = o[t] === undefined && (COLUMNS[t] ?? DEEDS[t]) ? [] : o[t], seen = new Set<string>();
     if (!Array.isArray(rows)) return `no ${t}`;
     for (const r of rows as Record<string, unknown>[]) {
       if (!r || cols.some((c) => (NUMBERS.includes(c) || (c === 'day' && t !== 'days') ? !Number.isSafeInteger(r[c]) : typeof r[c] !== 'string'))) return `a broken line in ${t}`;
@@ -86,7 +88,7 @@ export function whole(d: unknown): string {
       if (t === 'books' || t === 'olds') try { if (!sound(JSON.parse(String(r.page)), r.who as Who)) return `a broken page in ${t}`; } catch { return `a broken page in ${t}`; }
     }
   }
-  return wrong(o);
+  return wrong(o) || odd(o);
 }
 export function putBack(sql: SqlStorage, d: Record<string, Record<string, SqlStorageValue>[]>): void {
   for (const [t, cols] of Object.entries(KEEP)) {
