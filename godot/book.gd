@@ -25,6 +25,8 @@ var trial := {} # slot -> id, worn but not paid for
 var done := false # something was bought or sold on this visit
 var scroll: ScrollContainer
 var at := 0
+var leaf := 0 # the first day of the month that lies open
+var day := 0 # and the day that is looked at
 
 func _init() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
@@ -50,6 +52,7 @@ func open(m: String) -> void:
 	pages = PAGES.get(m, [])
 	sel = -1 if m == "mail" else 0
 	at = 0
+	YearPage.today(self)
 	trial = {}
 	done = false
 	rail = "month" if m == "salon" else "all"
@@ -65,6 +68,7 @@ func turn(m: String) -> void:
 	mode = m
 	sel = -1 if m == "mail" else 0
 	at = 0
+	YearPage.today(self)
 	scroll = null
 	draw_all()
 
@@ -165,12 +169,14 @@ func draw_all() -> void:
 	for q in stage.get_children():
 		stage.remove_child(q)
 		q.queue_free()
-	if mode in ["bag", "folk", "mail"]:
+	if mode in ["bag", "folk", "mail", "diary"]:
 		FolkPages.tabs(self)
 	if mode == "folk":
 		FolkPages.folk(self)
 	elif mode == "mail":
 		FolkPages.mail(self)
+	elif mode in ["diary", "hall"]:
+		YearPage.draw(self)
 	elif mode in ["bag", "sell", "gift"]:
 		_bag()
 	elif mode == "salon":

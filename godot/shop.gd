@@ -498,9 +498,8 @@ func doing(k: String) -> bool:
 				say("댕, 댕", next(k, ["지붕 위 종이 울렸어요. 광장까지 들릴 거예요.", "줄이 손안에서 살짝 끌려 올라갔어요.", "멀리서 가붕이 '이상 무!' 하고 대답한 것 같아요."])), .95)
 		"days":
 			look(Vector2(-4.85, -2.95))
-			var d := Kst.date()
-			var left := Kst.length(d.year, d.month) - int(d.day)
-			main.play._work("drawer", func(): say("%d월 %d일 %s요일" % [d.month, d.day, Kst.WEEK[d.weekday]], main.news.calendar() if main.news.calendar() else "놀이집 등불은 오늘 윷이에요. " + ("이번 달은 오늘이 마지막이에요." if left == 0 else "이번 달은 %d일 남았어요." % left)), .95)
+			main.play._work("drawer", func(): pass, .95)
+			main.play.job.after = func(): main.open_book("hall")
 		"mugs":
 			look(Vector2(4.85, -3.1))
 			main.play._work("drawer", func():

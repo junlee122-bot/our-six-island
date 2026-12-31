@@ -17,6 +17,9 @@ static func day() -> int:
 	var d := at(now())
 	# A day already lived does not come a second time: a book kept by the clock of a land further east, or a clock that was a little fast.
 	return ahead + (lived if lived == d + 1 else d)
+## The number of the date on the wall: from midnight to midnight. Between midnight and five it is one more than the island's day.
+static func today() -> int:
+	return ahead + floori((now() + 9. * 3600.) / 86400.)
 ## Date and hour in Seoul.
 static func clock(t := now()) -> Dictionary:
 	return Time.get_datetime_dict_from_unix_time(floori(t) + 9 * 3600)

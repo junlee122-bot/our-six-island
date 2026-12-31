@@ -31,6 +31,10 @@ func _go() -> void:
 		ok("%s days" % [q], Kst.length(q[0], q[1]) == q[2])
 	ok("2 August 2027 is a Monday", Kst.date(Kst.number(2027, 8, 2)).weekday == 0)
 	ok("and the 7 February a Sunday", Kst.date(Kst.number(2027, 2, 7)).weekday == 6)
+	Kst.pin = seoul(2027, 12, 31, 23, 59, 59)
+	ok("a second before midnight both are the 31st", Kst.today() == Kst.day())
+	Kst.pin += 1.
+	ok("at midnight the date turns and the day does not", said(Kst.date(Kst.today())) == "2028-1-1" and said(Kst.date()) == "2027-12-31")
 	# what stands on it
 	Kst.pin = seoul(2027, 12, 1, 3)
 	ok("the clothes and the hair of November until five", Purse.season() == "winter" and Salon.month() == 11)

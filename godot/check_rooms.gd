@@ -220,6 +220,9 @@ func _go() -> void:
 				var has: int = m.purse.mine().bag.reduce(func(a, z): return a + z.n, 0)
 				if q[0].begins_with("seed_"):
 					ok("%s bought" % q[0], has == had + 1 and m.purse.mine().beom == beom - Play.CROPS[q[0].trim_prefix("seed_")].price)
+				if q[0] == "days":
+					ok("the calendar on the wall opens", m.book.visible and m.book.mode == "hall")
+					m.book.close()
 				if q[0] == "craft":
 					ok("made: %d of %d" % [has, had], has == had - 2)
 				if q[0] == "donate":

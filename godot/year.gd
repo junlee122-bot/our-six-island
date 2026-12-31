@@ -1,0 +1,107 @@
+class_name Year extends RefCounted
+## What is written on a day. The wooden calendar in the hall and your own notebook read the same thing here; the notebook adds what is only yours.
+## Days are the island's days (kst.gd): one number from five in the morning to the next. A thing is only written down here once the game can really do it.
+const FRIENDS := {seungjun = [1, 22], hohyeon = [7, 10], dowon = [8, 2], minseo = [8, 2], gangjae = [10, 6], minjae = [11, 12]} # month and day, and never more. Of the other three nobody has told us
+## Feasts of the moon's calendar, by the sun's. No table for a year, nothing written: a guess would be a wrong day.
+const MOON := {
+	2027: [[2, 7], [2, 21], [6, 9], [9, 15]], 2028: [[1, 27], [2, 10], [5, 28], [10, 3]], 2029: [[2, 13], [2, 27], [6, 16], [9, 22]],
+	2030: [[2, 3], [2, 17], [6, 5], [9, 12]], 2031: [[1, 23], [2, 6], [6, 24], [10, 1]], 2032: [[2, 11], [2, 25], [6, 12], [9, 19]]}
+const FEASTS := [["설날", "한 해가 새로 열려요. 만나면 새해 인사부터 해요."], ["정월대보름", "한 해의 첫 보름달이 떠요."], ["단오", "여름이 문턱까지 왔어요."], ["추석", "달이 가장 둥근 밤이에요."]]
+const SEASON := ["겨울", "봄", "여름", "가을"]
+static var events: Array = [] # {k, t, s, from: [month, day], to: [month, day]}: what the island does together. Each comes in with the thing itself
+static func season(month: int) -> int:
+	return (month % 12) / 3
+
+## Whose birthday it is on that day.
+static func born(d: int) -> Array:
+	var o := Kst.date(d)
+	return FRIENDS.keys().filter(func(w): return FRIENDS[w] == [o.month, o.day]).map(func(w): return str(w))
+## [{k: which mark, t: what, s: more about it, who}], the most important first.
+static func on(d: int, main: Node3D, mine := false) -> Array:
+	var o := Kst.date(d)
+	var l := []
+	var b := born(d)
+	if b:
+		var n := " · ".join(b.map(func(w): return main.NAMES[w]))
+		l.append({k = "cake", t = n + ("의 생일" if b.size() == 1 else ", 함께 맞는 생일"), s = ("오늘은 내 생일이에요. 느긋하게 보내요." if b.size() == 1 else "내 생일이기도 해요. 같이 축하해요.") if main.me.who in b else "만나면 축하한다고 말해 줘요." if b.size() == 1 else "두 사람이 한날에 태어났어요."})
+	if MOON.has(o.year):
+		for i in 4:
+			if MOON[o.year][i] == [o.month, o.day]:
+				l.append({k = "moon", t = FEASTS[i][0], s = FEASTS[i][1]})
+	for e in events:
+		if _within(d, o.year, e):
+			l.append({k = "flag", t = e.t, s = e.s})
+	if main.news:
+		for e in main.news.live.events:
+			if Kst.at(e.at) == d:
+				var c := Kst.clock(e.at)
+				l.append({k = "bell", t = e.title, s = "%s, %s에서 모여요." % [hour(c), News.PLACES[e.place]]})
+	if main.ledger.few():
+		var first: int = main.ledger.live.values().reduce(func(a, h): return mini(a, int(h[1])), 1 << 30)
+		var came: Array = main.ledger.live.keys().filter(func(w): return int(main.ledger.live[w][1]) == d and d > first)
+		if came:
+			l.append({k = "home", t = "%s 이사 온 날" % ", ".join(came.map(func(w): return _name(main, w))), s = "이날부터 이웃이 되었어요.", who = came[0]})
+	if mine:
+		l.append_array(own(d, main))
+	return l
+static func _name(main: Node3D, who: String) -> String:
+	return main.hud.NAMES_.get(who, who)
+static func _within(d: int, y: int, e: Dictionary) -> bool: # one that goes over the end of the year begins in the year before
+	for q in [y - 1, y]:
+		var a := Kst.number(q, e.from[0], e.from[1])
+		var b := Kst.number(q, e.to[0], e.to[1])
+		if b < a:
+			b = Kst.number(q + 1, e.to[0], e.to[1])
+		if d >= a and d <= b:
+			return true
+	return false
+## Only what has really been, or what already grows in your yard.
+static func own(d: int, main: Node3D) -> Array:
+	var l := []
+	var o := Kst.date(d)
+	var bond: Dictionary = main.bond.all()
+	var says := {first = [], hundred = [], year = []}
+	for w in bond:
+		var met := int(bond[w].met)
+		if met < 0 or met > Kst.day():
+			continue
+		var m := Kst.date(met)
+		if met == d:
+			says.first.append(w)
+		elif met + 99 == d:
+			says.hundred.append(w)
+		elif d > met and [m.month, m.day] == [o.month, o.day]:
+			says.year.append(w)
+	for k in says:
+		var w: Array = says[k]
+		if w:
+			var n := ", ".join(w.slice(0, 3).map(func(q): return _name(main, q))) + (" 외 %d명" % (w.size() - 3) if w.size() > 3 else "")
+			l.append({k = "heart", who = w[0], t = {first = "처음 만난 날", hundred = "만난 지 백 일", year = "처음 만났던 날"}[k], s = n})
+	var grown := {}
+	for q in main.purse.mine().crops:
+		if int(q[3]) + Play.CROPS[q[0]].days == d:
+			grown[q[0]] = grown.get(q[0], 0) + 1
+	if grown:
+		l.append({k = "sprout", t = "마당에서 다 자라요" if d > Kst.day() else "마당에서 다 자랐어요", s = ", ".join(grown.keys().map(func(k): return "%s %d포기" % [Goods.about(k).name, grown[k]]))})
+	return l
+## The next day after d on which something is written: [day, what], or [].
+static func next(d: int, main: Node3D, mine := false) -> Array:
+	for i in range(1, 367):
+		var l := on(d + i, main, mine)
+		if l:
+			return [d + i, l[0]]
+	return []
+
+# ---- the hour
+static func hour(c: Dictionary) -> String:
+	return "%s %d시" % ["오전" if c.hour < 12 else "오후", (int(c.hour) + 11) % 12 + 1] + (" %d분" % c.minute if c.minute else "")
+## Seoul's hour, and where the island's sky stands: they are two things, and both are told.
+static func now(main: Node3D) -> String:
+	var s := "한국 시각 " + hour(Kst.clock())
+	if not (main.net.url and main.net.state == "on"):
+		return s
+	var t: float = Kst.now()
+	var u := fposmod(t, Net.DAYS)
+	var at: String = Net.sky(t)[0]
+	var left: float = {day = .55, dusk = .72, night = 1.}[at] * Net.DAYS - u
+	return s + " · 섬은 %s, %s까지 %s" % [{day = "낮", dusk = "노을", night = "밤"}[at], {day = "노을", dusk = "밤", night = "아침"}[at], ("%d분" % ceili(left / 60.)) if left > 60. else "곧"]
