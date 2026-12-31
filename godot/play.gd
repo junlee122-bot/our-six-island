@@ -3,13 +3,14 @@ class_name Play extends Node3D
 const CROPS := {strawberry = {days = 3, n = 4, again = 2, price = 40}, carrot = {days = 3, n = 3, again = 0, price = 30}, radish = {days = 3, n = 2, again = 0, price = 50}, pumpkin = {days = 5, n = 1, again = 0, price = 150}}
 const PLOTS := 16
 const CRAFT := {chime = {shell = 3}, duck = {wood = 2}, wreath = {cone = 2, daisy = 1}}
-const COOK := {stew = {fish = 1}, compote = {apple = 1, honey = 1}, soup = {carrot = 2}}
+const COOK := {stew = {fish = 1}, compote = {apple = 1, honey = 1}, soup = {carrot = 2}, braised = {radish = 1, mackerel = 1}}
 const TUNES := {guitar = "기타", janggu = "장구", flute = "피리"}
 const SEA := {conch = 50, urchin = 30, abalone = 20}
 ## What stands where: kind, x, z, which way it faces, half sizes.
 const PLACES := [["seedstand", -40.4, -6.9, 0., .54, .24], ["workbench", -47.2, -6.85, .05, .66, .32], ["kitchen", 23.85, -7.45, .08, .74, .34], ["rack", -5.2, -10.2, .25, .68, .24], ["mat", 7.4, 8.6, -.5, 0., 0.]]
 const WORK := {valkyrie = "hammer", himmel = "stir", nasera = "water", lumi = "guitar", ttukkang = "hammer"}
 var main: Node3D
+var stove: Stove
 var bugs := Bug.new()
 var spots := {} # kind -> {p, a, n}
 var bits: Array = [] # what flies about for a moment: {n, v, t, spin}
@@ -53,6 +54,7 @@ func setup(m: Node3D) -> void:
 		if q[4] > 0.:
 			Place.put_solid(n, [at.x, at.y, q[4], q[5], q[3]])
 		spots[q[0]] = {p = at, a = q[3], n = n}
+	stove = Stove.new(main, spots.kitchen.n)
 	var i := 0
 	for k in TUNES:
 		var n := Goods.make(k)
@@ -126,12 +128,38 @@ func _ahead(d: float) -> Vector2:
 	return main.P.p + Vector2(sin(main.P.a), cos(main.P.a)) * d
 func have(k: String) -> int:
 	return main.purse.mine().bag.reduce(func(n, q): return n + (q.n if q.k == k or k == "fish" and Fish.KINDS.has(q.k) else 0), 0)
+## What can be made here, one after the other: [what, what goes in]. Where any fish will do, each kind that you have is a choice of its own:
+## none is ever taken without having been named.
+func dishes(of: Dictionary) -> Array:
+	var l := []
+	for k in of:
+		var kinds := []
+		if of[k].has("fish"):
+			for q in main.purse.mine().bag:
+				if Fish.KINDS.has(q.k) and not q.k in kinds:
+					kinds.append(q.k)
+			kinds.sort_custom(func(a, b): return Purse.worth(a) < Purse.worth(b))
+		for f in kinds:
+			var need: Dictionary = of[k].duplicate()
+			need.erase("fish")
+			need[f] = of[k].fish
+			l.append([k, need])
+		if kinds.is_empty():
+			l.append([k, of[k]])
+	return l
+func dish(of: Dictionary) -> Array:
+	var l := dishes(of)
+	return l[pick_n % l.size()]
+## The only one of its kind that you have, and the museum has none yet.
+func dear(k: String) -> bool:
+	return Fish.KINDS.has(k) and have(k) == 1 and not main.purse.museum.has(k)
 func _recipe(of: Dictionary, verb: String) -> String:
-	var k: String = of.keys()[pick_n % of.size()]
-	var need: Dictionary = of[k]
+	var d := dish(of)
+	var k: String = d[0]
+	var need: Dictionary = d[1]
 	var l := []
 	for q in need:
-		l.append("%s %d/%d" % ["물고기" if q == "fish" else Goods.about(q).name, mini(have(q), need[q]), need[q]])
+		l.append("%s %d/%d%s" % ["물고기" if q == "fish" else Goods.about(q).name, mini(have(q), need[q]), need[q], "(한 마리뿐, 박물관에 아직 없어요)" if dear(q) else ""])
 	return "%s %s · %s   R 다른 것" % [Goods.about(k).name, verb, ", ".join(l)]
 ## R turns to the next of whatever is offered.
 func other() -> bool:
@@ -473,12 +501,14 @@ func craft_at(p: Vector2, a: float) -> void:
 var bench: Array = []
 func make_(of: Dictionary, where: String, clips_: Array) -> void:
 	var P = main.P
-	var k: String = of.keys()[pick_n % of.size()]
-	for q in of[k]:
-		if have(q) < of[k][q]:
-			main.toast("%s %d개가 있어야 해요" % ["물고기" if q == "fish" else Goods.about(q).name, of[k][q]])
+	var d := dish(of)
+	var k: String = d[0]
+	var need: Dictionary = d[1]
+	for q in need:
+		if have(q) < need[q]:
+			main.toast("%s %d개가 있어야 해요" % ["물고기" if q == "fish" else Goods.about(q).name, need[q]])
 			return
-	if not main.purse.fits(k, 1, of[k]): # what goes in makes room for what comes out
+	if not main.purse.fits(k, 1, need): # what goes in makes room for what comes out
 		main.toast("가방이 꽉 찼어요")
 		return
 	var s: Dictionary = spots[where]
@@ -486,19 +516,22 @@ func make_(of: Dictionary, where: String, clips_: Array) -> void:
 	main.glide(bench[0] if bench else at.call(-.36 if where == "kitchen" else 0.))
 	P.want = bench[1] if bench else s.a + PI
 	_work(clips_[0], Callable())
+	if where == "kitchen":
+		stove.board(k, Stove.beside(need))
 	job.after = func():
 		if where == "kitchen": # from the board to the pot
+			stove.pot(k)
 			main.glide(at.call(.36))
 			P.want = s.a + PI
 		_work(clips_[1], Callable())
 		job.after = func():
-			for q in of[k]:
-				if have(q) < of[k][q]:
+			for q in need:
+				if have(q) < need[q]:
 					return
-			if not main.purse.fits(k, 1, of[k]):
+			if not main.purse.fits(k, 1, need):
 				return
-			for q in of[k]:
-				main.purse.use(q, of[k][q])
+			for q in need:
+				main.purse.use(q, need[q])
 			gain(k)
 			main.toast(Goods.about(k).name + "! " + Goods.about(k).say)
 			_work("peep", func(): P.fig.give_prop(null), 2.75)
@@ -792,9 +825,14 @@ func step(dt: float) -> void:
 	_flying(dt)
 	_dipping(dt)
 	_swimming(dt)
+	stove.step(dt)
 	if not job.is_empty():
 		var q := job
 		q.t += dt
+		if q.clip == "chop":
+			stove.slice(int((q.t - .13) / .2))
+		elif q.clip == "stir":
+			stove.cook(q.t / q.len, dt)
 		if q.has("pour") and q.t > .62 and q.t < 1.75 and int(q.t * 30.) != int((q.t - dt) * 30.):
 			var b := Feel.ball(.014, "#a9dbe6", true)
 			add_child(b)

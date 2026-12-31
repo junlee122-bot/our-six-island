@@ -546,6 +546,7 @@ var clip := "": # a thing done once from beginning to end: pick, give, take
 var clip_t := 0.
 var mood := "" # how a present is received: love, like, hate
 var spin := 0.
+var step_in := 0. # the body alone, a step nearer to what the hands are at (stove.gd)
 var say := 0 # 1 plainly, 2 excitedly, 3 as a secret
 var say_t := 0.
 var says := [0., 0., 0.]
@@ -1241,7 +1242,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		bz += .04 * sin(phase) * g
 	if sk:
 		sk.rotation.x = -.1 * w.lean + (.2 if low else .3) * w.push + pit
-		sk.position = Vector3(0, .84, 0) - Basis(Vector3.RIGHT, pit) * Vector3(0, .84, 0) if pit > .001 else Vector3.ZERO # tipped about the neck
+		sk.position = Vector3(0, .84, 0) - Basis(Vector3.RIGHT, pit) * Vector3(0, .84, 0) if pit > .001 else Vector3(0, 0, step_in) # tipped about the neck
 		hx -= minf(pit, 1.15) * .92 * (1. if pit < 1.5 else .35)
 	# Feelings.
 	if feel:
