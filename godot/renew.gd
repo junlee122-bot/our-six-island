@@ -47,6 +47,8 @@ func _process(_dt: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and p: # shut by hand while it woke up: that is not its fault
 		p.excuse()
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(card) and card.get_parent() == null: # never shown: nobody else throws it away
+		card.free()
 func heard(rule) -> void:
 	if rule is Dictionary:
 		need = int(rule.get("min", 0))

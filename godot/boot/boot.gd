@@ -19,8 +19,8 @@ var body: Font = load("res://fonts/GothicA1-Bold.ttf")
 signal picked(k: String)
 
 func _ready() -> void:
-	set_anchors_preset(PRESET_FULL_RECT)
-	keys.set_anchors_preset(PRESET_CENTER)
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT) # not the anchors alone: those keep the size it had, and that is nothing
+	keys.set_anchors_and_offsets_preset(PRESET_CENTER)
 	keys.grow_horizontal = GROW_DIRECTION_BOTH
 	keys.offset_top = 190
 	keys.add_theme_constant_override("separation", 12)
