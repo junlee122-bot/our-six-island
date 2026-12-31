@@ -28,11 +28,11 @@ jobs:
       - run: git -C game checkout -q "$GAME" && git -C game log -1 --format='%h %s'
       - uses: actions/cache@v4
         id: app
-        with: { path: app.zip, key: "mac-app-${{ env.GAME }}" }
+        with: { path: "*.zip", key: "mac-apps2-${{ env.GAME }}" }
       - if: steps.app.outputs.cache-hit != 'true'
         run: |
           set -eo pipefail
-          curl -sSLO $GODOT/Godot_v4.8-stable_linux.x86_64.zip && unzip -q Godot_*.zip
+          curl -sSLO $GODOT/Godot_v4.8-stable_linux.x86_64.zip && unzip -q Godot_*.zip && rm Godot_*.zip
           curl -sSLo t.tpz $GODOT/Godot_v4.8-stable_export_templates.tpz
           T=~/.local/share/godot/export_templates/4.8.stable; mkdir -p $T; unzip -qj t.tpz templates/macos.zip templates/version.txt -d $T; rm t.tpz
           G=$PWD/Godot_v4.8-stable_linux.x86_64
@@ -44,7 +44,14 @@ jobs:
           for w in island rooms leans; do $G --headless --path godot --script bake.gd -- $w 2>&1 | tail -1; done
           git clean -fq godot
           node godot-forge/release/build.mjs $G --for solo --platform mac-universal --seq 0 --show 0.4.1 --out ../out
-          mv ../out/*/*.zip ../app.zip
+          mv ../out/*/*.zip ../app.zip; cd ..
+          # 이름만 다른 아주 작은 앱 둘: 한글 이름이 맥의 서명을 깨는지 보려는 것
+          for q in ko:범타 en:Bumta; do
+            d=tiny-${q%%:*}; mkdir $d; cp game/godot/export_presets.cfg $d/
+            printf 'config_version=5\n[application]\nconfig/name="%s"\nrun/main_scene="res://a.tscn"\n[rendering]\ntextures/vram_compression/import_etc2_astc=true\n' "${q#*:}" > $d/project.godot
+            printf '[gd_scene format=3]\n[node name="A" type="Node"]\n' > $d/a.tscn
+            $G --headless --path $d --export-release macOS "$PWD/$d.zip" 2>&1 | grep ERROR || true; ls -la $d.zip
+          done
 
   try:
     needs: make
@@ -59,7 +66,7 @@ jobs:
         with: { ref: claude/dreamy-einstein-x142a5, path: game, fetch-depth: 50, sparse-checkout: godot-forge/release }
       - run: git -C game checkout -q "$GAME"
       - uses: actions/cache/restore@v4
-        with: { path: app.zip, key: "mac-app-${{ env.GAME }}", fail-on-cache-miss: true }
+        with: { path: "*.zip", key: "mac-apps2-${{ env.GAME }}", fail-on-cache-miss: true }
       - run: bash tools/mac-try/try.sh
       - if: always()
         uses: actions/upload-artifact@v4
