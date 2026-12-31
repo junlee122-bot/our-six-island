@@ -301,7 +301,7 @@ func _menu() -> void:
 	keys.add_theme_constant_override("v_separation", 7)
 	keys.visible = false
 	r.add_child(keys)
-	for o in [["걷기, 달리기", "WASD, Shift"], ["하기, 말 걸기", "E"], ["앉기, 눕기, 기대기", "X"], ["마음, 몸짓", "F"], ["헤엄치기", "Z"], ["살금살금", "Ctrl"], ["둘러보기", "끌기 (낚시할 땐 오른쪽 단추)"], ["가까이, 멀리", "휠"], ["내 집 꾸미기", "B, R, T"], ["허풍 카드", "1~5, Enter, L, Space, V"]]:
+	for o in [["걷기, 달리기", "WASD, Shift"], ["하기, 말 걸기", "E"], ["앉기, 눕기, 기대기", "X"], ["마음, 몸짓", "F"], ["헤엄치기", "Z"], ["잠자리채", "N"], ["살금살금", "Ctrl"], ["둘러보기", "끌기 (낚시할 땐 오른쪽 단추)"], ["가까이, 멀리", "휠"], ["내 집 꾸미기", "B, R, T"], ["허풍 카드", "1~5, Enter, L, Space, V"]]:
 		for i in 2:
 			var q := _label(Label.new(), 19, INK_ if i == 0 else TEAL, Color(0, 0, 0, 0))
 			q.text = o[i]

@@ -84,7 +84,7 @@ func offer() -> Array:
 	if armed:
 		return ["throw", "눈 던지기"]
 	if P.fig.tool_k == "net":
-		return ["swing", "휘두르기   X 넣기"]
+		return ["swing", "휘두르기   N 넣기"]
 	return []
 func deep_here() -> bool:
 	return Place.water(main.P.p.x, main.P.p.y) - Place.ground(main.P.p.x, main.P.p.y) > 1.15
@@ -116,8 +116,6 @@ func offer_near() -> Array:
 	var s := seeds()
 	if s and plot(_ahead(.5)):
 		return ["sow", "%s 심기%s" % [Goods.about(s[pick_n % s.size()]).name, "   R 다른 씨앗" if s.size() > 1 else ""]]
-	if bugs.near(P.p, 5.5):
-		return ["net", "잠자리채 들기"]
 	return []
 func at_work() -> bool: # right at the bench or the pot: work comes before talk
 	return at_("workbench") or at_("kitchen")
@@ -181,6 +179,7 @@ func doing(k: String) -> bool:
 	match k:
 		"net":
 			P.fig.take("net")
+			learned()
 			main.toast("Ctrl을 누르면 살금살금 다가가요")
 		"swing":
 			_work("net_hit", _swung.bind(false), .31)
@@ -283,6 +282,38 @@ func put_away() -> void:
 	main.P.fig.take("")
 	if main.P.act == "tune":
 		main.P.act = "idle"
+## The net comes out with N, or out of the bag, and goes in again with N or X. E never offers it: an insect behind you is no reason to lose the water in front of you.
+func net() -> void:
+	if main.P.fig.tool_k == "net":
+		if job.is_empty():
+			empty()
+	elif can_net():
+		main.doing("net")
+func can_net() -> bool:
+	return main.renew.at_ease() and not main.shop.inside() and main.P.act != "ride" and main.ride.step in ["", "by"]
+## Once in a life, to somebody who has never had it out: standing still for a moment with an insect close before them, and nothing else to do there.
+const NET_HINT := "N으로 잠자리채를 꺼낼 수 있어요"
+var gaze := 0.
+func _notice(dt: float) -> void:
+	var on: bool = main.hud.toast.visible and main.hud.toast.text == NET_HINT
+	if Prefs.now.net and not on:
+		return
+	var P = main.P
+	var there: bool = P.act == "idle" and P.v < .1 and bugs.all.any(func(b):
+		var d: Vector2 = Vector2(b.at.x, b.at.z) - P.p
+		return b.st != "flee" and d.length() < 2.3 and absf(angle_difference(P.a, atan2(d.x, d.y))) < deg_to_rad(35.)) and can_net() and main.nearest().is_empty()
+	if on and not there:
+		main.toast_t = 0.
+		main.hud.toast.visible = false
+	gaze = gaze + dt if there else 0.
+	if gaze >= .6 and not main.hud.toast.visible and not Prefs.now.net:
+		learned()
+		if not main.purse.mine().known.any(func(k): return Bug.KINDS.has(k)) and not main.purse.mine().bag.any(func(q): return Bug.KINDS.has(q.k)):
+			main.toast(NET_HINT)
+			main.toast_t = 2.
+func learned() -> void:
+	if not Prefs.now.net:
+		Prefs.put("net", true, main.kept())
 ## Whatever is over the shoulder or in the fist.
 func empty() -> bool:
 	var f: Figure = main.P.fig
@@ -830,6 +861,7 @@ func _swimming(dt: float) -> void:
 func step(dt: float) -> void:
 	var P = main.P
 	bugs.step(dt)
+	_notice(dt)
 	_bits(dt)
 	_yut(dt)
 	_flying(dt)

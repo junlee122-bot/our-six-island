@@ -455,6 +455,11 @@ func _bag() -> void:
 		else:
 			_cell(p, r, false)
 	_words(p, "%d칸 가운데 %d칸" % [Purse.POCKETS, m.bag.size()], Rect2(48, 540, 400, 32), 22, SOFT)
+	if mode == "bag":
+		var out: bool = main.P.fig.tool_k == "net"
+		_press(p, "잠자리채 넣기" if out else "잠자리채 꺼내기", Rect2(48, 600, 260, 54), func():
+			close()
+			main.play.net(), false, out or not main.shop.inside() and not main.play.wet and main.P.act in ["idle", "sit", "lean"])
 	if mode != "sell":
 		_words(p, "Tab을 누르면 접어요", Rect2(48, 690, 400, 32), 19, SOFT)
 	else:

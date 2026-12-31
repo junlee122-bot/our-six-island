@@ -198,6 +198,7 @@ func _go() -> void:
 	ok("a miss keeps the net", m.P.fig.tool_k == "net" and m.P.act == "idle" and bag.call("hopper") == 1)
 	m.doing("rest")
 	ok("X puts it away", m.P.fig.tool == null and m.P.act == "idle")
+	nets()
 	for q in [[5., false, 2.8, "flee"], [2., false, 1.8, ""], [2., false, 1.1, "flee"], [1., true, .8, ""]]: # speed, on tiptoe, how near -> gone or not
 		m.play.bugs.all.map(func(b): b.n.queue_free())
 		m.play.bugs.all.clear()
@@ -296,6 +297,94 @@ func _go() -> void:
 	quit(1 if bad else 0)
 
 ## From many places along every shore: in, about, down, up, and out again.
+func key(k: int) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.pressed = true
+	m._unhandled_input(e)
+## Insects never take the button from the water, the soil or a bench; N has the net out and away again; one line says so, once.
+func nets() -> void:
+	m.sky.choose("day", "clear", true)
+	var far := func(d: float, st := "rest") -> void:
+		m.play.bugs.all.map(func(b): b.n.queue_free())
+		m.play.bugs.all.clear()
+		m.play.bugs.come("dragon", m.play._ahead(d))
+		m.play.bugs.all[0].merge({t = 99., st = st}, true)
+	var e := func() -> String: return (m.nearest() + [""])[0]
+	for p in [[Vector2(-19., -29.), Vector2(-19., -28.)], [Vector2(0., 14.), Vector2(0., 15.)]]: # at the edge of the water
+		to(p[0], p[1])
+		m.tick(.05, false)
+		m.play.bugs.all.map(func(b): b.n.queue_free())
+		m.play.bugs.all.clear()
+		if e.call() != "fish":
+			continue
+		for d in [-5., -5.49, -2., .98, 2.]:
+			far.call(d)
+			ok("fishing with one at %s" % d, e.call() == "fish")
+		key(KEY_N)
+		ok("N has it out", m.P.fig.tool_k == "net" and e.call() == "swing")
+		m.play.bugs.all.map(func(b): b.n.queue_free())
+		m.play.bugs.all.clear()
+		m.tick(.05, false)
+		ok("it stays out when there is none left", m.P.fig.tool_k == "net")
+		key(KEY_X)
+		ok("X has it away, and no more than that", m.P.fig.tool == null and m.P.act == "idle" and e.call() == "fish")
+		key(KEY_N)
+		key(KEY_N)
+		ok("N too", m.P.fig.tool == null and m.P.act == "idle")
+	# out of the bag, with a press
+	to(Vector2(-14., 9.5), Vector2(-14., 12.))
+	m.open_book("bag")
+	key(KEY_N)
+	ok("not with the bag open", m.P.fig.tool == null)
+	var b: Array = m.book.find_children("*", "Button", true, false).filter(func(q): return "잠자리채 꺼내기" in q.text or q.find_children("*", "Label", true, false).any(func(l): return "잠자리채 꺼내기" in l.text))
+	ok("a button in the bag", b.size() == 1)
+	if b:
+		b[0].pressed.emit()
+		ok("and it is in the hand", not m.book.visible and m.P.fig.tool_k == "net")
+		key(KEY_X)
+	m.talking = true
+	m.play.net()
+	ok("not while somebody speaks", m.P.fig.tool == null)
+	m.talking = false
+	# told once
+	var hint := func() -> bool: return m.hud.toast.visible and m.hud.toast.text == Play.NET_HINT
+	m.toast_t = 0.
+	m.hud.toast.visible = false
+	Prefs.now.net = false
+	var had: Array = m.purse.mine().known.duplicate()
+	var bag_: Array = m.purse.mine().bag.duplicate()
+	m.purse.mine().known = []
+	m.purse.mine().bag = []
+	var clear := Vector2.INF # nothing to do there
+	for i in 400:
+		var q := Vector2(-14. + (i % 20), 9.5 + i / 20)
+		to(q, q + Vector2(0., 1.))
+		if Place.stand(q, .5) and m.nearest().is_empty():
+			clear = q
+			break
+	ok("a place with nothing to do", clear != Vector2.INF)
+	far.call(-1.5)
+	run(1.2)
+	ok("nothing of one behind you", not hint.call())
+	far.call(1.6)
+	run(.4)
+	ok("not at once", not hint.call())
+	run(.5)
+	ok("told", hint.call())
+	ok("and E is left alone", m.nearest().is_empty())
+	m.P.a += PI
+	m.P.want = m.P.a
+	run(.1)
+	ok("gone as you turn", not hint.call())
+	m.P.a -= PI
+	m.P.want = m.P.a
+	run(1.5)
+	ok("only once", not hint.call())
+	m.purse.mine().known = had
+	m.purse.mine().bag = bag_
+	m.play.bugs.all.map(func(q): q.n.queue_free())
+	m.play.bugs.all.clear()
 func swim() -> void:
 	m.play.bugs.wait = 9999.
 	var tried := 0

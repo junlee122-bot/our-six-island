@@ -1460,6 +1460,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				doing("swim")
 			KEY_H:
 				doing("ride")
+			KEY_N:
+				play.net()
 			KEY_B:
 				doing("deco")
 			KEY_T:
