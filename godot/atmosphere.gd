@@ -4,13 +4,14 @@ class_name Atmosphere extends Node3D
 const TIMES := {
 	day = {dir = Vector3(-.62, .86, .5), sun = "#ffeccb", si = 2.1, amb = "#cfe2ee", ak = .95, top = "#a5cfe0", bot = "#eeeadb", glow = 0., lit = 1., fog = .0, ex = 1., zen = "#4d9bd8", mid = "#93cdea", rim = "#eaf1ea", cl = "#ffffff", cd = "#b9cbe0", orb = "#fff3d0", at = Vector3(-.62, .62, .5)},
 	dusk = {dir = Vector3(-.93, .4, .42), sun = "#ffa564", si = 3.1, amb = "#93a4dc", ak = .62, top = "#7e7fa8", bot = "#f0ae82", glow = .55, lit = .72, fog = .003, ex = 1.05, zen = "#45508f", mid = "#c983a4", rim = "#ffb878", cl = "#ffc3a0", cd = "#86699a", orb = "#ffb066", at = Vector3(-.93, .13, .42)},
+	dawn = {dir = Vector3(.8, .42, -.5), sun = "#ffc79a", si = 2.0, amb = "#a9b4dc", ak = .74, top = "#8d97c4", bot = "#f3c3a6", glow = .5, lit = .74, fog = .003, ex = 1.02, zen = "#54699f", mid = "#d9a3b4", rim = "#ffcfa0", cl = "#ffd6c0", cd = "#8d7fae", orb = "#ffd09a", at = Vector3(.9, .1, -.46)}, # only ever borrowed, by a story
 	night = {dir = Vector3(.5, .88, .32), sun = "#8fb0ff", si = .6, amb = "#4668b4", ak = .24, top = "#1a2a54", bot = "#22385a", glow = 1., lit = .2, fog = .006, ex = .84, zen = "#0f1b44", mid = "#24407c", rim = "#4c78a8", cl = "#4a639c", cd = "#1c2a58", orb = "#fff4d6", at = Vector3(.5, .5, .32)},
 }
 var time := "day"
 var weather := "clear"
 var scene_sky := "" # and its weather
 var scene := "" # an hour borrowed by a story: only how it looks here. The island's own clock goes on
-var w := {day = 1., dusk = 0., night = 0.}
+var w := {day = 1., dusk = 0., dawn = 0., night = 0.}
 var mist := 0. # one morning at the pasture: story.gd
 var rain := 0.
 var snowing := 0.

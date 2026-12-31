@@ -16,7 +16,7 @@ const AFTER := {gabung = {14: ["어젯밤 네 신호를 보냈다! 짧게, 길�
 		30: ["공범님! 오늘도 세 분이 기뻐하셨어요. 저울한테는 제가 잘 말해 둘게요!", "조약돌이요, 밖에 꺼내 놨더니 다들 물어봐요. 대답은 아직 못 했어요. 언젠가 할게요!"],
 		45: ["셋째 줄, 지나갈 때마다 봐요. 줄었는데 안 부끄러워요. 이상하죠?", "기뻤던 무게 쪽은요, 제가 밑줄도 그었어요. 연하게요!"],
 		60: ["어제 같이 가 준다고 했을 때요, 발소리가 둘이라고 생각하니까 안 떨렸어요. 말은 아직 반이에요.", "구슬이요, 어제도 안 굴러갔어요. 제가 눌러 놨거든요. 내일은 손 떼 볼래요."],
-		100: ["맨 윗줄이요, 삐뚤잖아요. 손님들이 고쳐 달래요. 안 고쳐요. 파도가 그런 거예요.", "돌아와서 적으니까 글씨가 똑발라요. 다음 줄은요? …그건 다음에 가서 정해요."]}}
+		100: ["멀리 간 줄이요, 삐뚤잖아요. 손님들이 고쳐 달래요. 안 고쳐요. 파도가 그런 거예요.", "돌아와서 적으니까 글씨가 똑발라요. 다음 줄은요? …그건 다음에 가서 정해요."]}}
 const LEVER := Vector2(1.75, -1.55) # in the glass room: what makes it blink
 const PLATE := Vector3(1.702, .985, -1.482)
 const COUNTER := Vector2(2.75, -2.15)
@@ -32,8 +32,8 @@ const BENCH_A := 1.471
 const DRUM := Vector2(0, -.55) # the great lens on it
 const STOOLS := Vector3(-1.75, .02, -2.45)
 const TOP := Vector3(-1.62, 2.72, -4.1) # above every other line of the board
-const OUT := [Vector2(16, 66), Vector2(8, 104)] # the way she sails: past five buoys, the light behind her
-const DECK := [Vector3(-.16, .62, .3), Vector3(.2, .62, -.52)] # you, and her at the bow
+const OUT := [Vector2(38, 104), Vector2(-4, 116)] # the way she sails: past five buoys, the light behind her
+const DECK := [Vector3(-.34, .62, -.5), Vector3(.3, .62, -.72)] # you, and her: both before the mast
 const DESK := Vector2(2.75, -.95) # in his room at the foot of the tower
 const LOG := Vector3(3.18, .775, -1.02)
 const SCALE := Vector3(1.86, .946, -2.36)
@@ -726,7 +726,7 @@ func _record(r: int) -> void:
 	s.quiet()
 	main.toast("부표 하나, 둘…")
 	await s.until(func(): return sail > .4)
-	main.sky.scene = "dusk"
+	main.sky.scene = "dawn"
 	main.toast("셋, 넷…")
 	await s.until(func(): return sail > .8)
 	await s.say(["다섯 개째예요. 여기부터는 아무도 안 재 본 데예요."])
@@ -749,7 +749,7 @@ func _record(r: int) -> void:
 	main.toast("등대가 한 번 더, 길게 깜빡였어요")
 	await s.wait(2.)
 	aft = 0.
-	await s.say(["기록판 맨 위에 걸 거 가져왔어요. ‘가장 멀리 간 줄’이요. 이름 칸이 비어 있는데…"])
+	await s.say(["기록판 위에 따로 걸 줄, 가져왔어요. ‘가장 멀리 간 줄’이요. 이름 칸이 비어 있는데…"])
 	var a: int = await s.ask("이름 적어.", "이름은 돌아와서 적자.")
 	if a == 0:
 		s.quiet()
@@ -764,7 +764,7 @@ func _record(r: int) -> void:
 		_go("harbor", Shop.base("harbor") + Vector2(-1.5, -2.75), PI, Shop.base("harbor") + Vector2(-.55, -2.75), PI)
 		place = "harbor")
 	s.shut()
-	await s.press("맨 위에 걸어 주기", _at("harbor", Vector2(-1.2, -2.9), 2.))
+	await s.press("기록판 위에 걸어 주기", _at("harbor", Vector2(-1.2, -2.9), 2.))
 	main.face(main.P, Shop.base("harbor") + Vector2(TOP.x, TOP.z))
 	await s.hands("door")
 	_name(a)
@@ -779,6 +779,8 @@ func _embark() -> void:
 	boat = Node3D.new()
 	main.add_child(boat)
 	s.arrival.hull(boat)
+	for m in boat.get_children():
+		m.mesh = _furled(m.mesh)
 	var way: Vector2 = OUT[1] - OUT[0]
 	boat.rotation.y = atan2(-way.x, -way.y)
 	for i in 5:
@@ -792,6 +794,24 @@ func _embark() -> void:
 	sail_to = .02
 	aft = 0.
 	_float(0.)
+## The same boat with its small sail taken in, so that nobody stands behind it: what is above the deck and before the mast is left out.
+func _furled(old: Mesh) -> Mesh:
+	var new := ArrayMesh.new()
+	for i in old.get_surface_count():
+		var l := old.surface_get_arrays(i)
+		var v: PackedVector3Array = l[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = l[Mesh.ARRAY_INDEX] if l[Mesh.ARRAY_INDEX] else PackedInt32Array(range(v.size()))
+		var keep := PackedInt32Array()
+		for t in range(0, ix.size(), 3):
+			var c := (v[ix[t]] + v[ix[t + 1]] + v[ix[t + 2]]) / 3.
+			if c.y < .62 or c.z < .1:
+				keep.append_array(ix.slice(t, t + 3))
+		if keep.is_empty():
+			continue
+		l[Mesh.ARRAY_INDEX] = keep
+		new.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, l)
+		new.surface_set_material(new.get_surface_count() - 1, old.surface_get_material(i))
+	return new
 func _ashore() -> void:
 	if boat == null:
 		return
@@ -810,6 +830,11 @@ func _float(dt: float) -> void:
 	boat.rotation.z = .03 * sin(main.sky.clock * .9)
 ## Where the two of them are seen: on the deck. (On the island you are still at the end of the pier.)
 func settle() -> void:
+	if place is Vector2: # whoever happens to be about there is not in it
+		for q in main.crowd:
+			if q.who != s.who and q.p.distance_to(place) < 9.:
+				q.fig.root.visible = false
+				q.tag.visible = false
 	if boat == null or s.who != "lux":
 		return
 	var both := [main.P.fig.root, s.her().fig.root]
@@ -831,8 +856,8 @@ func look(cam: Camera3D) -> void:
 	var fore := (OUT[1] - OUT[0] as Vector2).normalized()
 	var f := Vector3(fore.x, 0, fore.y)
 	var side := Vector3(-fore.y, 0, fore.x)
-	var from := b + f * 6.2 + side * 2.4 + Vector3(0, 2.5, 0) # ahead of them, looking back: their faces, and the light
-	var at := b + Vector3(0, 1.55, 0) - f * 2. - side * .3
+	var from := b + f * 6.3 - side * 1.7 + Vector3(0, 2.3, 0) # ahead of them, looking back: their faces, and the light
+	var at := b + Vector3(0, 1.75, 0) - f * 2. + side * 1.9
 	cam.transform = Transform3D(Basis.looking_at(at - from), from)
 	cam.fov = 40.
 	main.sky.cam_attr.dof_blur_amount *= .1
