@@ -84,6 +84,19 @@ ok('no code from nonsense', [null, 7, '', 'AAAA', '0000-0000-0000', 'A'.repeat(5
     const s = box(), k = name(t0) + '.json'; await s.put(k, v, {}); await s.put('proved/' + k, '{}', { customMetadata: { ...right, sha: sha('something else') } }); for (let d = 60; d < 95; d++) { s.at(t0 + d * DAY); await keep(s, name(t0 + d * DAY), isle(9)); }
     await prune(s, t0 + 300 * DAY); ok('a slip that looks right and is not: found out before anything is thrown away', s.m.has(k) && !s.m.has('proved/' + k) && s.m.has('doubt/' + k)); ok('the newest thirty are there whatever happens', (await nights(s)).length === 30);
   }
+  // once it had a slip and now it says something else, of the same length and as whole as before: neither the next night nor the tenth takes it for good, or throws it out
+  for (const sha_ of [false, true]) {
+    const o = {}, s = box(o), v = isle(2), w = v.replace('beom\\":5', 'beom\\":6'); s.at(t0); let k = name(t0) + '.json'; if (sha_) k = (await keep(s, name(t0), v)).name; else { await s.put(k, v, {}); await vouch(s, t0 + 2 * DAY); } const kind = sha_ ? 'with a mark' : 'without one';
+    for (let d = 70; d <= 100; d++) { s.at(t0 + d * DAY); await keep(s, name(t0 + d * DAY), isle(9)); } s.m.get(k).v = w; ok(`changed, ${kind}: it had its slip`, v !== w && v.length === w.length && s.m.has('proved/' + k));
+    o.put = (q) => q.startsWith('doubt/'); await prune(s, t0 + 101 * DAY); ok('nobody could note it down: it is still there, and so is its slip', s.m.get(k)?.v === w && s.m.has('proved/' + k)); delete o.put;
+    let fine = true; for (let d = 101; d < 111; d++) { s.at(t0 + d * DAY); if (d > 101) await keep(s, name(t0 + d * DAY), isle(9)); if (d === 104) o.text = (q) => q === k; const r = await vouch(s, t0 + d * DAY); delete o.text; await prune(s, t0 + d * DAY); const h = await health(s, t0 + d * DAY + HOUR_); fine &&= !r.good.includes(k) && s.m.get(k)?.v === w && !(await nights(s)).some((q) => q.name === k) && h.broken === 1 && h.wrong === '' && h.count > 30; }
+    ok(`ten nights, ${kind}: it stays, does not count, and the new ones go on`, fine);
+    s.m.get(k).v = v; const back = await vouch(s, t0 + 111 * DAY); ok('and when it says again what its slip said, it counts again', back.good.includes(k) && (await nights(s)).some((q) => q.name === k) && !s.m.has('doubt/' + k));
+  }
+  { // the same, noted by a server from before there was a `held`: the reason alone is enough
+    const s = box(), k = name(t0) + '.json'; s.at(t0); await s.put(k, isle(2), {}); await s.put('doubt/' + k, '{}', { customMetadata: { at: String(t0 + DAY), why: 'not what its slip says' } }); const r = await vouch(s, t0 + 9 * DAY); ok('an older note is kept to as well', r.good.length === 0 && s.m.has(k) && (await vouch(s, t0 + 10 * DAY)).good.length === 0);
+    const q = name(t0 + DAY) + '.json'; await s.put(q, isle(2), {}); await s.put('doubt/' + q, '{}', { customMetadata: { at: String(t0 + DAY), why: 'could not be read' } }); ok('one that only could not be read is tried again', (await vouch(s, t0 + 11 * DAY)).good.join() === q);
+  }
   { // nine yesterday, eight this morning, and eight again: still told
     const s = box(); s.at(t0); await keep(s, name(t0), isle(9)); const w = []; for (const n of [8, 8, 9]) { s.at(t0 + DAY + w.length * 60_000); await keep(s, name(t0 + DAY), isle(n)); w.push((await health(s, t0 + DAY + HOUR_)).wrong); } ok(`fewer than the day before, tried again: ${w}`, w.join() === 'fewer,fewer,');
     const o = box(); for (const n of [9, 8]) { o.at(t0 + (9 - n) * 60_000); await keep(o, name(t0), isle(n)); } ok('fewer than this morning', (await health(o, t0 + HOUR_)).wrong === 'fewer');

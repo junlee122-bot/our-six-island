@@ -2,6 +2,8 @@
 //   nightly/2026-01-01-3f9a1c2b.json          the copy. Every try has a name of its own, so two at once never touch each other's
 //   proved/nightly/2026-01-01-3f9a1c2b.json   a small slip: this one was read back and is right. Without its slip a copy does not count
 //   doubt/nightly/2026-01-01-3f9a1c2b.json    this one was looked through and is not right, when that was, and why. It stays, and its turn comes round again
+//                                             A doubt with a `held` is of a copy that had its slip and then said something else. Nothing but the very
+//                                             words of that slip lets it count again: not that it looks whole, not another night. It is never thrown out
 //   trouble/last.json                         the last time none could be made
 // Older islands left copies without a slip: at first without any mark (nightly/<day>.json), later with a `sha` and still no slip. A night that broke
 // off half way looks just like the second kind. So nobody guesses: whatever has no slip is never thrown out, and vouch() reads it, and gives a slip
@@ -13,11 +15,12 @@ import { whole } from './books.ts';
 export const KEPT = 60, LEAST = 30; // a night's copy stays so many days; and the newest so many nights stay however old they are
 const NIGHT = 86_400_000, HOUR = 3_600_000, JSON_ = { contentType: 'application/json' }, SLIP = 'proved/', DOUBT = 'doubt/', A_TIME = 50, TROUBLE = 'trouble/last.json', FORM = '2';
 export type Copy = { name: string; at: number; size: number; books: number };
-type Leaf = Copy & { day: string; up: number; sha: string; proof: string; by: string; good: boolean; looked: number };
+type Leaf = Copy & { day: string; up: number; sha: string; proof: string; by: string; good: boolean; looked: number; held: string };
 
 const sum = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const slip = (box: R2Bucket, file: string, sha: string, size: number, books: number, by: 'kept' | 'sum' | 'shape') => box.put(SLIP + file, JSON.stringify({ form: FORM, sha, size, books, by }), { httpMetadata: JSON_, customMetadata: { form: FORM, sha, size: String(size), books: String(books), by } });
-const doubt = (box: R2Bucket, file: string, at: number, why: string) => box.put(DOUBT + file, JSON.stringify({ at, why }), { httpMetadata: JSON_, customMetadata: { at: String(at), why } });
+const CHANGED = 'not what its slip says';
+const doubt = (box: R2Bucket, file: string, at: number, why: string, held = '') => box.put(DOUBT + file, JSON.stringify({ at, why, ...(held ? { held } : {}) }), { httpMetadata: JSON_, customMetadata: { at: String(at), why, ...(held ? { held } : {}) } });
 const number = (s: string | undefined) => (/^\d{1,15}$/.test(s ?? '') ? Number(s) : -1);
 
 export async function keep(box: R2Bucket, name: string, text: string): Promise<Copy> {
@@ -51,10 +54,10 @@ const list = async (box: R2Bucket, prefix: string): Promise<R2Object[]> => {
 /** The newest first. The day is in the name; how it got there does not matter. A slip that is empty, half or of another copy is no slip. */
 async function leaves(box: R2Bucket): Promise<Leaf[]> {
   const slips = new Map((await list(box, SLIP + 'nightly/')).map((o) => [o.key.slice(SLIP.length), o.customMetadata ?? {}]));
-  const doubts = new Map((await list(box, DOUBT + 'nightly/')).map((o) => [o.key.slice(DOUBT.length), number(o.customMetadata?.at)]));
+  const doubts = new Map((await list(box, DOUBT + 'nightly/')).map((o) => [o.key.slice(DOUBT.length), { at: number(o.customMetadata?.at), held: o.customMetadata?.held || (o.customMetadata?.why === CHANGED ? 'unknown' : '') }])); // before there was a `held`, the reason alone said so
   return (await list(box, 'nightly/')).map((o) => {
-    const day = o.key.slice(8, 18), sha = o.customMetadata?.sha ?? '', s = slips.get(o.key) ?? {}, up = o.uploaded.getTime(), proof = /^[0-9a-f]{64}$/.test(s.sha ?? '') ? s.sha : '', books = number(s.books);
-    return { name: o.key, day, at: Date.parse(day) || up, up, sha, proof, by: s.by ?? '', size: o.size, books, looked: doubts.get(o.key) ?? 0, good: s.form === FORM && !!proof && (!sha || proof === sha) && number(s.size) === o.size && books >= 0 };
+    const day = o.key.slice(8, 18), sha = o.customMetadata?.sha ?? '', s = slips.get(o.key) ?? {}, up = o.uploaded.getTime(), proof = /^[0-9a-f]{64}$/.test(s.sha ?? '') ? s.sha : '', books = number(s.books), d = doubts.get(o.key), held = d?.held ?? '';
+    return { name: o.key, day, at: Date.parse(day) || up, up, sha, proof, by: s.by ?? '', size: o.size, books, looked: d?.at ?? 0, held, good: !held && s.form === FORM && !!proof && (!sha || proof === sha) && number(s.size) === o.size && books >= 0 };
   }).sort((a, b) => b.at - a.at || b.up - a.up);
 }
 /** Those that count. */
@@ -65,16 +68,17 @@ export async function nights(box: R2Bucket): Promise<Copy[]> { return (await lea
 export async function vouch(box: R2Bucket, now: number, most = 20): Promise<{ good: string[]; doubtful: { name: string; why: string }[]; left: number }> {
   const l = (await leaves(box)).filter((o) => !o.good && now - o.up > HOUR).sort((a, b) => a.looked - b.looked), good: string[] = [], doubtful: { name: string; why: string }[] = []; // the last hour's may still be on its way
   for (const o of l.slice(0, most)) {
-    let why = '', text = '', books = 0;
+    let why = '', text = '', books = 0, mark = '';
     try {
       text = (await (await box.get(o.name))?.text()) ?? '';
       const d = JSON.parse(text) as { books: unknown[] };
-      why = whole(d) || (o.sha && (await sum(text)) !== o.sha ? 'not what was written' : '');
+      mark = await sum(text);
+      why = whole(d) || (o.sha && mark !== o.sha ? 'not what was written' : o.held && mark !== o.held ? CHANGED : '');
       if (!why) books = d.books.length;
     } catch (e) { why = e instanceof SyntaxError ? 'breaks off' : 'could not be read'; }
-    if (!why) try { await slip(box, o.name, await sum(text), o.size, books, o.sha ? 'sum' : 'shape'); good.push(o.name); if (o.looked) await box.delete(DOUBT + o.name).catch(() => {}); continue; } catch { why = 'the slip could not be written'; }
+    if (!why) try { await slip(box, o.name, mark, o.size, books, o.sha ? 'sum' : 'shape'); if (o.held) await box.delete(DOUBT + o.name); good.push(o.name); if (o.looked && !o.held) await box.delete(DOUBT + o.name).catch(() => {}); continue; } catch { why = 'the slip could not be written'; }
     doubtful.push({ name: o.name, why });
-    await doubt(box, o.name, now, why).catch(() => {});
+    await doubt(box, o.name, now, why, o.held).catch(() => {});
   }
   return { good, doubtful, left: l.slice(most).filter((o) => !o.looked).length };
 }
@@ -87,7 +91,7 @@ export async function prune(box: R2Bucket, now: number): Promise<number> {
     const text = await box.get(o.name).then((q) => q?.text()).catch(() => undefined);
     if (text === undefined) continue; // no answer tonight
     if ((await sum(text)) === o.proof) { await box.delete([o.name, SLIP + o.name]); gone++; }
-    else { await doubt(box, o.name, now, 'not what its slip says'); await box.delete(SLIP + o.name); }
+    else try { await doubt(box, o.name, now, CHANGED, o.proof); await box.delete(SLIP + o.name); } catch { /* it could not be noted tonight: then its slip stays too, it is read again tomorrow, and the copy is still there */ }
   }
   return gone;
 }
