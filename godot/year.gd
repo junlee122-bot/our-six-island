@@ -23,7 +23,7 @@ static func on(d: int, main: Node3D, mine := false) -> Array:
 	var b := born(d)
 	if b:
 		var n := " · ".join(b.map(func(w): return main.NAMES[w]))
-		l.append({k = "cake", t = n + ("의 생일" if b.size() == 1 else ", 함께 맞는 생일"), s = ("오늘은 내 생일이에요. 느긋하게 보내요." if b.size() == 1 else "내 생일이기도 해요. 같이 축하해요.") if main.me.who in b else "만나면 축하한다고 말해 줘요." if b.size() == 1 else "두 사람이 한날에 태어났어요."})
+		l.append({k = "cake", t = n + ("의 생일" if b.size() == 1 else ", 함께 맞는 생일"), s = ("오늘은 내 생일이에요. 느긋하게 보내요." if b.size() == 1 else "내 생일이기도 해요. 같이 축하해요.") if main.me.who in b else "광장에 케이크가 놓이는 날이에요." if b.size() == 1 else "케이크 하나에 이름이 둘이에요."})
 	if MOON.has(o.year):
 		for i in 4:
 			if MOON[o.year][i] == [o.month, o.day]:
@@ -77,6 +77,10 @@ static func own(d: int, main: Node3D) -> Array:
 		if w:
 			var n := ", ".join(w.slice(0, 3).map(func(q): return _name(main, q))) + (" 외 %d명" % (w.size() - 3) if w.size() > 3 else "")
 			l.append({k = "heart", who = w[0], t = {first = "처음 만난 날", hundred = "만난 지 백 일", year = "처음 만났던 날"}[k], s = n})
+	var lit: Dictionary = main.purse.mine().get("feast", {}).get(str(o.year), {})
+	for w in born(d):
+		if lit.has(w):
+			l.append({k = "cake", who = w, t = "%s의 초" % main.NAMES[w], s = "광장 케이크에 불을 켜 주었어요."})
 	var grown := {}
 	for q in main.purse.mine().crops:
 		if int(q[3]) + Play.CROPS[q[0]].days == d:

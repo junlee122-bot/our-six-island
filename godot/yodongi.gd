@@ -11,6 +11,9 @@ const REST := Vector3(.33, .475, .31) # a foot against the edge of the saddle
 var sk := Skeleton3D.new()
 var skin: MeshInstance3D
 var bone := {}
+var hat: Node3D
+var hat_in := 0.
+const HAT := Transform3D(Basis(Vector3(1.5, 0, 0), Vector3(0, 1.5, 0), Vector3(0, 0, 1.5)), Vector3(0, .3, .12))
 var up := {}
 var home := {} # where every joint is when it stands still
 var turns := {} # how each joint is turned now, in the creature's own space
@@ -184,6 +187,18 @@ func step(dt: float, speed: float) -> void:
 	put("neck", body * Basis.from_euler(Vector3(-pit * .45, yaw * .45, 0)))
 	put("head", (turns.neck as Basis) * Basis.from_euler(Vector3(-pit * .55, yaw * .55, idle * .1 + chin * .05)))
 	put("fan", (turns.head as Basis) * Basis.from_euler(Vector3(clampf(v * .035, 0., .35) + .05 * cos(beat * TAU * 2. - .7) * go + .03 * br * still, 0, -bend * .03)))
+	hat_in -= dt
+	if hat_in < 0.:
+		hat_in = 1.
+		if (hat != null) != ("minjae" in Feast.who): # the one day in the year on which he wears something
+			if hat:
+				hat.queue_free()
+				hat = null
+			else:
+				hat = Goods.make("feasthat")
+				add_child(hat)
+	if hat:
+		hat.transform = sk.transform * Transform3D(turns.head as Basis, at.head) * HAT
 	# ---- the feet
 	for i in 4:
 		var f: String = FEET[i]

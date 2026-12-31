@@ -100,6 +100,7 @@ godot --headless --path godot --script check_nests.gd  # 주민 집: 때마다 �
 godot --headless --path godot --script check_snags.gd  # 문, 부두, 개울, 지도, 미용실, 뛰는 중, 벽 앞, 비와 눈, 화질
 godot --headless --path godot --script check_day.gd  # 섬의 하루: 한국 새벽 5시, 달과 해의 끝, 윤년, 빠른 시계 (TZ=America/New_York 등을 앞에 붙여 다른 시간대로도)
 godot --headless --path godot --script check_year.gd  # 회관 달력과 내 수첩: 여섯 친구의 생일, 명절, 모임, 내 것만 보이는 것
+godot --headless --path godot --script check_feast.gd  # 친구 생일: 케이크와 초, 새벽 5시, 7월 10일의 씨앗 가게, 요동이 고깔
 godot --headless --path godot --script check_apart.gd  # 내 이야기 중에는 남에게 안 보이기: 모든 주민의 모든 장 (-- friends, 또는 주민 이름 몇 개씩)
 godot --headless --path godot --script check_mates.gd  # 거친 줄에서 친구가 튀지 않고 걷는지
 node --experimental-strip-types --no-warnings moshi-server/check.mjs  # 섬 서버만: 열쇠, 기록, 되돌리기, 사본

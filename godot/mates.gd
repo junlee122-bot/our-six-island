@@ -157,7 +157,7 @@ func _do(o: Dictionary) -> void:
 			fig.show_feel(o.feel)
 	if not o.has("feel"):
 		fig.feel_on = false
-	if is_.act == "eat" and str(o.get("food", "bun")) != fig.food and o.get("food", "bun") in ["bun", "loaf", "broth"]:
+	if is_.act == "eat" and str(o.get("food", "bun")) != fig.food and o.get("food", "bun") in ["bun", "loaf", "broth", "cakeslice"]:
 		fig.serve(o.get("food", "bun"))
 	var tool := str(o.get("tool", ""))
 	if tool != fig.tool_k and (tool == "" or ResourceLoader.exists("res://goods/%s.scn" % tool)):

@@ -98,6 +98,8 @@ static func where(m: Node3D, who: String):
 	var odd := Purse.day() % 2 == 1
 	if who in m.FRIENDS:
 		return null
+	if who == "nasera" and t != "night" and Feast.rests() and not (m.story and (m.story.running() or m.story.ready(who) or m.story.arrival.stage or m.story.arrival.old)): # her day off, and she says no more about it than the board by the door
+		return room_of(who)
 	if m.story and m.story.days and m.story.days.place(who): # out on something of their own today
 		return m.story.days.place(who)
 	if m.ledger and not m.ledger.lives(who):
