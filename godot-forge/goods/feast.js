@@ -1,7 +1,7 @@
 // What is set out when there is something to celebrate (godot/feast.gd): the birthday table on the plaza, one cake however many names, a candle for each, and a paper hat for an iguana.
 // Real sizes in metres, on y 0.
 import * as T from 'three';
-import { box, cyl, ball, lathe, sweep } from '../kit.js';
+import { box, cyl, ball, cap, lathe, sweep } from '../kit.js';
 const PI = Math.PI, CREAM = '#fff6e6', OAK = '#c79a6c', NUT = '#8a6245', CORAL = '#e58b78', LEAF = '#7fae52', BERRY = '#d9534a', CLOTH = '#eadbbd';
 const berry = (b, x, y, z, s = 1) => { b.add(lathe([[0, 0], [0.014, 0.004], [0.028, 0.026], [0.024, 0.042], [0.01, 0.05], [0, 0.05]], 16), BERRY, { p: [x, y, z], s }, 'gloss'); for (let i = 0; i < 5; i++) { const a = i * 2 * PI / 5; b.add(ball(0.009, 8, 6), LEAF, { p: [x + Math.cos(a) * 0.014 * s, y + 0.049 * s, z + Math.sin(a) * 0.014 * s], s: [1.5 * s, 0.35 * s, 0.7 * s], r: [0, -a, 0] }); } };
 const puff = (b, x, y, z, s = 1) => { for (const [r, h] of [[0.026, 0], [0.019, 0.014], [0.011, 0.026]]) b.add(ball(r, 14, 9), CREAM, { p: [x, y + (h + 0.008) * s, z], s: [s, 0.62 * s, s] }); };
@@ -33,6 +33,8 @@ export const FEAST = {
   feastflame(b) { b.add(lathe([[0, 0], [0.0075, 0.006], [0.0085, 0.014], [0.004, 0.029], [0, 0.038]], 14), '#ffd27a', {}, 'lamp'); },
   /** A small folded card of wood to write a name on. The front looks to +z. */
   feastname(b) { b.add(box(0.23, 0.1, 0.012, 0.008, 2), '#ecd2a4', { p: [0, 0.052, 0], r: [-0.16, 0, 0] }); b.add(box(0.2, 0.012, 0.05, 0.005, 2), OAK, { p: [0, 0.006, 0.004] }); berry(b, -0.095, 0.1, 0.0, 0.5); },
+  /** A small book lying open, for a line from each friend. */
+  feastbook(b) { b.add(box(0.2, 0.012, 0.14, 0.005, 2), CORAL, { p: [0, 0.006, 0] }); for (const s of [-1, 1]) { b.add(box(0.092, 0.012, 0.126, 0.005, 2), '#fff6e6', { p: [s * 0.046, 0.017, 0], r: [0, 0, s * 0.07] }); for (let i = 0; i < 3; i++) b.add(box(0.06, 0.002, 0.004, 0.001), '#c9b58c', { p: [s * 0.046, 0.0245 + 0.0, -0.032 + i * 0.026], r: [0, 0, s * 0.07] }); } b.add(cap(0.004, 0.1, 6).rotateZ(PI / 2), NUT, { p: [0.05, 0.031, 0.045], r: [0, 0.5, 0] }); },
   /** The paper hat 요동이 wears on 민재's day: a cone, two bands, a tuft, and a string that nobody has tied. */
   feasthat(b) { b.add(lathe([[0.085, 0], [0.08, 0.004], [0.004, 0.2], [0, 0.2]], 34), CORAL); for (const [y, c] of [[0.045, '#fff6e6'], [0.105, '#f0c869'], [0.155, '#fff6e6']]) { const r = 0.0855 - 0.0835 * (y / 0.2) + 0.0025; b.add(new T.TorusGeometry(r, 0.0052, 7, 34).rotateX(PI / 2), c, { p: [0, y, 0] }); } for (let i = 0; i < 11; i++) { const a = i * 2.4, u = (i % 5) / 5; b.add(ball(0.014, 9, 7), ['#f0c869', '#fff6e6', '#8fb8a8'][i % 3], { p: [Math.cos(a) * 0.016, 0.205 + u * 0.018, Math.sin(a) * 0.016] }); } },
   /** '개인 기록': a little board on the counter, turned to the door. */

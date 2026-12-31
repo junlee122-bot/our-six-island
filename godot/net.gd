@@ -220,6 +220,8 @@ func step(dt: float) -> void:
 			if t > 5. and mates:
 				_alone()
 		"open", "on":
+			if ws == null: # only in a check, where the line is played
+				return
 			ws.poll()
 			while ws and ws.get_available_packet_count() > 0:
 				heard = Time.get_ticks_msec()
@@ -282,6 +284,7 @@ func _hear(raw: String) -> void:
 			sent_at = []
 			sent = {}
 			main.ledger.hear(m.get("isle"))
+			main.shared.hear(m.get("shared"), true)
 			main.renew.heard(m.get("release"))
 			main.news.hear(m.get("live"))
 			ahead = float(m.now) - Time.get_unix_time_from_system() * 1000.
@@ -312,6 +315,8 @@ func _hear(raw: String) -> void:
 					mates[q.who].see(q)
 		"isle":
 			main.ledger.hear(m.get("isle"))
+		"shared":
+			main.shared.hear(m.get("shared"))
 		"release":
 			main.renew.heard(m.get("release"))
 		"live":

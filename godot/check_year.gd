@@ -61,11 +61,12 @@ func _go() -> void:
 	for y in Year.MOON: # the full moon a fortnight after the new year, and the harvest in September or the first days of October
 		var q: Array = Year.MOON[y]
 		ok("%d hangs together" % y, Kst.number(y, q[1][0], q[1][1]) - Kst.number(y, q[0][0], q[0][1]) == 14 and q[3][0] in [9, 10] and Kst.number(y, q[3][0], q[3][1]) - Kst.number(y, q[2][0], q[2][1]) in [97, 98, 99, 127, 128]) # the longer: a fifth month that came twice
-	# ---- a feast of the island, once there is one: over the end of a year too
-	ok("none is promised that cannot be had", Year.events.is_empty())
-	Year.events = [{k = "x", t = "해맞이", s = "", from = [12, 30], to = [1, 2]}]
-	ok("four days over the new year", [[2027, 12, 29], [2028, 1, 3]].all(func(q): return titles(q[0], q[1], q[2]) == "") and [[2027, 12, 30], [2027, 12, 31], [2028, 1, 1], [2028, 1, 2]].all(func(q): return titles(q[0], q[1], q[2]) == "해맞이"))
-	Year.events = []
+	# ---- what is done together: only what this island's server says it can hold (shared.gd)
+	ok("none is promised that cannot be had", range(Kst.number(2027, 1, 1), Kst.number(2028, 1, 1)).all(func(d): return Year.on(d, m).all(func(q): return q.k != "flag")))
+	m.shared.hear({plan = {soup = [Kst.number(2027, 1, 14), Kst.number(2027, 1, 17)], regatta = [Kst.number(2027, 1, 14), Kst.number(2027, 1, 14)]}})
+	ok("four evenings of soup, and nothing this game has never heard of", titles(2027, 1, 13) == "" and titles(2027, 1, 14) == "화롯가 수프" and titles(2027, 1, 17) == "화롯가 수프" and titles(2027, 1, 18) == "")
+	m.shared.hear(null)
+	ok("another server, and it is gone again", titles(2027, 1, 14) == "")
 	# ---- what the owner announces
 	m.news.hear({events = [{id = "e", kind = "gather", title = "별 보러 모여요", place = "plaza", at = seoul(2027, 8, 6, 20, 50) * 1000., until = seoul(2027, 8, 6, 21, 30) * 1000.}]})
 	ok("a gathering stands on its day: " + titles(2027, 8, 6), titles(2027, 8, 6) == "별 보러 모여요" and Year.on(Kst.number(2027, 8, 6), m)[0].s == "오후 8시 50분, 광장에서 모여요.")

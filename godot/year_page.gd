@@ -88,7 +88,8 @@ static func draw(b: Book) -> void:
 	b._words(p, far(b.day - now), Rect2(718, 98, 400, 30), 21, FolkPages.CORAL if b.day == now else Book.SOFT)
 	var l := Year.on(b.day, main, mine)
 	var y := 148.
-	for q in l.slice(0, 5):
+	var signs := Year.born(b.day).filter(func(w): return SignPage.has(main, SignPage.id(w, t.year)) or main.shared.books.has(SignPage.id(w, t.year)))
+	for q in l.slice(0, 4 if signs else 5):
 		var r := Rect2(712, y, 582, 88)
 		var c := FolkPages.plate(b, p, r, Book.CELL.lightened(.25), 18)
 		var disc := FolkPages.plate(b, c, Rect2(12, 12, 64, 64), TINT[Year.season(t.month)], 32)
@@ -100,6 +101,9 @@ static func draw(b: Book) -> void:
 		b._words(c, q.t, Rect2(94, 12, 470, 34), 25)
 		b._words(c, q.s, Rect2(94, 48, 470, 30), 19, Book.SOFT)
 		y += 98.
+	for i in signs.size(): # the books of that birthday, while they lie open; one's own for good
+		b._press(p, "%s의 방명록 펼치기" % main.NAMES[signs[i]], Rect2(712 + i * 296, y, 286, 48), func(): SignPage.open(main, signs[i], t.year, b.mode)).name = "Signs%d" % i
+	y += 58. if signs else 0.
 	if l.is_empty():
 		b._words(p, "적힌 일이 없어요", Rect2(712, 176, 582, 50), 34, Book.INK, true, true)
 		b._words(p, "아무 약속도 없는 날이에요. 그런 날도 좋아요.", Rect2(712, 232, 582, 34), 21, Book.SOFT, true)

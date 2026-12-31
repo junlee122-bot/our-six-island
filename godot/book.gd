@@ -27,6 +27,7 @@ var scroll: ScrollContainer
 var at := 0
 var leaf := 0 # the first day of the month that lies open
 var day := 0 # and the day that is looked at
+var whose := ["", 0, ""] # a friend's birthday book: whose, of which year, and the page it was opened from
 
 func _init() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
@@ -177,6 +178,8 @@ func draw_all() -> void:
 		FolkPages.mail(self)
 	elif mode in ["diary", "hall"]:
 		YearPage.draw(self)
+	elif mode == "signs":
+		SignPage.draw(self)
 	elif mode in ["bag", "sell", "gift"]:
 		_bag()
 	elif mode == "salon":

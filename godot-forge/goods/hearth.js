@@ -1,0 +1,35 @@
+// What hangs over the fire in the hall and stands about it (godot/hearth.gd): the kettle of every day, the pot of a January evening, what goes into it, and the slate that remembers.
+// Real sizes in metres, on y 0; what hangs is built where it hangs.
+import * as T from 'three';
+import { box, cyl, ball, cap, lathe, sweep } from '../kit.js';
+const PI = Math.PI, IRON = '#50565e', DARK = '#4c5158', BRASS = '#d9a441', OAK = '#c39a6b', NUT = '#8a6245', CARROT = '#ef8f45', LEAF = '#7fae52', SNOW = '#fbf6ec', STRAW = '#d9b77c';
+const weave = (b, r, h) => { b.add(lathe([[0, 0], [r * 0.82, 0], [r * 0.9, h * 0.3], [r, h], [r * 0.9, h], [r * 0.8, h * 0.35], [0, 0.03]], 30), STRAW); for (let j = 0; j < 4; j++) b.add(new T.TorusGeometry(r * (0.86 + 0.045 * j) + 0.004, 0.011, 6, 30).rotateX(PI / 2), j % 2 ? '#c99f62' : '#e6ca95', { p: [0, h * (0.14 + 0.24 * j), 0] }); b.add(new T.TorusGeometry(r * 0.96, 0.02, 8, 34).rotateX(PI / 2), '#b98a52', { p: [0, h, 0] }); };
+const stand = (b, h) => { b.add(cyl(0.2, 0.2, 0.035, 34), OAK, { p: [0, h, 0] }); for (let i = 0; i < 3; i++) { const a = i * 2 * PI / 3 + 0.4; b.add(sweep([[Math.cos(a) * 0.13, h, Math.sin(a) * 0.13], [Math.cos(a) * 0.19, 0, Math.sin(a) * 0.19]], 0.019, { n: 8 }), NUT); } };
+const carrot = (b, p, r, s = 1) => { b.add(lathe([[0, 0], [0.012, 0.01], [0.034, 0.12], [0.036, 0.15], [0.02, 0.165], [0, 0.166]], 16), CARROT, { p, r, s }); };
+export const HEARTH = {
+  /** The kettle that hangs there all year. */
+  hallkettle(b) {
+    b.add(lathe([[0, 0], [0.14, 0.01], [0.22, 0.12], [0.2, 0.22], [0.1, 0.27], [0, 0.28]], 26), IRON, { p: [0, 0.78, 0] }).add(ball(0.03, 9, 7), BRASS, { p: [0, 1.08, 0] }, 'metal');
+    b.add(sweep([[0.19, 0.93, 0], [0.32, 1.0, 0], [0.34, 1.07, 0]], 0.03, { n: 7 }), IRON).add(sweep([[-0.17, 1.0, 0], [-0.1, 1.17, 0], [0.1, 1.17, 0], [0.17, 1.0, 0]], 0.015, { n: 6 }), IRON);
+  },
+  /** A round-bellied pot for nine, with the soup standing at y 0.755. */
+  souppot(b) {
+    b.add(lathe([[0, 0.47], [0.16, 0.475], [0.28, 0.54], [0.325, 0.66], [0.31, 0.78], [0.335, 0.815], [0.345, 0.83], [0.318, 0.835], [0.3, 0.815], [0.295, 0.78], [0.3, 0.7], [0, 0.6]], 48), IRON);
+    b.add(new T.TorusGeometry(0.327, 0.007, 7, 48).rotateX(PI / 2), BRASS, { p: [0, 0.7, 0] }, 'metal');
+    for (const s of [-1, 1]) b.add(new T.TorusGeometry(0.03, 0.01, 7, 18), DARK, { p: [s * 0.335, 0.8, 0], r: [0, PI / 2, 0] }, 'metal');
+    b.add(sweep([[-0.335, 0.815, 0], [-0.3, 0.98, 0], [-0.14, 1.09, 0], [0, 1.115, 0], [0.14, 1.09, 0], [0.3, 0.98, 0], [0.335, 0.815, 0]], 0.012, { n: 26 }), DARK, {}, 'metal');
+    b.add(lathe([[0, 0.752], [0.2, 0.754], [0.29, 0.756], [0.297, 0.762]], 48), '#e2b56f'); b.add(new T.TorusGeometry(0.17, 0.004, 5, 40).rotateX(PI / 2), '#efcd92', { p: [0.03, 0.756, 0.02], s: [1, 0.4, 0.86] }); b.add(new T.TorusGeometry(0.08, 0.0035, 5, 30).rotateX(PI / 2), '#efcd92', { p: [-0.05, 0.756, -0.03], s: [1, 0.4, 0.8] });
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.06 + 0.2 * ((i * 0.37) % 1); b.add(ball(0.009, 8, 5), LEAF, { p: [Math.cos(a) * r, 0.757, Math.sin(a) * r], s: [1.4, 0.3, 0.8], r: [0, a, 0] }); }
+  },
+  /** One piece of carrot, one half moon of radish: these go in, and are seen to float. */
+  soupcarrot(b) { b.add(cyl(0.034, 0.036, 0.024, 20), CARROT, { p: [0, 0.012, 0] }); b.add(cyl(0.013, 0.013, 0.003, 14), '#f8b273', { p: [0, 0.0245, 0] }); },
+  soupradish(b) { const s = new T.Shape(); s.absarc(0, 0, 0.046, 0, PI, false); s.lineTo(0.046, 0); b.add(new T.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 18 }).rotateX(-PI / 2), SNOW, { p: [0, 0.004, 0.018] }); b.add(new T.TorusGeometry(0.036, 0.0025, 5, 18, PI).rotateX(-PI / 2), '#dfe9c8', { p: [0, 0.03, 0.018] }); },
+  /** Two baskets on little stands by the way in. */
+  carrotbasket(b) { stand(b, 0.36); const k = b; const at = 0.38; const B = { add: (g, c, o = {}, m) => k.add(g, c, { ...o, p: [(o.p ?? [0, 0, 0])[0], (o.p ?? [0, 0, 0])[1] + at, (o.p ?? [0, 0, 0])[2]] }, m) }; weave(B, 0.17, 0.12);
+    for (const [x, z, a, t] of [[-0.05, 0.02, 0.3, 1.2], [0.05, 0.03, 2.4, 1.25], [0, -0.05, 4.2, 1.15], [0.02, 0.0, 5.4, 1.0], [-0.03, 0.06, 1.4, 1.1]]) { const d = [Math.sin(a) * 0.08, 0, Math.cos(a) * 0.08]; carrot(B, [x - d[0], 0.125, z - d[2]], [t * Math.cos(a), 0, -t * Math.sin(a)], 1.05); }
+    for (let i = 0; i < 6; i++) { const a = i * 1.05; B.add(cap(0.006, 0.09, 5), LEAF, { p: [Math.cos(a) * 0.1, 0.17, Math.sin(a) * 0.1], r: [Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8] }); } },
+  radishbasket(b) { stand(b, 0.36); const at = 0.38, B = { add: (g, c, o = {}, m) => b.add(g, c, { ...o, p: [(o.p ?? [0, 0, 0])[0], (o.p ?? [0, 0, 0])[1] + at, (o.p ?? [0, 0, 0])[2]] }, m) }; weave(B, 0.17, 0.12);
+    for (const [x, z, a] of [[-0.06, 0.03, 0.4], [0.06, 0.02, 2.0], [0.0, -0.07, 3.6]]) { B.add(lathe([[0, 0], [0.02, 0.01], [0.056, 0.07], [0.058, 0.12], [0.03, 0.15], [0, 0.152]], 20), SNOW, { p: [x, 0.07, z], r: [0.5 * Math.cos(a), 0, -0.5 * Math.sin(a)] }); B.add(ball(0.035, 12, 8), '#b9cf8d', { p: [x + 0.06 * Math.sin(a), 0.205, z + 0.06 * Math.cos(a)], s: [1, 0.5, 1] }); for (let i = 0; i < 4; i++) { const q = a + (i - 1.5) * 0.5; B.add(cap(0.007, 0.08, 5), LEAF, { p: [x + 0.085 * Math.sin(q), 0.245, z + 0.085 * Math.cos(q)], r: [0.6 * Math.cos(q), 0, -0.6 * Math.sin(q)] }); } } },
+  /** A slate on two legs, for what was in the pot and how many bowls. The front looks to +z, leaning back a little. */
+  hallslate(b) { for (const s of [-1, 1]) { b.add(box(0.035, 0.86, 0.03, 0.01), NUT, { p: [s * 0.27, 0.43, 0], r: [-0.14, 0, 0] }); b.add(box(0.03, 0.8, 0.025, 0.01), NUT, { p: [s * 0.27, 0.4, -0.16], r: [0.2, 0, 0] }); } b.add(box(0.58, 0.5, 0.022, 0.012, 2), OAK, { p: [0, 0.58, -0.012], r: [-0.14, 0, 0] }); b.add(box(0.5, 0.42, 0.012, 0.006), '#46554f', { p: [0, 0.582, 0.0025], r: [-0.14, 0, 0] }); b.add(cap(0.008, 0.045, 6).rotateZ(PI / 2), SNOW, { p: [0.16, 0.345, 0.055] }); b.add(box(0.4, 0.016, 0.05, 0.006), NUT, { p: [0, 0.33, 0.05] }); },
+};

@@ -8,7 +8,8 @@ const MOON := {
 	2030: [[2, 3], [2, 17], [6, 5], [9, 12]], 2031: [[1, 23], [2, 6], [6, 24], [10, 1]], 2032: [[2, 11], [2, 25], [6, 12], [9, 19]]}
 const FEASTS := [["설날", "한 해가 새로 열려요. 만나면 새해 인사부터 해요."], ["정월대보름", "한 해의 첫 보름달이 떠요."], ["단오", "여름이 문턱까지 왔어요."], ["추석", "달이 가장 둥근 밤이에요."]]
 const SEASON := ["겨울", "봄", "여름", "가을"]
-static var events: Array = [] # {k, t, s, from: [month, day], to: [month, day]}: what the island does together. Each comes in with the thing itself
+## What the island does together. The days are the server's (shared.gd); each comes in here with the thing itself.
+const TOGETHER := {soup = ["화롯가 수프", "저녁 8시 50분, 회관 화덕. 낮에는 냄비에 한 조각씩 보태요."]}
 static func season(month: int) -> int:
 	return (month % 12) / 3
 
@@ -28,9 +29,9 @@ static func on(d: int, main: Node3D, mine := false) -> Array:
 		for i in 4:
 			if MOON[o.year][i] == [o.month, o.day]:
 				l.append({k = "moon", t = FEASTS[i][0], s = FEASTS[i][1]})
-	for e in events:
-		if _within(d, o.year, e):
-			l.append({k = "flag", t = e.t, s = e.s})
+	for k in main.shared.plan if main.shared else {}: # only what this island's server knows how to hold
+		if TOGETHER.has(k) and d >= main.shared.plan[k][0] and d <= main.shared.plan[k][1]:
+			l.append({k = "flag", t = TOGETHER[k][0], s = TOGETHER[k][1]})
 	if main.news:
 		for e in main.news.live.events:
 			if Kst.at(e.at) == d:
@@ -46,15 +47,6 @@ static func on(d: int, main: Node3D, mine := false) -> Array:
 	return l
 static func _name(main: Node3D, who: String) -> String:
 	return main.hud.NAMES_.get(who, who)
-static func _within(d: int, y: int, e: Dictionary) -> bool: # one that goes over the end of the year begins in the year before
-	for q in [y - 1, y]:
-		var a := Kst.number(q, e.from[0], e.from[1])
-		var b := Kst.number(q, e.to[0], e.to[1])
-		if b < a:
-			b = Kst.number(q + 1, e.to[0], e.to[1])
-		if d >= a and d <= b:
-			return true
-	return false
 ## Only what has really been, or what already grows in your yard.
 static func own(d: int, main: Node3D) -> Array:
 	var l := []
@@ -78,9 +70,17 @@ static func own(d: int, main: Node3D) -> Array:
 			var n := ", ".join(w.slice(0, 3).map(func(q): return _name(main, q))) + (" 외 %d명" % (w.size() - 3) if w.size() > 3 else "")
 			l.append({k = "heart", who = w[0], t = {first = "처음 만난 날", hundred = "만난 지 백 일", year = "처음 만났던 날"}[k], s = n})
 	var lit: Dictionary = main.purse.mine().get("feast", {}).get(str(o.year), {})
+	var deeds: Dictionary = main.purse.mine().get("deeds", {})
 	for w in born(d):
-		if lit.has(w):
-			l.append({k = "cake", who = w, t = "%s의 초" % main.NAMES[w], s = "광장 케이크에 불을 켜 주었어요."})
+		var book: Dictionary = deeds.get(SignPage.id(w, o.year), {})
+		if book.get("v") == "book":
+			l.append({k = "cake", t = "내 방명록", s = "친구 %d명이 한 줄씩 적어 주었어요." % book.with.size()})
+		elif lit.has(w) or book:
+			l.append({k = "cake", t = "%s의 생일" % main.NAMES[w], s = " ".join((["초에 불을 켜고"] if lit.has(w) and book else ["광장 케이크에 불을 켜 주었어요."] if lit.has(w) else []) + (["방명록에 한 줄 적었어요."] if book else []))})
+	for id in deeds:
+		if id.begins_with("soup-%d-" % d):
+			var q: Dictionary = deeds[id]
+			l.append({k = "heart", t = "화롯가 수프", s = {warm = "%s 함께 먹었어요" % Talk.with(", ".join(q.with.map(func(w): return main.NAMES.get(w, w)))) if q.with else "화덕 앞에서 한 그릇 먹었어요", kept = "남겨 둔 한 그릇을 먹었어요", helped = "수프를 거들었어요"}.get(q.v, "")})
 	var grown := {}
 	for q in main.purse.mine().crops:
 		if int(q[3]) + Play.CROPS[q[0]].days == d:

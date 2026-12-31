@@ -153,6 +153,10 @@ func opening(who: String) -> Dictionary:
 			var v: Array = main.story.supper.opening(who)
 			if v:
 				o = {key = v[0], l = v[1]}
+		if o.is_empty() and main.hearth:
+			var v: Array = main.hearth.opening(who)
+			if v:
+				o = {key = v[0], l = v[1]}
 		if o.is_empty() and main.story:
 			var v: Array = main.story.stay.opening(who)
 			if v:

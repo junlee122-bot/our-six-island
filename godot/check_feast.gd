@@ -62,7 +62,7 @@ func _go() -> void:
 	press()
 	ok("that one burns and the other does not", F.lit("dowon") and not F.lit("minseo") and F.flames.dowon.visible and not F.flames.minseo.visible)
 	ok("written down for that one alone", F.book().has("dowon") and not F.book().has("minseo"))
-	ok("the notebook remembers it, the hall does not", Year.own(Kst.day(), m).any(func(q): return "도원의 초" in q.t) and not Year.on(Kst.day(), m).any(func(q): return "초" in q.t))
+	ok("the notebook remembers it, the hall does not", Year.own(Kst.day(), m).any(func(q): return q.t == "도원의 생일" and "불을 켜" in q.s) and not Year.on(Kst.day(), m).any(func(q): return "불을 켜" in q.s))
 	m.P.lock = 0.
 	m.P.act = "idle"
 	ok("then the other's: %s" % [m.nearest()], m.nearest() == ["feast", "민서의 초 켜기"])

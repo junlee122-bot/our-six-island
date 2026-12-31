@@ -430,6 +430,8 @@ var haul := Haul.new()
 var play := Play.new()
 var renew := Renew.new()
 var feast: Feast
+var shared: Shared
+var hearth: Hearth
 var news: News
 var tea := 0 # sips left in your cup
 var sipped := true # this one has been drunk
@@ -475,7 +477,9 @@ func _extras() -> void:
 	add_child(renew)
 	renew.setup(self)
 	news = News.new(self)
+	shared = Shared.new(self)
 	feast = Feast.new(self)
+	hearth = Hearth.new(self)
 	add_child(net)
 	net.setup(self)
 	ledger = Ledger.new(self)
@@ -672,6 +676,8 @@ func nearest() -> Array:
 		return ["stop", "손 떼기   R 돌리기"]
 	if P.act == "sit" and story.running() and story.offer(): # they pick up the thread where you sit
 		return story.offer()
+	if P.act == "sit" and tea == 0 and hearth.offer(true):
+		return hearth.offer(true)
 	if P.act in ["sit", "lean"]:
 		return ["sip", "한 모금 마시기"] if tea > 0 and nap.step == "" else ["stop", "일어나기" if P.act == "sit" else "그만 기대기"]
 	if P.act in ["pick", "haul"]:
@@ -1064,6 +1070,8 @@ func doing(k: String) -> void:
 			news.pressed()
 		"feast":
 			feast.pressed()
+		"hearth_":
+			hearth.pressed()
 		"eat":
 			stop()
 			face(P, P.p * 2. - cart)
@@ -1954,6 +1962,7 @@ func tick(dt: float, now := false) -> void:
 	net.step(dt)
 	news.step(dt)
 	feast.step(dt)
+	hearth.step(dt)
 	renew.step(dt)
 	_catching(dt)
 	haul.step(dt)

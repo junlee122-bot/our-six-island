@@ -238,6 +238,8 @@ func offer() -> Array:
 		return []
 	if is_home(id):
 		return main.homes.offer()
+	if main.hearth.offer():
+		return main.hearth.offer()
 	var best := []
 	var least := 9.
 	for q in ROOMS[id].touch:

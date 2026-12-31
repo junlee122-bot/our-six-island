@@ -345,6 +345,10 @@ func open(path: String) -> String:
 		var e = o.get("dug")
 		if e is Array and e.size() == 2 and e[1] is Array:
 			m.dug = [int(e[0]), e[1].map(func(v): return int(v))]
+		for k in ["feast", "deeds"]: # whose candle was lit in which year; what was done together, and with whom
+			var kept := (Feast.clean(o.get(k)) if k == "feast" else Shared.clean(o.get(k)))
+			if kept:
+				m[k] = kept
 		var more := _beyond(o, m)
 		_give(more, aside)
 		if more:

@@ -16,10 +16,14 @@ var glow: OmniLight3D
 var board: Node3D
 var beat := 1.
 var out := false # your own candle, blown out
+var seen := {} # whose book you have opened by the cake: nobody has to write in it before there is cake
 
 func _init(m: Node3D) -> void:
 	main = m
 	who = Year.born(Kst.day())
+	main.shared.came.connect(func(kind, id, w, _v):
+		if kind == "born" and id.get_slice("-", 2) == main.me.who and w != main.me.who and main.started and not (main.title.visible or main.talking or main.nap.step != "" or main.story.running()):
+			main.toast("내 방명록에 %s의 한 줄이 늘었어요" % main.NAMES.get(w, w)))
 ## The tenth of July: the seed shop looks after itself.
 static func rests() -> bool:
 	return "hohyeon" in who
@@ -38,7 +42,8 @@ func step(dt: float) -> void:
 	if now != who:
 		who = now
 		out = false
-	if up != who and (main.shop.inside() or main.P.p.distance_to(AT) > (1.7 if up.is_empty() else 26.) or not main.started): # never before your eyes, and never on your toes
+		seen = {}
+	if (up != who or n != null and paper != _paper()) and (main.shop.inside() or main.P.p.distance_to(AT) > (1.7 if up.is_empty() else 26.) or not main.started): # never before your eyes, and never on your toes
 		_lay()
 	if (board != null) != rests() and (main.shop.inside() or main.P.p.distance_to(SEED) > 14. or not main.started):
 		_board()
@@ -50,6 +55,16 @@ func names(l: Array) -> String:
 ## This year's page of it.
 func book() -> Dictionary:
 	return main.purse.mine().get("feast", {}).get(str(Kst.date().year), {})
+static func clean(o) -> Dictionary:
+	var l := {}
+	if o is Dictionary:
+		for y in o:
+			if str(y).is_valid_int() and o[y] is Dictionary:
+				l[str(y)] = {}
+				for w in o[y]:
+					if o[y][w] is float or o[y][w] is int:
+						l[str(y)][str(w)] = int(o[y][w])
+	return l
 func _note(k: String) -> void:
 	var r: Dictionary = main.purse.mine()
 	var y := str(Kst.date().year)
@@ -70,6 +85,7 @@ func _lay() -> void:
 		flames = {}
 		Place.drop_solid("feast")
 	up = who
+	paper = _paper()
 	if up.is_empty():
 		return
 	n = Node3D.new()
@@ -96,12 +112,17 @@ func _lay() -> void:
 		l.position = Vector3(0, .052, .0075)
 		l.rotation.x = -.16
 		card.add_child(l)
+		if main.shared.books.has(SignPage.id(up[i], Kst.date().year)):
+			_put("feastbook", Vector3(x * .52 + (.3 if up.size() == 1 else 0.), TOP, .28)).rotation.y = x * .5 + .12
 	glow = OmniLight3D.new()
 	glow.light_color = Color("#ffca7a")
 	glow.omni_range = 2.6
 	glow.light_energy = 0.
 	glow.position = Vector3(0, CAKE + .3, -.08)
 	n.add_child(glow)
+var paper := false # books lie on the table: the island's server knows of them
+func _paper() -> bool:
+	return who.any(func(w): return main.shared.books.has(SignPage.id(w, Kst.date().year)))
 func _put(k: String, p: Vector3) -> Node3D:
 	var o := Goods.make(k)
 	n.add_child(o)
@@ -145,7 +166,16 @@ func offer() -> Array:
 		return []
 	if main.me.who in up and not out:
 		return ["feast", "내 초 불기"]
-	return ["feast", "%s의 초 켜기" % main.NAMES[dark()] if dark() else "케이크 한 조각 먹기"]
+	return ["feast", "%s의 초 켜기" % main.NAMES[dark()] if dark() else ("내 방명록 보기" if sheet() == main.me.who else "%s의 방명록에 적기" % main.NAMES[sheet()]) if sheet() else "케이크 한 조각 먹기"]
+## Whose book is still to be opened: there are none on an island whose server knows of none.
+func sheet() -> String:
+	for w in up if up == who else []:
+		var i := SignPage.id(w, Kst.date().year)
+		if main.shared.books.has(i) and main.net.on():
+			var l: Dictionary = main.shared.books[i]
+			if seen.get(w, -1) != l.size() if w == main.me.who and l else w != main.me.who and not seen.has(w) and not l.has(main.me.who):
+				return w
+	return ""
 func pressed() -> void:
 	var o := offer()
 	if o.is_empty():
@@ -168,6 +198,12 @@ func pressed() -> void:
 				return
 			_note(w)
 			main.toast("%s의 초에 불을 켰어요" % main.NAMES[w]), .7)
+		return
+	var b := sheet()
+	if b:
+		seen[b] = main.shared.books[SignPage.id(b, Kst.date().year)].size()
+		main.play._work("drawer", func(): pass, .5)
+		main.play.job.after = func(): SignPage.open(main, b, Kst.date().year)
 		return
 	main.P.act = "eat"
 	main.P.fig.serve("cakeslice")
