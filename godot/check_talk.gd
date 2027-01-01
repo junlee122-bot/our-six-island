@@ -81,6 +81,18 @@ func _init() -> void:
 					for b in buttons():
 						if a != b and a.get_global_rect().intersects(b.get_global_rect()):
 							ok("%s: two answers on one spot" % who, false)
+				# the drawing: all of it in the window, its face clear of the paper, and nobody in the talk behind it
+				m.P.fig.root.position = Vector3(m.P.p.x, Place.walk_y(m.P.p.x, m.P.p.y), m.P.p.y)
+				m.P.fig.root.force_update_transform()
+				m.move_cam(0., true)
+				var pic: Rect2 = m.hud.pic.get_global_rect()
+				ok("%s in '%s' at %s: the drawing is in the window %s" % [who, k, size_, pic], m.hud.root.get_global_rect().grow(1.).encloses(pic) and m.hud.pic.texture != null)
+				var face := Rect2(pic.position + pic.size * Vector2(.3, .12), pic.size * Vector2(.36, .5))
+				ok("%s at %s: the face is not behind the paper" % [who, size_], not paper.intersects(face))
+				for f in [m.P.fig, body(who).fig]:
+					var h: Vector3 = f.root.global_position + Vector3(0, .95, 0)
+					if f.root.is_visible_in_tree() and not m.cam.is_position_behind(h):
+						ok("%s in '%s' at %s: a head behind the drawing: %s in %s" % [who, k, size_, m.cam.unproject_position(h), pic], not pic.has_point(m.cam.unproject_position(h)))
 				var line: Rect2 = m.hud.line.get_global_rect()
 				ok("%s: the words are on the paper: %s" % [who, m.hud.line.text], paper.encloses(line))
 				rows += int(buttons()[0].position.y != buttons()[-1].position.y)

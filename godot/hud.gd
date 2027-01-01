@@ -750,8 +750,7 @@ func _init() -> void:
 	root.add_child(box)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	pic.position = Vector2(6, -412)
-	pic.size = Vector2(544, 440)
+	box.resized.connect(stand)
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(pic)
 	var paper := Button.new()
@@ -1046,8 +1045,43 @@ func _center(c: Control, y: float) -> void:
 
 ## The large drawing of whoever speaks, with the feeling of the moment if that one has been drawn.
 var shown := ""
+## Where the drawing stands: in the left corner, on the lower edge of the window, its shoulder behind the paper, so that the two who talk keep the middle.
+## In a narrow window there is no corner: there it looks over the paper, smaller.
+const TALL := 440.
+## What they wear on the head takes its share of the height: these are drawn larger, until face and shoulders are as large as anybody's.
+const MORE := {nasera = 1.24, fortune = 1.16, beatrice = 1.08, mongeul = 1.06}
+var speaks := ""
+var stood := Vector2.ZERO
+func stand() -> void:
+	if not box.is_inside_tree():
+		return
+	var s := box.get_viewport_rect().size
+	stood = s
+	var free := (s.x - 960.) * .5 # beside the paper
+	var aside := clampf(free - 24., 0., 64.) # the paper makes a little room
+	box.offset_left = -480. + aside
+	box.offset_right = 480. + aside
+	var t := pic.texture
+	if t == null:
+		return
+	var w := t.get_width() / float(t.get_height())
+	var more_: float = MORE.get(speaks, 1.)
+	var h := TALL * more_
+	var corner := free + aside > TALL * w * .7 # the same for everybody: it does not jump when another speaks
+	if not corner:
+		h = minf(TALL, s.y * .34) * more_
+	var down := s.y if corner else s.y + box.offset_top + 30.
+	pic.size = Vector2(h * w, h)
+	pic.position = Vector2(8. if corner else maxf(8., free + aside + 8.), down - h) - Vector2(s.x * .5 + box.offset_left, s.y + box.offset_top)
+## Up to where the drawing reaches, and from what height down, in the window: what stands there cannot be seen.
+func taken() -> Rect2:
+	if box.get_viewport_rect().size != stood:
+		stand()
+	return pic.get_global_rect() if box.visible and pic.texture else Rect2()
 func face(who: String, k: String, close := false) -> void:
 	var at := Faces.path(who, Faces.on.get(who, ""), k, close)
+	speaks = who
 	if at != shown:
 		shown = at
 		pic.texture = load(at) if at else null
+		stand()

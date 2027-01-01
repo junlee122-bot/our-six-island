@@ -252,7 +252,7 @@ func go() -> void:
 				m.become("minseo")
 				if int(st.rec(W).done) > Bond.STEPS.find(k):
 					break # it has not so many things to press: played out
-				ok("%d left at %d by %s: nothing is written down, nothing left: %s" % [k, quit_, how, [st.running(), C.kept.size(), had, m.talking, C.stand, m.P.fig.clip, m.P.fig.prop, body(W).fig.clip, body(W).fig.prop, body(W).get("secret", false), st.tales.eye_to, st.rec(W).picks]], not st.running() and not st.rec(W).picks.has(str(k)) and C.kept.size() == had and not body(W).get("secret", false) and C.stand == null and st.tales.eye_to == 0. and m.P.fig.clip == "" and m.P.fig.prop == null and body(W).fig.clip == "" and body(W).fig.prop == null and not m.talking)
+				ok("%d left at %d by %s: nothing is written down, nothing left: %s" % [k, quit_, how, [st.running(), C.kept.size(), had, m.talking, C.stand, m.P.fig.clip, m.P.fig.prop, body(W).fig.clip, body(W).fig.prop, body(W).get("secret", false), st.tales.eye_to, st.rec(W).picks]], not st.running() and not st.rec(W).picks.has(str(k)) and C.kept.size() == had and not body(W).get("secret", false) and C.stand == null and st.tales.eye_to == 0. and m.P.fig.clip == "" and m.P.fig.prop == null and body(W).fig.clip in ["", "sip"] and body(W).fig.prop == null and not m.talking) # a sip from her own cup is what she does all day
 	# not where it is not played
 	m.become("minseo")
 	fresh(W)

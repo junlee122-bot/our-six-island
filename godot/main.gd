@@ -464,6 +464,7 @@ var renew := Renew.new()
 var feast: Feast
 var shared: Shared
 var hearth: Hearth
+var eaves: Eaves
 var meal: Meal
 var hall: Hall
 var welcome: Welcome
@@ -534,6 +535,7 @@ func _extras() -> void:
 	paint = Paint.new(self)
 	parcel.changed.connect(func(): ParcelPage.heard(book))
 	hearth = Hearth.new(self)
+	eaves = Eaves.new(self)
 	spring = Spring.new(self)
 	lights = Lights.new(self)
 	harvest = Harvest.new(self)
@@ -1862,6 +1864,34 @@ func look_about(by: Vector2) -> void:
 	c.yaw = wrapf(c.yaw - by.x * .005, -PI, PI)
 	c.pitch = clampf(c.pitch + by.y * .0032 * (-1. if Prefs.now.flip else 1.), -1.25, 1.45)
 
+## The drawing of whoever speaks stands in the left corner: the camera turns aside just so far that nobody in the talk is behind it. Between the lines of a story it stays so.
+func make_room(dt: float, now: bool) -> void:
+	var r := hud.taken()
+	var s := get_viewport().get_visible_rect().size
+	if r.size.x > 0.:
+		var lo := INF
+		var hi := -INF
+		for f in ([P.fig] + ([mate.fig] if mate and mate.get("fig") != null else [])):
+			if not f.root.is_visible_in_tree():
+				continue
+			for h in [.15, .6, 1.05]:
+				var w: Vector3 = f.root.global_position + Vector3(0, h, 0)
+				if cam.is_position_behind(w):
+					continue
+				var e := cam.global_basis.x * (.42 if h > .9 else .32)
+				var a := cam.unproject_position(w - e)
+				var b := cam.unproject_position(w + e)
+				if a.y < r.position.y or a.y > s.y or b.x < 0. or a.x > s.x:
+					continue
+				lo = minf(lo, a.x)
+				hi = maxf(hi, b.x)
+		c.aside = clampf(minf(r.end.x + 16. - lo, s.x - 30. - hi), 0., s.x * .2) if lo < INF else 0.
+	elif not talking and not story.running():
+		c.aside = 0.
+	var to: float = c.get("aside", 0.)
+	c.turn = to if now else lerpf(c.get("turn", 0.), to, 1. - exp(-dt * 3.4))
+	if c.turn > .5:
+		cam.rotation.y += atan(c.turn / (s.x * .5) * tan(deg_to_rad(cam.fov) * .5) * s.x / s.y)
 const OVER := [Vector3(1, 3, -8), .94, 440.] # the whole island: the middle of it, how steeply, how far
 func move_cam(dt: float, now: bool) -> void:
 	var k := func(s: float) -> float: return 1. if now else 1. - exp(-dt * s)
@@ -1990,6 +2020,8 @@ func move_cam(dt: float, now: bool) -> void:
 		cam.rotation.x = -c.pitch
 	elif sky_ > .001 and c.sky < .5:
 		cam.rotation.x = lerpf(cam.rotation.x, -minf(c.pitch, .07), sky_ * (1. - c.sky))
+	if not eye:
+		make_room(dt, now)
 	c.d = d
 	c.o = o
 	if room and shop.id != "lens": # up in the glass room it is the island's own camera
@@ -2162,6 +2194,7 @@ func tick(dt: float, now := false) -> void:
 	damp.step(dt)
 	bite.step(dt)
 	hearth.step(dt)
+	eaves.step(dt)
 	meal.step(dt)
 	hall.step(dt)
 	parcel.step(dt)

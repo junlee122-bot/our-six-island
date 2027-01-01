@@ -35,7 +35,7 @@
 
 ## 그림과 에셋
 
-- 캐릭터는 예쁜 것이 먼저다. 기준은 `godot-forge/friends/`의 승준과 민재. 예전 그림과 똑같을 필요는 없고 비슷한 느낌이면 된다. 주민은 `public/assets/lounge/chibi/`의 예전 그림에서 색과 상징을 가져와 **더 예쁘게** 짓는다(`godot-forge/people/README.md`). 마음에 든 옷은 `saved/`에 남긴다. 말을 걸면 뜨는 그림은 여섯 표정 원화 288컷(`40-seasons-and-faces.md`: 그림은 늘 **몸이 입은 옷**을 따르고, 설렘·수줍음·다정함은 대사가 이름을 부를 때만). **주민 얼굴은 친구의 눈에 색만 바꾼 지금 얼굴을 지킨다**(새로 그려 봤지만 원래 것을 골랐다). **게임 안 얼굴은 또렷해야 한다**(얼굴에는 살결 번짐 효과를 걸지 않고, 곁에 있는 사람은 배경 흐림에 넣지 않는다). 얼굴에 턱선을 긋지 않고, 3D로 바꾸며 번지고 뜯긴 얼굴은 `face.mjs`가 원화의 눈을 다시 입혀 고친다. 새 친구와 주민도 얼굴을 크게 보고, 피부가 어두워지지 않았는지 확인한다. **크기와 피부색은 마네킹 하나(`looks.mjs`의 `FIT`)에 모두 맞추고, `lineup.mjs`로 나란히 세워 확인한다.** 주민도 같다.
+- 캐릭터는 예쁜 것이 먼저다. 기준은 `godot-forge/friends/`의 승준과 민재. 예전 그림과 똑같을 필요는 없고 비슷한 느낌이면 된다. 주민은 `public/assets/lounge/chibi/`의 예전 그림에서 색과 상징을 가져와 **더 예쁘게** 짓는다(`godot-forge/people/README.md`). 마음에 든 옷은 `saved/`에 남긴다. 말을 걸면 뜨는 그림은 여섯 표정 원화 288컷(`40-seasons-and-faces.md`: 그림은 늘 **몸이 입은 옷**을 따르고, 설렘·수줍음·다정함은 대사가 이름을 부를 때만. **원화는 왼쪽 구석에 서고, 사람이 가려지면 카메라가 비켜 준다**). **주민 얼굴은 친구의 눈에 색만 바꾼 지금 얼굴을 지킨다**(새로 그려 봤지만 원래 것을 골랐다). **게임 안 얼굴은 또렷해야 한다**(얼굴에는 살결 번짐 효과를 걸지 않고, 곁에 있는 사람은 배경 흐림에 넣지 않는다). 얼굴에 턱선을 긋지 않고, 3D로 바꾸며 번지고 뜯긴 얼굴은 `face.mjs`가 원화의 눈을 다시 입혀 고친다. 새 친구와 주민도 얼굴을 크게 보고, 피부가 어두워지지 않았는지 확인한다. **크기와 피부색은 마네킹 하나(`looks.mjs`의 `FIT`)에 모두 맞추고, `lineup.mjs`로 나란히 세워 확인한다.** 주민도 같다.
 - **동물은 사람 얼굴을 닮지 않게, 작은 콩알 눈으로 순하게** 짓는다. 눈을 감을 때는 뜬 눈에 맞춘 굴곡이 빛을 받지 않게 한다(`bake.gd`의 `closed`).
 - 안경은 원화에 그리지 않고 따로 만들어 얼굴에 맞춘다.
 - **무엇을 가져오든 우리 마을에 맞추는 일곱 단계를 거친다.** 새로 만드는 쪽이 예쁘면 새로 만든다. 단계와 살펴본 곳은 `handover/design/island-3d/16-sources.md`.
@@ -117,7 +117,8 @@ godot --headless --path godot --script check_save.gd  # 저장이 깨졌을 때 
 godot --headless --path godot --script check_safe.gd  # 성급하게 눌러도 잃지 않기: 잠자리, 낚시와 곤충, 차, 지도, 증축, 선물
 godot --headless --path godot --script check_loss.gd  # 가방, 창고, 기록이 새지 않는지. 옛 방 서른두 칸의 자리
 godot --headless --path godot --script check_share.gd  # 친구 집과 마당: 들은 그대로, 안에 있는 동안 바뀌기, 자는 친구
-godot --headless --path godot --script check_talk.gd  # 모두의 모든 대답 단추, 날씨가 바뀐 뒤 누르기, 화면 크기 셋
+godot --headless --path godot --script check_talk.gd  # 모두의 모든 대답 단추, 날씨가 바뀐 뒤 누르기, 화면 크기 셋, 원화가 아무도 가리지 않는지
+godot --headless --path godot --script check_eaves.gd  # 회관의 네 철: 매듭, 커튼 끈, 찻잔을 들면 움직이는 차탁(혼자와 둘)
 godot --headless --path godot --script check_invite.gd  # 초대 정보를 못 적었을 때
 godot --headless --path godot --script check_nests.gd  # 주민 집: 때마다 어디 있는지, 문 두드리기, 함께 하는 일, 다음 날 (-- hours, 또는 방 이름 몇 개씩)
 godot --headless --path godot --script check_snags.gd  # 문, 부두, 개울, 지도, 미용실, 뛰는 중, 벽 앞, 비와 눈, 화질
