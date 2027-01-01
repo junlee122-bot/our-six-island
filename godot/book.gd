@@ -182,10 +182,12 @@ func draw_all() -> void:
 	for q in stage.get_children():
 		stage.remove_child(q)
 		q.queue_free()
-	if mode in ["bag", "fish", "folk", "mail", "diary"]:
+	if mode in ["bag", "fish", "folk", "mail", "diary", "parcel"]:
 		FolkPages.tabs(self)
 	if mode == "folk":
 		FolkPages.folk(self)
+	elif mode == "parcel":
+		ParcelPage.draw(self)
 	elif mode == "fish":
 		FishPage.draw(self)
 	elif mode == "stitch":
@@ -510,6 +512,8 @@ func _bag() -> void:
 				_press(p, "꺼내 들기", Rect2(905, 560, 200, 60), func(): main.hold_up(q.k, q.cm), true)
 			else:
 				_words(p, "반길 만한 사람에게 건네 보세요", Rect2(700, 570, 610, 34), 21, BLUE, true)
+			if main.parcel.heard:
+				_press(p, "친구에게", Rect2(905, 636, 200, 54), func(): ParcelPage.open(self, q.k)).name = "Friend"
 		else:
 			if q.n > 1:
 				_press(p, "하나 팔기", Rect2(795, 560, 190, 60), func(): _sell(1), true)

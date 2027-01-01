@@ -1,6 +1,6 @@
 class_name FolkPages extends RefCounted
 ## Two pages of the notebook: the neighbours and how close you are, and the letters that have come.
-const TABS := [["bag", "가방"], ["fish", "물고기"], ["folk", "이웃"], ["mail", "편지"], ["diary", "수첩"]]
+const TABS := [["bag", "가방"], ["fish", "물고기"], ["folk", "이웃"], ["mail", "편지"], ["diary", "수첩"], ["parcel", "봉투"]]
 const CORAL := Color("#e8705f")
 const SHEET := 24 # faces on one sheet
 static var full := false # the number itself, only when asked for
@@ -28,7 +28,7 @@ static func tabs(b: Book) -> void:
 			if b.mode != k:
 				b.turn(k))
 		b.stage.add_child(t)
-		if k == "mail" and b.main.bond.unread():
+		if k == "mail" and b.main.bond.unread() or k == "parcel" and b.main.parcel.calls():
 			dot(t, Vector2(122, 12), 9.)
 static func dot(p: Control, at: Vector2, r: float) -> void:
 	var d := Panel.new()

@@ -466,6 +466,7 @@ var shared: Shared
 var hearth: Hearth
 var meal: Meal
 var hall: Hall
+var parcel: Parcel
 var knack: Knack # on trial, and off in every game that is handed out
 var spring: Spring
 var lights: Lights
@@ -526,6 +527,8 @@ func _extras() -> void:
 	knack = Knack.new(self)
 	meal = Meal.new(self)
 	hall = Hall.new(self)
+	parcel = Parcel.new(self)
+	parcel.changed.connect(func(): ParcelPage.heard(book))
 	hearth = Hearth.new(self)
 	spring = Spring.new(self)
 	lights = Lights.new(self)
@@ -769,6 +772,8 @@ func nearest() -> Array:
 		return ["talk", Talk.with(n.name) + " 말하기"]
 	if way_in:
 		return ["enter", story.nests.label(way_in.id) if Nests.HOST.has(way_in.id) else Shop.about(way_in.id).name + ("에 들어가기" if shop.open_now(way_in.id) else "은 해가 지면 열려요" + ("" if Year.till(self, "dusk") < 0. else " · " + Year.long(Year.till(self, "dusk"))))]
+	if parcel.now.swap and friend_near() == parcel.now.swap.with: # they have laid something out
+		return ["friend", "%s 맞바꾸기" % Talk.with(NAMES[friend_near()])]
 	var word := (feast.offer() if feast.offer() else spring.offer() if spring.offer() else lights.offer() if lights.offer() else harvest.offer() if harvest.offer() else letters.offer() if letters.offer() else meal.offer() if meal.offer() else morrow.offer() if morrow.offer() else story.days.town.offer() if story.days.town.offer() else news.offer()) if not play.at_work() else [] # after everybody and every door: something new never takes an old thing's place
 	if word:
 		return word
@@ -795,6 +800,8 @@ func nearest() -> Array:
 		return ["sit", "계단에 걸터앉기" if bench.size() > 6 else "벤치에 앉기"]
 	if o: # the net
 		return o
+	if friend_near():
+		return ["friend", "%s 주고받기" % Talk.with(NAMES[friend_near()])]
 	if Place.shore(P.p, P.a) != null:
 		return ["fish", "낚시하기" + ("   Z 헤엄치기" if play.edge() != null else "")]
 	if play.offer_last():
@@ -803,6 +810,9 @@ func nearest() -> Array:
 		return ["lean", "기대기"]
 	return []
 
+func friend_near() -> String:
+	var w := ParcelPage.near(self) if parcel.heard else ""
+	return w if w and net.mates[w].p.distance_to(P.p) < 1.7 else ""
 ## Moves you somewhere at once and lets the body glide after.
 func glide(to: Vector2) -> void:
 	P.slip += P.p - to
@@ -1154,6 +1164,8 @@ func doing(k: String) -> void:
 			lights.pressed()
 		"name":
 			harvest.pressed()
+		"friend":
+			ParcelPage.open(book, "", friend_near())
 		"letter", "letter_see":
 			letters.pressed(k)
 		"eat":
@@ -2129,6 +2141,7 @@ func tick(dt: float, now := false) -> void:
 	hearth.step(dt)
 	meal.step(dt)
 	hall.step(dt)
+	parcel.step(dt)
 	spring.step(dt)
 	lights.step(dt)
 	harvest.step(dt)

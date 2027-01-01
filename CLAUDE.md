@@ -64,6 +64,9 @@ godot --headless --path godot --script bake.gd     # 장면 굽기
 godot --headless --path godot --script check.gd    # 모든 길 걸어 보기
 godot --headless --path godot --script check_fish.gd  # 저절로 스물네 번 낚아 보기
 godot --headless --path godot --script check_catch.gd  # 낚은 것: 잡는 순간 내 것, 담기와 놓아주기, 마리마다 길이, 꽉 찬 가방, 도중에 끄기
+godot --headless --path godot --script check_parcel.gd  # 친구 봉투와 맞바꾸기: 늦은 대답, 겹친 대답, 꽉 찬 가방, 예전 기록
+node --experimental-strip-types --no-warnings moshi-server/check_parcel.mjs  # 봉투와 맞바꾸기의 섬 장부: 한 번만, 사본, 아무렇게나 400개 섬
+node moshi-server/parcel.mjs <고도>                 # 게임 두세 개로 봉투, 맞바꾸기, 서버 쓰러짐, 예전 기록 고르기
 godot --headless --path godot --script check_shop.gd  # 가방, 팔기, 옷 사기, 저장 시험
 godot --headless --path godot --script check_racks.gd  # 옷집 진열: 상설 8, 신발 2, 제철 4, 선물은 못 사기, 새벽 5시
 godot --headless --path godot --script check_presents.gd  # 주민 선물: 건네기, 미루기, 입고 만난 날의 인사, 친구마다 따로

@@ -403,6 +403,13 @@ func open(path: String) -> String:
 		var gift_ := Hall.clean(o.get("gift")) # given to the museum, and the island has not yet said what became of it (hall.gd)
 		if gift_:
 			m.gift = gift_
+		if o.get("tab") is float or o.get("tab") is int: # to which line of the island this page has come, and what is on its way to a friend (parcel.gd)
+			m.tab = int(o.tab)
+		var out_ := Parcel.clean(o.get("out"))
+		if out_:
+			m.out = out_
+		if Parcel.things(o.get("wait")):
+			m.wait = Parcel.things(o.wait)
 		var kept_ := Letters.clean(o.get("fold")) # what was written and what came, in December
 		if kept_:
 			m.fold = kept_

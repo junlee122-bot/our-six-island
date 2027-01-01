@@ -5,6 +5,9 @@ extends SceneTree
 const HANDS := """
 func t_since() -> float:
 	return Kst.now() - float(shared.now("soup").get("at", 0.))
+func t_full() -> void: # one pocket with room for one, and none empty
+	purse.mine().bag = range(24).map(func(i): return {k = "shell" if i == 0 else "stone", n = 19 if i == 0 else 20, cm = 0.})
+	keep()
 func t_row() -> Array: return lights.row.map(func(o): return [snappedf(o[0], .01), o[1], o[6]])
 func t_petals(v: String) -> void:
 	FoldPage.petals = Wing.parse(v)

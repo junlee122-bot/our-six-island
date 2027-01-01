@@ -95,15 +95,16 @@ func step(dt: float) -> void:
 			if not is_same(gift(), g) or not main.net.on():
 				busy = false
 				return
-			main.net.ask("/gift", HTTPClient.METHOD_POST, JSON.stringify({id = g.id}), func(st, o):
+			main.net.ask("/gift", HTTPClient.METHOD_POST, JSON.stringify({id = g.id, tab = main.parcel.tab()}), func(st, o):
 				busy = false
+				main.parcel.lines(o.get("lines"))
 				if o.get("museum") is Dictionary and main.net.newer(o, "museum"):
 					hear(o.museum)
 				if st == 200 and o.get("got") is Array and is_same(gift(), g):
 					_settled(g, o.got)))
 func _settled(g: Dictionary, got: Array) -> void:
 	var back: Array = g.l.filter(func(q): return not q[0] in got)
-	_thank(g.l.map(func(q): return q[0]).filter(func(k): return k in got), back.map(func(q): return q[0]))
+	_thank(got.filter(func(k): return not Goods.about(str(k)).is_empty()), back.map(func(q): return q[0]))
 	g.l = back
 	g.home = true
 	_home(g)

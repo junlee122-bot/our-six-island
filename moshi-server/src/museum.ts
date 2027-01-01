@@ -49,11 +49,12 @@ export class Museum {
     return { got };
   }
   /** An old page of theirs, as it may be read again: what they have given since then stands here and is not in their bag a second time. */
-  since(who: Who, page: string, at: number): string {
+  since(who: Who, page: string, at: number, told: (id: string) => boolean = () => false): string {
     const p = parse(page), bag = p.mine?.bag, on = p.mine?.gift?.id;
     if (!Array.isArray(bag)) return page;
     let n = 0;
     for (const r of this.sql.exec<Row>("SELECT k, givers, at, id FROM shown WHERE givers = ? AND id <> '' AND at >= ?", who, at).toArray()) {
+      if (told(r.id)) continue; // there is a line of it (parcel.ts), and their game does those by itself
       const i = r.id === on ? -1 : (bag as Bag).findIndex((q) => q?.k === r.k && Number(q.n) > 0);
       if (i < 0) continue; // on its way here on that page too, or it was only found later
       const q = (bag as { n: number }[])[i];

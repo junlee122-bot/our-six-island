@@ -7,6 +7,7 @@ import { home } from './homes.ts';
 import { Ledger, dayOf } from './ledger.ts';
 import { Museum } from './museum.ts';
 import { give, long } from './pass.ts';
+import { Parcels } from './parcel.ts';
 import { Post } from './post.ts';
 import { Release } from './release.ts';
 import { Shared } from './shared.ts';
@@ -37,6 +38,7 @@ export class Island extends DurableObject<Env> {
   town = new Town(this.sql);
   post = new Post(this.sql);
   museum = new Museum(this.sql);
+  parcels = new Parcels(this.sql);
   /** What o'clock it is. Only on an island of one's own computer may a check set the clock forward or back. */
   now(): number { return Date.now() + (this.env.STAGE === 'local' || this.env.PRACTICE === 'yes' ? Number(this.env.CLOCK ?? 0) || 0 : 0); }
   /** Goes up with every piece of news that everybody is told. An answer to one friend can arrive after news that is younger than it; by this the game knows. */
@@ -100,9 +102,14 @@ export class Island extends DurableObject<Env> {
       return why ? no(409, why, { town, turn: this.turn }) : Response.json({ town, turn: this.turn });
     }
     if (pathname === '/gift') { // for the museum: it is on their page already, and in nobody's bag
-      const before = JSON.stringify(this.museum.state()), g = this.ctx.storage.transactionSync(() => this.museum.give(row.who as Who, body.id, this.books.read(row.who as Who)?.page, now)), museum = this.museum.state();
+      const who = row.who, page = this.books.read(who)?.page, tab = Number.isSafeInteger(body.tab) ? body.tab as number : -1; // a game that keeps a tab has a line of it, as of everything else that goes out of a bag for good
+      const before = JSON.stringify(this.museum.state()), g = this.ctx.storage.transactionSync(() => {
+        const o = this.museum.give(who, body.id, page, now);
+        if ('got' in o && o.got.length && tab >= 0) this.parcels.line(who, body.id as string, o.got.map((k) => [k, -1, []]), 0, now);
+        return o;
+      }), museum = this.museum.state();
       if (JSON.stringify(museum) !== before) this.tell({ t: 'museum', museum, turn: ++this.turn });
-      return 'why' in g ? no(409, g.why, { museum, turn: this.turn }) : Response.json({ ...g, museum, turn: this.turn });
+      return 'why' in g ? no(409, g.why, { museum, turn: this.turn }) : Response.json({ ...g, museum, turn: this.turn, ...(tab >= 0 ? { lines: this.parcels.after(who, tab) } : {}) });
     }
     if (pathname === '/post') { // letters between two friends: each is told their own side of it, and nobody else anything
       if (!this.lines(row.who).length) return no(409, 'not here');
@@ -111,6 +118,14 @@ export class Island extends DurableObject<Env> {
       this.mail(at, here.filter((w, i) => JSON.stringify(this.post.state(w, at)) !== was[i]));
       const post = this.post.state(who, at);
       return why ? no(409, why, { post, turn: this.turn }) : Response.json({ post, turn: this.turn });
+    }
+    if (pathname === '/parcel') { // from friend to friend: each is told their own side of it
+      if (!this.lines(row.who).some((ws) => this.line(ws)?.key === key)) return no(409, 'not here');
+      const who = row.who, was = this.told(), tab = Number.isSafeInteger(body.tab) ? body.tab as number : Number.MAX_SAFE_INTEGER;
+      const why = this.ctx.storage.transactionSync(() => this.parcels.do(who, body, { page: (w) => this.books.read(w)?.page, known: (w) => this.lines(w).length > 0 || this.sql.exec('SELECT key FROM keys WHERE who = ? LIMIT 1', w).toArray().length > 0 || this.books.when(w).rev > 0, here: (w) => this.lines(w).length > 0 }, now));
+      this.parcel_to(was);
+      const all = { parcel: this.parcels.state(who), lines: this.parcels.after(who, tab), turn: this.turn };
+      return why ? no(409, why, all) : Response.json(all);
     }
     if (pathname === '/book') return this.book(req, body, row.who, key as string, no);
 
@@ -122,13 +137,20 @@ export class Island extends DurableObject<Env> {
     this.ctx.acceptWebSocket(ours, [row.who]);
     ours.serializeAttachment(line);
     this.sql.exec('UPDATE keys SET seen = ? WHERE key = ?', now, key);
-    ours.send(JSON.stringify({ t: 'here', you: row.who, v: VERSION, now: this.now(), turn: this.turn, isle: this.ledger.state(now), shared: this.shared.state(this.now()), town: this.town.state(this.now()), post: this.post.state(row.who, this.now()), museum: this.museum.state(), release: this.release.rule(), live: this.release.live(), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
+    ours.send(JSON.stringify({ t: 'here', you: row.who, v: VERSION, now: this.now(), turn: this.turn, isle: this.ledger.state(now), shared: this.shared.state(this.now()), town: this.town.state(this.now()), post: this.post.state(row.who, this.now()), parcel: this.parcels.state(row.who), museum: this.museum.state(), release: this.release.rule(), live: this.release.live(), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
     this.tell({ t: 'came', who: row.who }, row.who);
     this.count('in');
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + LOOK);
     return new Response(null, { status: 101, webSocket: theirsEnd });
   }
 
+  /** How it stood with everybody's parcels; and those for whom it stands otherwise now hear of it. */
+  told(): Map<Who, string> { return new Map(FRIENDS.filter((w) => this.lines(w).length).map((w) => [w, JSON.stringify(this.parcels.state(w))])); }
+  parcel_to(was: Map<Who, string>): void {
+    const l = [...was].filter(([w, s]) => JSON.stringify(this.parcels.state(w)) !== s).map(([w]) => w);
+    if (l.length) this.turn++;
+    for (const w of l) for (const ws of this.lines(w)) try { ws.send(JSON.stringify({ t: 'parcel', parcel: this.parcels.state(w), turn: this.turn })); } catch { /* it is on its way out */ }
+  }
   /** What each of them has in their own box. */
   mail(at: number, to: Who[]): void { if (to.length) this.turn++; for (const w of to) for (const ws of this.lines(w)) try { ws.send(JSON.stringify({ t: 'post', post: this.post.state(w, at), turn: this.turn })); } catch { /* it is on its way out */ } }
   /** Somebody is on the island today. If a neighbour has come with it, those who are here are told. */
@@ -248,7 +270,7 @@ export class Island extends DurableObject<Env> {
     if (!isFriend(who)) return no(400, 'who?');
     if (path === '/owner/olds') return Response.json({ olds: this.books.olds(who) });
     if (path === '/owner/turn') {
-      const rev = this.ctx.storage.transactionSync(() => this.books.turn(who, Number(body.rev), now, (page, at) => this.museum.since(who, page, at)));
+      const rev = this.ctx.storage.transactionSync(() => this.books.turn(who, Number(body.rev), now, (page, at) => this.museum.since(who, page, at, (id) => this.parcels.has(who, id))));
       if (rev === null) return no(404, 'no such page');
       this.moved_in(who);
       for (const ws of this.lines(who)) this.close(ws, TURNED, 'the page was turned back');
@@ -303,6 +325,7 @@ export class Island extends DurableObject<Env> {
     if (l) { ws.serializeAttachment(null); this.moved.delete(ws); this.count(code === 1000 || code === 1001 ? 'out' : code === REPLACED || code === CUT || code === TURNED ? 'moved' : 'lost'); }
     try { ws.close(code, why); } catch { /* shut already */ }
     if (l && !this.lines(l.who).length && this.post.hide(l.who)) this.mail(this.now(), FRIENDS.filter((w) => this.lines(w).length));
+    if (l && !this.lines(l.who).length) { const was = this.told(); if (this.parcels.quiet(Date.now(), l.who).length) this.parcel_to(was); }
     if (l && say && !this.lines(l.who).length) this.tell({ t: 'gone', who: l.who }, l.who);
   }
   /** Now and then while anybody is here: a computer that was switched off says no goodbye. */
@@ -312,6 +335,7 @@ export class Island extends DurableObject<Env> {
       const heard = Math.max(this.line(ws)!.since, this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0);
       if (now - heard > SILENT) this.close(ws, QUIET, 'not heard for a while');
     }
+    const was = this.told(); if (this.parcels.quiet(now).length) this.parcel_to(was);
     if (this.lines().length) this.wake(now); // the night they stayed up through
     if (dayOf(this.now()) !== dayOf(this.now() - 2 * LOOK)) this.tell({ t: 'shared', shared: this.shared.state(this.now()), turn: ++this.turn }), this.mail(this.now(), FRIENDS.filter((w) => this.lines(w).length)); // the pot of the evening is washed
     if (this.lines().length) await this.ctx.storage.setAlarm(now + LOOK);
