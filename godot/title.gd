@@ -592,6 +592,12 @@ func enter() -> void:
 	main.purse.been = true
 	main.keep()
 	new_here = false
+## From the landing: the crossing has been seen already, and the arrival takes it up where it is.
+func sail() -> void:
+	new_here = false
+	main.purse.been = true
+	boarding.open("")
+	wake(true)
 func _process(dt: float) -> void:
 	if not visible:
 		return
@@ -613,14 +619,15 @@ func _process(dt: float) -> void:
 			sheet.color.a = 0.
 			mark.modulate.a = 0.
 			name_.modulate.a = 1.
-func wake() -> void:
+func wake(sailing := false) -> void:
 	visible = false
 	step = ""
 	sheet.color.a = 0.
 	main.begin()
 	if main.story.arrival.due() and main.kept():
 		main.story.arrival.begin()
-		main.shop.going = {t = Shop.DARK + .12, to = Arrival.DOCK, a = PI, went = true}
+		if not sailing: # out of the dark, unless the boat is before your eyes already
+			main.shop.going = {t = Shop.DARK + .12, to = Arrival.DOCK, a = PI, went = true}
 	else:
 		home()
 ## In your own bed, as every day but the first.

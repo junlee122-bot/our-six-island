@@ -48,6 +48,54 @@ func key(k: int) -> void:
 	e.physical_keycode = k
 	e.pressed = true
 	b.input(e)
+## The whole way, picture by picture.
+func over(who: String) -> void:
+	var q := b.quay
+	var r: Node3D = m.P.fig.root
+	m.tick(.01)
+	var was := r.position
+	var far := 0.
+	var wet := ""
+	var aboard := 0.
+	var hand := 0.
+	var n := 0
+	while b.page == "leave" and n < 800:
+		n += 1
+		m.tick(1. / 30.)
+		if b.page != "leave":
+			break
+		var at := r.position - Quay.AT
+		if q.t < Quay.SEA - .1:
+			far = maxf(far, r.position.distance_to(was))
+			var on := at.z > -3.1 or absf(at.x + 1.8) < .8 and at.z > -8.5 or at.distance_to(q.boat.position + Arrival.DECK) < 1.6
+			if not on and wet == "":
+				wet = "%.1f s %s" % [q.t, at]
+		hand = maxf(hand, m.P.fig.w.wave)
+		if q.t > q.walk() + .9:
+			aboard = maxf(aboard, at.distance_to(q.boat.position + Arrival.DECK))
+		was = r.position
+		if not r.visible:
+			wet = "not to be seen at %.1f" % q.t
+	ok(who + " walks on boards, and hops: " + wet, wet == "")
+	ok(who + " is never somewhere else at once: %.2f" % far, far < .3)
+	ok(who + " waves, and has their hands free again", hand > .9 and q.waves == 2 and m.P.fig.clip == "")
+	ok(who + " stays on the deck: %.2f" % aboard, aboard < .05)
+	ok(who + " is there in about twenty seconds", n > 560 and n < 640)
+	ok(who + ": the picture goes on where it was: %.1f" % r.position.distance_to(was), r.position.distance_to(was) < 2.)
+func hurry() -> void:
+	m.tick(.03)
+	key(KEY_SPACE)
+	ok("not with the press that set off", b.quay.t < 1.)
+	for i in 30:
+		m.tick(.03)
+	key(KEY_SPACE)
+	m.tick(.03)
+	ok("one press: out at sea", b.page == "leave" and b.quay.t >= Quay.SEA)
+	key(KEY_SPACE)
+	m.tick(.03)
+	ok("another: there", b.page == "")
+func left(who: String) -> void:
+	ok(who + ": the landing is put away", b.quay == null and not m.get_children().any(func(n): return n is Quay and not n.is_queued_for_deletion()))
 func _init() -> void:
 	_go.call_deferred()
 func _go() -> void:
@@ -69,9 +117,13 @@ func _go() -> void:
 		ok(who + ": the two ways, and where it can be changed later", ["내 모습을 정해요", "이대로 출발할래요", "직접 꾸밀래요", "미용실", "옷장"].all(func(s): return words(b.card).contains(s)))
 		b.t = 1.
 		key(KEY_ENTER)
-		ok(who + " sets off as they were", m.title.step == "out" and not b.visible and m.WORN.all(func(k): return m.me[k] in [who, ""]) and p.mine().first == "plain")
-		m.title.wake()
-		ok(who + " takes the boat", m.story.arrival.stage != "" and m.story.running())
+		ok(who + " sets off as they were", b.page == "leave" and written().me.who == who and m.WORN.all(func(k): return m.me[k] in [who, ""]) and p.mine().first == "plain")
+		if who in ["dowon", "minjae"]:
+			over(who)
+		else:
+			hurry()
+		ok(who + " takes the boat", m.story.arrival.stage == "boat" and m.story.running() and not m.title.visible)
+		left(who)
 		start(false)
 		ok(who + " is not asked twice, though the boat has not landed", m.title.step == "out" and m.me.who == who)
 	# ---- dressed
@@ -116,7 +168,11 @@ func _go() -> void:
 	ok("what was tried on is still tried on", b.draft.hair == "h_mid")
 	m.full_up = false
 	press("이 모습으로 출발")
-	ok("and the second time it is", m.title.step == "out" and p.mine().first == "done" and p.mine().own == ["hair:h_mid"] and p.mine().beom == Purse.START and written().me.dye == "dowon_miku" and written().me.top == "t_sail")
+	ok("and the second time it is", b.page == "leave" and p.mine().first == "done" and p.mine().own == ["hair:h_mid"] and p.mine().beom == Purse.START and written().me.dye == "dowon_miku" and written().me.top == "t_sail")
+	m.title.open() # closed before the boat is over
+	left("halfway")
+	start(false)
+	ok("halfway over: dressed as chosen, and not asked again", m.title.step == "out" and m.me.top == "t_sail" and m.me.dye == "dowon_miku")
 	m.title.wake()
 	ok("on the boat in it", m.story.running() and m.P.fig.wears.hair == "h_mid" and m.P.fig.wears.top == "t_sail")
 	start(false)
@@ -139,7 +195,10 @@ func _go() -> void:
 	ok("nobody else is shown 미쿠색", m.FRIENDS.all(func(w): return Salon.dyes(w).has("dowon_miku") == (w == "dowon")))
 	ok("nor has it", not p.has("dye", "dowon_miku"))
 	ok("nor is it seen on them", not Mate.known(m, {dye = "dowon_miku", tips = "dowon_miku"}, "seungjun").has("dye") and Mate.known(m, {dye = "dowon_miku"}, "dowon").dye == "dowon_miku")
+	m.title.open()
+	m.title.boarding.open("card")
 	b.go({dye = "dowon_miku"})
+	hurry()
 	ok("nor can it be put on them", m.me.dye != "dowon_miku")
 	# ---- glasses
 	for who in m.FRIENDS:

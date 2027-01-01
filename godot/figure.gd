@@ -795,7 +795,9 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		phase += v * dt * 3.35 / size
 	was_rung = rung
 	for k in ["dance", "fish", "wave", "eat", "lean", "push"]:
-		w[k] = lerpf(w[k], 1. if act == k else 0., f)
+		w[k] = lerpf(w[k], 1. if act == k or k == "wave" and clip == "hi" else 0., f)
+	if clip == "hi" and clip_t > 1.35: # a hand up, once
+		clip = ""
 	var going := sit_u < 1. and act == "sit"
 	sit_u = move_toward(sit_u, 1. if act == "sit" else 0., dt / (.85 if act == "sit" else .22 if v > .6 else .6)) # walking off cuts it short
 	w.sit = smoothstep(.14, .74, sit_u)

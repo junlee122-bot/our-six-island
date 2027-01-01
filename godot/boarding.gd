@@ -13,10 +13,11 @@ var edit := PanelContainer.new()
 var drag := false
 const TABS := {set = "한 벌", hair = "머리", dye = "머리색", top = "윗옷", bottom = "아래옷", shoes = "신발", glasses = "안경"}
 const HUES := ["ink", "chestnut", "copper", "cream", "ash", "night"]
-const AT := Vector2(-124., 63.) # the bench of the first screen; they stand on the land side of it, nothing between them and us
-static func spot() -> Vector2:
-	var f := Vector2(sin(LOOK), cos(LOOK))
-	return AT + f * 1.4 - Vector2(f.y, -f.x) * .1
+var quay: Quay # where they stand meanwhile
+var veil := ColorRect.new()
+var split: Control # where the ticket is torn: on the page that is open
+var stamp := 0. # how far the stamp has come down
+var low := 0.
 
 func _init(o: Title) -> void:
 	title = o
@@ -24,15 +25,27 @@ func _init(o: Title) -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	visible = false
+	veil.set_anchors_preset(PRESET_FULL_RECT)
+	veil.color = Color(.93, .97, .97, 0.)
+	veil.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(veil)
 	for p in [card, edit]:
-		p.add_theme_stylebox_override("panel", Hud.flat(Hud.CREAM, 28, Vector2(40, 32)))
-		p.set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT)
-		p.grow_horizontal = GROW_DIRECTION_BEGIN
-		p.grow_vertical = GROW_DIRECTION_BOTH
-		p.offset_right = -64
-		p.offset_left = -64
+		var st := StyleBoxEmpty.new()
+		for q in [SIDE_LEFT, SIDE_RIGHT]:
+			st.set_content_margin(q, 40)
+		st.set_content_margin(SIDE_TOP, 0)
+		st.set_content_margin(SIDE_BOTTOM, 28)
+		p.add_theme_stylebox_override("panel", st)
+		p.draw.connect(_ticket.bind(p))
+		_lay(p)
 		p.mouse_filter = MOUSE_FILTER_STOP
 		add_child(p)
+func _lay(p: Control) -> void:
+	p.set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT)
+	p.grow_horizontal = GROW_DIRECTION_BEGIN
+	p.grow_vertical = GROW_DIRECTION_BOTH
+	p.offset_right = -64
+	p.offset_left = -64
 func due() -> bool:
 	return main.story.arrival.due() and main.purse.mine().get("first", "") == "" and (main.kept() or main.has_meta("boarding"))
 ## The four sets everybody has from the first day: {name: [ids]}.
@@ -50,42 +63,60 @@ func open(p: String) -> void:
 	card.visible = p == "card"
 	edit.visible = p == "edit"
 	if p == "":
+		if quay:
+			quay.queue_free()
+			quay = null
+			main.P.stride = 0.
 		return
-	if main.P.act == "sit" or not main.P.fig.pose == "":
-		main.stop()
-		main.P.act = "idle"
-		main.P.fig.pose = ""
-		main.P.fig.sit_u = 0.
-	main.go(spot())
-	main.P.slip = Vector2.ZERO
-	main.P.goal = null
-	main.P.a = LOOK + .12
-	main.P.want = main.P.a
+	if quay == null:
+		if main.P.act == "sit" or main.P.fig.pose != "":
+			main.stop()
+			main.P.act = "idle"
+			main.P.fig.pose = ""
+			main.P.fig.sit_u = 0.
+		main.go(Vector2(Quay.AT.x, Quay.AT.z))
+		quay = Quay.new(main)
+		main.add_child(quay)
+		main.P.slip = Vector2.ZERO
+		main.P.a = .16
+		main.P.want = main.P.a
+	stamp = 0.
+	veil.color.a = 0.
 	if p == "card":
+		_lay(card)
 		_card()
 		main.put_on(main.me)
-	else:
+	elif p == "edit":
 		_edit()
 		main.put_on(worn())
 func worn() -> Dictionary:
 	return main.me.merged(draft, true)
-const LOOK := 2.12
-## From the land side, the sea behind them, the whole of them from head to foot.
 func look(cam: Camera3D) -> void:
-	var f := Vector2(sin(LOOK), cos(LOOK))
-	var at := spot()
-	var y := Place.walk_y(at.x, at.y)
-	var side := Vector3(f.y, 0, -f.x)
-	var s := minf(1., main.get_viewport().get_visible_rect().size.aspect() / 1.7)
-	var eye := Vector3(at.x, y + 1.12, at.y) + Vector3(f.x, 0, f.y) * 3.3 + side * .78 * s
-	cam.fov = 40.
-	cam.look_at_from_position(eye, eye - Vector3(f.x, .075, f.y))
-	main.sky.cam_attr.dof_blur_far_enabled = false
-	main.sky.cam_attr.dof_blur_near_enabled = false
-func _process(dt: float) -> void:
-	if visible:
-		t += dt
+	if quay:
+		quay.look(cam)
+func step(dt: float) -> void: # before the figures are moved (main.tick)
+	if not visible:
+		return
+	t += dt
+	if quay == null:
+		return
+	quay.step(dt)
+	if page == "leave":
+		veil.color.a = quay.veil()
+		var u := smoothstep(.55, 1.05, quay.t)
+		card.position.y = low + 900. * u * u # the ticket has been taken
+		stamp = clampf(quay.t / .16, 0., 1.)
+		card.queue_redraw()
+		if quay.over():
+			title.sail()
+func settle() -> void: # and after
+	if visible and quay:
+		quay.settle()
 func input(e: InputEvent) -> void:
+	if page == "leave":
+		if (e is InputEventKey or e is InputEventMouseButton or e is InputEventJoypadButton) and e.is_pressed() and not e.is_echo() and t > .6:
+			quay.hurry()
+		return
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		drag = e.pressed
 	elif e is InputEventMouseMotion and drag:
@@ -121,16 +152,80 @@ func _press(v: Control, s: String, act: Callable, strong := false, wide := 460.)
 	return b
 func _card() -> void:
 	var v := _fill(card)
-	_say(v, "내 모습을 정해요", 46, Hud.INK_, true)
-	_say(v, "%s, 배가 곧 도착해요.\n오늘은 어떤 차림으로 갈까요?" % main.NAMES[main.me.who], 24, Hud.INK_)
-	_press(v, "이대로 출발할래요", go.bind({}), true)
-	_press(v, "직접 꾸밀래요", open.bind("edit"))
-	_say(v, "지금은 이대로 가도 좋아요.\n머리는 나중에 미용실에서, 옷은 옷장에서 바꿀 수 있어요." + ("\n어느 쪽이든 시작 옷 네 벌은 모두 받아요." if sets() else ""), 19, Color("#7d7164"))
+	_head(v, 440.)
+	_say(v, "내 모습을 정해요", 44, Hud.INK_, true)
+	_say(v, "%s, 배가 곧 떠나요.\n오늘은 어떤 차림으로 갈까요?" % main.NAMES[main.me.who], 23, Hud.INK_)
+	_tear(v)
+	_press(v, "이대로 출발할래요", go.bind({}), true, 440.)
+	_press(v, "직접 꾸밀래요", open.bind("edit"), false, 440.)
+	_say(v, "지금은 이대로 가도 좋아요.\n머리는 나중에 미용실에서, 옷은 옷장에서 바꿀 수 있어요.\n어느 쪽이든 시작 옷 네 벌은 모두 받아요.", 17, Color("#7d7164"))
+## The coloured end of the ticket, with what is printed on it.
+func _head(v: VBoxContainer, wide: float) -> void:
+	var h := Control.new()
+	h.custom_minimum_size = Vector2(wide, 58)
+	v.add_child(h)
+	for q in [["모시모시 섬 가는 배", HORIZONTAL_ALIGNMENT_LEFT, 23], ["첫 배 · %s" % main.NAMES[main.me.who], HORIZONTAL_ALIGNMENT_RIGHT, 19]]:
+		var l: Label = main.hud._label(Label.new(), q[2], Color("#fff8ea"), Color(0, 0, 0, 0))
+		l.text = q[0]
+		l.horizontal_alignment = q[1]
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.position = Vector2(0, 2)
+		l.size = Vector2(wide, 48)
+		h.add_child(l)
+func _tear(v: VBoxContainer) -> void:
+	split = Control.new()
+	split.custom_minimum_size = Vector2(0, 14)
+	v.add_child(split)
+	split.item_rect_changed.connect((v.get_parent() as Control).queue_redraw)
+## Paper with a coloured end, a bite out of either side where it is torn, and dots between the bites.
+func _ticket(p: PanelContainer) -> void:
+	var s := p.size
+	var cut := s.y * .5
+	if s.y < 120.: # not laid out yet
+		return
+	if is_instance_valid(split) and split.is_inside_tree() and p.is_ancestor_of(split):
+		cut = split.global_position.y - p.global_position.y + split.size.y * .5
+	cut = clampf(cut, 80., s.y - 60.)
+	var pts := PackedVector2Array()
+	var arc := func(c: Vector2, r: float, a: float, b: float) -> void:
+		for i in 13:
+			var w := lerpf(a, b, i / 12.)
+			pts.append(c + Vector2(cos(w), sin(w)) * r)
+	arc.call(Vector2(24, 24), 24., PI, PI * 1.5)
+	arc.call(Vector2(s.x - 24, 24), 24., PI * 1.5, TAU)
+	arc.call(Vector2(s.x, cut), 15., PI * 1.5, PI * .5)
+	arc.call(Vector2(s.x - 24, s.y - 24), 24., 0., PI * .5)
+	arc.call(Vector2(24, s.y - 24), 24., PI * .5, PI)
+	arc.call(Vector2(0, cut), 15., PI * .5, -PI * .5)
+	for i in 3:
+		p.draw_set_transform(Vector2(0, 5 + i * 2))
+		p.draw_colored_polygon(pts, Color(.1, .08, .12, .07))
+	p.draw_set_transform(Vector2.ZERO)
+	p.draw_colored_polygon(pts, Hud.CREAM)
+	p.draw_polyline(pts + PackedVector2Array([pts[0]]), Hud.CREAM, 1.6, true)
+	var top := PackedVector2Array(pts.slice(0, 26))
+	top.append(Vector2(s.x, 52))
+	top.append(Vector2(0, 52))
+	p.draw_colored_polygon(top, Color("#2f7f80"))
+	p.draw_line(Vector2(0, 56), Vector2(s.x, 56), Color("#e58b78"), 3.)
+	var x := 30.
+	while x < s.x - 26.:
+		p.draw_circle(Vector2(x, cut), 2.4, Color("#d9c9a5"), true, -1., true)
+		x += 12.
+	if stamp > 0. and p == card: # 출항: it comes down large and stays, a little crooked
+		var k := lerpf(1.7, 1., stamp)
+		var red := Color(.78, .29, .2, .94 * stamp)
+		p.draw_set_transform(Vector2(s.x * .74, cut - 62.), -.22, Vector2(k, k))
+		p.draw_arc(Vector2.ZERO, 58., 0., TAU, 64, red, 6.5, true)
+		p.draw_arc(Vector2.ZERO, 49., 0., TAU, 64, red, 2.4, true)
+		p.draw_string(main.hud.sign_font, Vector2(-49, 15), "출항", HORIZONTAL_ALIGNMENT_CENTER, 98, 44, red)
+		p.draw_set_transform(Vector2.ZERO)
 
 # ---- trying things on
 func _edit() -> void:
 	var v := _fill(edit)
-	v.add_theme_constant_override("separation", 12)
+	v.add_theme_constant_override("separation", 10)
+	_head(v, 586.)
 	var row := HBoxContainer.new()
 	v.add_child(row)
 	var h := _say(row, "내 모습을 정해요", 36, Hud.INK_, true)
@@ -152,9 +247,10 @@ func _edit() -> void:
 			_edit())
 		tabs.add_child(b)
 	var page_ := Control.new()
-	page_.custom_minimum_size = Vector2(586, 452)
+	page_.custom_minimum_size = Vector2(586, 424)
 	v.add_child(page_)
 	_things(page_)
+	_tear(v)
 	_press(v, "이 모습으로 출발", func(): go(draft), true, 586.)
 	var low := HBoxContainer.new()
 	low.add_theme_constant_override("separation", 12)
@@ -197,7 +293,7 @@ func _things(p: Control) -> void:
 	var cols := 5 if small else 3 if l.size() > 2 else 2
 	var w := (586. - (cols - 1) * 10.) / cols
 	var rows := ceili(l.size() / float(cols))
-	var h := minf((452. - (rows - 1) * 10.) / rows, 142. if small else 221.)
+	var h := minf((424. - (rows - 1) * 10.) / rows, 142. if small else 221.)
 	var now := worn()
 	for i in l.size():
 		var q: Array = l[i]
@@ -233,10 +329,13 @@ func go(what: Dictionary) -> void:
 			if not main.purse.has(s, what[s]):
 				m.own.append(s + ":" + what[s])
 			main.me[s] = what[s]
+	var been: bool = main.purse.been
+	main.purse.been = true
 	m.first = "done" if Salon.PRICE.keys().any(func(s): return main.me[s] != me_[s]) else "plain"
 	if not main.keep():
 		m.own = own
 		m.first = ""
+		main.purse.been = been
 		main.me = me_
 		if page == "card":
 			open("edit")
@@ -244,5 +343,16 @@ func go(what: Dictionary) -> void:
 		why.add_theme_color_override("font_color", Color("#b8502a"))
 		return
 	main.put_on(main.me)
-	open("")
-	title.enter()
+	leave()
+## The ticket is stamped and taken; along the jetty and over the water (quay.gd). Any key: on to the next picture.
+func leave() -> void:
+	page = "leave"
+	t = 0.
+	edit.visible = false
+	card.visible = true
+	_card()
+	for b in card.find_children("*", "Button", true, false):
+		b.mouse_filter = MOUSE_FILTER_IGNORE
+		b.focus_mode = FOCUS_NONE
+	low = card.position.y
+	quay.leave()

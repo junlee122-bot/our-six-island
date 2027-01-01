@@ -41,7 +41,9 @@ func start(new_: bool, hour := "day", weather := "clear", who := "gangjae") -> v
 	m.title.enter()
 	if m.title.boarding.visible: # how to look comes first; the boat is what is tried here
 		m.title.boarding.go({})
-	m.title.wake()
+		m.title.sail() # the crossing itself is in check_boarding.gd
+	else:
+		m.title.wake()
 	m.choose(hour, weather, true)
 ## Reads and answers until it is over; `picks` in turn. `walks`: you go along; otherwise you stand still.
 func play(picks: Array, walks := true, until := "") -> Array:

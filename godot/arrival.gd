@@ -17,6 +17,7 @@ var s: Story
 var hers := false # 나세라 is the one on the pier
 var stage := "" # boat, land, pier, wait, square; "" when it is over or has not begun
 var t := 0.
+const DECK := Vector3(.66, .62, .5) # beside the sail, on the side that is seen
 var eye := 0. # how much the camera is the boat's
 var boat: Node3D
 var carved: MeshInstance3D # the head on the bow of 민재's
@@ -88,7 +89,8 @@ func _sail() -> void:
 	main.add_child(boat)
 	boat.position = FAR_
 	if main.me.who == "minjae":
-		return _ferry()
+		carved = ferry(boat)
+		return
 	hull(boat)
 ## The little one with the sail that lies at the pier: once more, for whoever goes out in it.
 func hull(into: Node3D) -> void:
@@ -104,20 +106,21 @@ func hull(into: Node3D) -> void:
 			m.rotation.y = PI
 			into.add_child(m)
 ## 민재's: with the face of his 요동이 on the bow. It is a carving; the real one comes when he calls, and nobody has met him by this.
-func _ferry() -> void:
+func ferry(into: Node3D) -> MeshInstance3D:
 	var n := Goods.make("ferry")
-	boat.add_child(n)
+	into.add_child(n)
 	n.rotation.y = PI
 	var like: ArrayMesh = load("res://beasts/yodongi.res")
-	carved = MeshInstance3D.new()
-	carved.mesh = load("res://beasts/figurehead.res")
+	var head := MeshInstance3D.new()
+	head.mesh = load("res://beasts/figurehead.res")
 	var mt := ShaderMaterial.new()
 	mt.shader = preload("res://shaders/beast.gdshader")
 	mt.set_shader_parameter("tex", like.get_meta("tex"))
-	carved.material_override = mt
-	n.add_child(carved)
-	carved.scale = Vector3.ONE * 1.95
-	carved.position = Vector3(0, -.09, .49)
+	head.material_override = mt
+	n.add_child(head)
+	head.scale = Vector3.ONE * 1.95
+	head.position = Vector3(0, -.09, .49)
+	return head
 func _board() -> void:
 	card = Node3D.new()
 	var wood := StandardMaterial3D.new()
@@ -182,7 +185,7 @@ func look(cam: Camera3D) -> void:
 ## After everybody has been placed for this picture: you are on the deck, and he holds his sign up.
 func settle() -> void:
 	if stage in ["boat", "land"] and boat:
-		var deck := boat.position + Vector3(.12, .62, .45)
+		var deck := boat.position + DECK
 		var pier := Vector3(DOCK.x, Place.walk_y(DOCK.x, DOCK.y), DOCK.y)
 		var u := smoothstep(0., 1., clampf(t / .9, 0., 1.)) if stage == "land" else 0.
 		main.P.fig.root.position = deck.lerp(pier, u) + Vector3(0, .75 * sin(u * PI), 0)

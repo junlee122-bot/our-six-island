@@ -1843,7 +1843,7 @@ func move_cam(dt: float, now: bool) -> void:
 		d = 0. if eye else minf(d, c.free)
 	else:
 		c.free = d
-	P.fig.root.visible = not eye and not title.nobody()
+	P.fig.root.visible = not (eye and story.arrival.eye < .05 and title.boarding.quay == null) and not title.nobody() # on a boat the camera is the boat's
 	if eye:
 		at = P.fig.root.position + Vector3(0, 1.02 if P.act == "sit" else 1.05, 0) - Vector3(out.x, 0, out.z) * .1
 	cam.position = at + out * d
@@ -1952,7 +1952,7 @@ func _name(l: Label, yes: bool, at: Vector3, pin: bool) -> void:
 	l.modulate = Color(1.35, .95, .7) if pin else Color.WHITE
 func tick(dt: float, now := false) -> void:
 	sky.step(dt, Vector3(c.x, 0. if shop.inside() else maxf(0., c.y - 1.55 - SHORE), c.z), c.o) # rain begins above your head on the mountain too
-	if shop.going.is_empty() and not story.arrival.stage in ["boat", "land"]:
+	if shop.going.is_empty() and not story.arrival.stage in ["boat", "land"] and title.boarding.quay == null:
 		move_player(dt)
 	else:
 		P.v = 0.
@@ -1962,6 +1962,7 @@ func tick(dt: float, now := false) -> void:
 	guests.step(dt)
 	flock.step(dt)
 	story.step(dt)
+	title.boarding.step(dt)
 	var indoors := shop.inside()
 	var glow := 0. if indoors else sky.glow # nobody needs a lantern or a scarf under a roof
 	var cold := sky.snow > .35 and not indoors
@@ -1969,7 +1970,7 @@ func tick(dt: float, now := false) -> void:
 	move_gab(dt)
 	var pt := P.fig.parts
 	pt.scarf.visible = cold
-	pt.umbrella.visible = pours and not story.seeds.cover and not P.act in ["fish", "eat", "dance", "sit", "lean", "push", "haul", "work", "tune", "swim", "ride"] and not haul.busy() and tea == 0 and P.fig.tool_k == "" or book.under()
+	pt.umbrella.visible = pours and not story.seeds.cover and not P.act in ["fish", "eat", "dance", "sit", "lean", "push", "haul", "work", "tune", "swim", "ride"] and not haul.busy() and tea == 0 and P.fig.tool_k == "" and title.boarding.page == "" or book.under()
 	pt.rod.visible = false
 	sea.step(dt)
 	_spin(dt)
@@ -2084,6 +2085,7 @@ func tick(dt: float, now := false) -> void:
 	hud.where_t = maxf(0., hud.where_t - dt)
 	hud.where.modulate.a = clampf(minf(hud.where_t, 3.2 - hud.where_t) * 2.5, 0., 1.) if not talking and not book.visible and not title.visible and story.arrival.eye < .3 else 0.
 	story.arrival.settle()
+	title.boarding.settle()
 	story.beam.settle()
 	RenderingServer.global_shader_parameter_set("g_player", P.fig.root.position + Vector3(0, .8, 0))
 	RenderingServer.global_shader_parameter_set("g_cut", 1. if c.o < .15 and not indoors else 0.)
