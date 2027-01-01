@@ -225,10 +225,10 @@ func _go() -> void:
 		m.book.mode = "wardrobe"
 		ok("in every wardrobe from the first day: " + s, m.book.rack().size() >= 5 and m.book.rack().all(func(q): return p.has(s, q[1])))
 		m.book.mode = "clothes"
-		m.book.rail = "all"
+		m.book.rail = "later"
 		ok("not on the rail: " + s, not m.book.rack().any(func(q): return Figure.rail().get(q[1], {}).get("set") != null))
 	for d in 400:
-		if Purse.today(20000 + d).any(func(k): return Figure.rail()[k].get("set") != null):
+		if (Racks.lamps(20000 + d) + Racks.clothes(20000 + d)).any(func(k): return Figure.rail()[k].get("set") != null):
 			ok("nor among the four of a day", false)
 			break
 	# ---- whoever has long been here

@@ -428,7 +428,10 @@ func doing(k: String) -> bool:
 			main.toast("가방이 꽉 찼어요")
 		else:
 			look(Vector2(P.p.x - base(id).x, -2.95))
-			main.play._work("drawer", func():
+			main.play._work("drawer", func(): # looked at once more: a page from the island may have come in between
+				if main.purse.mine().beom < Play.CROPS[c].price or not main.purse.fits(k):
+					main.toast("범이 모자라요" if main.purse.fits(k) else "가방이 꽉 찼어요")
+					return
 				main.purse.mine().beom -= Play.CROPS[c].price
 				main.play.gain(k), .95)
 		return true

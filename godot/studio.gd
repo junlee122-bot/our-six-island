@@ -95,6 +95,15 @@ func _next() -> void:
 			for q in stage.get_children():
 				(q as Node3D).rotation.y = .55
 			box = AABB(Vector3(-.5, .62, -.5), Vector3(1., 1.06, 1.))
+		elif p[0] == "look": # three things together, on you: whose head, top, bottom, shoes
+			var props := (load("res://people/me.scn") as PackedScene).instantiate()
+			var f := Figure.friend(p[1], props)
+			for q in f.parts:
+				f.parts[q].visible = false
+			f.dress({top = p[2], bottom = p[3], shoes = p[4]})
+			f.root.rotation.y = .35
+			stage.add_child(f.root)
+			box = AABB(Vector3(-.5, -.02, -.5), Vector3(1., 1.72, 1.))
 		else:
 			var from: String = Figure.kit.stand.get(p[1], p[1])
 			var m := MeshInstance3D.new()

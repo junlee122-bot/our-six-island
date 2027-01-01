@@ -269,11 +269,26 @@ func recall() -> void:
 			for k in WORN:
 				if d.get(k) is String and purse.has(k, d[k]):
 					me[k] = d[k]
+			_hung(d)
 		put_on(me)
 	else:
 		purse.been = false
 	purse.shut = was if was in ["broken", "newer"] else ""
 	hud.tags[0].text = NAMES[me.who]
+## What they had on that this game cannot make (it comes from a newer one): what hangs in its place is worn, and when it is known again and still theirs, it is put back on — unless they have changed meanwhile.
+func _hung(d: Dictionary) -> void:
+	var l := {}
+	for k in WORN:
+		var q = d.hung.get(k) if d.get("hung") is Dictionary else null
+		if q is Array and q.size() == 2 and q[0] is String and q[1] is String and me[k] == q[1]:
+			if purse.has(k, q[0]):
+				me[k] = q[0]
+			else:
+				l[k] = q
+		if k in Purse.FIRST and d.get(k) is String and d[k].length() in range(1, 25) and not d[k] in FRIENDS and not Figure.rail().has(d[k]):
+			l[k] = [d[k], me[k]]
+	if l:
+		me.hung = l
 var known := false # whose island this is, as far as the book tells
 func _old_leaf() -> Dictionary:
 	var p := book_at().get_base_dir().path_join("me.json")

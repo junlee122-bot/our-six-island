@@ -9,7 +9,8 @@ const BLUE := Color("#27696f") # "do this"
 const PERS := Color("#e2703a") # "look here"
 const RULE := Color("#dccfae")
 const SLOTS := {top = "윗옷", bottom = "아래옷", shoes = "신발"}
-const RAILS := {all = "전부", winter = "겨울옷", summer = "여름옷", always = "사계절", friends = "친구 옷"}
+const RAILS := {today = "오늘 걸린 옷", friends = "친구 옷", later = "다음에 올 옷", looks = "코디북"}
+const CLOSET := {own = "내 옷", looks = "코디북"}
 const SAID := {
 	sold = ["어머, 물이 좋네요. 값은 여기요. 손은 차지 않으세요?", "고맙습니다. 손님이 주신 건 허투루 두지 않아요. 절대로요, 후후.", "이 아이는 오늘 저녁 등불 아래 둘게요."],
 	bought = {gwen = ["싹둑이도 기뻐해요! 정말, 정말 잘 어울려요!", "거울 보셨어요? 거울이 먼저 웃었어요!"], makima = ["잘 골랐어요. 오래 입어 주는 거예요. 이건 약속이에요.", "네, 그 옷이요. 처음부터 그걸 고를 줄 알았어요."], thresh = ["잘 고르셨어요. 물건도 손님을 고른 것 같네요, 후후."], valkyrie = ["잘 골랐네. 다리 흔들리면 가져온나. 안 흔들리겠지만.", "니 집까지 내가 지고 갔다. 무겁더라. 튼튼하단 소리다."], hyungman = ["자, 도장 쾅! 벽은 벌써 비켜섰습니다.", "넓어진 집에서는 첫날 한 바퀴 돌아보시는 겁니다. 한 바퀴가 길어졌거든요."], bongmison = ["어머, 넓어졌네요! 이제 소파를 어디 둘지 고민하셔야 해요. 좋은 고민이에요."]},
@@ -22,6 +23,7 @@ var sel := 0
 var slot := "top"
 var rail := "all"
 var trial := {} # slot -> id, worn but not paid for
+var hung := 0 # the day whose rack is drawn
 var done := false # something was bought or sold on this visit
 var scroll: ScrollContainer
 var at := 0
@@ -58,7 +60,8 @@ func open(m: String) -> void:
 	YearPage.today(self)
 	trial = {}
 	done = false
-	rail = "month" if m == "salon" else "all"
+	rail = {salon = "month", clothes = "today", wardrobe = "own"}.get(m, "all")
+	hung = Purse.day()
 	slot = "hair" if m == "salon" else "brolly" if m == "brolly" else "top"
 	visible = true
 	draw_all()
@@ -539,12 +542,10 @@ func _undo() -> void:
 ## What is on the rack for this slot.
 func rack() -> Array:
 	var g := Figure.rail()
-	var now := Purse.season()
-	var order := [now] + ["winter", "summer", "always"].filter(func(k): return k != now)
 	var l := []
 	match mode:
 		"goods":
-			return Purse.today(Purse.day()).map(func(k): return [g[k].slot, k])
+			return Racks.lamps(hung).map(func(k): return [g[k].slot, k])
 		"brolly":
 			l = [""] + Brolly.KINDS.keys()
 		"wardrobe":
@@ -553,11 +554,13 @@ func rack() -> Array:
 				if str(k).begins_with(slot + ":"):
 					l.append(str(k).get_slice(":", 1))
 		_:
-			for s in order:
-				if rail in ["all", s]:
-					l += g.keys().filter(func(k): return g[k].slot == slot and g[k].season == s and not g[k].get("set"))
-			if rail in ["all", "friends"]:
-				l += main.FRIENDS.filter(func(k): return k != main.me.who)
+			match rail:
+				"today": return Racks.clothes(hung).map(func(k): return [g[k].slot, k])
+				"friends": l = main.FRIENDS.filter(func(k): return k != main.me.who)
+				"later": # to try on, and to know when it comes
+					var now := Racks.clothes(hung)
+					l = g.keys().filter(func(k): return g[k].slot == slot and not g[k].get("set") and not k in now and not main.purse.has(slot, k))
+					l.sort_custom(func(a, b): return int(Racks.sold(a) == "gift") < int(Racks.sold(b) == "gift"))
 	return l.map(func(k): return [slot, k])
 
 # ---- the salon
@@ -653,6 +656,24 @@ func _clothes() -> void:
 		y += 36
 	elif mode != "goods":
 		var x := 40
+		var rows: Dictionary = RAILS if mode == "clothes" else CLOSET
+		for k in rows:
+			var b := _press(p, rows[k], Rect2(x, y, 154, 42), func(): rail = k; at = 0; scroll = null; draw_all())
+			b.add_theme_font_size_override("font_size", 20)
+			if k == rail:
+				for q in ["normal", "hover"]:
+					b.add_theme_stylebox_override(q, _style(PAGE, 21, PERS, 3))
+			x += 164
+		y += 54
+		if rail == "looks":
+			_codi(p, y)
+			_receipt()
+			return
+		if rail == "today":
+			_words(p, "%s 진열이에요. 새벽 다섯 시마다 몇 점이 바뀌고, 지나간 옷도 다시 돌아와요." % Racks.TERM[Racks.term(hung)], Rect2(40, y - 4, 640, 30), 18, SOFT)
+			y += 32
+	if mode not in ["brolly", "goods"] and rail != "today":
+		var x := 40
 		var tabs := SLOTS
 		if mode == "wardrobe":
 			tabs = SLOTS.merged({glasses = "안경"} if "glasses" in Figure.kit.people[main.me.who].slots else {}).merged({brolly = "우산"})
@@ -661,30 +682,11 @@ func _clothes() -> void:
 			_press(p, tabs[k], Rect2(x, y, w_, 46), func(): slot = k; at = 0; scroll = null; draw_all(), k == slot)
 			x += w_ + 10
 		y += 58
-	else:
-		_words(p, "하루에 네 벌, 새벽 다섯 시에 바뀌어요. 여기 없는 옷도 옷집에는 늘 있어요.", Rect2(40, y - 6, 640, 30), 18, SOFT)
+	if mode == "goods":
+		_words(p, "하루에 네 점, 새벽 다섯 시에 바뀌어요. 보송 옷집에 가면 오늘 걸린 옷이 더 있어요.", Rect2(40, y - 6, 640, 30), 18, SOFT)
 		y += 36
-	if mode == "clothes":
-		var x := 40
-		for k in RAILS:
-			var b := _press(p, RAILS[k], Rect2(x, y, 118, 38), func(): rail = k; at = 0; scroll = null; draw_all())
-			b.add_theme_font_size_override("font_size", 18)
-			if k == rail:
-				for q in ["normal", "hover"]:
-					b.add_theme_stylebox_override(q, _style(PAGE, 19, PERS, 3))
-			x += 126
-		y += 52
 	var foot := 96 if mode == "wardrobe" else 24
-	scroll = ScrollContainer.new()
-	scroll.position = Vector2(32, y)
-	scroll.size = Vector2(672, 812 - y - foot)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	p.add_child(scroll)
-	var bar := scroll.get_v_scroll_bar()
-	bar.custom_minimum_size.x = 10
-	bar.add_theme_stylebox_override("scroll", _style(CELL, 5))
-	for k in ["grabber", "grabber_highlight", "grabber_pressed"]:
-		bar.add_theme_stylebox_override(k, _style(RULE.darkened(.12), 5))
+	_roll(p, y, foot)
 	var l := rack()
 	var grid := Control.new()
 	var cols := 4 if mode != "goods" else 2
@@ -701,12 +703,55 @@ func _clothes() -> void:
 		_words(b, called(s, id), Rect2(3, h - 78, w - 6, 46), 16, INK, true)
 		var got: bool = main.purse.has(s, id)
 		if mode != "wardrobe":
-			_words(b, "옷장에 있음" if got else "%s범" % Purse.num(Purse.price(s, id)), Rect2(6, h - 32, w - 12, 26), 17, SOFT if got else BLUE, true)
+			var wait := Racks.when(id, hung) if mode == "clothes" and rail == "later" else ""
+			_words(b, "옷장에 있음" if got else wait if wait else "%s범" % Purse.num(Purse.price(s, id)), Rect2(4, h - 32, w - 8, 26), 16 if wait else 17, SOFT if got or wait else BLUE, true)
 	_scroll_to.call_deferred(scroll, at)
 	if mode == "wardrobe":
 		_press(p, "처음 옷으로", Rect2(520, 756, 164, 42), _first)
 		return
 	_receipt()
+
+func _roll(p: Control, y: float, foot: float) -> void:
+	scroll = ScrollContainer.new()
+	scroll.position = Vector2(32, y)
+	scroll.size = Vector2(672, 812 - y - foot)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	p.add_child(scroll)
+	var bar := scroll.get_v_scroll_bar()
+	bar.custom_minimum_size.x = 10
+	bar.add_theme_stylebox_override("scroll", _style(CELL, 5))
+	for k in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		bar.add_theme_stylebox_override(k, _style(RULE.darkened(.12), 5))
+
+## The book of what goes well together: three things each, whether you have them or not.
+func wearable(q: Dictionary) -> bool:
+	return SLOTS.keys().all(func(s): return main.purse.has(s, q[s]))
+func _codi(p: Control, y: float) -> void:
+	var l := Racks.looks()
+	var more := Figure.rail().keys().filter(func(k): return Racks.sold(k) != "first")
+	_words(p, "모은 옷 %d / %d   ·   지금 입을 수 있는 코디 %d / %d" % [more.filter(func(k): return main.purse.has(Figure.rail()[k].slot, k)).size(), more.size(), l.filter(wearable).size(), l.size()], Rect2(40, y - 4, 640, 30), 19, BLUE)
+	_roll(p, y + 32, 24)
+	var grid := Control.new()
+	grid.custom_minimum_size = Vector2(652, ceilf(l.size() / 3.) * 280 + 8)
+	scroll.add_child(grid)
+	for i in l.size():
+		var q: Dictionary = l[i]
+		var on: bool = SLOTS.keys().all(func(s): return trial.get(s, main.me[s]) == q[s])
+		var b := _cell(grid, Rect2(8 + (i % 3) * 216, 4 + (i / 3) * 280, 206, 268), on, func(): _look(q))
+		_pic(b, "look:%s:%s:%s:%s" % [main.me.who, q.top, q.bottom, q.shoes], Rect2(8, 6, 190, 180))
+		_words(b, q.name, Rect2(4, 184, 198, 28), 19, INK, true)
+		var gone := SLOTS.keys().filter(func(s): return not main.purse.has(s, q[s])).map(func(s): return q[s])
+		var first := Racks.when(gone[0], hung) if gone else ""
+		_words(b, q.style, Rect2(4, 210, 198, 24), 15, SOFT, true)
+		_words(b, "지금 입을 수 있어요" if gone.is_empty() else (first if first else "오늘 옷집에 있어요") + (" · %d점 더" % (gone.size() - 1) if gone.size() > 1 else ""), Rect2(4, 234, 198, 26), 16, SOFT if gone else BLUE, true)
+	_scroll_to.call_deferred(scroll, at)
+func _look(q: Dictionary) -> void:
+	trial = {}
+	for s in SLOTS:
+		if main.me[s] != q[s]:
+			trial[s] = q[s]
+	main.twirl(func(): main.put_on({top = q.top, bottom = q.bottom, shoes = q.shoes}))
+	draw_all()
 
 func _scroll_to(s: ScrollContainer, v: int) -> void:
 	if is_instance_valid(s):
@@ -718,6 +763,7 @@ func _receipt() -> void:
 	for s in trial:
 		if not main.purse.has(s, trial[s]):
 			want[s] = trial[s]
+	var now: Dictionary = main.purse.sells(want, mode, hung) # of these, what can be paid for here and today
 	var h := 128 + 50 * want.size() if want else 118
 	var turn := _press(stage, "돌아보기", Rect2(1420, 856 - h - 66, 140, 50), func(): main.turned = (main.turned + 1) % 4)
 	turn.add_theme_stylebox_override("normal", _style(PAGE, 25))
@@ -735,16 +781,23 @@ func _receipt() -> void:
 	var y := 20
 	for s in want:
 		_words(p, ("끝 " if s == "tips" else "") + called(s, want[s]), Rect2(26, y + 6, 240, 32), 20)
-		_words(p, "선물" if mode == "salon" and main.purse.gift() else Purse.num(Purse.price(s, want[s])), Rect2(250, y + 6, 100, 32), 20, SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var late := Racks.when(want[s], hung) if not now.has(s) else ""
+		_words(p, "선물" if mode == "salon" and main.purse.gift() else Purse.num(Purse.price(s, want[s])) if now.has(s) else late if late else "옷집에 있어요", Rect2(196, y + 6, 154, 32), 20 if now.has(s) else 17, SOFT).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		var b := _press(p, "빼기" if mode in ["salon", "brolly"] else "벗기", Rect2(360, y + 2, 52, 36), func(): _try(s, main.me[s]))
 		b.add_theme_font_size_override("font_size", 15)
 		y += 50
-	var sum: int = main.purse.cost(want)
+	var sum: int = main.purse.cost(now)
 	var short: int = sum - main.purse.mine().beom
+	if now.is_empty():
+		_press(p, "가진 것만 입기" if trial.size() > want.size() else "오늘은 구경만 해요", Rect2(26, y + 14, 380, 62), _pay, true, trial.size() > want.size())
+		return
+	if now.size() < want.size():
+		_press(p, "오늘 있는 %d점만 사기 · %s범" % [now.size(), Purse.num(sum)] if short <= 0 else "%s범 모자라요" % Purse.num(short), Rect2(26, y + 14, 380, 62), _pay, true, short <= 0)
+		return
 	_press(p, "%d월에 할 수 있어요" % wait if wait else "선물로 하기" if mode == "salon" and sum == 0 else "%s범에 이대로 하기" % Purse.num(sum) if mode == "salon" and short <= 0 else "%s범에 사기" % Purse.num(sum) if short <= 0 else "%s범 모자라요" % Purse.num(short), Rect2(26, y + 14, 380, 62), _pay, true, short <= 0 and not wait)
 
 func _try(s: String, id: String) -> void:
-	if mode == "wardrobe":
+	if mode == "wardrobe" and rail != "looks":
 		main.me[s] = id
 		main.twirl(func(): main.put_on({s: id}))
 		main.keep()
@@ -759,11 +812,20 @@ func _try(s: String, id: String) -> void:
 func _pay() -> void:
 	if trial.has("hair") and not main.purse.has("hair", trial.hair) and not Salon.on_board(trial.hair):
 		return
-	var sum: int = main.purse.buy(trial)
-	if sum < 0:
+	if mode in ["clothes", "goods"] and hung != Purse.day(): # five o'clock has come while you stood before the mirror: look again first, nothing is paid
+		hung = Purse.day()
+		main.toast("새벽 다섯 시예요. 진열이 바뀌었으니 한 번 더 봐 주세요")
+		draw_all()
 		return
-	for s in trial: # you walk out in what you bought
-		main.me[s] = trial[s]
+	var got: Dictionary = main.purse.sells(trial, mode, hung)
+	var sum: int = main.purse.buy(got, mode, hung)
+	if sum < 0 or got.is_empty():
+		draw_all()
+		return
+	for s in got: # you walk out in what you bought
+		main.me[s] = got[s]
+	if got.size() < trial.size():
+		main.put_on(main.me)
 	trial = {}
 	done = done or sum > 0 or mode == "salon" # what was yours needs no parcel
 	main.hud.gain("-%s범" % Purse.num(sum) if sum else "바꿨어요")

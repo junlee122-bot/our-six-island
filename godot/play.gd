@@ -198,9 +198,11 @@ func doing(k: String) -> bool:
 			var q: Array = main.purse.mine().crops[c]
 			main.face(P, Vector2(q[1], q[2]))
 			_work("water", func():
-				q[4] = true
-				main.keep()
-				lay(), 1.7)
+				var now := _still(q)
+				if now:
+					now[4] = true
+					main.keep()
+					lay(), 1.7)
 			job.pour = Vector2(q[1], q[2])
 		"harvest": harvest(crop_at(P.p, 1.1))
 		"dig": dig()
@@ -403,6 +405,12 @@ func sow() -> void:
 			main.keep()
 			lay(), .95)
 	job.clods = at
+## The same plant on the page as it is now: another page may have come from the island while your hands were at work.
+func _still(q: Array) -> Array:
+	for o in main.purse.mine().crops:
+		if o[0] == q[0] and o[1] == q[1] and o[2] == q[2] and o[3] == q[3]:
+			return o
+	return []
 func harvest(i: int) -> void:
 	var P = main.P
 	var q: Array = main.purse.mine().crops[i]
@@ -417,6 +425,9 @@ func harvest(i: int) -> void:
 	if gap > .05 and Place.stand(at + (P.p - at) / gap * .42):
 		main.glide(at + (P.p - at) / gap * .42)
 	_work("pull", func():
+		q = _still(q)
+		if q.is_empty():
+			return
 		if not main.purse.fits(k, n):
 			main.toast("가방에 %d개가 들어갈 자리가 없어요. 그대로 두고 갈게요" % n)
 			return

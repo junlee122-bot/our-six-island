@@ -65,6 +65,73 @@
   "price": 1200,
   "note": "뒤꿈치만 회색"
  },
+ "t_vb01a": {
+  "slot": "top",
+  "season": "always",
+  "rail": "bosong",
+  "name": "버터 소금 후드",
+  "price": 0,
+  "note": "캐주얼",
+  "sold": "gift",
+  "from": "himmel"
+ },
+ "t_vb12a": {
+  "slot": "top",
+  "season": "always",
+  "rail": "bosong",
+  "name": "선장의 파도깃",
+  "price": 0,
+  "note": "프레피·마린",
+  "sold": "gift",
+  "from": "fortune"
+ },
+ "t_vb13a": {
+  "slot": "top",
+  "season": "always",
+  "rail": "bosong",
+  "name": "차통 꽃 블라우스",
+  "price": 0,
+  "note": "빈티지·히피·보헤미안",
+  "sold": "gift",
+  "from": "charong"
+ },
+ "t_vb13b": {
+  "slot": "top",
+  "season": "always",
+  "rail": "bosong",
+  "name": "옛 장터 카디건",
+  "price": 0,
+  "note": "빈티지·히피·보헤미안",
+  "sold": "gift",
+  "from": "nasera"
+ },
+ "t_vb14c": {
+  "slot": "top",
+  "season": "winter",
+  "rail": "bosong",
+  "name": "유리구슬 후드",
+  "price": 1700,
+  "note": "Y2K",
+  "sold": "winter"
+ },
+ "b_vb14d": {
+  "slot": "bottom",
+  "season": "spring",
+  "rail": "bosong",
+  "name": "라일락 부츠컷",
+  "price": 1900,
+  "note": "Y2K",
+  "sold": "spring"
+ },
+ "s_vb14e": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "bosong",
+  "name": "물방울 통굽",
+  "price": 1500,
+  "note": "Y2K",
+  "sold": "shoes"
+ },
  "t_sail": {
   "slot": "top",
   "season": "always",

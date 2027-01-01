@@ -21,16 +21,19 @@ func _init() -> void:
 	ok("selling pays the price on the list", p.sell(1, 5) == 750 and p.mine().beom == Purse.START + 750 and p.mine().bag.size() == 1)
 	ok("and can be taken back once", p.undo() and p.mine().beom == Purse.START and p.mine().bag.size() == 2 and not p.undo())
 	ok("your own first clothes are yours", p.has("top", "seungjun") and not p.has("top", "dowon") and p.cost({top = "seungjun"}) == 0)
-	ok("not enough, nothing happens", p.buy({top = "t_jacket", shoes = "s_loafer"}) == -1 and p.mine().own.is_empty() and p.mine().beom == Purse.START)
+	var fit := [Kst.number(2027, 11, 1)] # a day on which both hang in the clothes shop
+	while not (Racks.may("t_jacket", "clothes", fit[0]) and Racks.may("s_loafer", "clothes", fit[0])):
+		fit[0] += 1
+	ok("not enough, nothing happens", p.buy({top = "t_jacket", shoes = "s_loafer"}, "clothes", fit[0]) == -1 and p.mine().own.is_empty() and p.mine().beom == Purse.START)
 	p.mine().beom = 5000
-	ok("enough: both at once", p.buy({top = "t_jacket", shoes = "s_loafer", bottom = "seungjun"}) == 4400 and p.mine().beom == 600 and p.has("top", "t_jacket"))
+	ok("enough: both at once", p.buy({top = "t_jacket", shoes = "s_loafer", bottom = "seungjun"}, "clothes", fit[0]) == 4400 and p.mine().beom == 600 and p.has("top", "t_jacket"))
 	ok("never pays twice", p.buy({top = "t_jacket"}) == 0 and p.mine().own.size() == 2)
 	var d := Purse.day()
-	var four := Purse.today(d)
-	ok("four things a day, all different, the same when asked again", four.size() == 4 and four == Purse.today(d) and four.all(func(k): return four.count(k) == 1 and Figure.rail().has(k)))
+	var four := Racks.lamps(d)
+	ok("four things a day, all different, the same when asked again", four.size() == 4 and four == Racks.lamps(d) and four.all(func(k): return four.count(k) == 1 and Figure.rail().has(k)))
 	var kept_one := 0
 	for i in 40:
-		if Purse.today(d + i + 1).any(func(k): return k in Purse.today(d + i)):
+		if Racks.lamps(d + i + 1).any(func(k): return k in Racks.lamps(d + i)):
 			kept_one += 1
 	ok("something from yesterday stays, 40 days of 40: %d" % kept_one, kept_one == 40)
 	print("keeping")
@@ -75,7 +78,7 @@ func _init() -> void:
 			m.book._sell_all()
 			ok("all sold", p.mine().bag.is_empty() and p.mine().beom == had + 150 * 25)
 		else:
-			ok("something on every rack", ["top", "bottom", "shoes"].all(func(s): m.book.slot = s; return m.book.rack().size() > 5))
+			ok("something on every rack", ["today", "friends", "later"].all(func(s): m.book.rail = s; return m.book.rack().size() > 5))
 			var was: Dictionary = m.me.duplicate()
 			m.book._try("top", "t_marine"); m.book._try("bottom", "b_satin")
 			go.call(1.)

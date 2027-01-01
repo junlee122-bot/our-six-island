@@ -5,6 +5,7 @@ const POCKETS := 24
 const PILE := 20
 const START := 1000
 const FIRST := {top = 1800, bottom = 1600, shoes = 1200} # a friend's own first clothes, bought by another
+const PALS := ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan", "chaerin"]
 var who := "seungjun"
 var all := {}
 var museum := {} # what stands in the museum: kind -> who brought the first
@@ -126,12 +127,21 @@ func undo() -> bool:
 
 # ---- clothes. "slot:id"; your own first clothes need no line.
 func has(slot: String, id: String) -> bool:
-	return id == who or id == "" or (slot + ":" + id) in mine().own or slot == "glasses" and id == "none" or slot in ["dye", "tips"] and Salon.ONLY.get(id) == who or slot in FIRST and int(Figure.rail().get(id, {}).get("price", 1)) == 0
+	return id == who or id == "" or (slot + ":" + id) in mine().own or slot == "glasses" and id == "none" or slot in ["dye", "tips"] and Salon.ONLY.get(id) == who or slot in FIRST and Racks.sold(id) == "first"
 static func price(slot: String, id: String) -> int:
 	return Brolly.price(id) if slot == "brolly" else Salon.price(slot) if Salon.PRICE.has(slot) else int(Figure.rail()[id].price) if Figure.rail().has(id) else FIRST[slot]
-## Pays for everything in {slot: id} that is not yours yet, all or nothing. The 범 it cost, or -1.
-func buy(l: Dictionary) -> int:
+## Of these, what may be paid for at that counter today. Hair, umbrellas and the like are asked about where they are sold.
+func sells(l: Dictionary, shop: String, d := day()) -> Dictionary:
+	var o := {}
+	for s in l:
+		if has(s, l[s]) or not s in FIRST or Racks.may(l[s], shop, d) and Figure.rail().get(l[s], {slot = s}).slot == s:
+			o[s] = l[s]
+	return o
+## Pays for everything in {slot: id} that is not yours yet, all or nothing. The 범 it cost, or -1; -2 when one of them is not sold there today.
+func buy(l: Dictionary, shop := "clothes", d := day()) -> int:
 	var m := mine()
+	if sells(l, shop, d).size() < l.size():
+		return -2
 	var sum := cost(l)
 	if sum > m.beom:
 		return -1
@@ -161,25 +171,6 @@ static func day() -> int:
 static func season(month := 0) -> String:
 	var m: int = month if month else Kst.date().month
 	return "winter" if m in [11, 12, 1, 2, 3] else "summer" if m in [5, 6, 7, 8, 9] else "always"
-## Four things a day at the lantern shop, the same for everybody. One of yesterday's stays.
-static func today(d: int) -> Array:
-	var l := _four(d)
-	for k in _four(d - 1):
-		if not k in l:
-			l[3] = k
-			break
-	return l
-static func _four(d: int) -> Array:
-	var ids := Figure.rail().keys().filter(func(k): return not Figure.rail()[k].get("set")) # not what everybody has from the start
-	ids.sort()
-	var r := RandomNumberGenerator.new()
-	r.seed = hash("lantern %d" % d)
-	var l := []
-	while l.size() < mini(4, ids.size()):
-		var k: String = ids[r.randi() % ids.size()]
-		if not k in l:
-			l.append(k)
-	return l
 
 # ---- keeping
 const V := 1
@@ -287,7 +278,7 @@ func open(path: String) -> String:
 				m.own.append(k)
 			if p.size() == 2 and p[0] == "brolly" and Brolly.KINDS.has(p[1]):
 				m.own.append(k)
-			if p.size() == 2 and FIRST.has(p[0]) and (Figure.rail().has(p[1]) or p[1] in ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan", "chaerin"]):
+			if p.size() == 2 and FIRST.has(p[0]) and (Figure.rail().has(p[1]) or p[1] in PALS):
 				m.own.append(k)
 			if m.own.size() == n_ and k is String:
 				_lay(aside, ["own"], k)
