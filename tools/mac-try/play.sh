@@ -7,7 +7,7 @@ ARGS=(); [ "$MODE" = simple ] && ARGS=(--rendering-method gl_compatibility)
 bad=0
 for n in 1 2; do
   export MAC_OUT=$PWD/seen/$n; mkdir -p $MAC_OUT
-  perl -e 'alarm 1200; exec @ARGV' "$B" "${ARGS[@]}" --log-file $PWD/seen/$n.log >/dev/null 2>&1; r=$?
+  perl -e 'alarm 1200; exec @ARGV; exit 127' "$B" "${ARGS[@]}" --log-file $PWD/seen/$n.log >/dev/null 2>&1; r=$?
   case $r in 0) how="정상 종료";; 3) how="멈춤: 한 단계가 끝나지 않음";; 142) how="멈춤: 시간 초과";; 1[2-9][0-9]) how="꺼짐(crash): 신호 $((r-128))";; *) how="끝낸 번호 $r";; esac
   echo "$n | $how | 마지막 단계: $(tail -1 $MAC_OUT/walk.jsonl 2>/dev/null | python3 -c 'import json,sys;print(json.loads(sys.stdin.read() or "{}").get("what","없음"))')" | tee -a seen/result.txt
   python3 -c "

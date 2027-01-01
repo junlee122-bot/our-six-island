@@ -12,7 +12,7 @@ check() { # 이름, 앱
 }
 open_() { # zip, 방법, 폴더
   mkdir -p "$3"; case $2 in ditto) ditto -x -k "$1" "$3";; unzip) unzip -q "$1" -d "$3";;
-    archive) cp "$1" "$3/a.zip"; perl -e 'alarm 120; exec @ARGV' open -W -a "Archive Utility" "$3/a.zip"; rm -f "$3/a.zip";; esac
+    archive) cp "$1" "$3/a.zip"; perl -e 'alarm 120; exec @ARGV; exit 127' open -W -a "Archive Utility" "$3/a.zip"; rm -f "$3/a.zip";; esac
   find "$3" -maxdepth 2 -name '*.app' | head -1; }
 check before "$(open_ old.zip ditto $T/before)" # 고치기 바로 전의 게임. 손상으로 나오는 것이 맞다
 for how in ditto unzip archive; do check "new-$how" "$(open_ app.zip $how $T/new-$how)" || bad=1; done
@@ -22,7 +22,7 @@ plutil -p "$A/Contents/Info.plist" | grep -E "CFBundle(Name|Display|Exec|Ident)"
 open "$A" --args --rendering-method gl_compatibility --log-file $PWD/seen/open.log; sleep 75; screencapture -x seen/open.png
 up() { ps -axo comm= | grep -q "MacOS/MoshiIsland"; }
 if up; then row open 켜짐 "$(grep -c 'SCRIPT ERROR' seen/open.log) script errors"; lsappinfo list | grep -iE "범타듀|MoshiIsland" | tee -a seen/names.txt
-  perl -e 'alarm 40; exec @ARGV' osascript -e "tell application \"$A\" to quit" 2>>seen/quit.txt; for i in $(seq 25); do up || break; sleep 1; done
+  perl -e 'alarm 40; exec @ARGV; exit 127' osascript -e "tell application \"$A\" to quit" 2>>seen/quit.txt; for i in $(seq 25); do up || break; sleep 1; done
   if up; then row quit "안 꺼짐" ""; pkill -9 -f MacOS/MoshiIsland; bad=1; else row quit 꺼짐 "맥의 종료 부탁으로"; fi
 else row open "안 켜짐" ""; row quit "못 봄" "켜져 있지 않았음"; bad=1; fi
 find "$HOME/Library/Application Support" -maxdepth 5 -type d -name '범타*' 2>/dev/null | sed "s#$HOME#~#" | tee seen/saves.txt

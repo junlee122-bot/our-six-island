@@ -3,7 +3,7 @@
 mkdir -p seen; T=$RUNNER_TEMP; bad=0; S="$HOME/Library/Application Support/Godot/app_userdata"
 go() { # 이름, zip, 더 줄 말...
   n=$1; z=$2; shift 2; [ -d $T/$z ] || { ditto -x -k $z.zip $T/$z; A=$(ls -d $T/$z/*.app); printf '[autoload]\nWalk="*res://everything.gd"\n' > "$A/Contents/MacOS/override.cfg"; }
-  A=$(ls -d $T/$z/*.app); B=$(ls "$A"/Contents/MacOS/* | grep -v override.cfg); MOSHI_FACTS=$PWD/seen/$n.facts perl -e 'alarm 900; exec @ARGV' "$B" "$@" --log-file $PWD/seen/$n.log >/dev/null 2>&1; r=$?
+  A=$(ls -d $T/$z/*.app); B=$(ls "$A"/Contents/MacOS/* | grep -v override.cfg); MOSHI_FACTS=$PWD/seen/$n.facts perl -e 'alarm 900; exec @ARGV; exit 127' "$B" "$@" --log-file $PWD/seen/$n.log >/dev/null 2>&1; r=$?
   echo "$n | 끝낸 번호 $r | $(cat seen/$n.facts 2>/dev/null)" | tee -a seen/keep.txt; }
 MOSHI_MARK=1 go 1-before old --rendering-method gl_compatibility
 ls -la "$S" "$S"/* > seen/saves.txt 2>&1
