@@ -107,6 +107,8 @@ func _go() -> void:
 			m.doing("water")
 			run(2.7)
 			ok("watered", l.filter(func(v): return not v[4]).size() == dry - 1)
+			var more: Array = m.play.offer_near()
+			ok("once is enough: %s" % [more], not more or more[0] != "water" or l.filter(func(v): return not v[4]).any(func(v): return Vector2(v[1], v[2]).distance_to(m.P.p) < 1.6))
 		q[3] -= Play.CROPS[q[0]].days
 	m.play.lay()
 	for q in l:
