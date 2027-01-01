@@ -91,7 +91,7 @@ Promise.all([get('board.json'),get('live.json'),get('checks.json')]).then(([B,L,
  $('code').innerHTML=`<span>코드 기준 <b>${E(L.head.h)}</b> · ${E(day(L.head.at))}</span><span>마지막으로 코드를 센 때 ${E(day(L.scanned))}</span><span>게임 코드 ${L.total.lines.toLocaleString()}줄, 자동 검사 파일 ${L.total.checks}개</span>${L.fresh?`<span>설명을 쓴 뒤 새 커밋 ${L.fresh}개</span>`:''}`;
  const vs=Object.values(V.list),good=vs.filter(q=>q.ok).length,at=n=>all.filter(c=>step(c)>=n).length,noChk=all.filter(c=>step(c)==1).length;
  $('way').innerHTML=[['만듦',at(1),`${all.length}가지 가운데. 일부만 된 것도 세었어요`],['자동 검사 통과',all.filter(c=>ran(c).length&&!bad(c)).length,`만들었지만 맞는 검사가 없는 것은 ${noChk}가지`],['진짜 컴퓨터나 진짜 서버',at(3),'지금 판은 아니고, 그때 본 판까지예요'],['친구 둘이 인터넷에서',0,'아직 한 번도 안 해 봤어요']].map(([a,b,c])=>`<li class="${b?'on':''}"><em>${a}</em><b>${b}</b>${E(c)}</li>`).join('');
- $('how').textContent=`자동 검사는 ${day(V.at)}에 게임 ${V.h} 판으로 ${vs.length}가지를 모두 돌려서 ${good}가지가 통과했어요. 화면 없는 리눅스 컴퓨터에서 돌렸으니, 눈으로 보고 손으로 만진 느낌은 알 수 없어요. 검사 하나가 여러 기능을 함께 보기도 해요.`;
+ $('how').textContent=`자동 검사는 ${day(V.at)}에 게임 ${V.h} 판으로 ${vs.length}가지를 모두 돌려서 ${good}가지가 통과했어요. 화면 없는 리눅스 컴퓨터에서 돌렸으니, 눈으로 보고 손으로 만진 느낌은 알 수 없어요.${(V.where||'').includes('. ')?' '+V.where.split('. ').slice(1).join('. ')+'.':''} 검사 하나가 여러 기능을 함께 보기도 해요.`;
  $('next').innerHTML=B.next.map(([a,b])=>`<li><b>${E(a)}</b>${E(b)}</li>`).join('');
  const qs=all.flatMap(c=>(c.q||[]).map(q=>[q,c]));qs.sort((a,b)=>(b[1].id=='renew')-(a[1].id=='renew'));let open=false;
  const ask=()=>{$('ask').innerHTML=qs.slice(0,open?99:5).map(([q,c])=>`<li>${E(q)}<a href="#${c.id}">${E(c.n)}</a></li>`).join('');$('more').hidden=qs.length<6;$('more').textContent=open?'줄여 보기':`나머지 ${qs.length-5}개 보기`;};
