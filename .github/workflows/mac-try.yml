@@ -1,4 +1,4 @@
-# 범타듀밸리2를 GitHub의 맥에서 켜 본다. 섬 서버에 잇지 않는 혼자 하기 판만 쓴다. 비밀 값은 하나도 쓰지 않는다.
+# 범타듀밸리2를 GitHub의 맥에서 켜 본다. 진짜 섬 서버에는 잇지 않는다: 혼자 하기 판, 그리고 그 컴퓨터 안의 가짜 섬과 버릴 열쇠만 쓴다. 비밀 값은 하나도 쓰지 않는다.
 # 이 파일이나 tools/mac-try/를 이 브랜치에 올릴 때만 돈다. 무엇도 배포하지 않는다.
 name: Mac try
 
@@ -14,13 +14,15 @@ permissions:
   contents: read
 
 env:
-  GAME: dd6a37fa5dd48025f903d7a65de117e50d96382d
+  GAME: 3ff66d92241c0db27a4fd125184b40b6c672bd04 # 맥 고침 둘이 들어간 게임
+  BEFORE: 06cbda2 # 바로 앞의 게임
+  KEY: mac-apps4-3ff66d9
   GODOT: https://github.com/godotengine/godot/releases/download/4.8-stable
 
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -28,39 +30,43 @@ jobs:
       - run: git -C game checkout -q "$GAME" && { git -C game log -1 --format='시험하는 게임 %h %s'; git -C game log -1 --format='지금 작업 브랜치의 끝 %h %s' origin/claude/dreamy-einstein-x142a5; }
       - uses: actions/cache@v4
         id: app
-        with: { path: "*.zip", key: "mac-apps3-${{ env.GAME }}-${{ hashFiles('tools/mac-try/variant.py', 'tools/mac-try/mac_walk.gd') }}" }
+        with: { path: "*.zip\ndrill.tar", key: "${{ env.KEY }}-${{ hashFiles('tools/mac-try/variant.py', 'tools/mac-try/mac_walk.gd') }}" }
       - if: steps.app.outputs.cache-hit != 'true'
         run: |
           set -eo pipefail
           curl -sSLO $GODOT/Godot_v4.8-stable_linux.x86_64.zip && unzip -q Godot_*.zip && rm Godot_*.zip
           curl -sSLo t.tpz $GODOT/Godot_v4.8-stable_export_templates.tpz
-          T=~/.local/share/godot/export_templates/4.8.stable; mkdir -p $T; unzip -qj t.tpz templates/macos.zip templates/version.txt -d $T; rm t.tpz
+          T=~/.local/share/godot/export_templates/4.8.stable; mkdir -p $T; unzip -qj t.tpz templates/macos.zip templates/version.txt 'templates/windows_*_x86_64*' -d $T; rm t.tpz
           G=$PWD/Godot_v4.8-stable_linux.x86_64
-          mkdir nm && (cd nm && npm init -y >/dev/null && npm i --silent three@0.186.0 esbuild@0.27.3 playwright-core@1.56.1) && ln -s ../nm/node_modules game/node_modules
-          cd game; mkdir -p godot/raw godot/baked
+          cd game; npm ci --no-audit --no-fund --silent; mkdir -p godot/raw godot/baked
           node godot-forge/moshi/forge.mjs /usr/bin/google-chrome godot/raw | tail -1 | cut -c1-80
           node godot-forge/rooms/forge.mjs /usr/bin/google-chrome godot/raw | tail -1 | cut -c1-80
           $G --headless --path godot --import >/dev/null 2>&1 || true
           for w in island rooms leans; do $G --headless --path godot --script bake.gd -- $w 2>&1 | tail -1; done
           git clean -fq godot
-          make() { node godot-forge/release/build.mjs $G --for solo --platform mac-universal --seq 0 --show 0.4.1 --out ../out-$1 $2 && mv ../out-$1/*/*.zip ../$1.zip; }
-          V=../tools/mac-try/variant.py
-          make app                                                          # 지금 만들어지는 그대로
-          python3 $V godot name; make name --dirty                          # 안쪽 이름만 영문
-          python3 $V godot probe; make probe --dirty                        # 거기에 계측을 더한 것. 전달하지 않는다
-          ls -la ../*.zip
+          make() { node godot-forge/release/build.mjs $G --for solo --platform mac-universal --seq 0 --show 0.4.1 --out ../out-$1 $2 && mv ../out-$1/*/*.zip ../$1.zip && rm -rf ../out-$1; }
+          git checkout -q $BEFORE; make old                                 # 고치기 바로 전의 게임
+          git checkout -q $GAME; make app                                   # 고친 게임 그대로
+          python3 ../tools/mac-try/variant.py godot; make probe --dirty; rm godot/mac_walk.gd # 걸어 보는 시험 하나만 더한 것. 전달하지 않는다
+          # 패치 연습: 이 컴퓨터 안의 가짜 섬, 지금 만들어 버리는 열쇠. 41번 두 판과 42번 꾸러미
+          openssl genrsa -out $RUNNER_TEMP/k.pem 3072 2>/dev/null; mkdir ../drill; openssl rsa -in $RUNNER_TEMP/k.pem -pubout -out ../drill/pub.pem 2>/dev/null
+          export MOSHI_URL_TEST=http://127.0.0.1:18787 MOSHI_PATCH_URL_TEST=http://127.0.0.1:18788 MOSHI_PATCH_PUB_TEST=$PWD/../drill/pub.pem
+          CI=1 node_modules/.bin/wrangler dev --config moshi-server/wrangler.jsonc --port 18787 --ip 127.0.0.1 --persist-to $RUNNER_TEMP/isle --var OWNER_KEY:an-owner-key-for-this-check-only --var STAGE:test --show-interactive-dev-session=false >/dev/null 2>&1 &
+          until curl -sf http://127.0.0.1:18787/health; do sleep 1; done
+          for p in win-x64 mac-universal; do node godot-forge/release/build.mjs $G --for test --platform $p --seq 41 --show 0.4.1 --dirty --out ../pair; done; kill %1
+          W=$(ls -d ../pair/*win-x64) M=$(ls -d ../pair/*mac-universal)
+          node godot-forge/release/patch.mjs make $G --base $W,$M --seq 42 --show 0.4.2 --news "우체국 앞에 엽서 꽂이가 생겼어요" --shelf ../drill/shelf --key $RUNNER_TEMP/k.pem --with godot-forge/parcels/42 --dirty
+          rm $RUNNER_TEMP/k.pem; mv $M ../drill/mac; tar -C .. -cf ../drill.tar drill; ls -la ../*.zip ../drill.tar
 
   sign:
     needs: make
-    strategy:
-      fail-fast: false
-      matrix: { os: [macos-15, macos-15-intel] }
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
-        with: { path: "*.zip", key: "mac-apps3-${{ env.GAME }}-${{ hashFiles('tools/mac-try/variant.py', 'tools/mac-try/mac_walk.gd') }}", fail-on-cache-miss: true }
+        with: { path: "*.zip\ndrill.tar", key: "${{ env.KEY }}-${{ hashFiles('tools/mac-try/variant.py', 'tools/mac-try/mac_walk.gd') }}", fail-on-cache-miss: true }
       - run: bash tools/mac-try/sign.sh
       - if: always()
         uses: actions/upload-artifact@v4
@@ -68,19 +74,56 @@ jobs:
 
   play:
     needs: make
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15] # 가상 인텔 맥은 기본 그리기를 시작하기 전에 꺼진다(3차). 다시 볼 때 macos-15-intel을 더한다
-        mode: [metal-check] # 3차: metal, metal-no-sdfgi, metal-medium, metal-low, simple. 4차: metal-no-fog, metal-no-sdfgi-fog, metal-medium-no-fog, metal-low
-    runs-on: ${{ matrix.os }}
+    strategy: { fail-fast: false, matrix: { mode: [default, simple] } }
+    runs-on: macos-15
     timeout-minutes: 45
     env: { MODE: "${{ matrix.mode }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
-        with: { path: "*.zip", key: "mac-apps3-${{ env.GAME }}-${{ hashFiles('tools/mac-try/variant.py', 'tools/mac-try/mac_walk.gd') }}", fail-on-cache-miss: true }
+        with: { path: "*.zip\ndrill.tar", key: "${{ env.KEY }}-${{ hashFiles('tools/mac-try/variant.py', 'tools/mac-try/mac_walk.gd') }}", fail-on-cache-miss: true }
       - run: bash tools/mac-try/play.sh
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "play-${{ matrix.os }}-${{ matrix.mode }}", path: seen, retention-days: 30 }
+        with: { name: "play-${{ matrix.mode }}", path: seen, retention-days: 30 }
+
+  keep:
+    needs: make
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with: { path: "*.zip\ndrill.tar", key: "${{ env.KEY }}-${{ hashFiles('tools/mac-try/variant.py', 'tools/mac-try/mac_walk.gd') }}", fail-on-cache-miss: true }
+      - run: bash tools/mac-try/keep.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "keep", path: seen, retention-days: 30 }
+
+  patch:
+    needs: make
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with: { path: "*.zip\ndrill.tar", key: "${{ env.KEY }}-${{ hashFiles('tools/mac-try/variant.py', 'tools/mac-try/mac_walk.gd') }}", fail-on-cache-miss: true }
+      - uses: actions/checkout@v4
+        with: { ref: claude/dreamy-einstein-x142a5, path: game, fetch-depth: 50 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: bash tools/mac-try/patch.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "patch", path: seen, retention-days: 30 }
+
+  ask: # 인텔 꺼짐을 따로 본다. 게임은 쓰지 않는다
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/mac-try/intel/ask.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "ask-${{ matrix.os }}", path: seen, retention-days: 30 }

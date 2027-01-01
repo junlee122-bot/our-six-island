@@ -14,7 +14,7 @@ func _ready() -> void:
 	m = get_tree().current_scene
 	if not await till(func(): return m.title.step == "press", 300.):
 		return stuck("첫 화면")
-	await shot("첫 화면", true, {atomic = m.sky.can(), sdfgi = m.sky.env.sdfgi_enabled, fog = m.sky.env.volumetric_fog_enabled, hangul = m.hud.sign_font.has_char("섬".unicode_at(0))})
+	await shot("첫 화면", true, {atomic = m.sky.can(), title = get_window().title, sdfgi = m.sky.env.sdfgi_enabled, fog = m.sky.env.volumetric_fog_enabled, hangul = m.hud.sign_font.has_char("섬".unicode_at(0))})
 	m.title.go("list")
 	await wait(1.)
 	var first: bool = m.title.new_here
@@ -27,6 +27,10 @@ func _ready() -> void:
 		m.put_on(m.me)
 	var had: int = m.purse.mine().beom
 	m.title.enter()
+	if m.title.step == "look": # 배에 오르기 전에 첫 모습을 정하는 자리
+		await wait(3.)
+		await shot("첫 모습 정하기")
+		m.title.boarding.go({})
 	if not await till(func(): return not m.title.visible, 60.):
 		return stuck("들어가기")
 	await wait(6.)
@@ -39,6 +43,8 @@ func _ready() -> void:
 		await wait(2.)
 		await shot("내 집에서 깨기", m.shop.inside(), {room = m.shop.id})
 	say("같은 친구", m.me.who == "minjae", {who = m.me.who, beom = had, again = not first})
+	if not first:
+		say("지난번 설정이 그대로", Prefs.now.calm == true)
 	m.shop.going = {}
 	m.go(Vector2(1., 6.5))
 	await wait(6.)
