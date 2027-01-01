@@ -2,11 +2,11 @@ class_name Pavilions extends RefCounted
 ## Three places nobody keeps yet: the tent of slips, the tower of the weather, the shed by the orchard. They are always open.
 ## Nothing here costs or pays anything, nothing is written down, and not one of them asks to be done today (design paper 45).
 const ROOMS := {
-	clue_room = {door = "fortune", name = "운세 천막", mat = [0., 2.95], folk = {}, touch = [
+	"clue_room": {door = "fortune", name = "운세 천막", mat = [0., 2.95], folk = {}, touch = [
 		["clue_draw", -3.45, -.55, .92, "쪽지 뽑기"], ["clue_light", 0., -1.8, .92, "빛에 비춰 보기"], ["clue_book", 2.04, .3, .92, "다녀온 곳 수첩 보기"]]},
-	wind_room = {door = "weather", name = "바람 관측소", mat = [0., 2.95], folk = {}, touch = [
+	"wind_room": {door = "weather", name = "바람 관측소", mat = [0., 2.95], folk = {}, touch = [
 		["wind_meter", -2.03, .45, .92, "지금 날씨 보기"], ["wind_board", 0., -1.7, .92, "다음 하늘 보기"], ["wind_scope", 1.7, -.95, .92, "하늘 살피기"]]},
-	fruit_room = {door = "orchard", name = "강물 과수원", mat = [.85, 2.95], folk = {}, touch = [
+	"fruit_room": {door = "orchard", name = "강물 과수원", mat = [.85, 2.95], folk = {}, touch = [
 		["fruit_sort", -2., .55, .92, "사과 굴려 보기"], ["fruit_card", -1.15, -1.55, .92, "꿀조림 재료 보기"], ["fruit_fold", 1.92, -.45, .92, "종이새 접기"]]}}
 const TOUCH := ["clue_draw", "clue_light", "clue_book", "wind_meter", "wind_board", "wind_scope", "fruit_sort", "fruit_card", "fruit_fold"]
 const PAGES := ["slip", "sky", "scope"]
