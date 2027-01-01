@@ -167,6 +167,7 @@ func _do(o: Dictionary) -> void:
 	if is_.act == "eat" and str(o.get("food", "bun")) != fig.food and o.get("food", "bun") in ["bun", "loaf", "broth", "cakeslice"]:
 		fig.serve(o.get("food", "bun"))
 	var tool := str(o.get("tool", ""))
+	fig.grip = tool == "camera" # it does not blink away between one movement and the next
 	if tool != fig.tool_k and (tool == "" or ResourceLoader.exists("res://goods/%s.scn" % tool)):
 		fig.take(tool)
 	if o.get("cup", false) != (fig.cup != null):

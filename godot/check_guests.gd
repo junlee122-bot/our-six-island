@@ -88,6 +88,31 @@ func _init() -> void:
 	at(Vector2(60, -40))
 	t = until(func(): return g.body("naru").p.x < 0. and q.p.x < 0. and m.story.days.going.is_empty())
 	ok("and they walk to their evening places: %.0f s" % t, t > 5. and t < 200.)
+	print("담이 and the camera")
+	var d: Dictionary = g.body("dami")
+	for t0 in ["day", "dusk"]:
+		at(Vector2(60, -40))
+		m.choose(t0, "clear", true)
+		g.step(0., true)
+		at(Vector2(Guests.due("dami", t0)[0] + 14., Guests.due("dami", t0)[1] - 6.))
+		m.choose(t0, "clear", true)
+		g.step(0., true)
+		until(func(): return m.story.days.going.is_empty())
+		var got: Array = []
+		var was := Kst.pin
+		var t1 := Kst.now()
+		for i in 30 * 40:
+			Kst.pin = t1 + i / 30.
+			m.tick(1. / 30.)
+			if got.is_empty() or got[-1] != d.fig.clip:
+				got.append(d.fig.clip)
+			if i % 90 == 0:
+				await process_frame
+		ok("%s: %s" % [t0, got], g.TAKE.all(func(s): return s[0] in got) and got.size() < 14)
+		at(d.p + Vector2(1.5, .6))
+		secs(1.)
+		Kst.pin = was
+		ok("%s: put down when you come up" % t0, not d.fig.clip.begins_with("cam_") and d.fig.tool_k == "")
 	print("presents")
 	for w in [["naru", "wood", "love"], ["naru", "urchin", "hate"], ["danchu", "cone", "love"], ["danchu", "shell", "like"]]:
 		ok("%s, %s: %s" % [w[0], w[1], Goods.thanks(w[0], w[1], "민서")], Goods.taste(w[0], w[1]) == w[2] and Goods.thanks(w[0], w[1], "민서").length() > 5)

@@ -243,7 +243,7 @@ func _carry(act: String) -> void:
 	if plumb:
 		var light := plumb.get_node_or_null("Light") as OmniLight3D
 		var greet: Array = GREET.get(wears.head, [])
-		plumb.visible = w.wave > .35 if greet else (dusk > .25 if light else weighing) and act in ["idle", "sit"]
+		plumb.visible = w.wave > .35 if greet else (dusk > .25 if light else weighing) and act in ["idle", "sit"] and tool_k != "camera"
 		var q := plumb.global_basis.get_rotation_quaternion().inverse() * root.global_basis.get_rotation_quaternion()
 		if greet:
 			q *= Quaternion(Vector3(0, 0, 1), greet[0] + greet[1] * sin(t * greet[2]))
@@ -622,7 +622,16 @@ var clip := "": # a thing done once from beginning to end: pick, give, take
 	set(v):
 		clip = v
 		clip_t = 0.
+		join = last_ if runs(v) else {}
 var clip_t := 0.
+var last_ := {} # where the hands were a moment ago, if the next movement is to go on from there
+var join := {}
+## Movements with the camera, and for a picture, follow one another without the hands going down in between.
+static func runs(c: String) -> bool:
+	return c.begins_with("cam_") or c.begins_with("snap_")
+## Through to its end, though with `grip` it waits there for what comes next.
+func done() -> bool:
+	return clip == "" or clips().has(clip) and not CLIPS[clip].loop and clip_t >= CLIPS[clip].t
 var mood := "" # how a present is received: love, like, hate
 var spin := 0.
 var step_in := 0. # the body alone, a step nearer to what the hands are at (stove.gd)
@@ -1164,13 +1173,19 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		if cl.tool and tool_k != cl.tool:
 			take(cl.tool)
 		tool_at = cl.hand if cl.tool else tool_at
-		if not cl.loop and clip_t >= cl.t:
+		var on_: bool = grip and clip.begins_with("cam_")
+		if not cl.loop and clip_t >= cl.t and not on_:
 			clip = ""
 			if cl.tool and not cl.tool in ["net", "hoe"] and not (grip and cl.tool == "hammer"): # the net stays in hand
 				take("")
 		else:
 			var o := _written(cl, fposmod(clip_t, cl.t) if cl.loop else clip_t)
-			var g := smoothstep(0., .14, clip_t) * (1. if cl.loop else 1. - smoothstep(cl.t - .16, cl.t, clip_t))
+			var g := (1. if join else smoothstep(0., .14, clip_t)) * (1. if cl.loop or on_ else 1. - smoothstep(cl.t - .16, cl.t, clip_t))
+			if runs(clip):
+				for k in join:
+					if not join[k] is String and o.has(k):
+						o[k] = lerp(join[k], o[k], smoothstep(0., .24, clip_t))
+				last_ = o
 			var st: float = (1. - w.sit) * g
 			L = L.lerp(o.L, st)
 			K = K.lerp(o.K, st)
@@ -1209,7 +1224,9 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 			elif clip == "flute":
 				bz += .05 * sin(t * 1.9)
 				hy += .02 * maxf(hits[0], hits[1])
-	elif tool_k and clip == "" and tool_k != "net" and tool_k != "hoe" and tool_k != "snowball" and not (grip and tool_k == "hammer"):
+	if not runs(clip):
+		last_ = {}
+	if tool_k and clip == "" and tool_k != "net" and tool_k != "hoe" and tool_k != "snowball" and not (grip and tool_k in ["hammer", "camera"]):
 		take("")
 	for i in 2:
 		hits[i] = maxf(0., hits[i] - dt / .22)

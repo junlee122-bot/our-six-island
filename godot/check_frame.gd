@@ -14,6 +14,72 @@ func ok(what: String, yes: bool) -> void:
 		print("PROBLEM ", what)
 func _init() -> void:
 	_go.call_deferred()
+## The camera in the hands: out, up, click, a look, and away; and whatever comes between leaves nothing in them.
+func hands() -> void:
+	var f: Figure = m.P.fig
+	var N: Snap = m.snap
+	var seen: Array = []
+	var watch := func(secs: float) -> void:
+		for i in int(secs * 30.):
+			m.tick(1. / 30.)
+			if seen.is_empty() or seen[-1] != f.clip:
+				seen.append(f.clip)
+	m.stop()
+	run(3.)
+	for own in [false, true]:
+		for sit in [false, true]:
+			for net in ["", "net", "hoe"]:
+				if sit and net:
+					continue
+				var w := "%s %s %s" % ["view" if own else "me", "sitting" if sit else "standing", net]
+				m.stop()
+				run(.2)
+				if sit:
+					m.P.act = "sit"
+				if net:
+					f.take(net)
+				seen.clear()
+				N.alone()
+				ok("%s: it opens" % w, N.stage == "pose")
+				ok("%s: out of the bag" % w, f.clip == "cam_out" and not f.feel_on)
+				N.bare = own
+				watch.call(1.6)
+				ok("%s: %s" % [w, f.clip], f.clip == "cam_look" and f.tool_k == "camera" if own else (f.clip.begins_with("snap_") or sit and f.clip == "") and f.tool_k != "camera")
+				N.snap()
+				watch.call(7.)
+				var all := ["cam_out", "cam_look", "cam_click", "cam_peek", "cam_away"] if own else ["cam_out", "cam_peek", "cam_away"]
+				ok("%s: one after the other %s" % [w, seen], seen.filter(func(c): return c.begins_with("cam_")) == all)
+				ok("%s: and the hands are as they were (%s)" % [w, f.tool_k], f.clip == "" and f.tool_k == net and not f.grip and N.tidy.is_empty() and N.had == "")
+				N.drop(N.mine()[-1].id)
+				if net:
+					f.take("")
+	m.stop()
+	N.alone()
+	run(.3)
+	N.stop()
+	run(2.)
+	ok("no picture after all: only put away", f.clip == "" and f.tool_k == "" and not f.grip)
+	N.alone()
+	run(1.2)
+	N.snap()
+	run(2.9)
+	ok("looking at it", f.clip.begins_with("cam_"))
+	m.P.v = 0.
+	m.P.act = "swim"
+	run(.1)
+	ok("in the water it is gone from the hands", not f.clip.begins_with("cam_") and f.tool_k == "")
+	m.P.act = "idle"
+	N.drop(N.mine()[-1].id)
+	m.choose("day", "rain", true)
+	run(1.)
+	if f.parts.umbrella.visible:
+		N.alone()
+		run(.5)
+		ok("under the umbrella no hand is free for it", not f.clip.begins_with("cam_") and f.tool_k == "")
+		N.stop()
+	m.choose("day", "clear", true)
+	run(.5)
+	await process_frame
 func run(s: float) -> void:
 	for i in roundi(s / .05):
 		m.tick(.05)
@@ -126,6 +192,7 @@ func _go() -> void:
 		ok("%s: one picture, and you can walk on" % q[0], N.mine().size() == l0 + 1 and N.mine()[-1].w == "" and m.hud.root.visible and m.P.fig.posed == [] and N.panel == null and m.P.p == q[1])
 		N.drop(N.mine()[-1].id)
 	print("  close to a wall at %d of %d doors" % [tight, spots.size()])
+	await hands()
 	N.alone()
 	(N.panel.find_child("Bare", true, false) as Button).pressed.emit()
 	await process_frame

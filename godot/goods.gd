@@ -65,6 +65,8 @@ static func make(k: String, bare := false) -> Node3D:
 		var b := Bug.body(k)
 		Bug.flap(b, k, .2, false)
 		hold.add_child(b)
+	elif k == "camera":
+		hold.add_child(Frames.camera())
 	else:
 		var n := (load("res://goods/%s.scn" % ("seeds" if k.begins_with("seed_") else k)) as PackedScene).instantiate()
 		isle.dress(n, true)

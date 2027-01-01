@@ -214,7 +214,7 @@ func _go() -> void:
 		(N.panel.find_child(k, true, false) as Button).pressed.emit()
 		await process_frame
 		await process_frame
-	m.tick(.05)
+	run(1.1) # the camera is out of the bag first
 	ok("the face and the pose are as you chose", N.face == "wink" and N.pose == "chin" and m.P.fig.posed == Shoot.FACES.wink and m.P.fig.clip == "snap_chin")
 	(N.panel.find_child("Go", true, false) as Button).pressed.emit()
 	run(2.6)

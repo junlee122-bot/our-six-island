@@ -27,7 +27,31 @@ func body(who: String) -> Dictionary:
 func here(who: String) -> bool:
 	var q := body(who)
 	return not q.is_empty() and q.p.y > AWAY.y * .5
+## 담이 with a moment to spare takes a picture of what is before him: the square by day, the sunset from the hill. By the island's clock, so that everybody sees the same.
+const ROLL := 34. # seconds from one picture to the next
+const TAKE := [["cam_out", 0.], ["cam_look", .85], ["cam_click", 5.2], ["cam_peek", 5.7], ["cam_away", 7.3], ["", 8.3]]
+func shoot() -> void:
+	var q := body("dami")
+	if q.is_empty():
+		return
+	var f: Figure = q.fig
+	var due_: Array = due("dami", main.sky.time)
+	var k := ""
+	if due_ and f.root.visible and not q.near and q.hi <= 0. and q.act == "idle" and q.get("v", 0.) < .05 and q.p.distance_to(Vector2(due_[0], due_[1])) < .6 and not f.feel_on and not f.parts.umbrella.visible and not (main.talking and main.mate.get("who", "") == "dami"):
+		var u := fposmod(main.net.now(), ROLL)
+		for s in TAKE:
+			if u >= s[1]:
+				k = s[0]
+	f.grip = k not in ["", "cam_away"]
+	if k == "" and f.clip.begins_with("cam_") or k != "" and f.clip != k and (f.clip == "" or f.clip.begins_with("cam_")):
+		if not (k in ["cam_out", "cam_click", "cam_peek", "cam_away"] and shot == k): # once is once
+			f.clip = k
+	if k:
+		f.idle = 0. # he has eyes for nothing else
+	shot = k
+var shot := ""
 func step(dt: float, now := false) -> void:
+	shoot()
 	next -= dt
 	if next > 0. and not now:
 		return

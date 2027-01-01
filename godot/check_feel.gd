@@ -58,7 +58,7 @@ func _go() -> void:
 				for z in 25:
 					f.blink = 3.
 					f.update(.03, 0., act, 0., .02, 0.)
-				ok("%s %s: the face is its own again" % [q[0], k], maxf(f.lids.x, f.lids.y) < .03 and f.lips == Vector4.ZERO)
+				ok("%s %s: the face is its own again" % [q[0], k], maxf(f.lids.x, f.lids.y) < .03 and f.lips == Vector4.ZERO or f.clip.begins_with("cam_")) # 담이 goes back to his camera, one eye shut
 				n += 1
 		for i in 40:
 			f.update(.03, 0., "idle", 0., .02, 0.)

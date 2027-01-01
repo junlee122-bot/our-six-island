@@ -35,6 +35,8 @@ var panel: Control
 var count: Label
 var seen: Panel # the picture, held up for a moment
 var made := "" # the last one
+var tidy: Array = [] # what the hands still have to do with the camera: a look at what came of it, and into the bag
+var had := "" # what was in them before
 var textures := {}
 
 func _init(m: Node3D) -> void:
@@ -93,6 +95,7 @@ func begin(w: String) -> void:
 		views = [[main.c.yaw, main.P.p, 3.6, 0., 9., 0., 0.]]
 	n = 0
 	_go()
+	_out()
 	main.hud.box.visible = false
 	main.hud.root.visible = false
 	draw()
@@ -129,8 +132,37 @@ func alone() -> void:
 			turn = a
 			break
 	_aim()
+	_out()
 	main.hud.root.visible = false
 	draw()
+## Out of the bag at your side. With an umbrella up there is no hand for it, and it is simply there.
+func _out() -> void:
+	var f: Figure = main.P.fig
+	had = f.tool_k if f.tool_k in ["net", "hoe"] else had
+	tidy = []
+	f.grip = not f.parts.umbrella.visible
+	if f.grip:
+		f.clip = "cam_out"
+func _in(what: Array) -> void:
+	tidy = what
+	_tidy()
+## One after the other, until the hands are wanted for something else.
+func _tidy() -> void:
+	var f: Figure = main.P.fig
+	var free: bool = main.P.act in ["idle", "sit"] and not f.parts.umbrella.visible and not f.feel_on
+	if free and f.clip.begins_with("cam_") and not f.done():
+		return
+	if free and (f.clip == "" or f.clip.begins_with("cam_")) and tidy:
+		f.clip = tidy.pop_front()
+		f.grip = not tidy.is_empty()
+		return
+	tidy = []
+	f.grip = false
+	if f.clip.begins_with("cam_"):
+		f.clip = ""
+	if had and f.clip == "" and f.tool_k in ["", "camera"] and main.P.act == "idle":
+		f.take(had)
+	had = ""
 func spare() -> bool:
 	return not main.talking and not main.book.visible and not main.c.wide and main.P.act in ["idle", "sit"] and main.P.hop.is_empty() and main.P.fig.lie_t <= 0. and main.nap.step == "" and not main.haul.busy() and not main.carry.busy() and not main.ride.busy() and not main.play.wet and main.play.job.is_empty() and main.play.dip.is_empty() and main.play.tune == "" and not main.sea.busy() and not main.cards.on and not main.yut.on and main.shop.going.is_empty() and not main.story.running()
 ## How far off that way it can stand with nothing between.
@@ -273,6 +305,8 @@ func look(cam: Camera3D) -> void:
 
 func step(dt: float) -> void:
 	gaze = move_toward(gaze, 1. if on() else 0., dt / .7) if on() or gaze > 0. else 0.
+	if (tidy or had) and not on():
+		_tidy()
 	if not stage:
 		return
 	t += dt
@@ -303,12 +337,23 @@ func step(dt: float) -> void:
 func _hold(f: Figure, p: String, k: String) -> void:
 	f.posed = Shoot.FACES[k]
 	f.idle = 0.
+	if f.clip == "cam_out" and not f.parts.umbrella.visible and not f.done():
+		return
+	if own and bare and f == main.P.fig: # what the others see of you meanwhile
+		var l := "" if f.parts.umbrella.visible else "cam_look"
+		f.posed = [] if l else f.posed # one eye shut, and the other at the glass
+		if f.clip != l:
+			f.clip = l
+		return
+	if f == main.P.fig and f.grip: # it stands over there now, and looks at you
+		f.grip = false
+		f.take("")
 	var c := "" if p == "still" or f.parts.umbrella.visible else "snap_" + p
-	if f.clip != c and (c or f.clip.begins_with("snap_")):
+	if f.clip != c and (c or f.clip.begins_with("snap_") or f.clip.begins_with("cam_")):
 		f.clip = c
 func _free(f: Figure) -> void:
 	f.posed = []
-	if f.clip.begins_with("snap_"):
+	if f.clip.begins_with("snap_") or f.clip.begins_with("cam_"):
 		f.clip = ""
 ## The picture itself: nothing but whoever is in it and the place.
 func _shot() -> void:
@@ -342,6 +387,7 @@ func _shot() -> void:
 	made = q.id
 	main.keep()
 	_back()
+	_in(["cam_click", "cam_peek", "cam_away"] if bare else ["cam_peek", "cam_away"])
 	stage = "seen"
 	t = 0.
 	hold_up(q)
@@ -379,6 +425,7 @@ func stop() -> void:
 	var still: bool = not own and main.talking and main.mate == mate
 	stage = ""
 	_back()
+	_in(["cam_away"])
 	if still:
 		main.hud.box.visible = true
 		main.choices()

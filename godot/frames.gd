@@ -339,8 +339,8 @@ static func camera() -> Node3D:
 		return c
 	var hide := _mat(Color("#5b3c2b"), .85)
 	var dark := _mat(Color("#2f2a2b"), .7)
-	var brass := _mat(Color("#c79a4b"), .35)
-	brass.metallic = .7
+	var brass := _mat(Color("#a87d3c"), .9) # no brighter than this: it must not blaze when it is tipped to the sun
+	brass.metallic_specular = .15
 	put.call(box.call(Vector3(.2, .145, .07)), Vector3.ZERO, hide)
 	for y in [-.072, .072]:
 		put.call(box.call(Vector3(.206, .012, .076)), Vector3(0, y, 0), brass)

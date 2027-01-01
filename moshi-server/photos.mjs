@@ -50,6 +50,13 @@ try {
   await a.gd('album.call_(["minseo"])'); await until(async () => (await sit(b)).id); await b.gd('album.ask("in", album.sit.id)'); await until(async () => (await sit(a)).seats?.length === 2); await b.quit(); ok('the other one stands there alone', await until(async () => (await sit(a)).seats?.length === 1)); await a.gd('album.ask("out", album.sit.id)'); await until(async () => JSON.stringify(await sit(a)) === '{}');
   ok('said no by walking out', await (async () => { await a.gd('album.call_(["minjae"])'); await until(async () => (await sit(c)).id); await c.gd('album.ask("in", album.sit.id)'); await until(async () => (await sit(c)).in); await c.gd('go(Vector2(0, 8))'); return until(async () => (await sit(a)).seats?.length === 1); })());
   ok('in a copy nothing hangs', copy.shots?.length === 2 && copy.notes?.length === 3 && !copy.sittings && copy.shots.every((q) => q.slot === 0 && q.sure === '[]'));
+  // ---- a camera of your own, as the others see it in your hands
+  for (const g of [a, c]) { await g.gd('album.sit and album.ask("out", album.sit.id)'); await g.gd('book.close()'); await g.gd('stop()'); } await up(a, 0); await up(c, 2);
+  await a.gd('purse.mine().set("beom", 9000)'); await a.gd('frames.buy("cam")'); const hands = async () => { const h = await c.gd('[net.mates.dowon.fig.clip, net.mates.dowon.fig.tool_k]'); return Array.isArray(h) ? h : ['?', '?']; };
+  await until(async () => (await hands())[0] === ''); await a.gd('snap.alone()'); await a.gd('snap.set("bare", true)');
+  ok('they look through it', await until(async () => JSON.stringify(await hands()) === '["cam_look","camera"]', 15000)); await a.gd('snap.snap()');
+  const saw = new Set(); await until(async () => { const h = await hands(); saw.add(h[0]); return h[0] === '' && h[1] === '' && saw.size > 2; }, 15000);
+  ok(`click, a look at it, and away: ${[...saw]}`, ['cam_peek', 'cam_away', ''].every((q) => saw.has(q)));
   for (const [n, g] of Object.entries({ a, c, d })) ok(`${n}: no errors: ${g.errors.slice(0, 2)}`, !g.errors.length);
 } catch (e) { ok(`it went through: ${e.stack}`, false); }
 await k.done();
