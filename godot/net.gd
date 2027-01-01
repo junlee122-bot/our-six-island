@@ -441,6 +441,9 @@ func seen() -> Dictionary:
 		o.pose = main.sea.phase
 	if f.clip:
 		o.clip = f.clip
+		if f.clip.begins_with("harvest_"): # an older game knows only how to pull; what it is that is picked goes where it looks for no more than a dish
+			o.clip = "pull"
+			o.pot = f.clip.trim_prefix("harvest_")
 	if f.feel_on:
 		o.feel = f.feel
 	if o.has("clip") or o.has("feel"):

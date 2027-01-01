@@ -134,6 +134,10 @@ func see(m: Dictionary) -> void:
 			steps.pop_front()
 		here = true
 
+## What their hands do. Someone who pulls something up also says what it is.
+static func way(o: Dictionary) -> String:
+	var c := str(o.get("clip", ""))
+	return "harvest_" + str(o.pot) if c == "pull" and Figure.clips().has("harvest_" + str(o.get("pot", ""))) else c
 func _do(o: Dictionary) -> void:
 	var was := is_
 	is_ = o
@@ -153,7 +157,7 @@ func _do(o: Dictionary) -> void:
 	fig.low = o.get("low", false)
 	fig.sneak = o.get("sneak", false)
 	if o.get("n", 0) != was.get("n", 0) or o.get("clip", "") != was.get("clip", "") or o.get("feel", "") != was.get("feel", ""):
-		var c := str(o.get("clip", ""))
+		var c := way(o)
 		if c != was.get("clip", "") or c != "":
 			fig.clip = c if c == "" or Figure.clips().has(c) or c in ["pick", "give", "take", "sip", "lift", "set", "door", "shake", "hide", "tuck", "sleep"] else ""
 		if o.has("feel") and Feel.ALL.has(o.feel):

@@ -513,13 +513,19 @@ func harvest(i: int) -> void:
 		return
 	main.face(P, at)
 	var gap: float = P.p.distance_to(at)
-	if gap > .05 and Place.stand(at + (P.p - at) / gap * .42):
-		main.glide(at + (P.p - at) / gap * .42)
-	_work("pull", func():
+	var near: float = NEAR.get(k, .42)
+	if gap > .05 and not Place.stand(at + (P.p - at) / gap * near):
+		near = .42
+	if gap > .05 and Place.stand(at + (P.p - at) / gap * near):
+		main.glide(at + (P.p - at) / gap * near)
+	_work(way(k), func():
 		q = _still(q)
-		if q.is_empty():
+		if q.is_empty() or not ripe(q):
+			job.erase("onward")
 			return
+		n = CROPS[k].n + int(q[4]) # watered meanwhile, on another page
 		if not main.purse.fits(k, n):
+			job.erase("onward")
 			main.toast("가방에 %d개가 들어갈 자리가 없어요. 그대로 두고 갈게요" % n)
 			return
 		for j in n:
@@ -535,10 +541,19 @@ func harvest(i: int) -> void:
 			main.toast("%s 처음 만났어요! 모양을 그웬에게 보여 줘도 좋겠어요" % Talk.object(Field.ODD[k][0]))
 		field.reaped()
 		main.keep()
-		clods(at, 9)
+		if SOIL.get(k, 0):
+			clods(at, SOIL[k])
+		else:
+			burst(Vector3(at.x, Place.walk_y(at.x, at.y) + .2, at.y), 3, "#86a860", .7, .014)
 		show_(held_(k, odd[0]), {pumpkin = 1.7, watermelon = 1.5}.get(k, 1.25))
+		P.fig.lift_from(Vector3(at.x, Place.walk_y(at.x, at.y) + .1, at.y))
 		lay(), 1.18)
 	_row(at, func(j): return field.plant(j) >= 0 and ripe(main.purse.mine().crops[field.plant(j)]), func(j): harvest(field.plant(j)))
+## Every plant has its own way of being taken, as long as any other: a root is pulled, a berry is caught, a melon is hugged. One without its own is pulled.
+static func way(k: String) -> String:
+	return "harvest_" + k if Figure.clips().has("harvest_" + k) else "pull"
+const NEAR := {carrot = .3, strawberry = .3, radish = .32, sweetpotato = .29, potato = .32, lettuce = .32, spinach = .3, scallion = .3, pansy = .3, cabbage = .38, pea = .34, tomato = .34, pepper = .34, cucumber = .34, eggplant = .34, grape = .34, tulip = .3, cosmos = .32, sunflower = .32, corn = .38, wheat = .36, sorghum = .38} # how close you come to it, so that the hands are there: what is small needs you over it
+const SOIL := {carrot = 5, radish = 4, sweetpotato = 6, potato = 3, spinach = 2, scallion = 3} # crumbs of earth that come up with it; from the others only a bit of leaf
 ## How it looks in your hands: the odd one as itself.
 static func held_(k: String, odd: bool) -> String:
 	return k if not odd else ("o_" if ResourceLoader.exists("res://goods/o_%s.scn" % k) else "v_") + k

@@ -534,6 +534,8 @@ var tool_q := Vector3.ZERO
 var tool_at := "R"
 var tool2: Array = [] # the sticks of the drum
 var prop: Node3D # something between the two palms
+var prop_from := Vector3.ZERO
+var prop_t := INF # how long since it was lifted from there
 var clip_face := ["", ""]
 var hits := [0., 0.] # a note just struck, left and right; they die away
 var hop_w := 1.
@@ -558,8 +560,13 @@ func give_prop(n: Node3D) -> void:
 	if prop:
 		prop.queue_free()
 	prop = n
+	prop_t = INF
 	if n:
 		root.add_child(n)
+## It comes into the hand from where it grew, and not out of the air.
+func lift_from(at: Vector3) -> void:
+	prop_from = root.to_local(at)
+	prop_t = 0.
 func _tools() -> void:
 	var lp: Vector3 = sk.transform * (sk.get_bone_global_pose(bone.handL) * Vector3(0, -.05, .02))
 	var rp: Vector3 = sk.transform * (sk.get_bone_global_pose(bone.handR) * Vector3(0, -.05, .02))
@@ -572,7 +579,13 @@ func _tools() -> void:
 			tool2[i].position = lp if i == 0 else rp
 			tool2[i].basis = Basis.from_euler(Vector3(.5, 0, o * (.9 - 1.3 * hits[i])))
 	if prop:
-		prop.position = lp + Vector3(-.05, .0, .03) if clip == "dine" else (lp + rp) * .5 + Vector3(0, -.02, .03)
+		var hand: String = clips().get(clip, {}).get("hold", "B") # a thing that is picked lies in the hand that caught it
+		prop.position = lp + Vector3(-.05, .0, .03) if clip == "dine" else {L = lp, R = rp, B = (lp + rp) * .5}[hand] + Vector3(0, -.02, .03)
+		if prop_t < INF:
+			var q: Array = clips().get(clip, {}).get("hq", [0, 0, 0])
+			prop.basis = Basis.from_euler(Vector3(q[0], q[1], q[2])).scaled(prop.scale)
+		if prop_t < .12:
+			prop.position = prop_from.lerp(prop.position, smoothstep(0., .12, prop_t))
 ## One moment of a written movement.
 func _written(c: Dictionary, x: float) -> Dictionary:
 	var ks: Array = c.keys
@@ -1051,6 +1064,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	if is_instance_valid(eyewear): # nobody sleeps in their glasses; back on after the stretch
 		eyewear.visible = not (act == "sit" and pose in ["snug", "bedup"] and clip != "")
 	clip_t += dt
+	prop_t += dt
 	match clip:
 		"pick": # down on the haunches, one hand to it, a look at it, then across to the satchel
 			var d := _in(clip_t, 0., .28, .42, .66)
