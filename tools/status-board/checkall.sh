@@ -6,7 +6,7 @@ set -eo pipefail
 W=$(mkdir -p "$1" && cd "$1" && pwd); OLD=${2:-06cbda2}; HERE=$(cd "$(dirname "$0")" && pwd); TOP=$(git -C "$HERE" rev-parse --show-toplevel)
 REF=origin/claude/dreamy-einstein-x142a5; V=4.8-stable; GD=$W/gd/Godot_v${V}_linux.x86_64; C=${CHROMIUM:-/opt/pw-browsers/chromium}
 case $W/ in "$TOP"/*) echo "작업 폴더는 저장소 밖에 둔다"; exit 2;; esac
-clean() { for w in game older; do [ -e "$W/$w/.git" ] && rm -f "$W/$w/node_modules" && git -C "$TOP" worktree remove --force "$W/$w"; done; return 0; }
+clean() { kill $a $b 2>/dev/null || true; for w in game older; do [ -e "$W/$w/.git" ] && rm -f "$W/$w/node_modules" && git -C "$TOP" worktree remove --force "$W/$w"; done; return 0; }
 clean; trap clean EXIT
 git -C "$TOP" worktree add -q --detach "$W/game" "$REF"; git -C "$TOP" worktree add -q --detach "$W/older" "$OLD"
 if [ ! -x "$GD" ]; then mkdir -p "$W/gd"; curl -fsSL -o "$W/gd/g.zip" "https://github.com/godotengine/godot/releases/download/$V/Godot_v${V}_linux.x86_64.zip"; unzip -qo "$W/gd/g.zip" -d "$W/gd"; rm "$W/gd/g.zip"; fi
@@ -15,7 +15,8 @@ ln -s "$W/npm/node_modules" "$W/game/node_modules"; ln -s "$W/npm/node_modules" 
 cd "$W/game"; mkdir -p godot/raw godot/baked; echo "굽기 $(git log -1 --format='%h %s')"
 node godot-forge/moshi/forge.mjs "$C" godot/raw > "$W/forge1.log" 2>&1 & a=$!
 node godot-forge/rooms/forge.mjs "$C" godot/raw > "$W/forge2.log" 2>&1 & b=$!
-wait $a; wait $b
+wait $a && wait $b || { echo "못 돌림: 섬이나 방의 모양을 만들지 못했다"; grep -h "ERROR" "$W"/forge?.log | head -5; exit 3; }
+a= b=
 timeout 600 "$GD" --headless --path godot --import > "$W/import.log" 2>&1
 for w in island rooms leans; do timeout 900 "$GD" --headless --path godot --script bake.gd -- $w > "$W/bake-$w.log" 2>&1; done
 cp -r godot/baked "$W/older/godot/"; (cd "$W/older" && timeout 600 "$GD" --headless --path godot --import > "$W/import-older.log" 2>&1)
