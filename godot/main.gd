@@ -1863,7 +1863,7 @@ func move_cam(dt: float, now: bool) -> void:
 	# Tipped down to the horizon and past it, the camera stays by the ground, comes close and opens its eye: that is how you look at the sky.
 	c.up = lerpf(c.up, 0. if talking or c.show > .5 else smoothstep(.2, -.16, c.pitch), k.call(6.))
 	var sky_: float = c.up * (1. - o) * (1. - c.show) * (1. - q)
-	var pit := lerpf(maxf(lerpf(maxf(c.pitch, .07), .24, q), minf(c.lift, lerpf(1.28, .42, q)) * smoothstep(.16, .34, maxf(c.pitch, q))), OVER[1], o)
+	var pit := lerpf(maxf(lerpf(maxf(c.pitch, .07), .24, q), minf(c.lift, lerpf(1.28, .42, q)) * smoothstep(.05, .2, maxf(c.pitch, q))), OVER[1], o)
 	var d := lerpf(lerpf(lerpf(c.dist + c.far, 8.2 + c.far * .5, q), 5.2 - 1.1 * c.near, c.show), OVER[2] * clampf(1.72 / asp, 1., 4.), o)
 	cam.far = 760. if o < .01 else maxf(760., d + 420.) # in a tall window the island is far off
 	if room:
@@ -1873,11 +1873,13 @@ func move_cam(dt: float, now: bool) -> void:
 	at.y -= .55 * sky_
 	cam.fov = lerpf(34. if room else 27., 52., sky_)
 	# Rise over whatever roof or hill stands behind you.
-	var need := 0.
+	var near_ := at + Vector3(sin(yaw), 0, cos(yaw)) * .5
+	var need := 0. if room else maxf(0., atan2(Place.ground(near_.x, near_.z) + .1 - (at.y - 1.05), .5)) # a bank right behind you
 	for i in range(2, int(c.dist * 2.)):
 		var f := at + Vector3(sin(yaw), 0, cos(yaw)) * i * .5
 		need = maxf(need, atan2(Place.top(f.x, f.z) + .1 - (at.y - 1.05), i * .5))
-	c.lift = lerpf(c.lift, clampf(need, 0., 1.28), k.call(2.2))
+	need = clampf(need, 0., 1.28)
+	c.lift = lerpf(c.lift, need, k.call(5. if need > c.lift else 2.2)) # up before the hill is in the way, and down again in no hurry
 	at -= Vector3(cos(yaw), 0, -sin(yaw)) * (.78 - .12 * c.near) * c.mirror # you to the right, the page to the left
 	at += Vector3(cos(yaw), 0, -sin(yaw)) * -.95 * q * clampf(asp - .9, 0., 1.)
 	var bay: float = c.get("bay", 0.) * sky_ # watching the fireworks (lights.gd): you to one side, and high enough to see the water over the bank
@@ -1893,16 +1895,25 @@ func move_cam(dt: float, now: bool) -> void:
 	var eye := false
 	if not room and o < .5 and c.pitch < .34 and c.show < .5 and q < .4 and c.sky < .05: # low down there is no rising over things: it stops short of them
 		var free := d
+		var clear := d
+		var brow := -9. # the steepest line of sight so far that the land leaves open, from your knees
 		for i in range(1, int(d * 4.) + 2):
 			var f: Vector3 = at + out * (i / 4.)
+			var far_ := Vector2(f.x - at.x, f.z - at.z).length()
+			brow = maxf(brow, (Place.ground(f.x, f.z) + .05 - (at.y - 1.1)) / far_)
+			if clear == d and i > 10 and sky_ < .5 and (f.y - at.y + 1.1) / far_ < brow: # from here on the hill would hide you
+				clear = (i - 1) / 4.
 			if f.y < maxf(Place.top(f.x, f.z), Place.water(f.x, f.z)) + .22:
 				free = (i - 1) / 4.
 				break
+		c.clear = lerpf(c.get("clear", d), clear, k.call(7.)) # comes closer gently, as nothing would be walked through
+		free = minf(free, c.clear)
 		c.free = minf(lerpf(c.free, free, k.call(5.)), free)
 		eye = c.free < 1.2 # with your back to a wall you look out through your own eyes
 		d = 0. if eye else minf(d, c.free)
 	else:
 		c.free = d
+		c.clear = d
 	P.fig.root.visible = not (eye and story.arrival.eye < .05 and title.boarding.quay == null) and not title.nobody() # on a boat the camera is the boat's
 	if eye:
 		at = P.fig.root.position + Vector3(0, 1.02 if P.act == "sit" else 1.05, 0) - Vector3(out.x, 0, out.z) * .1

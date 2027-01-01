@@ -203,7 +203,20 @@ static func _ok(p: Vector2, q: Vector2, y: float, r: float) -> bool:
 		var g := maxf(p.distance_to(q), .02)
 		if (ny - y) / g > 1.5 and ny - y > .08 and not (ny - y < .34 and (stair(q.x, q.y) or span(p.x, p.y))): # a stair, or off the end of a deck
 			return false
+		var b := bank(q, ny)
+		if b > BANK and (p == q or b > bank(p, walk_y(p.x, p.y)) - .01): # too steep to climb and close enough to reach into you; only the way out is open
+			return false
 	return not solid(q, r)
+## How far the ground beside you rises over your feet, a shoulder's width away.
+const BANK := .45
+static func bank(q: Vector2, y: float) -> float:
+	var m := 0.
+	if stair(q.x, q.y):
+		return m
+	for a in 8:
+		m = maxf(m, ground(q.x + SIDE[a].x, q.y + SIDE[a].y) - y)
+	return m
+static var SIDE: Array = range(8).map(func(a): return Vector2.from_angle(a * PI / 4.) * .25)
 ## Something that cannot be walked through, wherever the ground may be.
 static func solid(q: Vector2, r: float) -> bool:
 	for c in hash.get(Vector2i(floori(q.x / 4.), floori(q.y / 4.)), []):
