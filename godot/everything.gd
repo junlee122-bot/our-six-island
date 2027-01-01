@@ -108,7 +108,7 @@ static func play(m: Node3D) -> void:
 			m.tick(.05)
 		await tree.process_frame
 	m.go(Vector2(1., 6.5))
-	for mode in ["bag", "folk", "mail", "diary", "hall", "wardrobe", "store", "furniture", "salon"]:
+	for mode in ["bag", "fish", "folk", "mail", "diary", "hall", "wardrobe", "store", "furniture", "salon"]:
 		m.open_book(mode)
 		m.tick(.05)
 		await tree.process_frame

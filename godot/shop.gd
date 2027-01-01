@@ -522,12 +522,8 @@ func doing(k: String) -> bool:
 			main.play.doing("take_tune")
 		"record":
 			look(Vector2(0., -4.3))
-			var best: Dictionary = main.purse.mine().best
-			var l := []
-			for f in Fish.KINDS:
-				if best.has(f):
-					l.append("%s %.1fcm" % [Goods.about(f).name, best[f]])
-			main.play._work("peep", func(): say(main.NAMES[main.me.who] + "의 가장 큰 물고기", "   ".join(l) if l else "아직 아무 줄도 없어요. 첫 줄은 언제 채워도 좋아요."), .6)
+			main.play._work("peep", func(): pass, .6) # the board tells it water by water: your own page of it
+			main.play.job.after = func(): main.open_book("fish")
 		"pour":
 			look(Vector2(0., -.75))
 			main.play._work("drawer", func():

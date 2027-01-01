@@ -151,7 +151,7 @@ static func _blob(u: float) -> Vector2:
 func start(from: Vector2, facing: float) -> void:
 	way = Vector2(sin(facing), cos(facing))
 	var far := 2.6
-	for d in [4.6, 4., 3.4, 2.9]:
+	for d in [4.6, 4., 3.4, 2.9, 2.6, 2.3]:
 		var q: Vector2 = from + way * d
 		if not Place.span(q.x, q.y) and Place.water(q.x, q.y) - Place.ground(q.x, q.y) > .45 and Place.bare(q, .35):
 			far = d
@@ -161,8 +161,12 @@ func start(from: Vector2, facing: float) -> void:
 	on = true
 	_again()
 
+## The hour as the fish count it: the last three minutes of the night, when it grows light, are an hour of their own.
+func hour() -> String:
+	var s: Atmosphere = main.sky
+	return "dawn" if s.time == "night" and s.aim and fposmod(Kst.now(), Net.DAYS) >= 3420. else s.time
 func _again() -> void:
-	kind = Fish.pick(out_.y < .35)
+	kind = Fish.pick(out_.y < .35, Place.pond(Vector2(out_.x, out_.z)), Kst.date().month, hour()) # settled as it is cast: the hour may turn while you wait
 	cm = 0.
 	hook = out_
 	pull = 0.

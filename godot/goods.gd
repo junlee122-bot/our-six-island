@@ -12,8 +12,8 @@ const KINDS := {
 	apple = {name = "사과", sell = 90, say = "저절로 떨어졌는데 멍이 하나도 없어요.", n = 3, roads = ["fields", "farm"]},
 	honey = {name = "벌집 조각", sell = 220, say = "벌들이 두고 간 거예요. 아직 따뜻해요.", n = 2, roads = ["pines", "grove", "flower"]}}
 const LOVE := {lux = ["glass"], thresh = ["glass"], nasera = ["glass", "fossil"], beatrice = ["fossil"], bongmison = ["glass"], himmel = ["glass", "camellia", "daisy"], gwen = ["camellia"], muzan = ["camellia"],
-	lumi = ["camellia", "daisy"], frieren = ["daisy", "camellia"], valkyrie = ["wood"], volibas = ["honey"], makima = ["honey"], charong = ["honey", "daisy"], ttukkang = ["wood", "stone"], mongeul = ["apple", "daisy"], fortune = ["seabream", "carp"], shanks = ["seabream"], naru = ["wood"], danchu = ["cone"]}
-const HATE := {naru = ["urchin"], danchu = ["urchin"], lux = ["stone"], himmel = ["stone"], nasera = ["stone"], valkyrie = ["camellia", "daisy"], charong = ["urchin"], ttukkang = ["camellia", "daisy"], mongeul = ["stew"], jeong = ["minnow", "crucian", "carp", "mackerel", "seabream"]}
+	lumi = ["camellia", "daisy"], frieren = ["daisy", "camellia"], valkyrie = ["wood"], volibas = ["honey", "salmon"], makima = ["honey"], charong = ["honey", "daisy"], ttukkang = ["wood", "stone"], mongeul = ["apple", "daisy"], fortune = ["seabream", "carp"], shanks = ["seabream"], naru = ["wood"], danchu = ["cone"]}
+const HATE := {naru = ["urchin"], danchu = ["urchin"], lux = ["stone"], himmel = ["stone"], nasera = ["stone"], valkyrie = ["camellia", "daisy"], charong = ["urchin"], ttukkang = ["camellia", "daisy"], mongeul = ["stew"], jeong = ["minnow", "crucian", "carp", "mackerel", "seabream", "catfish", "sculpin", "salmon", "olive_flounder"]}
 ## What is dug up, dived for, grown, made and cooked. Not lying about, so it has no roads.
 const MORE := {
 	fossil = {name = "암모나이트 화석", sell = 600, say = "빙글빙글, 아주 오래전에 멈춘 바다예요."},

@@ -223,6 +223,9 @@ func _go() -> void:
 				if q[0] == "days":
 					ok("the calendar on the wall opens", m.book.visible and m.book.mode == "hall")
 					m.book.close()
+				if q[0] == "record":
+					ok("the board opens the page of the fish", m.book.visible and m.book.mode == "fish")
+					m.book.close()
 				if q[0] == "craft":
 					ok("made: %d of %d" % [has, had], has == had - 2)
 				if q[0] == "donate":

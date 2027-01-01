@@ -67,7 +67,7 @@ func take(i: int) -> String: # one out of a pocket, to give away
 func use(k: String, n: int) -> bool:
 	return _use(mine().bag, k, n)
 static func _use(bag: Array, k: String, n: int) -> bool:
-	var l: Array = bag.filter(func(q): return q.k == k or k == "fish" and Fish.KINDS.has(q.k))
+	var l: Array = bag.filter(func(q): return q.k == k or k == "fish" and Fish.cooks(q.k))
 	if l.reduce(func(s, q): return s + q.n, 0) < n:
 		return false
 	l.sort_custom(func(a, b): return worth(a.k) < worth(b.k))

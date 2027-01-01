@@ -1,6 +1,6 @@
 class_name FolkPages extends RefCounted
 ## Two pages of the notebook: the neighbours and how close you are, and the letters that have come.
-const TABS := [["bag", "가방"], ["folk", "이웃"], ["mail", "편지"], ["diary", "수첩"]]
+const TABS := [["bag", "가방"], ["fish", "물고기"], ["folk", "이웃"], ["mail", "편지"], ["diary", "수첩"]]
 const CORAL := Color("#e8705f")
 const SHEET := 24 # faces on one sheet
 static var full := false # the number itself, only when asked for

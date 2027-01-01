@@ -134,7 +134,7 @@ func at_(k: String) -> bool:
 func _ahead(d: float) -> Vector2:
 	return main.P.p + Vector2(sin(main.P.a), cos(main.P.a)) * d
 func have(k: String) -> int:
-	return main.purse.mine().bag.reduce(func(n, q): return n + (q.n if q.k == k or k == "fish" and Fish.KINDS.has(q.k) else 0), 0)
+	return main.purse.mine().bag.reduce(func(n, q): return n + (q.n if q.k == k or k == "fish" and Fish.cooks(q.k) else 0), 0)
 ## What can be made here, one after the other: [what, what goes in]. Where any fish will do, each kind that you have is a choice of its own:
 ## none is ever taken without having been named.
 func dishes(of: Dictionary) -> Array:
@@ -143,7 +143,7 @@ func dishes(of: Dictionary) -> Array:
 		var kinds := []
 		if of[k].has("fish"):
 			for q in main.purse.mine().bag:
-				if Fish.KINDS.has(q.k) and not q.k in kinds:
+				if Fish.cooks(q.k) and not q.k in kinds:
 					kinds.append(q.k)
 			kinds.sort_custom(func(a, b): return Purse.worth(a) < Purse.worth(b))
 		for f in kinds:
@@ -159,7 +159,7 @@ func dish(of: Dictionary) -> Array:
 	return l[main.meal.index() if of == COOK and main.homes.pot().is_empty() else pick_n % l.size()]
 ## The only one of its kind that you have, and the museum has none yet.
 func dear(k: String) -> bool:
-	return Fish.KINDS.has(k) and have(k) == 1 and not main.hall.has(k)
+	return Fish.stands(k) and have(k) == 1 and not main.hall.has(k)
 var sure := {} # a fish you were asked about, and when
 func _recipe(of: Dictionary, verb: String) -> String:
 	var d := dish(of)

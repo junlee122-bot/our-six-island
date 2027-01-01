@@ -309,6 +309,19 @@ static func shore(p: Vector2, facing: float) -> Variant:
 			return a
 	return null
 
+## Whose water it is there: "hill" above the falls (the pool, the star tarn and the stream between them), "lake" (the lily pond too),
+## "mouth" where either stream meets the sea, "river", or "coast".
+const MOUTHS := [[Vector2(-15.7, 7), Vector2(-15, 19)], [Vector2(42.5, 16), Vector2(37, 25.5)]] # godot-forge/moshi/map.js, RIVERS
+static func pond(p: Vector2) -> String:
+	var y := water(p.x, p.y)
+	if y > 9.:
+		return "hill"
+	if Vector2(p.x - 72., (p.y + 27.) * 1.15).length() < 15. or Vector2(p.x + 101., (p.y + 15.) * 1.15).length() < 10.5:
+		return "lake"
+	if MOUTHS.any(func(m): return p.distance_to(Geometry2D.get_closest_point_to_segment(p, m[0], m[1])) < 6.):
+		return "mouth"
+	return "coast" if y < .35 else "river"
+
 static func region(p: Vector2) -> String:
 	if p.x > ROOMS_AT:
 		return room_at(p.x).get("name", "")

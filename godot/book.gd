@@ -178,10 +178,12 @@ func draw_all() -> void:
 	for q in stage.get_children():
 		stage.remove_child(q)
 		q.queue_free()
-	if mode in ["bag", "folk", "mail", "diary"]:
+	if mode in ["bag", "fish", "folk", "mail", "diary"]:
 		FolkPages.tabs(self)
 	if mode == "folk":
 		FolkPages.folk(self)
+	elif mode == "fish":
+		FishPage.draw(self)
 	elif mode == "mail":
 		FolkPages.mail(self)
 	elif mode in ["diary", "hall"]:
