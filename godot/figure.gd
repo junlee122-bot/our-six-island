@@ -8,6 +8,7 @@ var root: Node3D
 var sk: Skeleton3D
 var bone := {}
 var wears := {}
+var trinkets: Array = [] # a hat and a bag, if any (trinket.gd)
 var j := {}
 var rest := {}
 var parts := {}
@@ -275,6 +276,10 @@ func dress(what: Dictionary) -> void:
 	eyewear = null
 	skull = null
 	cloth = null
+	for n in trinkets: # the bands went with the rest just now
+		if is_instance_valid(n) and not n is MeshInstance3D:
+			n.queue_free()
+	trinkets = []
 	loose = {hair = [], cloth = []}
 	if hang.is_empty() and FileAccess.file_exists("res://people/sway.res"):
 		hang = load("res://people/sway.res").get_meta("of")
@@ -283,6 +288,7 @@ func dress(what: Dictionary) -> void:
 	if Feel.TEMPER.has(wears.head):
 		Faces.on[wears.head] = coat
 	var mine: Array = kit.people[wears.head].tones.get("head", [215, 165, 120])
+	var trousers: Mesh
 	# Somebody else's cut, or a colour of your own choosing: then your whole face is needed, forehead, brows and all.
 	var done_up: bool = Salon.list().friends.has(wears.head) and (wears.hair != wears.head or wears.get("dye", "") != "" or wears.get("tips", "") != "")
 	for part in [["hair", "hair"], ["tie", "hair"], ["head", "head"], ["brow", "head"], ["glasses", "glasses"], ["hat", "head"], ["held", "head"], ["hang", "head"], ["top", "top"], ["over", "top"], ["arms", "top"], ["bottom", "bottom"], ["legs", "bottom"], ["shoes", "shoes"]]:
@@ -296,6 +302,7 @@ func dress(what: Dictionary) -> void:
 		if part[0] == "legs":
 			from = kit.legs
 		var m := MeshInstance3D.new()
+		m.set_meta("part", part[0])
 		m.mesh = load("res://people/%s-%s.res" % [kit.stand.get(from, from), part[0]])
 		var tint := Vector3.ONE
 		if part[0] in ["arms", "legs"]:
@@ -304,6 +311,10 @@ func dress(what: Dictionary) -> void:
 		var tex: Array = m.mesh.get_meta("tex")
 		if part[0] == "bottom" and wears.bottom != wears.top and not rail().get(from, {}).has("skirt"):
 			m.mesh = tucked(from, m.mesh)
+		if part[0] == "bottom":
+			trousers = m.mesh
+		if part[0] == "shoes" and trousers and not rail().get(wears.get("bottom", ""), {}).has("skirt"):
+			m.mesh = Ankle.under(m.mesh, trousers)
 		if part[0] == "top" and wears.bottom != wears.top:
 			m.mesh = let_down(from + ":low", m.mesh)
 		if part[0] == "top" and rail().get(wears.get("bottom", ""), {}).has("skirt"):
@@ -381,6 +392,7 @@ func dress(what: Dictionary) -> void:
 					s.skeleton = NodePath("..")
 					if cloth_hang:
 						loose.cloth.append(s)
+	Trinket.put_on(self)
 
 func _rot(n: String, x: float, y := 0., z := 0.) -> void:
 	if sk:
@@ -1575,6 +1587,8 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		_brace()
 	_follow(dt)
 	if sk:
+		if trinkets:
+			Trinket.see(self, act)
 		if tool or prop:
 			_tools()
 		_face(dt, act)

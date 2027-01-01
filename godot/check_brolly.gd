@@ -37,6 +37,14 @@ func points(f: Figure, to: Transform3D) -> Array:
 						top = j
 				if not arm[B[top]]:
 					out.append(T[B[top]] * V[v])
+	for h in f.trinkets: # a hat, and whatever is on the back
+		if h is BoneAttachment3D and is_instance_valid(h):
+			for n in h.find_children("*", "MeshInstance3D", true, false):
+				var t: Transform3D = to * f.sk.get_bone_global_pose(f.sk.find_bone(h.bone_name)) * h.get_child(0).transform * n.transform
+				for s in n.mesh.get_surface_count():
+					var V: PackedVector3Array = n.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+					for v in range(0, V.size(), 3):
+						out.append(t * V[v])
 	return out
 func look(who: String, f: Figure, how: String) -> void:
 	# the thing in the hand follows a frame later: where it is going to be, from the bones themselves
@@ -110,6 +118,16 @@ func _go() -> void:
 	m.title.visible = false
 	m.stop()
 	m.P.act = "idle"
+	if "caps" in OS.get_cmdline_user_args(): # only these: every friend and every cut with a hat and a bag on
+		for cut in m.FRIENDS + Salon.cuts().keys():
+			m.become(cut if cut in m.FRIENDS else "minseo")
+			m._process(.05)
+			m.P.fig.dress({hair = cut, cap = "cap_shore", bag = "bag_blue"})
+			await process_frame
+			round_of(cut + " in a cap", m.P.fig)
+		print("%d asked, %d problems" % [asked, bad])
+		quit(1 if bad else 0)
+		return
 	for who in ["seungjun", "dowon", "gangjae", "minseo", "minjae", "jaemin", "hohyeon", "yuchan", "chaerin"]:
 		m.become(who)
 		m._process(.05)

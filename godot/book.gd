@@ -9,7 +9,7 @@ const BLUE := Color("#27696f") # "do this"
 const PERS := Color("#e2703a") # "look here"
 const RULE := Color("#dccfae")
 const SLOTS := {top = "윗옷", bottom = "아래옷", shoes = "신발"}
-const RAILS := {today = "오늘 걸린 옷", friends = "친구 옷", later = "다음에 올 옷", looks = "코디북"}
+const RAILS := {today = "오늘 걸린 옷", friends = "친구 옷", later = "다음에 올 옷", looks = "코디북", little = "모자와 가방"}
 const CLOSET := {own = "내 옷", looks = "코디북"}
 const SAID := {
 	sold = ["어머, 물이 좋네요. 값은 여기요. 손은 차지 않으세요?", "고맙습니다. 손님이 주신 건 허투루 두지 않아요. 절대로요, 후후.", "이 아이는 오늘 저녁 등불 아래 둘게요."],
@@ -576,12 +576,18 @@ func rack() -> Array:
 			l = [""] + Brolly.KINDS.keys()
 		"wardrobe":
 			l = ["" if slot == "brolly" else main.me.who] + (["none"] if slot == "glasses" else []) + g.keys().filter(func(k): return g[k].get("set") and g[k].slot == slot)
+			if slot in Trinket.NAMES: # none first, then what is everybody's
+				l = [""] + Trinket.all(slot).filter(func(k): return main.purse.has(slot, k))
+				if "bag_blue" in l:
+					l.append("bag_blue:side")
+				return l.map(func(k): return [slot, k])
 			for k in main.purse.mine().own:
 				if str(k).begins_with(slot + ":"):
 					l.append(str(k).get_slice(":", 1))
 		_:
 			match rail:
 				"today": return (Racks.seasonal(hung) + Racks.shoes(hung) + Racks.of("always")).map(func(k): return [g[k].slot, k]) # what will not stay first
+				"little": return Trinket.all("").map(func(k): return [Trinket.KINDS[k][0], k])
 				"friends": l = main.FRIENDS.filter(func(k): return k != main.me.who)
 				"later": # to try on, and to know when it comes
 					var now := Racks.clothes(hung)
@@ -665,6 +671,8 @@ func called(s: String, id: String) -> String:
 		return Salon.DYES[id][0] if id else ("처음 색" if s == "dye" else "물들이지 않기")
 	if s == "brolly":
 		return Brolly.called(id)
+	if s in Trinket.NAMES:
+		return Trinket.called(s, id)
 	if s == "glasses":
 		return "안경 벗기" if id == "none" else "내 안경"
 	if Figure.rail().has(id):
@@ -683,26 +691,30 @@ func _clothes() -> void:
 	elif mode != "goods":
 		var x := 40
 		var rows: Dictionary = RAILS if mode == "clothes" else CLOSET
+		var wide := minf(164., 654. / rows.size())
 		for k in rows:
-			var b := _press(p, rows[k], Rect2(x, y, 154, 42), func(): rail = k; at = 0; scroll = null; draw_all())
-			b.add_theme_font_size_override("font_size", 20)
+			var b := _press(p, rows[k], Rect2(x, y, wide - 10, 42), func(): rail = k; at = 0; scroll = null; draw_all())
+			b.add_theme_font_size_override("font_size", 20 if rows.size() < 5 else 17)
 			if k == rail:
 				for q in ["normal", "hover"]:
 					b.add_theme_stylebox_override(q, _style(PAGE, 21, PERS, 3))
-			x += 164
+			x += wide
 		y += 54
 		if rail == "looks":
 			_codi(p, y)
 			_receipt()
 			return
+		if rail == "little":
+			_words(p, "늘 걸려 있어요. 모자와 가방은 모습만 바꾸고, 옷장에서 언제든 벗을 수 있어요.", Rect2(40, y, 640, 30), 18, SOFT)
+			y += 38
 		if rail == "today":
 			_words(p, "%s 진열이에요. 새벽 다섯 시마다 몇 점이 바뀌고, 지나간 옷도 다시 돌아와요." % Racks.TERM[Racks.term(hung)], Rect2(40, y, 640, 30), 18, SOFT)
 			y += 38
-	if mode not in ["brolly", "goods"] and rail != "today":
+	if mode not in ["brolly", "goods"] and not rail in ["today", "little"]:
 		var x := 40
 		var tabs := SLOTS
 		if mode == "wardrobe":
-			tabs = SLOTS.merged({glasses = "안경"} if "glasses" in Figure.kit.people[main.me.who].slots else {}).merged({brolly = "우산"})
+			tabs = SLOTS.merged({glasses = "안경"} if "glasses" in Figure.kit.people[main.me.who].slots else {}).merged({brolly = "우산"}).merged(Trinket.NAMES)
 		for k in tabs:
 			var w_ := minf(118., (654. - tabs.size() * 10.) / tabs.size())
 			_press(p, tabs[k], Rect2(x, y, w_, 46), func(): slot = k; at = 0; scroll = null; draw_all(), k == slot)
@@ -730,7 +742,7 @@ func _clothes() -> void:
 		var got: bool = main.purse.has(s, id)
 		if mode != "wardrobe":
 			var wait := Racks.when(id, hung) if mode == "clothes" and rail == "later" else ""
-			_words(b, "옷장에 있음" if got else wait if wait else "%s범" % Purse.num(Purse.price(s, id)), Rect2(4, h - 32, w - 8, 26), 16 if wait else 17, SOFT if got or wait else BLUE, true)
+			_words(b, "누구나 옷장에" if Trinket.free_(s, id) else "옷장에 있음" if got else wait if wait else "%s범" % Purse.num(Purse.price(s, id)), Rect2(4, h - 32, w - 8, 26), 16 if wait else 17, SOFT if got or wait else BLUE, true)
 	_scroll_to.call_deferred(scroll, at)
 	if mode == "wardrobe":
 		_press(p, "처음 옷으로", Rect2(520, 756, 164, 42), _first)

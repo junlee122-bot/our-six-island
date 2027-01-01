@@ -66,7 +66,7 @@ static var found := {} # what is on the head -> [hold_pose.z, which way it goes 
 ## (bake_brolly.gd), for when the rain starts everybody opens theirs at once; hair nobody measured yet is measured when it is first needed.
 const BOOK := "res://people/brolly.json"
 static func key(f: Figure) -> String:
-	return "%s %s" % [f.wears.get("hair", ""), f.wears.get("coat", "")]
+	return "%s %s%s" % [f.wears.get("hair", ""), f.wears.get("coat", ""), " " + f.wears.cap if f.wears.get("cap", "") else ""]
 static func fit(f: Figure) -> void:
 	if found.is_empty() and FileAccess.file_exists(BOOK):
 		found = JSON.parse_string(FileAccess.get_file_as_string(BOOK))
@@ -77,7 +77,7 @@ static func fit(f: Figure) -> void:
 	f.hold_pose.z = q[0]
 	f.slant = Vector3(q[1], 1., -q[2])
 static func measure(f: Figure) -> Array:
-	return _look(f, f.sk.get_children().filter(func(n): return n is MeshInstance3D and not n.is_queued_for_deletion() and n.skin and n.mesh and n.mesh.resource_path.get_basename().get_slice("-", n.mesh.resource_path.get_slice_count("-") - 1) in ["hair", "tie", "head", "hat"]))
+	return _look(f, f.sk.get_children().filter(func(n): return n is MeshInstance3D and not n.is_queued_for_deletion() and n.skin and n.mesh and n.get_meta("part", "") in ["hair", "tie", "head", "hat"]))
 ## Where the left hand is, as the bones hang now but for the arm: the chest upright, the arm as it holds.
 static func _grip(f: Figure, z: float) -> Vector3:
 	var J: Dictionary = Figure.kit.joints
@@ -93,8 +93,9 @@ static func _look(f: Figure, on: Array) -> Array:
 		var turns := []
 		for b in n.skin.get_bind_count():
 			turns.append(0 if n.skin.get_bind_name(b) in ["armL", "foreL", "handL"] else 1 if n.skin.get_bind_name(b) == "head" else 2)
-		for s in n.mesh.get_surface_count():
-			var a: Array = n.mesh.surface_get_arrays(s)
+		var mesh: Mesh = n.mesh if f.wears.get("cap", "") else n.get_meta("bare", n.mesh) # a bag moves the hair a little: that is not measured
+		for s in mesh.get_surface_count():
+			var a: Array = mesh.surface_get_arrays(s)
 			var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			var B: PackedInt32Array = a[Mesh.ARRAY_BONES]
 			var W: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
@@ -108,6 +109,13 @@ static func _look(f: Figure, on: Array) -> Array:
 						top = j
 				if turns[B[top]] and W[top] > 0.:
 					seen[Vector4i(roundi(V[v].x / .022), roundi(V[v].y / .022), roundi(V[v].z / .022), turns[B[top]])] = V[v]
+	for h in f.trinkets:
+		if is_instance_valid(h) and h.get_meta("trinket", "") == "cap":
+			for n in h.find_children("*", "MeshInstance3D", true, false):
+				for s in n.mesh.get_surface_count():
+					for q in n.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+						var v: Vector3 = neck + n.transform * q
+						seen[Vector4i(roundi(v.x / .022), roundi(v.y / .022), roundi(v.z / .022), 1)] = v
 	var P := PackedVector3Array()
 	for c in seen:
 		var v: Vector3 = seen[c]

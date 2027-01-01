@@ -162,9 +162,9 @@ func undo() -> bool:
 
 # ---- clothes. "slot:id"; your own first clothes need no line.
 func has(slot: String, id: String) -> bool:
-	return id == who or id == "" or (slot + ":" + id) in mine().own or slot == "glasses" and id == "none" or slot in ["dye", "tips"] and Salon.ONLY.get(id) == who or slot in FIRST and Racks.sold(id) == "first"
+	return id == who or id == "" or (slot + ":" + id) in mine().own or slot in Trinket.NAMES and (Trinket.free_(slot, id) or (slot + ":" + Trinket.kind(id)) in mine().own) or slot == "glasses" and id == "none" or slot in ["dye", "tips"] and Salon.ONLY.get(id) == who or slot in FIRST and Racks.sold(id) == "first"
 static func price(slot: String, id: String) -> int:
-	return Brolly.price(id) if slot == "brolly" else Salon.price(slot) if Salon.PRICE.has(slot) else int(Figure.rail()[id].price) if Figure.rail().has(id) else FIRST[slot]
+	return Trinket.price(id) if slot in Trinket.NAMES else Brolly.price(id) if slot == "brolly" else Salon.price(slot) if Salon.PRICE.has(slot) else int(Figure.rail()[id].price) if Figure.rail().has(id) else FIRST[slot]
 ## Of these, what may be paid for at that counter today. Hair, umbrellas and the like are asked about where they are sold.
 func sells(l: Dictionary, shop: String, d := day()) -> Dictionary:
 	var o := {}
@@ -182,7 +182,7 @@ func buy(l: Dictionary, shop := "clothes", d := day()) -> int:
 		return -1
 	for s in l:
 		if not has(s, l[s]):
-			m.own.append(s + ":" + l[s])
+			m.own.append(s + ":" + (Trinket.kind(l[s]) if s in Trinket.NAMES else l[s]))
 	if l.keys().any(func(s): return Salon.PRICE.has(s)) and gift():
 		m.first = "done"
 	m.beom -= sum
@@ -312,6 +312,8 @@ func open(path: String) -> String:
 			var p := str(k).split(":")
 			var n_: int = m.own.size()
 			if p.size() == 2 and Salon.PRICE.has(p[0]) and Salon.known(p[0], p[1]) and Salon.allowed(w, p[1]):
+				m.own.append(k)
+			if p.size() == 2 and p[0] in Trinket.NAMES and Trinket.ok(p[0], p[1]):
 				m.own.append(k)
 			if p.size() == 2 and p[0] == "brolly" and Brolly.KINDS.has(p[1]):
 				m.own.append(k)

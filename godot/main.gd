@@ -166,7 +166,7 @@ const NAMES := {seungjun = "승준", dowon = "도원", gangjae = "강재", minse
 var me := own("seungjun")
 
 func own(who: String) -> Dictionary:
-	return {who = who, hair = who, dye = "", tips = "", brolly = "", head = who, glasses = who, top = who, bottom = who, shoes = who}
+	return {who = who, hair = who, dye = "", tips = "", brolly = "", cap = "", bag = "", head = who, glasses = who, top = who, bottom = who, shoes = who}
 
 func become(who: String) -> void:
 	if not who in FRIENDS or who == me.who:
@@ -194,7 +194,7 @@ func become(who: String) -> void:
 var purse := Purse.new()
 var book := Book.new()
 
-const WORN := ["top", "bottom", "shoes", "hair", "dye", "tips", "brolly", "glasses"] # what can change; the face stays
+const WORN := ["top", "bottom", "shoes", "hair", "dye", "tips", "brolly", "glasses", "cap", "bag"] # what can change; the face stays
 func put_on(what: Dictionary) -> void:
 	var o := {}
 	for k in WORN:
@@ -294,7 +294,7 @@ func _hung(d: Dictionary) -> void:
 				me[k] = q[0]
 			else:
 				l[k] = q
-		if k in Purse.FIRST and d.get(k) is String and d[k].length() in range(1, 25) and not d[k] in FRIENDS and not Figure.rail().has(d[k]):
+		if k in Purse.FIRST and d.get(k) is String and d[k].length() in range(1, 25) and not d[k] in FRIENDS and not Figure.rail().has(d[k]) or k in Trinket.NAMES and d.get(k) is String and d[k].length() in range(1, 25) and not Trinket.ok(k, d[k]):
 			l[k] = [d[k], me[k]]
 	if l:
 		me.hung = l

@@ -66,6 +66,13 @@ func _next() -> void:
 			g.rotation = Vector3(.42, .2, -.3)
 			stage.add_child(g)
 			box = AABB(Vector3(-.54, -.38, -.6), Vector3(1.96, 1.96, 1.2))
+		elif p[0] in Trinket.NAMES: # as they hang on the wall: a cap a little from above and the side, a bag from behind whoever carries it
+			var g := Goods.make("w_" + p[1]) if p[1] else Node3D.new()
+			var turn := Node3D.new()
+			turn.rotation = Vector3(.3, -.6, 0) if p[0] == "cap" else Vector3(.12, -.42, 0)
+			turn.add_child(g)
+			stage.add_child(turn)
+			box = turn.transform * (AABB(Vector3(-.46, .3, -.46), Vector3(.92, .5, 1.1)) if p[0] == "cap" else AABB(Vector3(-.15, -.15, 0), Vector3(.3, .34, .14)) if p[1].begins_with("bag_blue") else AABB(Vector3(-.11, -.11, 0), Vector3(.22, .16, .08)))
 		elif p[0] == "quilt": # on a bed, seen from its foot
 			var g := Goods.make("cot")
 			(g.find_child("Quilt", true, false) as Quilt).look("cot", p[1])

@@ -1,5 +1,5 @@
 extends SceneTree
-## How an umbrella is held over each hair there is (brolly.gd): the friends', every cut of the salon, the residents' in each season.
+## How an umbrella is held over each hair there is (brolly.gd): the friends', every cut of the salon, the residents' in each season; and the first two with every cap on.
 ## After new hair, hats or people:   godot --headless --path godot --script bake_brolly.gd
 func _init() -> void:
 	_go.call_deferred()
@@ -12,8 +12,10 @@ func _go() -> void:
 	Brolly.found = {"-" = []}
 	var o := {}
 	for cut in m.FRIENDS + Salon.cuts().keys():
-		m.P.fig.dress({hair = cut})
-		o[Brolly.key(m.P.fig)] = Brolly.measure(m.P.fig)
+		for cap in [""] + Trinket.all("cap"):
+			m.P.fig.dress({hair = cut, cap = cap})
+			o[Brolly.key(m.P.fig)] = Brolly.measure(m.P.fig)
+		m.P.fig.dress({cap = ""})
 	for q in m.crowd:
 		if q.who in m.FRIENDS or Figure.LANTERNS.has(q.who):
 			continue

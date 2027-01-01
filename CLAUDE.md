@@ -67,6 +67,8 @@ godot --headless --path godot --script check_catch.gd  # 낚은 것: 잡는 순�
 godot --headless --path godot --script check_parcel.gd  # 친구 봉투와 맞바꾸기: 늦은 대답, 겹친 대답, 꽉 찬 가방, 예전 기록
 node --experimental-strip-types --no-warnings moshi-server/check_parcel.mjs  # 봉투와 맞바꾸기의 섬 장부: 한 번만, 사본, 아무렇게나 400개 섬
 node moshi-server/parcel.mjs <고도>                 # 게임 두세 개로 봉투, 맞바꾸기, 서버 쓰러짐, 예전 기록 고르기
+godot --headless --path godot --script check_trinket.gd  # 모자와 가방: 모든 머리와 윗옷, 입어 보기, 사기, 모르는 것, 친구 화면 (우산은 check_brolly.gd -- caps)
+godot --headless --path godot --script check_ankle.gd  # 바짓단과 신발: 1,656짝 모두
 godot --headless --path godot --script check_paint.gd  # 집 바깥 칠하기: 아홉 집 × 27색, 처음 색, 값, 모르는 색, 친구 집
 godot --headless --path godot --script check_shop.gd  # 가방, 팔기, 옷 사기, 저장 시험
 godot --headless --path godot --script check_racks.gd  # 옷집 진열: 상설 8, 신발 2, 제철 4, 선물은 못 사기, 새벽 5시
