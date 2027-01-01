@@ -350,21 +350,54 @@ func took(q: Array) -> Array:
 	return [true, first]
 
 # ---- to look at
+var blades: Array = [] # every tuft of grass on the island: {mm, at, was}, and which of them are out of the way now
+var mown: Array = []
+var mown_for := 0
+func mow() -> void:
+	var all := [page()]
+	for w in others:
+		if others[w]:
+			all.append(main.homes.seen[w].farm)
+	all = all.filter(func(f): return not f.tilled.is_empty())
+	var as_ := all.map(func(f): return [f.at, f.a, f.tilled]).hash()
+	if as_ == mown_for or all.is_empty() and mown.is_empty():
+		return
+	mown_for = as_
+	if blades.is_empty():
+		for g in main.isle.tufts:
+			var at := PackedVector2Array()
+			for i in g.multimesh.instance_count:
+				var o: Vector3 = g.global_transform * g.multimesh.get_instance_transform(i).origin
+				at.append(Vector2(o.x, o.z))
+			blades.append({mm = g.multimesh, at = at})
+	for q in mown:
+		q[0].set_instance_transform(q[1], q[2])
+	mown = []
+	for f in all:
+		var mid := spot(f, f.tilled[0])
+		for b in blades:
+			for i in b.at.size():
+				if b.at[i].distance_squared_to(mid) < 36. and f.tilled.any(func(j): return b.at[i].distance_squared_to(spot(f, j)) < .36):
+					var t: Transform3D = b.mm.get_instance_transform(i)
+					mown.append([b.mm, i, t])
+					b.mm.set_instance_transform(i, Transform3D(t.basis.scaled(Vector3.ONE * .001), t.origin - Vector3(0, .5, 0)))
 func lay() -> void:
 	for n in mine:
 		n.queue_free()
 	mine = _out(page())
+	mow()
 	lean()
 func lay_for(w: String) -> void:
 	for n in others.get(w, []):
 		n.queue_free()
 	others[w] = _out(main.homes.seen[w].farm) if w != main.me.who and main.homes.seen.has(w) and main.homes.seen[w].get("farm") else []
+	mow()
 func _out(f: Dictionary) -> Array:
 	var l := []
 	for i in f.get("tilled", []):
 		var n := Goods.make("tilled")
 		var p := spot(f, i)
-		n.position = Vector3(p.x, Place.walk_y(p.x, p.y) + .012, p.y)
+		n.position = Vector3(p.x, Place.walk_y(p.x, p.y) , p.y)
 		n.rotation.y = f.a + PI * (i % 2)
 		add_child(n)
 		l.append(n)
@@ -373,7 +406,7 @@ func _out(f: Dictionary) -> Array:
 		for c in [Vector2(-.56, -.56), Vector2(s.x - .44, -.56), Vector2(-.56, s.y - .44), Vector2(s.x - .44, s.y - .44)]:
 			var p: Vector2 = Vector2(f.at[0], f.at[1]) + c.rotated(-f.a) * STEP
 			var n := Goods.make("peg")
-			n.position = Vector3(p.x, Place.walk_y(p.x, p.y), p.y)
+			n.position = Vector3(p.x, Place.walk_y(p.x, p.y) + .018, p.y)
 			add_child(n)
 			l.append(n)
 	return l

@@ -24,6 +24,7 @@ function field(v: unknown): Field | null {
 export function home(page: string, who = ''): Home {
   const p = is(JSON.parse(page)), mine = is(p.mine), h = is(mine.home), look = is(h.look), me = is(p.me);
   const crops = rows(mine.crops, 5, MOST.crops), more = is(is(mine.farm).more), farm = field(mine.farm), odd = crops.flatMap((q, i) => (more[key(q)] ? [i] : []));
+  const sew = is(mine.trim)[String(me.top ?? '')];
   return {
     ...(farm && { farm }), ...(odd.length && { odd }), // only where there is something, so that a home without a field reads as it always did
     size: Math.min(2, Math.max(0, Math.trunc(Number(h.size)) || 0)), up: h.up === true,
@@ -31,6 +32,6 @@ export function home(page: string, who = ''): Home {
     put: rows(h.put, 5, MOST.put).filter((q) => num(q[4])).map((q) => [q[0] as string, q[1] === 1 ? 1 : 0, cut(q[2]), cut(q[3]), cut(q[4])]),
     yard: rows(mine.yard, 4, MOST.yard).map((q) => [q[0] as string, cut(q[1]), cut(q[2]), cut(q[3])]),
     crops: crops.map((q) => [q[0] as string, cut(q[1]), cut(q[2]), Math.trunc(q[3] as number), q[4] === true]),
-    wear: theirs(who || String(me.who ?? ''), wear_(me) ?? {}),
+    wear: theirs(who || String(me.who ?? ''), { ...wear_(me), ...(typeof sew === 'string' && /^[a-z]{1,16}:(chest|hem)$/.test(sew) && { sew }) }), // and what is sewn on the top they wear
   };
 }

@@ -200,7 +200,16 @@ func put_on(what: Dictionary) -> void:
 	for k in WORN:
 		if what.has(k):
 			o[k] = what[k]
+	if o.has("top"):
+		o.sew = Stitch.on(purse.mine(), o.top) if me.who in purse.all else ""
 	P.fig.dress(o)
+## What can be seen of it: for the others, over the line.
+func worn() -> Dictionary:
+	var o := {}
+	for k in WORN:
+		o[k] = me[k]
+	o.sew = Stitch.on(purse.mine(), me.top) if me.who in purse.all else ""
+	return o
 
 ## A turn before the mirror; the clothes change while your back is to it.
 var spin := 0.
@@ -357,7 +366,7 @@ func open_book(mode: String) -> void:
 		return
 	if play.wet or not play.job.is_empty() or not play.dip.is_empty() or not P.hop.is_empty():
 		return
-	if sea.busy() or carry.busy() or talking and not mode in ["gift", "sell", "clothes", "goods", "brolly", "salon", "furniture", "house"]:
+	if sea.busy() or carry.busy() or talking and not mode in ["gift", "sell", "clothes", "goods", "brolly", "salon", "furniture", "house", "stitch"]:
 		return
 	begin()
 	if book.visible:
@@ -383,7 +392,7 @@ func book_closed(mode: String, did: bool) -> void:
 		hud.box.visible = true
 		choices()
 		return
-	if talking and did and not mode in ["salon"] and not Book.ROOMS_.has(mode): # what was sold goes over the counter, and what was bought comes back
+	if talking and did and not mode in ["salon", "stitch"] and not Book.ROOMS_.has(mode): # what was sold goes over the counter, and what was bought comes back
 		var line: String = (Book.SAID.sold if mode == "sell" else Book.SAID.bought[mate.who]).pick_random()
 		var told := still(func():
 			hud.box.visible = true
@@ -1319,7 +1328,10 @@ func asks_of(who: String) -> Array:
 		return presents.asks(who)
 	if play.field.asks(who):
 		return play.field.asks(who)
-	return story.asks(who) + harvest.asks(who) + letters.asks(who) + Talk.asks(who)
+	var l := Talk.asks(who)
+	if who == "gwen" and play.field.page().odd: # she would like to sew it
+		l.insert(1, ["내가 찾은 무늬", "stitch"])
+	return story.asks(who) + harvest.asks(who) + letters.asks(who) + l
 func pick(i: int) -> void:
 	if story.picked(i):
 		return

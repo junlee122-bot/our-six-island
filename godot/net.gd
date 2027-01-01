@@ -383,9 +383,7 @@ func _gone(w) -> void:
 
 # ---- what the others see of you
 func _wear() -> void:
-	var o := {}
-	for k in main.WORN:
-		o[k] = main.me[k]
+	var o: Dictionary = main.worn()
 	_say({t = "wear", wear = o})
 	worn = JSON.stringify(o)
 var worn := ""
@@ -419,10 +417,7 @@ func _tell(dt: float) -> void:
 	if o.hash() != sent.hash():
 		sent = o
 		_say({"t": "as", "as": o})
-	var w := {}
-	for k in main.WORN:
-		w[k] = main.me[k]
-	if JSON.stringify(w) != worn:
+	if JSON.stringify(main.worn()) != worn:
 		_wear()
 const OFF := {act = "idle", off = true}
 ## Only what can be seen. `n` goes up whenever a movement or a feeling begins anew.

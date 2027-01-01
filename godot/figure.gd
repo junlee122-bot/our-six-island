@@ -187,8 +187,28 @@ static func into_skirt(who: String, m: ArrayMesh) -> ArrayMesh:
 			var p := v[k]
 			var t := (1. - smoothstep(.5, .58, p.y)) * (1. - smoothstep(.22, .26, absf(p.x)))
 			if low >= .42 and t > 0.:
-				p.y = lerpf(p.y, .58 - (.58 - p.y) * minf(1., .09 / (.58 - low)), t)
+				p.y = lerpf(p.y, .58 - (.58 - p.y) * minf(1., .09 / (.58 - low)) - .018, t)
 				v[k] = Vector3(p.x * (1. - .14 * t), p.y, p.z * (1. - .14 * t))
+		a[Mesh.ARRAY_VERTEX] = v
+		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	ins[who] = o
+	return o
+
+## A top that was cut to its own high waist is too short over anybody else's: let down below the ribs until it meets them.
+static func let_down(who: String, m: ArrayMesh) -> ArrayMesh:
+	if ins.has(who):
+		return ins[who]
+	ins[who] = m
+	var low := m.get_aabb().position.y
+	if low < .53:
+		return m
+	var o := ArrayMesh.new()
+	for i in m.get_surface_count():
+		var a := m.surface_get_arrays(i)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		for k in v.size():
+			var t := clampf((.68 - v[k].y) / (.68 - low), 0., 1.) * (1. - smoothstep(.2, .24, absf(v[k].x)))
+			v[k].y -= (low - .485) * t * t
 		a[Mesh.ARRAY_VERTEX] = v
 		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	ins[who] = o
@@ -234,6 +254,8 @@ func _carry(act: String) -> void:
 			light.position = m.position + q * (RING + Vector3(0, -.14, .02))
 
 ## Puts on clothes: slot -> whose. Arms come with the top, legs with the bottom.
+var cloth: ArrayMesh # the top as it is worn, and how it hangs: where 그웬 may sew (stitch.gd)
+var cloth_hang: Array = []
 func dress(what: Dictionary) -> void:
 	for slot in what:
 		if slot != "who":
@@ -252,6 +274,7 @@ func dress(what: Dictionary) -> void:
 	held = null
 	eyewear = null
 	skull = null
+	cloth = null
 	loose = {hair = [], cloth = []}
 	if hang.is_empty() and FileAccess.file_exists("res://people/sway.res"):
 		hang = load("res://people/sway.res").get_meta("of")
@@ -281,6 +304,8 @@ func dress(what: Dictionary) -> void:
 		var tex: Array = m.mesh.get_meta("tex")
 		if part[0] == "bottom" and wears.bottom != wears.top and not rail().get(from, {}).has("skirt"):
 			m.mesh = tucked(from, m.mesh)
+		if part[0] == "top" and wears.bottom != wears.top:
+			m.mesh = let_down(from + ":low", m.mesh)
 		if part[0] == "top" and rail().get(wears.get("bottom", ""), {}).has("skirt"):
 			m.mesh = into_skirt(from + ":in", m.mesh)
 		for i in tex.size():
@@ -345,6 +370,17 @@ func dress(what: Dictionary) -> void:
 		m.skin = root.get_meta("skin")
 		sk.add_child(m)
 		m.skeleton = NodePath("..")
+		if part[0] == "top":
+			cloth = m.mesh
+			cloth_hang = hang.get("%s-%s" % [kit.stand.get(from, from), part[0]], [])
+			if wears.get("sew", ""):
+				var s := Stitch.sew(cloth, wears.sew, cloth_hang)
+				if s:
+					s.skin = m.skin
+					sk.add_child(s)
+					s.skeleton = NodePath("..")
+					if cloth_hang:
+						loose.cloth.append(s)
 
 func _rot(n: String, x: float, y := 0., z := 0.) -> void:
 	if sk:

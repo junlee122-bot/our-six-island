@@ -109,6 +109,8 @@ static func known(m: Node3D, wear: Dictionary, who := "") -> Dictionary:
 		if id is String and ((id == "" or Brolly.KINDS.has(id)) if k == "brolly" else id in m.FRIENDS or id == "none" if k == "glasses" else id in m.FRIENDS or id == "" or Salon.known(k, id) if Salon.PRICE.has(k) else id in m.FRIENDS or Figure.rail().has(id)):
 			if not k in ["dye", "tips"] or who == "" or Salon.allowed(who, id):
 				o[k] = id
+	if wear.has("sew"):
+		o.sew = wear.sew if Stitch.ok(wear.sew) else ""
 	return o
 func see(m: Dictionary) -> void:
 	if m.get("wear") is Dictionary:

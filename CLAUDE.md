@@ -4,7 +4,7 @@
 
 | | 어디 | 상태 |
 | --- | --- | --- |
-| **범타듀밸리2 (모시모시 섬)** | `godot/`, `godot-forge/`, `moshi-server/`, `handover/design/design-island-3d.md`와 그 아래 44장 | 지금 만드는 새 게임. 고도 4.8. 시험 서버가 떠 있다. 친구들과의 인터넷 시험과 정식 서버는 아직이다 |
+| **범타듀밸리2 (모시모시 섬)** | `godot/`, `godot-forge/`, `moshi-server/`, `handover/design/design-island-3d.md`와 그 아래 46장 | 지금 만드는 새 게임. 고도 4.8. 시험 서버가 떠 있다. 친구들과의 인터넷 시험과 정식 서버는 아직이다 |
 | 범타듀밸리1 (웹 게임) | `app/`, `server/`, `supabase/`, `HANDOVER.md` | 친구들이 놀고 있다. **건드리지 않는다.** 고쳐 달라고 할 때만 고친다 |
 
 ## 함께 일하는 방법
@@ -64,6 +64,10 @@ godot --headless --path godot --script bake.gd     # 장면 굽기
 godot --headless --path godot --script check.gd    # 모든 길 걸어 보기
 godot --headless --path godot --script check_fish.gd  # 저절로 스물네 번 낚아 보기
 godot --headless --path godot --script check_shop.gd  # 가방, 팔기, 옷 사기, 저장 시험
+godot --headless --path godot --script check_racks.gd  # 옷집 진열: 상설 8, 신발 2, 제철 4, 선물은 못 사기, 새벽 5시
+godot --headless --path godot --script check_presents.gd  # 주민 선물: 건네기, 미루기, 입고 만난 날의 인사, 친구마다 따로
+godot --headless --path godot --script check_farm.gd  # 작은 밭: 괭이, 칸, 심는 철, 물과 거름, 특이한 품종, 중복 수확
+godot --headless --path godot --script check_stitch.gd  # 자수: 모든 윗옷의 가슴과 소매, 떼고 다시, 허리 틈
 godot --headless --path godot --script check_brolly.gd  # 우산: 모든 머리에서 우산대와 천이 머리를 뚫지 않는지 (머리나 모자를 더하면 먼저 bake_brolly.gd)
 godot --headless --path godot --script check_hall.gd  # 섬에 하나인 박물관: 맡기는 중, 먼저 맡긴 이웃, 끊김, 혼자일 때
 node --experimental-strip-types --no-warnings moshi-server/check_museum.mjs  # 박물관 장부: 한 번만, 옛 기증자, 되돌리기, 사본
@@ -172,6 +176,7 @@ npm run check                                      # 웹 게임 검사 (예전 �
 - **저절로 받는 새 판**(`godot/boot/` 첫 화면, `renew.gd`, `news.gd`, `moshi-server/src/release.ts`, `37-auto-patch.md`): 만들었고 가짜 배포에서 자동 검사까지. GPT가 진짜 윈도우에서 찾은 문제(다 받고도 안 바뀜)를 고쳤고, GPT가 `f67fa9b`를 진짜 윈도우에서 다시 확인했다. 맥은 아직 한 번도 안 켜 봤다. **꾸러미 창고는 비공개**(`moshi-patch/`, 두 시간짜리 받기 표. 지었지만 올린 적 없다). 만든 판의 폴더(`<이름>-<번호>-<기기>`)는 덮어쓰지 않고 두 벌 지킨다. **첫 화면(`boot/`), 글꼴, 프로젝트 설정은 꾸러미로 못 바꾼다.** 바꾸면 새 설치 파일이 필요하니 되도록 건드리지 않는다. `everything.gd`는 점검용이다.
 - **함께하는 달력**(39장): 회관 달력과 내 수첩, 여섯 친구의 생일, 천천히 바뀌는 하늘, 화롯가 수프, 생일 방명록, 봄 손수건 나비, **여름 불꽃 "한 박자 늦는 바다"**, **가을 "이름이 긴 채소"**, **겨울 편지 "모서리를 열어 봐"**(`godot/shared.gd`, `lights.gd`, `harvest.gd`, `letters.gd`, `moshi-server/src/shared.ts`, `post.ts`. 친구 편지의 글은 받는 친구에게만 간다). 자동 검사와 게임 두 개로 확인. **새 서버가 올라가야 수프, 방명록, 나비, 불꽃, 채소, 편지가 산다.** 네 철의 행사를 모두 지었다. **주민 스물네 명의 여름·겨울옷과 여섯 얼굴, 철마다 한 번의 작은 장면**도 이었다(`winter.mjs`, `faces.gd`, `moments.gd`).
 - **섬의 계절**(43장, 44장): 나무가 물들고 지고 앙상해지고, 낙엽과 눈이 쌓였다 천천히 녹는다(`godot/season.gd`, 눈은 `Net.sky`에서 셈해 모두 같다). 비와 눈은 사람에게도 남고 불 앞에서 빨리 마른다(`damp.gd`). 이웃의 날씨 한마디 144줄과, 선물한 음식을 정말 먹고 하는 말 24줄(`bite.gd`).
+- **보송 옷집과 작은 밭**(46장): 옷집은 날마다 열네 점(`racks.gd`), 주민 선물은 팔지 않는다(`presents.gd`, 지금 네 명). 첫 수확 뒤 괭이와 2×3에서 3×4칸 밭(`field.gd`, 아무 데나 심기는 그대로), 거름을 주면 특이한 품종, 그 무늬를 그웬이 수놓아 준다(`stitch.gd`). 표 전체(옷 85점, 선물 24벌, 작물 20종과 꽃 4종)는 나눠서 넓히는 중. **새 서버가 올라가야 친구 화면에 밭과 자수가 보인다.**
 - **주민끼리의 하루**(41장): 낮마다 한 번 누가 누구를 불러내고, 상대는 가거나 거절하고, 거절한 쪽이 다음에 먼저 부른다. 하루 한 막씩 ‘한 사람 건너’ 세 편(HK02, HK04, HK01)과 오해를 푸는 두 편(CF12, CF15. 곁에 있으면 거들 수 있다)이 번갈아 온다(`godot/town.gd`, `words/across.json`, `moshi-server/src/town.ts`). 자동 검사와 게임 두 개로 확인. **새 서버가 올라가야 여럿이 함께 본다**(그 전에는 부르기만 있고 기억과 막은 없다). 나머지 다섯 편, 후일담, 재회는 아직이다.
 - 다음: **집 안 연습 섬에서 윈도우와 맥(`38-first-install.md`) → 진짜 컴퓨터 두 대와 시험 서버 한 번(날은 운영자가 정한다)** → 나머지 주민의 이야기. **차례는 `33-review-and-plan.md` 끝 한곳에만 적는다.** 낮과 밤 음악 두 곡(일레븐랩스, `21-music.md`)은 하루 한도가 풀리면.
 - **보류**(뺀 것이 아니다): 공용 탈것(지금 시안이 마음에 안 들어서. 요동이는 그대로 민재만), 다른 섬으로의 이사와 아랫섬(돌담포구), 갈대섬, 귤섬(이름과 집 여섯 채의 자리만 33장에. 지금은 갈 수 없다).

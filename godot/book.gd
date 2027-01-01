@@ -41,7 +41,7 @@ func _init() -> void:
 	visible = false
 
 func mirror() -> bool: # you turn to face yourself
-	return visible and mode in ["clothes", "goods", "brolly", "wardrobe", "salon"]
+	return visible and mode in ["clothes", "goods", "brolly", "wardrobe", "salon", "stitch"]
 func under() -> bool: # choosing an umbrella you stand under it, indoors or not
 	return visible and (mode == "brolly" or mode == "wardrobe" and slot == "brolly")
 func shop() -> bool:
@@ -187,6 +187,8 @@ func draw_all() -> void:
 		FolkPages.folk(self)
 	elif mode == "fish":
 		FishPage.draw(self)
+	elif mode == "stitch":
+		Stitch.draw(self)
 	elif mode == "seeds":
 		SeedPage.draw(self)
 	elif mode == "mail":

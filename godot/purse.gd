@@ -370,6 +370,8 @@ func open(path: String) -> String:
 			m.gifts = Presents.clean(o.gifts)
 		if o.get("farm") is Dictionary: # the small field, its compost and the odd ones (field.gd)
 			m.farm = Field.clean(o.farm)
+		if o.get("trim") is Dictionary: # what 그웬 has sewn on (stitch.gd)
+			m.trim = Stitch.clean(o.trim)
 		var town_ := _town(o.get("town")) # what you saw between the residents, and, played alone, all that has been
 		if town_:
 			m.town = town_
