@@ -121,6 +121,8 @@ func _init() -> void:
 						ok("%s: you stand before the camera" % who, m.snap.on())
 						m.snap.stop()
 						ok("%s: and need not" % who, m.talking and m.hud.picks.visible and not m.snap.on())
+					elif ask[1] is String and m.trade.asks(who, ask[1]): # not their hour: they say so, and the talk goes on
+						ok("%s: '%s' is for another hour" % [who, want[i]], not m.book.visible and m.talking and m.full != "")
 					elif ask[1] is String:
 						ok("%s: '%s' opens" % [who, want[i]], m.book.visible or m.story.running())
 						m.story.stop()

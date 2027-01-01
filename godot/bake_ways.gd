@@ -57,7 +57,7 @@ func go() -> void:
 	for w in Days.SOLO:
 		for i in 2:
 			ends["out:%s.%d" % [w, i]] = Vector2(Days.SOLO[w].stops[i][0], Days.SOLO[w].stops[i][1])
-	for f in Days.FAIR.values():
+	for f in Days.FAIR.values() + Days.BREAKS:
 		ends["out:" + f.id] = Vector2(f.at[0], f.at[1])
 	for i in Days.PAIRS.size():
 		for j in 2:
@@ -102,6 +102,10 @@ func go() -> void:
 		for i in ks.size():
 			for j in range(i + 1, ks.size()):
 				want[ks[i] + ">" + ks[j]] = true
+		for f in Days.BREAKS:
+			if f.who == w:
+				for k in ks:
+					want[k + ">out:" + f.id] = true
 		if Days.SOLO.has(w):
 			var o := ["out:%s.0" % w, "out:%s.1" % w]
 			for p in Days.PAIRS.size():

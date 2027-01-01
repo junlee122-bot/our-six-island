@@ -127,7 +127,7 @@ static func folk(b: Book) -> void:
 	if shots:
 		b._press(p, "사진 %d장" % shots, Rect2(758, 252, 124, 38), func(): AlbumPage.whose = who; AlbumPage.pick = ""; b.turn("snaps")).name = "Snaps"
 	b._words(p, name, Rect2(956, 60, 300, 62), 48, Book.INK, false, true)
-	b._words(p, Cast.work(who).trim_suffix(", 손님") if b.main.ledger.lives(who) else Cast.work(who), Rect2(958, 128, 340, 34), 22, Book.SOFT)
+	b._words(p, (Cast.work(who).trim_suffix(", 손님") if b.main.ledger.lives(who) else Cast.work(who)) + b.main.trade.brief(who), Rect2(958, 128, 346, 34), 20, Book.SOFT).name = "Work"
 	b._words(p, "집: " + home(b, who), Rect2(958, 156, 340, 28), 18, Book.SOFT)
 	b._words(p, Bond.NAMED[Bond.step(r.n)], Rect2(958, 184, 340, 40), 29, CORAL)
 	bar(p, int(r.n), Rect2(958, 232, 330, 14))
@@ -135,7 +135,8 @@ static func folk(b: Book) -> void:
 	if not b.main.shop.inside() and b.main.look_at_map(who, true): # the map is for out of doors
 		b._press(p, "지도에서 찾기", Rect2(1140, 256, 164, 44), func(): b.main.look_at_map(who))
 	b._words(p, "지금 " + b.main.story.days.tell(who), Rect2(714, 300, 590, 28), 20, CORAL)
-	b._words(p, tale(b.main, who), Rect2(714, 324, 590, 24), 17, Book.BLUE)
+	var news := tale(b.main, who)
+	b._words(p, news if news else b.main.trade.line(who), Rect2(714, 324, 590, 24), 17, Book.BLUE).name = "Told"
 	var y := 342.
 	var today := Purse.day()
 	if full:

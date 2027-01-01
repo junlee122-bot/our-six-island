@@ -39,6 +39,27 @@ const PAIRS := [
 	{who = ["lux", "shanks"], at = [[11.8, 28.4], [13.1, 27.8]], say = ["고래랑 팔씨름한 거요, 길이 쟀어요?", "팔 길이 말이냐, 고래 길이 말이냐!", "허풍 길이요!", "하하! 그건 줄자가 모자라지!"]},
 	{who = ["himmel", "beatrice"], at = [[-10.4, -3.4], [-9.2, -4.2]], say = ["이 책 속 용사, 나랑 닮았지?", "삽화가 번진 거야.", "번져도 멋있다는 뜻이네.", "…책 덮는 거야."]}]
 const PAIR_TALK := ["둘이서 이야기하던 중이었어요.", "이야기가 막 재미있어지던 참이에요."]
+## A moment away from the counter: those who keep a shop all day long. Two of the four every day, one in the morning and one before the sun goes down.
+const BREAKS := [
+	{who = "thresh", id = "b0.0", at = [20., -5., -.4, "polish"], say = ["이 등은 어젯밤에 혼자 켜져 있었어요, 후후.", "유리를 닦으면 누가 다녀갔는지 보여요."], talk = ["가로등 유리를 닦으러 나왔어요. 밤이 지나가다 비춰 볼 수 있게요.", "가게요? 잠깐은 등불들끼리도 잘 있어요."]},
+	{who = "nasera", id = "b1.0", at = [-3.2, 4.6, 2.4, "peep"], say = ["광장 화분, 이상 없음. 잎 열두 장.", "물은 아침에 주었습니다. 그늘만 확인합니다."], talk = ["광장 화분을 보러 나왔습니다. 제가 안 보면 아무도 잎을 세지 않습니다.", "씨앗이 필요하시면 서랍을 여셔도 됩니다. 값은 적혀 있습니다."]},
+	{who = "hyungman", id = "b2.0", at = [26., -6., 3., ""], say = ["점심 산책은 외근으로 칩니다.", "단팥빵이냐 크루아상이냐. 이게 오늘의 제일 큰 결재예요."], talk = ["아내 몫까지 사려고 나왔어요. 하나만 사 가면 집이 좁아지거든요.", "안내소는 아내가 지키고 있어요. 솔직히 저보다 잘합니다."]},
+	{who = "jjajang", id = "b3.0", at = [2.2, 6.6, -2.8, "holler"], say = ["광장 배달 완료입니다! 다음은 아직 안 정했습니다!", "편지 왔습니다! …제 가방이 왔습니다!"], talk = ["배달 나왔습니다! 광장은 하루에 한 번은 밟아야 합니다!", "우체국 편지 칸은 열려 있습니다! 제가 없어도 편지는 있습니다!"]}]
+const AWAY_AT := [380., 1500.]
+const AWAY_FOR := 230.
+## The one who is out for a moment, u seconds into the day.
+func away(u: float) -> Dictionary:
+	for i in 2:
+		if u >= AWAY_AT[i] and u < AWAY_AT[i] + AWAY_FOR:
+			return BREAKS[posmod(day() + i * 2, 4)]
+	return {}
+## Seconds until they are back at the counter; 0 when nobody can say.
+func back(who: String) -> float:
+	var u := since()
+	for i in range(0, 90):
+		if stop(who, u + i * 10.) == "":
+			return i * 10. + 40. if i else 40.
+	return 0.
 static var WAYS := {}
 var main: Node3D
 var s: Story
@@ -86,7 +107,7 @@ func fair(who: String) -> Dictionary:
 			return FAIR[k]
 	return {}
 static func _fair(k: String) -> Dictionary: # by the name of the place
-	for f in FAIR.values():
+	for f in FAIR.values() + BREAKS:
 		if f.id == k.trim_prefix("out:"):
 			return f
 	return {}
@@ -94,15 +115,16 @@ static func _fair(k: String) -> Dictionary: # by the name of the place
 func since() -> float:
 	return fposmod(main.net.now(), Net.DAYS) if main.net.url else 0. if main.sky.time != was else fposmod(beat, LAST) # the hour has just turned: what beat still says is the night's
 ## Which stop they are at, or on the way to, now; "" when they are at work like every day.
-func stop(who: String) -> String:
-	if main.sky.time != "day" or main.harvest == null:
+func stop(who: String, u := since()) -> String:
+	if main.sky.time != "day" or main.harvest == null or u > LAST:
 		return ""
+	if away(u).get("who", "") == who and main.sky.weather == "clear":
+		return away(u).id
 	if not SOLO.has(who):
 		return town.stop(who)
 	var f := fair(who)
 	if f:
 		return f.id
-	var u := since()
 	var l := today(day())
 	for i in 2:
 		if who in who_of(l[i]):

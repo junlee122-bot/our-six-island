@@ -143,7 +143,7 @@ static func opens(main: Node3D) -> String:
 	return "해가 지면 문을 열어요" if s < 0. else "%s, %s에 문을 열어요" % [long(s), hour(Kst.clock(Kst.now() + s))]
 ## What the hour is good for, for the foot of the page.
 static func soon(main: Node3D) -> String:
-	return "노을이 지면 밤 골동품과 카드 탁자, 윷판이 열려요" if main.sky.time == "day" else "밤 골동품, 카드 탁자, 윷판이 열려 있어요"
+	return "노을이 지면 골동품, 카드, 윷판 · " + main.trade.tonight() if main.sky.time == "day" else "밤 골동품, 카드 탁자, 윷판이 열려 있어요"
 static func hour(c: Dictionary) -> String:
 	return "%s %d시" % ["오전" if c.hour < 12 else "오후", (int(c.hour) + 11) % 12 + 1] + (" %d분" % c.minute if c.minute else "")
 ## Seoul's hour, and where the island's sky stands: they are two things, and both are told.

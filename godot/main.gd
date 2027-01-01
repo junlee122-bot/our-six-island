@@ -486,6 +486,7 @@ var damp: Damp
 var bite: Bite
 var morrow: Morrow
 var news: News
+var trade: Trade
 var tea := 0 # sips left in your cup
 var sipped := true # this one has been drunk
 var how := 1
@@ -530,6 +531,7 @@ func _extras() -> void:
 	add_child(renew)
 	renew.setup(self)
 	news = News.new(self)
+	trade = Trade.new(self)
 	shared = Shared.new(self)
 	feast = Feast.new(self)
 	knack = Knack.new(self)
@@ -798,7 +800,7 @@ func nearest() -> Array:
 	if n and not play.at_work():
 		return ["talk", Talk.with(n.name) + " 말하기"]
 	if way_in:
-		return ["enter", story.nests.label(way_in.id) if Nests.HOST.has(way_in.id) else Shop.about(way_in.id).name + ("에 들어가기" if shop.open_now(way_in.id) else "은 해가 지면 열려요" + ("" if Year.till(self, "dusk") < 0. else " · " + Year.long(Year.till(self, "dusk"))))]
+		return ["enter", story.nests.label(way_in.id) if Nests.HOST.has(way_in.id) else Shop.about(way_in.id).name + (("에 들어가기" + (" · " + trade.plate(way_in.id) if trade.plate(way_in.id) else "")) if shop.open_now(way_in.id) else "은 해가 지면 열려요" + ("" if Year.till(self, "dusk") < 0. else " · " + Year.long(Year.till(self, "dusk"))))]
 	if parcel.now.swap and friend_near() == parcel.now.swap.with: # they have laid something out
 		return ["friend", "%s 맞바꾸기" % Talk.with(NAMES[friend_near()])]
 	var word := (feast.offer() if feast.offer() else spring.offer() if spring.offer() else lights.offer() if lights.offer() else harvest.offer() if harvest.offer() else letters.offer() if letters.offer() else meal.offer() if meal.offer() else morrow.offer() if morrow.offer() else story.days.town.offer() if story.days.town.offer() else news.offer()) if not play.at_work() else [] # after everybody and every door: something new never takes an old thing's place
@@ -1452,6 +1454,9 @@ func pick(i: int) -> void:
 		return
 	if ask[1] is String and str(ask[1]).begins_with("fold_"):
 		letters.answer(ask[1])
+		return
+	if ask[1] is String and mate and trade.asks(mate.who, ask[1]): # the hour, or the place, is not for that
+		show_lines([trade.word(mate.who, trade.asks(mate.who, ask[1])), trade.again(mate.who) + "."], choices)
 		return
 	if ask[1] is String: # the counter
 		open_book(ask[1])
@@ -2227,6 +2232,7 @@ func tick(dt: float, now := false) -> void:
 		p.fig.update(dt, p.get("v", 0.), "sit" if p.act == "sit" else "idle" if p.fig.feel_on else "wave" if p.hi > 0. else "idle" if p.act == "wave" else p.act, 1. if p.fig.parts.umbrella.visible or lit else 0., see, glow)
 	net.step(dt)
 	news.step(dt)
+	trade.step(dt)
 	feast.step(dt)
 	damp.step(dt)
 	bite.step(dt)

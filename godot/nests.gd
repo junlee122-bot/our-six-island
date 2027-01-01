@@ -131,7 +131,7 @@ static func where(m: Node3D, who: String):
 	var k := room_of(who)
 	if k == "":
 		return null
-	return k if t == "night" else WORK[who]
+	return k if t == "night" and not (m.trade and m.trade.stays(who)) else WORK[who]
 ## Who has no house here yet comes to work with the first boat and goes home with the last, whoever they are. What a shop opens for stays open:
 ## the two who begin when it grows dark stay through the night and take the morning boat instead.
 const BOAT := "boat"

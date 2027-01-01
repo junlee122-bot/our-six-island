@@ -354,6 +354,8 @@ func hours(now := false) -> void:
 			continue
 		var to: Array = Nests.spot(main, q.who, k)
 		if q.p.distance_to(to[0]) < 1. and (q.act != "sit" or to[2] >= 0) or not now and days and days.going.has(q.who):
+			if now and k != Nests.BOAT: # they stand there already: say so, or nobody would know what they are out for
+				Days.mark(q, Days.node(q.who, k, main.sky.time))
 			continue
 		if not now and days and days.send(q, to, k): # on their own feet
 			continue
@@ -483,12 +485,17 @@ func doing(k: String) -> bool:
 				P.want = s.a
 				main.glide(s.p)
 		"sell", "clothes", "wardrobe":
+			if k == "clothes" and main.trade.state("makima"):
+				main.toast(main.trade.note("clothes"))
+				return true
 			for q in main.crowd: # through whoever keeps the shop
 				if q.who == {sell = "thresh", clothes = "makima"}.get(k, "") and inside_at(q.p) == id: # at night you serve yourself
 					main.talk_to(q)
 					main.show_lines([{sell = "어디 볼까요. 저울은 거짓말을 못 해요, 후후.", clothes = "입어 봐요. 거울 앞까지는 세 걸음이에요."}[k]], main.open_book.bind(k))
 					return true
 			main.open_book(k)
+		"brolly", "today" when main.trade.state("thresh"):
+			main.toast(main.trade.note("lamps"))
 		"brolly":
 			look(Vector2(-4.75, 2.75))
 			main.play._work("drawer", func(): pass, .7)
