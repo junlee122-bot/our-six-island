@@ -280,14 +280,22 @@ func _steam(at: Vector3, spread: float, n: int) -> void:
 	p.draw_pass_1 = q
 	add_child(p)
 
+## Light that goes round corners and mist with a body both count in one kind of picture (R32_UINT, atomic). A graphics card that has none falls over at the
+## first frame, so there these two, and only these two, are left out. The card itself is asked, not its name: wherever they worked, they stay.
+static var able := -1
+static func can() -> bool:
+	if able < 0:
+		var d := RenderingServer.get_rendering_device()
+		able = int(d == null or d.texture_is_format_supported_for_usage(RenderingDevice.DATA_FORMAT_R32_UINT, RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_ATOMIC_BIT))
+	return able == 1
 func set_quality(q: int) -> void:
 	quality = q
 	var vp := get_viewport()
-	env.sdfgi_enabled = q == 0
+	env.sdfgi_enabled = q == 0 and can()
 	env.ssil_enabled = q == 0
 	env.ssao_enabled = q < 2
 	env.ssr_enabled = q < 2
-	env.volumetric_fog_enabled = q < 2
+	env.volumetric_fog_enabled = q < 2 and can()
 	cam_attr.dof_blur_far_enabled = q < 2
 	cam_attr.dof_blur_near_enabled = q < 2
 	vp.scaling_3d_scale = [1., 1., .75][q]
