@@ -1,19 +1,15 @@
-# Deploys the Cloudflare village server (server/, Workers + Durable Objects)
-# when it changes on main. The game engine in app/*.ts is bundled into the
-# Worker, so engine changes redeploy too (both servers must judge alike).
-#
-# Needs repository secrets (Settings → Secrets and variables → Actions):
-#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, SUPABASE_SERVICE_ROLE_KEY
-# optional: HH_IP_SALT. If any required secret is missing the job is skipped
-# quietly (green), so this workflow is harmless before the account exists.
+# 범타듀 밸리 (1편) is closed. This puts the 'closed' answer (farewell/worker) over the old village server, under
+# the same name, and takes the Supabase key away from it. What the server had kept is not touched.
+# It has nothing to do with the server of 범타듀밸리2 (moshi-*).
+# Needs the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
 name: Deploy Worker
 
 on:
   push:
     branches: [main]
     paths:
-      - 'server/**'
-      - 'app/*.ts'
+      - 'farewell/closed.js'
+      - 'farewell/worker/**'
       - '.github/workflows/deploy-worker.yml'
   workflow_dispatch:
 
@@ -27,40 +23,21 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    env:
+      WRANGLER_SEND_METRICS: 'false'
     steps:
-      - name: Check secrets
-        id: secrets
-        env:
-          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          SB_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ] && [ -n "$SB_KEY" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Cloudflare secrets are not set; skipping the Worker deploy."
-          fi
       - uses: actions/checkout@v4
-        if: steps.secrets.outputs.ready == 'true'
       - uses: actions/setup-node@v4
-        if: steps.secrets.outputs.ready == 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
-      - if: steps.secrets.outputs.ready == 'true'
-        run: npm ci
-      - if: steps.secrets.outputs.ready == 'true'
-        run: npx tsc --noEmit
-      - if: steps.secrets.outputs.ready == 'true'
-        run: node --experimental-strip-types --test tests/server-village.test.mjs
-      - name: Deploy
-        if: steps.secrets.outputs.ready == 'true'
+      - run: npm ci
+      - run: node --experimental-strip-types --test tests/farewell.test.mjs
+      - name: Deploy, then drop the old keys
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WRANGLER_SEND_METRICS: 'false'
         run: |
           # The secret must be the bare 32-character Account ID; tolerate a stray
           # label line, spaces or a trailing newline from copy-paste (a first
@@ -73,30 +50,8 @@ jobs:
           export CLOUDFLARE_ACCOUNT_ID="$ids"
           CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
           export CLOUDFLARE_API_TOKEN
-          npx wrangler deploy --config server/wrangler.jsonc
-      - name: Set Worker secrets
-        if: steps.secrets.outputs.ready == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          HH_IP_SALT: ${{ secrets.HH_IP_SALT }}
-          WRANGLER_SEND_METRICS: 'false'
-        # Values go through stdin only: never on the command line, in files or in logs.
-        run: |
-          # The secret must be the bare 32-character Account ID; tolerate a stray
-          # label line, spaces or a trailing newline from copy-paste (a first
-          # deploy failed with code 7003 on a two-line value).
-          ids=$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | grep -oiE '[0-9a-f]{32}' | sort -u)
-          if [ "$(printf '%s\n' "$ids" | grep -c .)" != 1 ]; then
-            echo "::error::CLOUDFLARE_ACCOUNT_ID should hold exactly one 32-character Account ID (Workers & Pages → Account ID)."
-            exit 1
-          fi
-          export CLOUDFLARE_ACCOUNT_ID="$ids"
-          CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
-          export CLOUDFLARE_API_TOKEN
-          SUPABASE_SERVICE_ROLE_KEY="$(printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | tr -d '[:space:]')"
-          printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --config server/wrangler.jsonc
-          if [ -n "$HH_IP_SALT" ]; then
-            printf '%s' "$HH_IP_SALT" | npx wrangler secret put HH_IP_SALT --config server/wrangler.jsonc
-          fi
+          npx wrangler deploy --config farewell/worker/wrangler.jsonc
+          kept=$(npx wrangler secret list --config farewell/worker/wrangler.jsonc --format json)
+          for key in SUPABASE_SERVICE_ROLE_KEY HH_IP_SALT; do
+            case "$kept" in *"\"$key\""*) npx wrangler secret delete "$key" --config farewell/worker/wrangler.jsonc ;; esac
+          done

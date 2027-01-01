@@ -1,5 +1,7 @@
 # 범타듀 밸리 데스크톱 앱 (Tauri 2)
 
+> 범타듀 밸리는 2027-01-01에 문을 닫아 설치 파일을 더 만들지 않습니다(`desktop.yml`도 지웠습니다). 아래는 그때의 기록입니다.
+
 친구 7명이 Windows·macOS에서 설치해서 쓰는 데스크톱 버전이에요. 게임 자체는
 GitHub Pages와 **같은 정적 웹 빌드**(`scripts/build-standalone.mjs`)이고, 이 폴더는
 그 빌드를 감싸는 얇은 네이티브 창(Tauri)만 담고 있어요. 서버(Supabase Edge
@@ -18,7 +20,6 @@ desktop/
       ├─ main.rs, lib.rs     플러그인 등록, 창 생성, 다운로드 처리
       └─ desktop-init.js     게임보다 먼저 주입: F11 전체 화면, 외부 링크 → 기본 브라우저
 app/desktop-bridge.ts        게임 코드와 셸을 잇는 브리지 (아래 "연결 지점")
-.github/workflows/desktop.yml  태그 푸시 → Windows/macOS 설치 파일 → 초안 릴리스
 ```
 
 ## 명령어

@@ -1,5 +1,7 @@
 # 범타듀 밸리 인수인계 (Claude Code → ChatGPT)
 
+> **2027-01-01 섭종.** 게임 주소에는 작별 화면(`farewell/`)만 남습니다. 아래는 운영하던 때의 기록이고, 배포 방법은 더 이상 맞지 않습니다. 지금 상태는 [README](README.md) 맨 위를 봅니다.
+
 작성일: 2026-09-27 · 저장소: `junlee122-bot/our-six-island` · 작업 브랜치: `claude/dreamy-einstein-x142a5` (= `main`과 동일 시점까지 반영)
 
 이 문서 하나로 지금 상태, 처음 ChatGPT/Codex 코드와의 차이, 남은 작업, 운영 방법을 파악할 수 있게 정리했습니다. 세부 설계·점검 문서는 `handover/design/`에 있습니다. 화면·에셋을 건드리기 전에는 **`handover/STYLE-AND-SOURCES.md`**(미감 규칙과 자료 출처)를 먼저 읽으세요.

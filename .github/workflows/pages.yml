@@ -1,10 +1,13 @@
-# Builds the site in CI and deploys it as a GitHub Pages artifact, so build
-# output is never committed. Requires Settings → Pages → Source: "GitHub Actions".
+# 범타듀 밸리 (1편) is closed. The address now holds one still page, farewell/site, put up as it is:
+# nothing is built, and the game itself (app/, server/, supabase/) is not published any more.
 name: Deploy Pages
 
 on:
   push:
     branches: [main]
+    paths:
+      - 'farewell/site/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -17,30 +20,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npm test
-      - name: Build site
-        run: node scripts/build-standalone.mjs --out _site
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
   deploy:
-    needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: farewell/site
       - id: deployment
         uses: actions/deploy-pages@v4

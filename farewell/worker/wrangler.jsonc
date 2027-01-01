@@ -1,0 +1,12 @@
+// 범타듀 밸리 1편 서버 자리에 놓는 '문 닫음' 응답. 이름과 저장 표시(v1)는 예전 server/wrangler.jsonc와 같아야 그 자리를 덮는다.
+// Supabase 주소도 비밀 값도 없다. 범타듀밸리2의 서버(moshi-*)와는 상관없다.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "bumtadew-village",
+  "main": "worker.js",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": true,
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "VILLAGE", "class_name": "Village" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Village"] }]
+}

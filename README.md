@@ -1,8 +1,15 @@
 # 범타듀 밸리 · 여덟 친구의 마을
 
+> **이 게임은 문을 닫았습니다 (2027-01-01).** [게임 주소](https://junlee122-bot.github.io/our-six-island/)에는 "범타듀밸리2에서 만나요" 한 화면만 남습니다.
+>
+> - 남은 화면: `farewell/site/`. 글자를 바꾸려면 `farewell/draw.py`.
+> - 예전 서버 자리(Cloudflare `bumtadew-village`, Supabase `hohyeon-auth`·`hohyeon-api`)에는 "문을 닫았어요"만 답하는 `farewell/worker/`·`farewell/functions/`를 놓습니다.
+> - `app/`·`server/`·`supabase/`·`desktop/`의 소스는 배포하지 않습니다. 범타듀밸리2의 도구가 일부(카드 규칙, 그림)를 읽으므로 지우지 않습니다.
+> - 아래는 운영하던 때의 기록입니다.
+
 호현지방의 작은 마을 **범타듀 밸리**에서 친구 여덟 명이 각자의 캐릭터로 만나 산책하고, 옷을 갈아입고, 방을 꾸미고, 회관과 카지노에서 함께 미니게임을 하는 브라우저 게임입니다. 친구끼리 쓰는 비상업 프로젝트입니다.
 
-[바로 플레이](https://junlee122-bot.github.io/our-six-island/) · [현재 상태와 다음 할 일](GAME_PROGRESS.md) · [에셋 출처](ASSETS.md) · [계정·서버 운영](ACCOUNTS.md)
+[현재 상태와 다음 할 일](GAME_PROGRESS.md) · [에셋 출처](ASSETS.md) · [계정·서버 운영](ACCOUNTS.md)
 
 ## 마을 둘러보기
 
