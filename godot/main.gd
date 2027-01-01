@@ -725,6 +725,8 @@ func nearest() -> Array:
 	if way_in and n and way_in.p.distance_to(P.p) < n.p.distance_to(P.p) and Nests.room_of(n.who) != way_in.id: # no knocking while they stand beside you # right at the door, whoever stands beside it
 		n = {}
 	var left: String = story.days.town.at()
+	if left and story.days.town.live(): # two of them stand at something and look round for a hand
+		return story.days.town.offer()
 	if left and n and story.days.town.helps(left) and story.days.town.props[left].p.distance_to(P.p) < n.p.distance_to(P.p): # what waits for your hand just this once
 		return story.days.town.offer()
 	var i: int = carry.near(P.p, .8 if n else 1.1)

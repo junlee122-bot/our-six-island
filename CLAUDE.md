@@ -121,7 +121,7 @@ godot --headless --path godot --script check_sky.gd  # 천천히 바뀌는 하�
 godot --headless --path godot --script check_hours.gd  # 남은 시간, 닫힌 문, 이야기가 기다리는 때, 낮의 연습
 godot --headless --path godot --script check_apart.gd  # 내 이야기 중에는 남에게 안 보이기: 모든 주민의 모든 장 (-- friends, 또는 주민 이름 몇 개씩)
 godot --headless --path godot --script check_cast.gd  # 주민 명단: 스물다섯 번째 손님, 순서와 이름 바꾸기, 옛 판, 100명
-godot --headless --path godot --script check_across.gd  # 주민끼리 부르고 거절하고 기억하기, 한 사람 건너 아홉 막, 내 기록 (-- plan, meet, tales, page로 나눠서)
+godot --headless --path godot --script check_across.gd  # 주민끼리 부르고 거절하고 기억하기, 한 사람 건너 아홉 막과 오해 두 편, 둘의 오해를 거들기, 내 기록 (-- plan, meet, nobody, tales, hand, page, late로 나눠서)
 node --experimental-strip-types --no-warnings moshi-server/check_town.mjs  # 주민 사이의 장부: 아무도 없으면 안 적히기, 한 번만, 사본
 node moshi-server/town.mjs <고도>                   # 게임 두 개로 주민 이야기 한 막, 마흔 날 뒤
 godot --headless --path godot --script check_mates.gd  # 거친 줄에서 친구가 튀지 않고 걷는지
@@ -171,7 +171,7 @@ npm run check                                      # 웹 게임 검사 (예전 �
 - **저절로 받는 새 판**(`godot/boot/` 첫 화면, `renew.gd`, `news.gd`, `moshi-server/src/release.ts`, `37-auto-patch.md`): 만들었고 가짜 배포에서 자동 검사까지. GPT가 진짜 윈도우에서 찾은 문제(다 받고도 안 바뀜)를 고쳤고, GPT가 `f67fa9b`를 진짜 윈도우에서 다시 확인했다. 맥은 아직 한 번도 안 켜 봤다. **꾸러미 창고는 비공개**(`moshi-patch/`, 두 시간짜리 받기 표. 지었지만 올린 적 없다). 만든 판의 폴더(`<이름>-<번호>-<기기>`)는 덮어쓰지 않고 두 벌 지킨다. **첫 화면(`boot/`), 글꼴, 프로젝트 설정은 꾸러미로 못 바꾼다.** 바꾸면 새 설치 파일이 필요하니 되도록 건드리지 않는다. `everything.gd`는 점검용이다.
 - **함께하는 달력**(39장): 회관 달력과 내 수첩, 여섯 친구의 생일, 천천히 바뀌는 하늘, 화롯가 수프, 생일 방명록, 봄 손수건 나비, **여름 불꽃 "한 박자 늦는 바다"**, **가을 "이름이 긴 채소"**, **겨울 편지 "모서리를 열어 봐"**(`godot/shared.gd`, `lights.gd`, `harvest.gd`, `letters.gd`, `moshi-server/src/shared.ts`, `post.ts`. 친구 편지의 글은 받는 친구에게만 간다). 자동 검사와 게임 두 개로 확인. **새 서버가 올라가야 수프, 방명록, 나비, 불꽃, 채소, 편지가 산다.** 네 철의 행사를 모두 지었다. **주민 스물네 명의 여름·겨울옷과 여섯 얼굴, 철마다 한 번의 작은 장면**도 이었다(`winter.mjs`, `faces.gd`, `moments.gd`).
 - **섬의 계절**(43장, 44장): 나무가 물들고 지고 앙상해지고, 낙엽과 눈이 쌓였다 천천히 녹는다(`godot/season.gd`, 눈은 `Net.sky`에서 셈해 모두 같다). 비와 눈은 사람에게도 남고 불 앞에서 빨리 마른다(`damp.gd`). 이웃의 날씨 한마디 144줄과, 선물한 음식을 정말 먹고 하는 말 24줄(`bite.gd`).
-- **주민끼리의 하루**(41장): 낮마다 한 번 누가 누구를 불러내고, 상대는 가거나 거절하고, 거절한 쪽이 다음에 먼저 부른다. 하루 한 막씩 ‘한 사람 건너’ 세 편(HK02, HK04, HK01)이 번갈아 온다(`godot/town.gd`, `words/across.json`, `moshi-server/src/town.ts`). 자동 검사와 게임 두 개로 확인. **새 서버가 올라가야 여럿이 함께 본다**(그 전에는 부르기만 있고 기억과 막은 없다). 나머지 다섯 편, 후일담, 재회는 아직이다.
+- **주민끼리의 하루**(41장): 낮마다 한 번 누가 누구를 불러내고, 상대는 가거나 거절하고, 거절한 쪽이 다음에 먼저 부른다. 하루 한 막씩 ‘한 사람 건너’ 세 편(HK02, HK04, HK01)과 오해를 푸는 두 편(CF12, CF15. 곁에 있으면 거들 수 있다)이 번갈아 온다(`godot/town.gd`, `words/across.json`, `moshi-server/src/town.ts`). 자동 검사와 게임 두 개로 확인. **새 서버가 올라가야 여럿이 함께 본다**(그 전에는 부르기만 있고 기억과 막은 없다). 나머지 다섯 편, 후일담, 재회는 아직이다.
 - 다음: **집 안 연습 섬에서 윈도우와 맥(`38-first-install.md`) → 진짜 컴퓨터 두 대와 시험 서버 한 번(날은 운영자가 정한다)** → 나머지 주민의 이야기. **차례는 `33-review-and-plan.md` 끝 한곳에만 적는다.** 낮과 밤 음악 두 곡(일레븐랩스, `21-music.md`)은 하루 한도가 풀리면.
 - **보류**(뺀 것이 아니다): 공용 탈것(지금 시안이 마음에 안 들어서. 요동이는 그대로 민재만), 다른 섬으로의 이사와 아랫섬(돌담포구), 갈대섬, 귤섬(이름과 집 여섯 채의 자리만 33장에. 지금은 갈 수 없다).
 - 정하지 않은 게임 고민거리는 `22-open-questions.md`, 범의 크기 제안은 `23-money-and-streets.md`(아직 정하지 않음).

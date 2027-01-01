@@ -376,5 +376,193 @@
    "recall": "그날 네 부두, 오늘도 영업해?",
    "ordinary": "결승선 들고 뛰어 봤어? 바람이 뒤에서 막 밀어!"
   }
+ },
+ {
+  "id": "CF12",
+  "title": "잘 치워 둔 헝겊",
+  "cast": [
+   "valkyrie",
+   "ttukkang"
+  ],
+  "acts": [
+   {
+    "id": "CF12.1",
+    "title": "가려진 색",
+    "at": "bench",
+    "who": [
+     "valkyrie",
+     "ttukkang"
+    ],
+    "pace": 4.2,
+    "lines": [
+     [
+      "valkyrie",
+      "그 천 와 갰노? 색 두 개 나란히 보던 참인데.",
+      "calm",
+      "peep"
+     ],
+     [
+      "ttukkang",
+      "아. 다 쓴 줄 알았어.",
+      "gasp",
+      ""
+     ],
+     [
+      "valkyrie",
+      "이쪽 끝에 집게 꽂을게. 이거 달렸을 땐 그대로 놔둬라.",
+      "calm",
+      ""
+     ],
+     [
+      "ttukkang",
+      "미안. 옮긴 건 내가 펴 놓을게. 집게부터 볼게.",
+      "calm",
+      "pat"
+     ]
+    ],
+    "help": {
+     "word": "천 끝 들어 주기",
+     "lines": [
+      [
+       "valkyrie",
+       "이제 둘 다 보이제? 쓰는 천은 내가 집게로 표시할게.",
+       "laugh",
+       ""
+      ],
+      [
+       "ttukkang",
+       "내가 성급했어. 펼쳐 둘게. 다음엔 집게부터.",
+       "calm",
+       "pat"
+      ]
+     ]
+    },
+    "trace": "집게가 꽂힌 천은 아직 쓰는 중이다."
+   },
+   {
+    "id": "CF12.2",
+    "title": "집게 있네",
+    "at": "bench",
+    "who": [
+     "ttukkang",
+     "valkyrie"
+    ],
+    "pace": 4.2,
+    "lines": [
+     [
+      "ttukkang",
+      "집게 있네. 여긴 빼고.",
+      "calm",
+      "peep"
+     ],
+     [
+      "valkyrie",
+      "오야. 인자 말 안 해도 되네.",
+      "laugh",
+      ""
+     ]
+    ],
+    "trace": "뚜깡은 천을 들지 않고 그 둘레만 쓴다."
+   }
+  ],
+  "after": {
+   "who": "valkyrie",
+   "recall": "그날 니가 천 끝 들어 줬제? 색 두 개 다 안 번지고 잘 말랐다.",
+   "ordinary": "뚜깡이 요새 집게만 보면 빗자루를 싹 돌린다. 그기 그리 웃기다."
+  }
+ },
+ {
+  "id": "CF15",
+  "title": "다 마신 찻잔의 방향",
+  "cast": [
+   "frieren",
+   "charong"
+  ],
+  "acts": [
+   {
+    "id": "CF15.1",
+    "title": "엎어 둔 잔",
+    "at": "terrace",
+    "who": [
+     "frieren",
+     "charong"
+    ],
+    "pace": 4.2,
+    "lines": [
+     [
+      "frieren",
+      "나 아직 여기 있을 건데. 이 자리도 곧 닫아?",
+      "calm",
+      ""
+     ],
+     [
+      "charong",
+      "어머, 잔을 엎으셔서 이제 가시려나 했어요.",
+      "gasp",
+      ""
+     ],
+     [
+      "frieren",
+      "그럼 읽는 동안 손잡이를 책 쪽으로 돌려 둘게.",
+      "calm",
+      "pat"
+     ],
+     [
+      "charong",
+      "좋아요. 그쪽으로 향한 건 책이랑 이야기 중인 걸로요.",
+      "laugh",
+      ""
+     ]
+    ],
+    "help": {
+     "word": "책 옆 짚어 주기",
+     "lines": [
+      [
+       "frieren",
+       "아, 이렇게 책을 보게 두면 돼. 나랑 같이 읽는 거야.",
+       "laugh",
+       "pat"
+      ],
+      [
+       "charong",
+       "책을 보는 잔은 그대로 둘게요. 제 잔도 옆에 앉혀도 될까요?",
+       "laugh",
+       ""
+      ]
+     ]
+    },
+    "trace": "손잡이가 책을 보고 있으면 아직 읽는 중이다."
+   },
+   {
+    "id": "CF15.2",
+    "title": "몇 쪽이나",
+    "at": "terrace",
+    "who": [
+     "charong",
+     "frieren"
+    ],
+    "pace": 4.2,
+    "lines": [
+     [
+      "charong",
+      "오늘은 몇 쪽이나 함께 읽을까요?",
+      "calm",
+      "peep"
+     ],
+     [
+      "frieren",
+      "졸릴 때까지.",
+      "laugh",
+      ""
+     ]
+    ],
+    "trace": "차롱은 묻지 않고 제 잔도 책 쪽으로 돌려 둔다."
+   }
+  ],
+  "after": {
+   "who": "frieren",
+   "recall": "네가 짚어 준 자리에 아직도 잔을 둬. 차롱도 거기는 안 치워.",
+   "ordinary": "손잡이가 책을 보고 있으면 아직 읽는 중이야. 차롱은 이제 알아."
+  }
  }
 ]

@@ -20,7 +20,25 @@ const page = (b, y, small) => {
 const sail = (b, x, y, z, a, s, c) => { const L = 0.17 * s, W = 0.062 * s, H = 0.07 * s, tri = (l) => { const o = []; for (const [p, q, r] of l) o.push([p, q, r], [p, r, q]); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(o.flat(2), 3)); g.computeVertexNormals(); return g; };
   const k = [0, 0, L * 0.6], q = [0, 0, -L * 0.6], bow = [0, H, L], st = [0, H, -L], l = [-W, H * 0.62, 0], r = [W, H * 0.62, 0], pk = [0, H * 1.8, 0], f = [0, H * 0.45, L * 0.55], e = [0, H * 0.45, -L * 0.55];
   b.add(tri([[k, bow, l], [k, l, q], [q, l, st], [k, r, bow], [k, q, r], [q, st, r], [f, pk, l], [f, r, pk], [e, l, pk], [e, pk, r]]), c, { p: [x, y, z], r: [0, a, 0] }); };
+const desk = (b) => { b.add(box(0.58, 0.04, 0.4, 0.012, 2), OAK, { p: [0, 0.48, 0] }); b.add(box(0.5, 0.05, 0.32, 0.01), NUT, { p: [0, 0.445, 0] }); for (const x of [-1, 1]) for (const z of [-1, 1]) b.add(cyl(0.018, 0.024, 0.44, 12), NUT, { p: [x * 0.24, 0.22, z * 0.145] }); };
+/** A bit of board somebody has just painted, still wet: bare wood at the end where you may touch it. */
+const swatch = (b, x, y, z, a, c) => { const n = Math.sin(a), k = Math.cos(a); b.add(box(0.095, 0.014, 0.15, 0.004, 2), '#dcc19a', { p: [x, y + 0.007, z], r: [0, a, 0] }); b.add(box(0.087, 0.006, 0.108, 0.003, 2), c, { p: [x - n * 0.016, y + 0.0155, z - k * 0.016], r: [0, a, 0] }); };
+const SAGE = '#7d9c7a', OCHRE = '#dda64c', LINEN = '#eee6d6';
+const peg = (b, x, y, z, a) => { for (const s of [-1, 1]) b.add(box(0.011, 0.014, 0.085, 0.004, 2), '#c98f58', { p: [x + Math.cos(a) * s * 0.0075, y, z - Math.sin(a) * s * 0.0075], r: [0, a + s * 0.05, 0] }); b.add(new T.TorusGeometry(0.012, 0.0025, 6, 16), '#8d9aa0', { p: [x, y, z], r: [0, a, 0] }); };
 export const ACROSS = {
+  /** Tidied up, and now one of the two colours cannot be seen. */
+  swatchshut(b) { desk(b); swatch(b, -0.17, 0.5, 0.02, 0.1, SAGE); swatch(b, 0.15, 0.5, -0.03, -0.12, OCHRE);
+    for (const [i, h] of [[0, 0.15], [1, 0.155], [2, 0.145], [3, 0.15]]) b.add(box(0.016, h, 0.24, 0.007, 3), i % 2 ? '#e6dcc9' : LINEN, { p: [0.0 + i * 0.017, 0.5 + h / 2, 0.01], r: [0, 0.06, (i - 1.5) * 0.03] }); b.add(box(0.072, 0.014, 0.245, 0.005, 2), BLUE, { p: [0.026, 0.535, 0.01], r: [0, 0.06, 0] }); },
+  /** Spread out again. Where the peg sits the cloth is in use. */
+  swatchopen(b) { desk(b); b.add(box(0.5, 0.007, 0.35, 0.003, 2), LINEN, { p: [0.0, 0.5035, 0.01], r: [0, 0.03, 0] }); b.add(box(0.5, 0.008, 0.02, 0.002), BLUE, { p: [0, 0.5038, 0.15], r: [0, 0.03, 0] });
+    b.add(box(0.5, 0.13, 0.007, 0.003, 2), LINEN, { p: [0, 0.442, 0.2085], r: [0, 0, 0] }); b.add(box(0.5, 0.012, 0.03, 0.005, 2), LINEN, { p: [0, 0.503, 0.197] }); b.add(box(0.5, 0.018, 0.008, 0.002), BLUE, { p: [0, 0.395, 0.209] });
+    swatch(b, -0.09, 0.507, -0.02, 0.08, SAGE); swatch(b, 0.05, 0.507, -0.025, -0.06, OCHRE); peg(b, 0.215, 0.512, 0.135, 0.5); },
+  /** Turned over: done? No. Somebody is only reading. */
+  cupover(b) { desk(b); page(b, 0.5, false); const y = 0.5; b.add(lathe([[0, 0], [0.05, 0], [0.07, 0.012], [0.066, 0.016], [0, 0.008]], 36), CREAM, { p: [0.225, y, 0.06] });
+    b.add(lathe([[0, 0.092], [0.038, 0.092], [0.05, 0.072], [0.055, 0.002], [0.05, 0.002], [0.045, 0.068], [0, 0.074]], 36), CREAM, { p: [0.225, y + 0.01, 0.06] }); b.add(new T.TorusGeometry(0.026, 0.008, 8, 22), CREAM, { p: [0.285, y + 0.055, 0.075], r: [0, -0.25, 0] }); },
+  /** Both cups look at the book. */
+  cupturn(b) { desk(b); page(b, 0.5, false); for (const [x, z, s, c, a] of [[0.235, 0.085, 1, CREAM, PI - 0.15], [0.232, -0.085, 0.92, CLAY, PI + 0.15]]) { b.add(lathe([[0, 0], [0.05, 0], [0.066, 0.012], [0.062, 0.016], [0, 0.008]], 36), c, { p: [x, 0.5, z] }); cup(b, x, 0.51, z, s, c, a); } },
+
   acrosscup(b) { stool(b, 0.42, 0.2); mat(b, -0.05, 0.42, 0.03, 0.075, LEAF); cup(b, -0.05, 0.442, 0.03, 1, CREAM, 0.5); cloth(b, 0.42); },
   /** The big one is barley tea, for somebody who orders with one finger. The small one is the host's own. */
   acrosscups(b) { stool(b, 0.42, 0.22); mat(b, -0.085, 0.42, 0.045, 0.092, LEAF); cup(b, -0.085, 0.442, 0.045, 1.35, CLAY, 2.6); mat(b, 0.085, 0.42, 0.07, 0.068, '#d9a98c'); cup(b, 0.085, 0.442, 0.07, 0.9, CREAM, 0.4); cloth(b, 0.42); },

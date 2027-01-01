@@ -1,7 +1,7 @@
 extends SceneTree
 ## What the residents have between themselves (town.gd): who asks whom, that it follows from what has been, that it is written only when they really stood there,
 ## and the nine chapters of the first three stories, one a day, with what is left of them.
-##   godot --headless --path godot --script check_across.gd      (-- plan, meet, tales, page or late: one part of it)
+##   godot --headless --path godot --script check_across.gd      (-- plan, meet, nobody, tales, hand, page or late: one part of it)
 var bad := 0
 var asked := 0
 var m: Node3D
@@ -71,8 +71,12 @@ func _go() -> void:
 		plan()
 	if want("meet"):
 		await meet()
+	if want("nobody"):
+		await nobody()
 	if want("tales"):
 		await tales()
+	if want("hand"):
+		await hand()
 	if want("page"):
 		await page()
 	if want("late"):
@@ -82,10 +86,10 @@ func _go() -> void:
 
 # ---- four hundred rounds on paper
 func plan() -> void:
-	ok("three stories, nine chapters", Town.tales.size() == 3 and Town.tales.all(func(s): return s.acts.size() == 3))
+	ok("five stories, thirteen chapters", Town.tales.size() == 5 and Town.tales.map(func(s): return s.acts.size()) == [3, 3, 3, 2, 2])
 	for s in Town.tales:
 		for a in s.acts:
-			ok("%s: two of its people, a place there is, four lines" % a.id, a.who.size() == 2 and a.who.all(func(w): return w in s.cast) and Town.PLACES.has(a.at) and a.lines.size() == 4 and a.lines.all(func(l): return Town.FACE.has(l[2]) and (l[3] == "" or Figure.clips().has(l[3]))))
+			ok("%s: two of its people, a place there is, four lines" % a.id, a.who.size() == 2 and a.who.all(func(w): return w in s.cast) and Town.PLACES.has(a.at) and a.lines.size() == (2 if a.id.begins_with("CF") and a.id.ends_with("2") else 4) and (a.lines + a.get("help", {}).get("lines", [])).all(func(l): return Town.FACE.has(l[2]) and (l[3] == "" or Figure.clips().has(l[3]))))
 	for w in t.folk():
 		var x := Cast.temper(w)
 		ok(w + " has words for it", ["offer", "no", "back", "often", "with", "then"].all(func(k): return str(x.get(k, "")) != ""))
@@ -197,6 +201,10 @@ func meet() -> void:
 		await secs(100.)
 		ok("after that they go home", t.stop(p.a) == "" and t.stop(p.b) == "")
 	print("seen ", saw.keys())
+func nobody() -> void:
+	await start("minseo")
+	none()
+	m.bond.all().clear()
 	# nobody comes too late to see what has not been
 	await to_slot(Town.LATE + 5.)
 	var p := t.plan()
@@ -243,7 +251,7 @@ func tales() -> void:
 	m.purse.mine().erase("town")
 	t.mine = ""
 	var order := []
-	for n in 9:
+	for n in 13:
 		await process_frame
 		Kst.pin += 86400. - 3600. - (10800. if n else 0.)
 		await to_slot()
@@ -252,7 +260,7 @@ func tales() -> void:
 			ok("day %d has its chapter: %s" % [n, p], false)
 			continue
 		order.append(p.act.id)
-		var far: bool = n in [3, 7] # nobody comes by
+		var far: bool = n in [5, 11] # nobody comes by
 		var spot: Vector2 = Town.spot("@%s.0" % p.at)[0]
 		at(Vector2(0, 12) if far else Place.free_near(spot + Vector2(1.7, 2.)))
 		heard = []
@@ -263,7 +271,7 @@ func tales() -> void:
 		var w := t._written()
 		ok("%s has been, %.0f s in: %s (%s %s; 가붕 %s)" % [p.act.id, t.u(), w, d._here(body(p.b if p.a == "gabung" else p.a)), t.stop(p.a), m.G.p], w and w[4] == p.act.id)
 		var l: Array = heard.filter(func(q): return q[0] in [p.a, p.b]).map(func(q): return [q[0], q[1]])
-		ok("%s, all four lines in their order: %s" % [p.act.id, l], l.size() == 0 if far else l == p.act.lines.map(func(q): return [q[0], q[1]]))
+		ok("%s, all its lines in their order: %s" % [p.act.id, l], l.size() == 0 if far else l == p.act.lines.map(func(q): return [q[0], q[1]]))
 		ok("it is on your page only if you were there", t.page().get("saw", {}).has(p.act.id) == not far)
 		at(Vector2(0, 12))
 		await secs(3.)
@@ -288,7 +296,7 @@ func tales() -> void:
 					back = i * .1
 			ok("가붕 comes back to his round (%.1f s, %.3f m from its beginning) and walks on" % [back, by], back >= 0. and by < 1. and m.G.errand.is_empty())
 	print("order ", order)
-	ok("by turns: %s" % [order], order == ["HK02.1", "HK04.1", "HK01.1", "HK02.2", "HK04.2", "HK01.2", "HK02.3", "HK04.3", "HK01.3"])
+	ok("by turns: %s" % [order], order == ["HK02.1", "HK04.1", "HK01.1", "CF12.1", "CF15.1", "HK02.2", "HK04.2", "HK01.2", "CF12.2", "CF15.2", "HK02.3", "HK04.3", "HK01.3"])
 	# afterwards
 	Kst.pin += 86400.
 	await to_slot()
@@ -300,6 +308,10 @@ func tales() -> void:
 	await secs(2.)
 	for s in Town.tales:
 		var who: String = s.after.who
+		if not s.after.has("action"): # those have had your hand already, or not
+			ok(s.id + " has nothing more to ask of you", not t.helps(s.id) and t.props[s.id].id == s.id + ".1")
+			ok(who + " speaks of it", t.opening(who)[1] == [s.after.ordinary])
+			continue
 		ok(who + " speaks of it", t.opening(who).size() == 2 and t.opening(who)[1] == [s.after.ordinary])
 		var q: Dictionary = t.props[s.id]
 		at(Place.free_near(q.p + Vector2(.2, 1.)))
@@ -314,10 +326,85 @@ func tales() -> void:
 		await secs(2.)
 		ok("and then it is only looked at: %s" % [t.offer()], t.offer() and t.offer()[1] != s.after.action)
 	Kst.pin += 86400.
-	for s in Town.tales:
+	for s in Town.tales.filter(func(q): return q.after.has("action")):
 		ok(s.after.who + " remembers you", t.opening(s.after.who)[1] == [s.after.recall])
-	ok("the others have nothing to say of it", t.opening("frieren").is_empty() and t.opening("lux").is_empty())
+	ok("the others have nothing to say of it", t.opening("gwen").is_empty() and t.opening("lux").is_empty())
 
+# ---- two who have misunderstood each other: with your hand, without it, and with you gone in the middle
+func hand() -> void:
+	for way in ["hand", "looks on", "leaves", "talks"]:
+		for s in Town.tales.filter(func(q): return q.id.begins_with("CF")):
+			Kst.pin = seoul(4, 20)
+			await start("yuchan")
+			m.purse.mine().erase("town")
+			t.mine = ""
+			await secs(.2)
+			t.acts = {}
+			for k in Town.tales:
+				if k.id != s.id:
+					for a in k.acts:
+						t.acts[a.id] = 0
+			t._for = []
+			Kst.pin += 86400.
+			await to_slot()
+			var p := t.plan()
+			ok("%s is due: %s" % [s.id, p.get("act", {}).get("id")], p.get("k") == "act" and p.act.id == s.id + ".1")
+			at(Vector2(0, 12))
+			await secs(20., .2)
+			ok("%s: how it stands before: %s" % [s.id, t.props.get(s.id, {}).get("id")], t.props.get(s.id, {}).get("id", "") == s.id + ".0")
+			var it: Dictionary = t.props[s.id]
+			for i in 2:
+				ok("%s: room for both beside it (%.2f)" % [s.id, it.p.distance_to(Town.spot("@%s.%d" % [p.at, i])[0])], it.p.distance_to(Town.spot("@%s.%d" % [p.at, i])[0]) > .6)
+			var me := Place.free_near(it.p + Vector2(.0, 1.1 if s.id == "CF15" else -1.1))
+			heard = []
+			at(me)
+			for i in 400:
+				await secs(.5)
+				if t.play:
+					break
+			ok("they begin", not t.play.is_empty() and not t.live())
+			var n := 0
+			while not t.live() and n < 200:
+				await secs(.1)
+				n += 1
+			ok("%s: they look at it and at you after two lines: %s" % [s.id, m.nearest()], t.live() and heard.size() == 2 and m.nearest() == ["across", s.acts[0].help.word])
+			ok("and nothing is changed yet", t.props[s.id].id == s.id + ".0")
+			var want_: Array = s.acts[0].lines
+			if way == "hand":
+				t.pressed()
+				ok("only once", not t.live())
+				want_ = want_.slice(0, 2) + s.acts[0].help.lines
+			elif way == "leaves":
+				at(Vector2(0, 12))
+			elif way == "talks":
+				m.talking = true
+				m.mate = body(p.b)
+				await secs(1.)
+				ok("they leave off, and it is as it was", t.play.is_empty() and t._written().is_empty() and t.props[s.id].id == s.id + ".0")
+				m.talking = false
+				m.mate = {}
+				heard = []
+				for i in 120:
+					await secs(.5)
+					if t._written():
+						break
+			for i in 80:
+				await secs(.5)
+				if t._written():
+					break
+			var l: Array = heard.filter(func(q): return q[0] in [p.a, p.b]).map(func(q): return [q[0], q[1]])
+			if way != "leaves":
+				ok("%s %s: %s" % [s.id, way, l], l == want_.map(func(q): return [q[0], q[1]]))
+			ok("%s %s: for the island it is the same: %s" % [s.id, way, t._written()], t._written() and t._written()[4] == s.id + ".1" and t.acts.has(s.id + ".1"))
+			ok("your own page has your hand, or not", t.page().get("helped", {}).has(s.id) == (way == "hand"))
+			if way == "leaves":
+				await secs(1.)
+			ok("and the thing stands right: %s" % t.props[s.id].id, t.props[s.id].id == s.id + ".1")
+			t.acts[s.id + ".2"] = t.r
+			Kst.pin += 2. * 86400.
+			t.turn += 48
+			await secs(.3)
+			ok("remembered as it was", t.opening(s.after.who)[1] == [s.after.recall if way == "hand" else s.after.ordinary])
 # ---- on your own page
 func page() -> void:
 	Kst.pin = seoul(5, 3)

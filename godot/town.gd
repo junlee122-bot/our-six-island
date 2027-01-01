@@ -14,7 +14,8 @@ const ALONE := 390. # how long the other one stays where they are
 const NEAR := 9.
 const WAITS := 330. # a chapter waits so long for one of the friends to come by; then it is said without
 const LINE := 3.4
-const ACT := 15.5
+const ACT := 1.9 # a breath after the last line of a chapter
+const HAND := 8. # how long they look at the thing, and a friend who stands by may lend a hand; then they put it right themselves
 const FACE := {calm = "", laugh = "laugh", gasp = "gasp", shy = "shy", sad = "sad"}
 ## Places anybody may go to: two spots to stand at, which way there is something to see, what it is good for, how loud it is, what is heard there when they are at it.
 const PLACES := {
@@ -42,6 +43,7 @@ var _u := -1.
 var _plan := {}
 var _for := []
 var play := {} # what is being said now: {id, i, t, near}
+var turned := "" # the chapter that has just put its thing right before your eyes
 var over := "" # the round whose meeting you have seen the end of
 var said := {} # line by line, this round
 var props := {}
@@ -113,6 +115,7 @@ func _fold(n: int) -> void:
 	now = []
 	r = n
 	_for = []
+	turned = ""
 func round_() -> int:
 	return floori(main.net.now() / Net.DAYS) if main.net.url else turn
 func u() -> float: # how far into it
@@ -274,7 +277,7 @@ func _still() -> void: # nobody goes on standing with a hand at their ear
 	var p := plan()
 	for w in [p.a, p.b] if p else []:
 		if w == "gabung" or main.story.nests.body(w):
-			if _fig(w).clip in ["ear", "peep", "read", "holler", "polish", "nod"]:
+			if _fig(w).clip in ["ear", "peep", "read", "holler", "polish", "nod", "pat"]:
 				_fig(w).clip = ""
 func step(dt: float) -> void:
 	var before := _u
@@ -317,7 +320,7 @@ func step(dt: float) -> void:
 		return
 	if p.k == "act":
 		if w.is_empty() and t >= OPEN and _there(p.a, at[0]) and _there(p.b, at[1]) and (t >= WAITS or _close(p.a) or _close(p.b)):
-			play = {id = "act", i = -1, t = 0., near = _close(p.a) or _close(p.b), l = p.act.lines, p = p}
+			play = {id = "act", i = -1, t = 0., near = _close(p.a) or _close(p.b), l = p.act.lines, p = p, pace = p.act.get("pace", LINE), hold = 0., hand = false}
 		return
 	if w.is_empty():
 		if t >= OPEN and t < LATE and _there(p.a, at[0]) and _there(p.b, at[1]) and tried <= 0.:
@@ -341,23 +344,33 @@ func _on(dt: float) -> void: # line after line
 	if not _both(p) or [p.a, p.b].any(func(w): return main.talking and main.mate.get("who") == w): # you go in between; they begin again another time
 		_still()
 		play = {}
+		turned = ""
 		tried = 20.
 		return
-	play.t += dt
+	var pace: float = play.get("pace", LINE)
+	if play.id == "act" and p.act.has("help") and play.t < pace * 2. and play.t + dt >= pace * 2. and (play.hold < HAND + 4. and not main.play.job.is_empty() if play.hand else play.near and play.hold < HAND): # the two look at it, and at you
+		play.hold += dt
+	else:
+		play.t += dt
 	play.near = play.near and (_close(p.a, 15.) or _close(p.b, 15.))
-	var i := floori(play.t / LINE)
+	var i := floori(play.t / pace)
 	if i > play.i:
 		play.i = i
 		_still()
 		if i < play.l.size():
 			var l: Array = play.l[i]
 			_say(l[0], l[1], l[2], l[3])
-	if play.t < (ACT if play.id == "act" else LINE * play.l.size()):
+		if i == 3 and p.k == "act" and p.act.has("help"):
+			turned = p.act.id
+			_props()
+	if play.t < pace * play.l.size() + (ACT if play.id == "act" else 0.):
 		return
 	_still()
 	if play.id == "act" and play.near:
 		var o: Dictionary = main.purse.mine().get_or_add("town", {})
 		o.get_or_add("saw", {})[p.act.id] = Kst.day()
+		if play.hand:
+			o.get_or_add("helped", {})[p.act.id.get_slice(".", 0)] = Kst.day()
 	over = "%s%d" % [play.id, r]
 	var q := play
 	play = {}
@@ -434,15 +447,20 @@ func _errand(dt: float) -> void:
 
 # ---- what is left of it
 ## For everybody, from the day the chapter has been. [the thing, where, which way, by day only]
-const LEFT := {HK02 = {"HK02.1": ["acrosscup", [27.2, -38.2], .3], "HK02.3": ["acrosscups", [27.2, -38.2], .3]}, HK04 = {"HK04.3": ["acrossclack", [41.9, -2.4], -.4]}, HK01 = {"HK01.1": ["acrossbook", [10.2, 36.7], .2], "HK01.3": ["acrossboats", [10.2, 36.7], .2]}}
+const LEFT := {HK02 = {"HK02.1": ["acrosscup", [27.2, -38.2], .3], "HK02.3": ["acrosscups", [27.2, -38.2], .3]}, HK04 = {"HK04.3": ["acrossclack", [41.9, -2.4], -.4]}, HK01 = {"HK01.1": ["acrossbook", [10.2, 36.7], .2], "HK01.3": ["acrossboats", [10.2, 36.7], .2]},
+	CF12 = {"CF12.0": ["swatchshut", [-48.35, -6.45], 2.8], "CF12.1": ["swatchopen", [-48.35, -6.45], 2.8]}, CF15 = {"CF15.0": ["cupover", [25.95, -36.2], .2], "CF15.1": ["cupturn", [25.95, -36.2], .2]}} # a number 0: as it stands there while the two have not had it out yet
 func done(id: String) -> bool:
 	return acts.has(id) and acts[id] <= r and not (play.get("id") == "act" and play.p.act.id == id) # the island's book says so, for all alike; only whoever is still listening to this very one has it a moment later
 func _props() -> void:
 	for s in tales:
 		var want := ""
 		for id in LEFT.get(s.id, {}):
-			if done(id):
+			if done(id) or turned == id:
 				want = id
+		if want == "" and LEFT[s.id].has(s.id + ".0") and main.started and main.sky.time == "day":
+			var p_ := plan()
+			if p_.get("k") == "act" and p_.act.id == s.id + ".1" and stop(p_.a) != "":
+				want = s.id + ".0"
 		if s.id == "HK04" and (main.sky.time != "day" or main.story.nests.body("danchu").is_empty()): # it goes home with its owner
 			want = ""
 		var had: Dictionary = props.get(s.id, {})
@@ -450,8 +468,8 @@ func _props() -> void:
 			continue
 		var q: Array = LEFT[s.id][want if want else had.id]
 		var p := Vector2(q[1][0], q[1][1])
-		if main.started and not main.title.visible and not main.shop.inside() and main.P.p.distance_to(p) < 3.:
-			continue # not under your hands
+		if main.started and not main.title.visible and not main.shop.inside() and main.P.p.distance_to(p) < 3. and not (turned == want and want):
+			continue # not under your hands, but for what these two do themselves
 		if had:
 			had.n.queue_free()
 			Place.drop_solid("across" + s.id)
@@ -463,9 +481,13 @@ func _props() -> void:
 			n.rotation.y = q[2]
 			Place.put_solid("across" + s.id, [p.x, p.y, .26, 0., 0.])
 			props[s.id] = {id = want, n = n, p = p}
+func live() -> bool: # they are looking at it right now, and you are near enough to lend a hand
+	return play.get("hold", 0.) > 0. and play.hold < HAND and not play.hand and play.i == 1 and _free() and main.play.job.is_empty() and [_where(play.p.a), _where(play.p.b)].any(func(q): return main.P.p.distance_to(q) < 3.2)
 func at() -> String:
 	if main.shop.inside():
 		return ""
+	if live():
+		return play.p.act.id.get_slice(".", 0)
 	for k in props:
 		if main.P.p.distance_to(props[k].p) < 1.35:
 			return k
@@ -474,16 +496,23 @@ func _tale(k: String) -> Dictionary:
 	return tales.filter(func(s): return s.id == k)[0]
 func helps(k: String) -> bool: # the last chapter has been, its owner is by, and you have not yet
 	var s := _tale(k)
-	return done(k + ".3") and not page().get("helped", {}).has(k) and _by(s.after.who)
+	return s.after.has("action") and done(s.acts[-1].id) and not page().get("helped", {}).has(k) and _by(s.after.who)
 func _by(w: String) -> bool: # near you, or behind the window of the tea house, which is as good
 	var q: Dictionary = main.story.nests.body(w)
 	return not q.is_empty() and not days.going.has(w) and (main.P.p.distance_to(q.p) < 9. or w == "charong" and Shop.inside_at(q.p) == "tea")
 func offer() -> Array:
 	var k := at()
-	return [] if k == "" else ["across", _tale(k).after.action if helps(k) else {HK02 = "평상 들여다보기", HK04 = "덜컥이 들여다보기", HK01 = "부두 끝 들여다보기"}[k]]
+	return [] if k == "" else ["across", play.p.act.help.word] if live() else ["across", _tale(k).after.action if helps(k) else {HK02 = "평상 들여다보기", HK04 = "덜컥이 들여다보기", HK01 = "부두 끝 들여다보기", CF12 = "작업대 들여다보기", CF15 = "펼친 책 들여다보기"}[k]]
 func pressed() -> void:
 	var k := at()
 	if k == "":
+		return
+	if live():
+		play.hand = true # from now on they wait for you
+		play.l = play.l.slice(0, 2) + play.p.act.help.lines
+		main.stop()
+		main.face(main.P, props[k].p if props.has(k) else _where(play.p.b))
+		main.play._work("pat", Callable(), .9)
 		return
 	main.stop()
 	main.face(main.P, props[k].p)
@@ -500,11 +529,12 @@ func pressed() -> void:
 	else:
 		var id: String = props[k].id
 		main.play._work("peep", func(): main.toast({"HK02.1": "두툼한 받침이에요. 잔을 들었다 내려도 달그락거리지 않아요", "HK02.3": "큰 잔은 보리차, 작은 잔은 차롱 거예요. 받침이 두 장이에요", "HK04.3": "나무로 깎은 덜컥이에요. 손잡이 안쪽에 웃는 얼굴이 있어요",
-			"HK01.1": "덮지 않은 책이에요. 아래쪽 여백에 조그만 배가 한 척 있어요", "HK01.3": "마지막 배까지 모두 들어왔어요. 먼저 온 배는 마중 배래요"}[id]), .6)
+			"HK01.1": "덮지 않은 책이에요. 아래쪽 여백에 조그만 배가 한 척 있어요", "HK01.3": "마지막 배까지 모두 들어왔어요. 먼저 온 배는 마중 배래요",
+			"CF12.0": "접힌 천 너머에 색 견본이 하나 더 있어요", "CF12.1": "천 끝에 집게가 꽂혀 있어요. 아직 쓰는 중이래요", "CF15.0": "책은 펼쳐져 있는데 잔은 엎어져 있어요", "CF15.1": "잔 두 개가 손잡이를 책 쪽으로 돌리고 있어요"}[id]), .6)
 ## For Bond.opening: not on the day itself.
 func opening(who: String) -> Array:
 	for s in tales:
-		if s.after.who != who or not acts.has(s.id + ".3") or Kst.at(_at(acts[s.id + ".3"])) >= Kst.at(_at(r)):
+		if s.after.who != who or not acts.has(s.acts[-1].id) or Kst.at(_at(acts[s.acts[-1].id])) >= Kst.at(_at(r)):
 			continue
 		var h: bool = page().get("helped", {}).has(s.id) and page().helped[s.id] < Kst.day()
 		var key: String = "across" + s.id + ("h" if h else "")
@@ -514,6 +544,7 @@ func opening(who: String) -> Array:
 func clear() -> void:
 	play = {}
 	owed = []
+	turned = ""
 	for k in props:
 		props[k].n.queue_free()
 		Place.drop_solid("across" + k)
