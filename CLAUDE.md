@@ -123,6 +123,8 @@ godot --headless --path godot --script check_look.gd  # 섬 곳곳에서 하늘�
 godot --headless --path godot --script check_hill.gd  # 비탈에서 언덕이 몸을 가리지 않는지, 둑에 어깨가 파고들지 않는지
 godot --headless --path godot --script check_shore.gd  # 물가 규칙: 모래는 걸어서, 둑은 위에 서거나 헤엄, 들어간 곳은 모두 나올 수 있는지
 godot --headless --path godot --script check_save.gd  # 저장이 깨졌을 때 (저장을 고치면 꼭)
+godot --headless --path godot --script check_pages.gd  # 두 기기와 섬의 기록: 갔다가 돌아오기, 늦은 답, 답만 사라졌을 때, 다른 기기에서 바꾼 때 (약 8분)
+godot --headless --path godot --script check_quit.gd  # 끄기: 취소한 요청이 다음 침대까지 안 남는지, 창의 X, 저장 못 했을 때
 godot --headless --path godot --script check_safe.gd  # 성급하게 눌러도 잃지 않기: 잠자리, 낚시와 곤충, 차, 지도, 증축, 선물
 godot --headless --path godot --script check_loss.gd  # 가방, 창고, 기록이 새지 않는지. 옛 방 서른두 칸의 자리
 godot --headless --path godot --script check_share.gd  # 친구 집과 마당: 들은 그대로, 안에 있는 동안 바뀌기, 자는 친구

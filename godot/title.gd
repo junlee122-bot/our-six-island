@@ -345,13 +345,17 @@ func _door(s: String) -> void:
 			v.add_child(_button("다시 해 보기", _knock, true, 440.))
 			v.add_child(_row(([_button("혼자 걷기", enter, false, 200.)] if main.known or main.purse.been else []) + [_button("돌아가기", func(): go("list"), false, 200.)]))
 		"two":
-			_line(v, "기록이 두 개 있어요", 34, Hud.INK_, main.hud.sign_font)
-			_line(v, why if why else "다른 컴퓨터에서도 놀았나 봐요. 어느 기록으로 이어 갈까요? 고르지 않은 것도 지우지 않고 따로 남겨 둬요.", 20, Color("#b8502a") if why else Color("#7d7164"))
+			_line(v, "이 기기와 섬에 다른 기록이 있어요", 34, Hud.INK_, main.hud.sign_font)
+			_line(v, why if why else "두 기록을 살펴보고 골라 주세요. 고르지 않은 것도 지우지 않고 따로 남겨 둬요.", 20, Color("#b8502a") if why else Color("#7d7164"))
 			why = ""
 			var there: Dictionary = main.net.page.theirs
-			v.add_child(_button("섬에 있는 기록   %s" % _tell(there.page.mine, there.at / 1000.), func(): _choose(true), true, 640.))
-			v.add_child(_button("이 컴퓨터 기록   %s" % _tell(main.purse.mine(), FileAccess.get_modified_time(main.book_at())), func(): _choose(false), false, 640.))
-			v.add_child(_row([_button("돌아가기", func(): go("list"), false, 200.)]))
+			v.add_child(_button("섬에 있는 기록\n%s" % _tell(there.page.mine, there.at / 1000.), func(): _choose(true), false, 640.))
+			v.add_child(_button("이 기기에 있는 기록\n%s" % _tell(main.purse.mine(), FileAccess.get_modified_time(main.book_at())), func(): _choose(false), false, 640.))
+			var back := _button("돌아가기", func(): go("list"), true, 240.)
+			v.add_child(_row([back]))
+			back.focus_mode = Control.FOCUS_ALL
+			if back.is_inside_tree():
+				back.grab_focus()
 		"past":
 			_line(v, "지난 기록", 34, Hud.INK_, main.hud.sign_font)
 			var l: Array = Shelf.days(main.book_at(), Purse.sound).slice(0, 7)
@@ -385,7 +389,11 @@ func _choose(island: bool) -> void:
 		why = STUCK
 		go("two")
 		return
-	enter()
+	if main.net.key and main.net.url: # somebody may have written there while you were looking: once more, and if so you are asked anew
+		go("asking")
+		_welcome()
+	else:
+		enter()
 const STUCK := "이 컴퓨터에 옮겨 적지 못했어요. 두 기록 모두 그대로예요. 저장 공간을 확인하고 다시 골라 주세요."
 func _enter_code() -> void:
 	var s := code.text

@@ -17,6 +17,7 @@ var after := Callable() # what comes once you are asleep: the first page, or the
 var off := Callable() # somebody waits beside the bed: what comes if you get up after all. With it you stay asleep until give_up()
 var held := false # `after` has been called, and you sleep on while things are brought to their end
 var bye := 0.
+var own_ := false # it is this that puts you on your feet and to bed again, and not you
 var dark := ColorRect.new()
 var word := Label.new()
 var zs: Array[Label3D] = []
@@ -67,7 +68,7 @@ func own() -> Dictionary:
 	return {}
 func _lie(it: Dictionary, side: float) -> void: # flat on the back, at once
 	var P = main.P
-	main.stop()
+	_feet()
 	bed = it
 	var way := Vector2(sin(it.a), cos(it.a))
 	P.goal = null
@@ -104,6 +105,8 @@ func morning() -> bool:
 	return true
 ## Home to bed from wherever you are, and then `then`.
 func night(then: Callable, off_ := Callable()) -> void:
+	if main.going: # the window is being shut already
+		return
 	if off.is_valid(): # something else after all: the one who waited goes home, and you sleep on
 		var o := off
 		off = Callable()
@@ -112,10 +115,9 @@ func night(then: Callable, off_ := Callable()) -> void:
 		bye = minf(bye, 2.4)
 		o.call()
 		return
-	if after.is_valid(): # asked twice: at once
-		var f := after
-		after = Callable()
-		f.call()
+	if after.is_valid(): # asked twice: still one going to bed. What was asked last is what comes, and a little sooner
+		after = then
+		bye = maxf(bye, 2.4)
 		return
 	main.ride.away()
 	var safe: bool = main.keep()
@@ -128,13 +130,18 @@ func night(then: Callable, off_ := Callable()) -> void:
 	if step != "asleep":
 		step = "home"
 		t = 0.
+func _feet() -> void:
+	var was := own_
+	own_ = true
+	main.stop()
+	own_ = was
 func _home() -> bool: # behind the dark
 	main.play.empty()
 	main.play.leave()
 	main.haul.leave()
 	if main.book.visible:
 		main.book.close()
-	main.stop()
+	_feet()
 	main.hud.note("", "")
 	main.homes.deco = false
 	var id: String = main.homes.my_home()
@@ -170,20 +177,25 @@ func _bars(on: bool) -> void:
 func _call_off() -> void:
 	if not after.is_valid():
 		return
+	drop()
+	main.toast("그럼 조금 더 놀아요")
+## What was to come once you slept is taken back, whole and once: nothing of it waits for the next time you lie down.
+func drop() -> void:
 	after = Callable()
 	held = false
+	bye = 0.
 	var o := off
 	off = Callable()
 	if o.is_valid():
 		o.call()
 	word.modulate.a = 0.
 	_bars(true)
-	main.toast("그럼 조금 더 놀아요")
 func leave() -> void: # on your feet, however it came about
 	if step == "":
 		return
-	if step != "home" or held: # you walked off: not going after all
-		_call_off()
+	if own_ or step == "home" and not held and not main.shop.going.is_empty(): # not you: you are being put to bed, or a door is just being gone through
+		return
+	_call_off() # you walked off: not going after all
 	step = ""
 	if main.P.fig.clip in ["tuck", "sleep", "toss", "yawn", "rub", "stretch"]:
 		main.P.fig.clip = ""
@@ -229,7 +241,10 @@ func run(dt: float) -> void:
 		"home":
 			dark.modulate.a = smoothstep(0., .45, t)
 			if t > .5:
-				if not _home(): # no bed to go to
+				own_ = true
+				var there := _home()
+				own_ = false
+				if not there: # no bed to go to
 					if off.is_valid():
 						_hold()
 					else:
@@ -342,3 +357,41 @@ func _end() -> void:
 	dark.modulate.a = 0.
 	if f.is_valid():
 		f.call()
+
+# ---- when it cannot be written down, and while the island is being told
+var card: PanelContainer
+var tries := 0
+func waiting() -> void:
+	dark.mouse_filter = Control.MOUSE_FILTER_STOP
+	dark.modulate.a = .82
+	word.modulate.a = 1.
+	word.text = "이 기기에는 저장했어요.\n섬에는 아직 확인 중이에요."
+## Nothing is shut over something that is not written down, unless you say so yourself.
+func unsaved() -> void:
+	tries = tries + 1 if card else 0
+	_card_off()
+	card = PanelContainer.new()
+	card.z_index = 45
+	card.add_theme_stylebox_override("panel", Hud.flat(Hud.CREAM, 26, Vector2(36, 26)))
+	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	card.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	card.add_child(v)
+	main.title._line(v, "아직 저장하지 못했어요", 32, Hud.INK_, main.hud.sign_font)
+	main.title._line(v, "컴퓨터에 빈자리가 있는지 봐 주세요. 지금까지 한 일은 게임 안에 그대로 있어요.", 20, Color("#7d7164"))
+	var again: Button = main.title._button("다시 저장하고 끝내기", main.bye, true, 420.)
+	v.add_child(again)
+	var l := [main.title._button("돌아가기", _back, false, 200.)]
+	if tries: # it has been tried again and there is no room: nobody is held here
+		l.append(main.title._button("저장 없이 끝내기", main.the_end, false, 240.))
+	v.add_child(main.title._row(l))
+	main.hud.root.add_child(card)
+func _back() -> void:
+	tries = 0
+	_card_off()
+func _card_off() -> void:
+	if card:
+		card.queue_free()
+	card = null

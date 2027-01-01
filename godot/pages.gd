@@ -27,7 +27,12 @@ func _know(o: Dictionary) -> void:
 	rev = int(o.get("rev", 0))
 	mark = str(o.get("mark", ""))
 	sent = o.get("sent", {}) if o.get("sent") is Dictionary else {}
-var sent := {} # {id, mark}: written, but no answer heard yet when the game was closed
+	over = o.get("over") == true
+var sent := {} # {id, mark, was}: written, but no answer heard yet when the game was closed; and what was written before it and not answered either
+## Is this page of the island's one that was written here, and only the answer went astray? Then both have it in common, whatever has come here since.
+func _ours(m: String) -> bool:
+	return sent.size() > 0 and (m == str(sent.get("mark", "")) or sent.get("was") is Array and m in sent.was)
+var visit := 0 # which coming in this is: an answer to a question of the time before says nothing any more
 func _leaf() -> String:
 	return main.book_at().get_base_dir().path_join("page.json")
 static func _sound(d) -> String:
@@ -37,8 +42,9 @@ func _agreed(r: int, m: String) -> void:
 	mark = m
 	sent = {}
 	_leave_word()
-func _leave_word() -> void:
-	Shelf.write(_leaf(), {url = net.url, who = net.who, rev = rev, mark = mark, sent = sent}, _sound)
+func _leave_word() -> void: # if it cannot be written down, the older word stays: next time the two pages are compared again from there, and nothing is taken for agreed
+	if not Shelf.write(_leaf(), {url = net.url, who = net.who, rev = rev, mark = mark, sent = sent, over = over}, _sound):
+		push_warning("what the island and this computer have in common could not be written down")
 
 # ---- what is written
 func now() -> Dictionary:
@@ -77,19 +83,31 @@ static func _plain(v): # 3 and 3.0 are one number
 ## At the door, before you go in. then("ok" | "two" | "stuck" | "newer" | "old" | "code" | "far"). Without the island's page nobody goes in: they
 ## would play on over something they have not seen, and be asked to choose afterwards. Walking alone is still open to them.
 func meet(then: Callable) -> void:
+	visit += 1
+	if busy: # what was on its way when you left: its answer first (it comes, or it is given up after twelve seconds), and then the question
+		var mine := visit
+		net.get_tree().create_timer(.2).timeout.connect(func():
+			if mine == visit:
+				meet(then))
+		return
 	if net.who != main.me.who:
 		main.become(net.who)
 	var o: Dictionary = Shelf.read(_leaf(), _sound).page
 	rev = 0
 	mark = ""
 	sent = {}
+	under = {} # never again word for word: it was written over the page of that time. `sent` still knows it by name
+	over = false
 	if o.get("url", "") == net.url and o.get("who", "") == net.who:
 		_know(o)
 	clash = false
 	elsewhere = false
 	old = false
 	theirs = {}
+	var asked := visit
 	net.ask("/book" + ("?id=" + str(sent.get("id", "")) if sent else ""), HTTPClient.METHOD_GET, "", func(st, got):
+		if asked != visit:
+			return
 		if st != 200:
 			owed = true
 			old = st == 426
@@ -108,10 +126,14 @@ func meet(then: Callable) -> void:
 		if p.v > Purse.V: # written by a newer game on another computer
 			then.call("newer")
 			return
-		if got.get("had", false): # it had arrived after all
-			mark = str(sent.get("mark", ""))
 		var here := fingerprint(now())
-		if fingerprint(p) == here:
+		var said := fingerprint(p)
+		over = over and there == rev
+		if _ours(said) and not got.get("turned", false): # it had arrived after all, and nobody has written since: that is what both have now
+			_agreed(there, said)
+		elif got.get("had", false): # it had arrived, and then somebody wrote another
+			mark = str(sent.get("mark", ""))
+		if said == here:
 			var a := Welcome.clean(p.mine.get("away")) if p.get("mine") is Dictionary else {}
 			if a and float(a.at) > float(main.purse.mine().get("away", {}).get("at", 0.)): # you were here with the other computer meanwhile
 				main.purse.mine().away = a
@@ -148,9 +170,9 @@ func choose(island: bool) -> bool:
 		if not take(theirs.page, theirs.rev):
 			return false
 	else:
+		over = true
 		_agreed(theirs.rev, "")
 		owed = true
-		over = true
 	theirs = {}
 	return true
 var over := false # you chose this page over the island's: that one must be laid by there
@@ -189,27 +211,30 @@ func write(then := Callable()) -> void:
 				then.call()
 			return
 		under = {mark = m, id = "%x-%x-%x" % [int(Time.get_unix_time_from_system() * 1000.), randi(), randi()], base = rev}
-		sent = {id = under.id, mark = m}
+		var before: Array = (sent.was if sent.get("was") is Array else []) + [sent.mark] if sent else []
+		sent = {id = under.id, mark = m, was = before.slice(-6)}
 		_leave_word()
 		under.body = JSON.stringify({base = rev, id = under.id, page = p, over = over})
 	busy = true
 	owed = false # what changes from now on is owed anew
+	var mine: String = under.id
 	net.ask("/book", HTTPClient.METHOD_PUT, under.body, func(st, o):
+		if under.get("id") != mine: # an answer from before you came in again: the island has been asked since
+			return
 		busy = false
 		elsewhere = st == 423
 		if st == 200:
+			over = false
 			_agreed(int(o.rev), under.mark)
 			under = {}
-			over = false
 			if fingerprint(now()) != mark: # asked again word for word, it was the page of a while ago: what came since is still owed
 				owed = true
 			if owed and net.state == "": # you left while this one was on its way
 				write.call_deferred()
 		elif st == 409:
 			under = {}
-			clash = true
-			if net.on():
-				main.toast("섬에 더 새로운 기록이 있어요. 다음에 들어올 때 고를 수 있어요")
+			_look_again(then)
+			return
 		elif st in [400, 413]:
 			under = {} # it will not be taken, however often it is asked
 			push_warning("the island did not take the page: %d" % st)
@@ -218,6 +243,24 @@ func write(then := Callable()) -> void:
 			old = true
 		else: # nobody answered, or somebody else's turn: word for word again
 			owed = true
+		if then:
+			then.call())
+## The island has another page than the one this was written over. Once it is read, and nothing is written over it: if it is one of this computer's own, whose
+## answer never came, the two go on from there. Otherwise you are asked when you next come in.
+func _look_again(then: Callable) -> void:
+	var asked := visit
+	busy = true
+	net.ask("/book?id=" + str(sent.get("id", "")), HTTPClient.METHOD_GET, "", func(st, got):
+		busy = false
+		if asked == visit:
+			var p = got.get("page")
+			owed = true
+			if st == 200 and p is Dictionary and p.get("who") == main.me.who and p.get("v") is float and p.v <= Purse.V and not got.get("turned", false) and _ours(fingerprint(p)) and not over:
+				_agreed(int(got.rev), fingerprint(p))
+			else:
+				clash = true
+				if net.on():
+					main.toast("섬에 다른 기록이 있어요. 다음에 들어올 때 고를 수 있어요")
 		if then:
 			then.call())
 ## What keeps this computer and the island from having the same page; "" when nothing does. A game too old to write is settled when it is written down here.

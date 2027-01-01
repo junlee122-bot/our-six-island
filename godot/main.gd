@@ -320,17 +320,35 @@ func ready_to_go() -> bool: # who you are here is not written down yet: that is 
 func bye() -> void: # everything is written down, here and, if it answers soon, on the island
 	if going:
 		return
-	keep()
+	if not keep() and not purse.shut: # a book that is not written to at all has been spoken of at the first page
+		nap.unsaved()
+		return
 	if not ready_to_go():
 		return
 	going = true
-	var until := Time.get_ticks_msec() + 2500
+	var t0 := Time.get_ticks_msec()
 	for i in 2:
 		if net.page and net.key and net.page.owed and not net.page.clash and not net.page.busy:
 			net.page.write()
-		while net.page and net.page.busy and Time.get_ticks_msec() < until:
+		while net.page and net.page.busy and Time.get_ticks_msec() < t0 + 2500: # what is not answered by then is known by its name, and asked after next time
+			if Time.get_ticks_msec() > t0 + 300:
+				nap.waiting()
 			await get_tree().process_frame
+	the_end()
+func the_end() -> void:
 	get_tree().quit()
+## The window's own cross, or Alt and F4: written down where you are and shut, without going to bed first. Nothing else you had asked for is left over.
+func shut() -> void:
+	if going or shutting:
+		return
+	shutting = true
+	nap.drop()
+	var t0 := Time.get_ticks_msec()
+	while not shop.going.is_empty() and Time.get_ticks_msec() < t0 + 3000: # through the door first
+		await get_tree().process_frame
+	shutting = false
+	await bye()
+var shutting := false
 func reread() -> void:
 	purse.clear()
 	recall()
@@ -1555,6 +1573,8 @@ func ground_at(at: Vector2):
 	return null
 
 func _unhandled_input(e: InputEvent) -> void:
+	if going: # it is being shut
+		return
 	if story and story.arrival.pressed(e):
 		return
 	if title.visible:
@@ -2341,11 +2361,7 @@ func _exit_tree() -> void:
 		if is_instance_valid(n) and n.get_parent() == null:
 			n.free()
 
-## The window's own cross also sends you to bed first. Pressed again it closes at once.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and kept():
-		if title.visible or not started:
-			bye()
-		else:
-			hud.menu.visible = false
-			nap.night(bye)
+		hud.menu.visible = false
+		shut()

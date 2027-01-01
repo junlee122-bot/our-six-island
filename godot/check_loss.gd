@@ -339,6 +339,8 @@ func pages() -> void:
 	p.theirs = {rev = 3, page = theirs, at = 0.}
 	m.title.step = "two"
 	m.title._choose(true)
+	ok("and the island is asked once more", m.title.step == "asking" and net.calls.size() == 1)
+	net.answer(200, {rev = 3, page = theirs})
 	ok("and later it can: %s" % m.purse.mine().beom, m.title.step == "out" and p.theirs.is_empty() and m.purse.mine().beom == 7777 and p.rev == 3)
 	# the letter opens the door once: its key is not let go of
 	m.title.visible = false
