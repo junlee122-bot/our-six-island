@@ -445,4 +445,4 @@ func keeping() -> void:
 	ok("and back again it is all still so", n._known("charong") and n.done("charong") and int(n.rec("charong").pick) == 1)
 	m.become("dowon")
 	# the old rooms have not moved
-	ok("the new rooms stand behind all the others", Shop.order_().slice(32) == ["hall", "playhouse", "mend", "pantry", "plum"] + NestRooms.ALL.keys())
+	ok("the new rooms stand behind all the others", Shop.order_().slice(32) == ["hall", "playhouse", "mend", "pantry", "plum"] + NestRooms.ALL.keys() + ["clue_room", "wind_room", "fruit_room"])

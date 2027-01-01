@@ -45,8 +45,9 @@ const SHOPS := {
 	plum = {door = "nh1", name = "예림이네 집", mat = [-.4, 2.75], folk = {jeong = [-1.95, -1.3, -2.8]}, touch = [
 		["j_bowls", 1.75, -.1, .7, "밥상 보기"], ["j_screen", 3.0, .45, .8, "돌려 세운 병풍 보기"], ["j_pot", -2.9, -1.5, .7, "솥 들여다보기"], ["j_jars", -3.0, .35, .85, "항아리 들여다보기"], ["j_moon", 1.75, -2.2, .7, "달창 내다보기"], ["j_plum", .3, -1.95, .55, "매화 가지 보기"]]}}
 ## Built after there were homes: they stand behind them all, so that a friend whose game is a little older is still seen in the right room.
-static var LATER: Array = ["hall", "playhouse", "mend", "pantry", "plum"] + NestRooms.ALL.keys()
-static var ROOMS: Dictionary = SHOPS.merged(NestRooms.rooms())
+static var LATER: Array = ["hall", "playhouse", "mend", "pantry", "plum"] + NestRooms.ALL.keys() + Pavilions.ROOMS.keys() # a new one goes to the very end
+static var ROOMS: Dictionary = SHOPS.merged(NestRooms.rooms()).merged(Pavilions.ROOMS)
+var pav := Pavilions.new()
 const LENS := Vector3(60.6, 9.95, 90.) # where the glass room stands on the island, over the foot of the tower
 ## Things that have something to tell: what it is called, the movement, when the words come, where to look, and the lines. They come in turn, another first one every day.
 static var TELL: Dictionary = TELLS.merged(NestRooms.tells())
@@ -157,6 +158,7 @@ static func home_of(who: String) -> Array: # [x, z, which way, seat or nothing]
 
 func setup(m: Node3D) -> void:
 	main = m
+	pav.setup(m)
 	Room.over = main.sky.env.sky
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://baked/rooms.json"))
 	for k in ROOMS:
@@ -413,6 +415,8 @@ func open_now(k: String) -> bool:
 
 func doing(k: String) -> bool:
 	var P = main.P
+	if k in Pavilions.TOUCH:
+		return pav.doing(k)
 	if TELL.has(k):
 		var o: Array = TELL[k]
 		look(Vector2(P.p.x - base(id).x if k in ["drawer", "stamps"] else o[3][0], o[3][1]))
@@ -698,6 +702,7 @@ func step(dt: float) -> void:
 	veil.color.a = smoothstep(0., 1., shut)
 	hours()
 	_outside(dt)
+	pav.step()
 	_come(dt)
 	var now := inside_at(main.P.p)
 	if now != id:

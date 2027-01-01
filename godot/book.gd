@@ -208,6 +208,8 @@ func draw_all() -> void:
 		FoldPage.draw(self)
 	elif mode == "signs":
 		SignPage.draw(self)
+	elif mode in Pavilions.PAGES:
+		Pavilions.draw(self)
 	elif mode in ["bag", "sell", "gift"]:
 		_bag()
 	elif mode == "salon":

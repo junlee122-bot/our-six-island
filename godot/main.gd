@@ -1089,7 +1089,7 @@ func doing(k: String) -> void:
 		if bed:
 			homes.lie_down(bed)
 		return
-	if shop.inside() and not homes.here and (k in ["sell", "clothes", "brolly", "today", "warm", "bread", "seat", "box", "soup", "stage", "record", "pour", "craft", "donate", "case", "signal", "cards", "yut", "bell", "days", "mugs", "hearth", "knock", "seedbook"] or Shop.TELL.has(k) or k.begins_with("seed_")) or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
+	if shop.inside() and not homes.here and (k in ["sell", "clothes", "brolly", "today", "warm", "bread", "seat", "box", "soup", "stage", "record", "pour", "craft", "donate", "case", "signal", "cards", "yut", "bell", "days", "mugs", "hearth", "knock", "seedbook"] or Shop.TELL.has(k) or k in Pavilions.TOUCH or k.begins_with("seed_")) or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
 		if play.job.is_empty() and not haul.busy():
 			play.empty()
 			stop()
@@ -1497,6 +1497,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		match e.physical_keycode:
 			KEY_E, KEY_SPACE, KEY_ENTER:
 				if book.visible:
+					if book.mode in Pavilions.PAGES: # nothing in it to choose
+						book.close()
 					return
 				if e.physical_keycode == KEY_ENTER and net.on() and not talking: # to the others
 					if not sea.busy():
