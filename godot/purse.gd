@@ -366,6 +366,8 @@ func open(path: String) -> String:
 		var kept_ := Letters.clean(o.get("fold")) # what was written and what came, in December
 		if kept_:
 			m.fold = kept_
+		if o.get("gifts") is Dictionary: # from the neighbours: what was done, when it was put off, who has seen it on (presents.gd)
+			m.gifts = Presents.clean(o.gifts)
 		var town_ := _town(o.get("town")) # what you saw between the residents, and, played alone, all that has been
 		if town_:
 			m.town = town_

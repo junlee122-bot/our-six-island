@@ -414,6 +414,7 @@ func doing(k: String) -> bool:
 	if TELL.has(k):
 		var o: Array = TELL[k]
 		look(Vector2(P.p.x - base(id).x if k in ["drawer", "stamps"] else o[3][0], o[3][1]))
+		main.presents.did({p_cups = "cups"}.get(k, k))
 		main.play._work(o[1], func():
 			if k == "model" and main.story.stay.may_flip():
 				main.story.stay.flip()
@@ -532,6 +533,7 @@ func doing(k: String) -> bool:
 			main.play._work("drawer", func():
 				P.fig.hold_cup(true)
 				main.tea = 4
+				main.presents.did("cups")
 				main.toast("박하차예요. 방석에 앉아서 마셔도 돼요" if keeper_in("charong") else "차롱이 데워 두고 간 박하차예요. 저녁엔 마음껏 따라 마셔도 된대요"), .9)
 		"craft":
 			main.play.craft_at(base(id) + Vector2(-2.7, -1.35), PI)
@@ -559,6 +561,7 @@ func doing(k: String) -> bool:
 			main.play.job.after = func():
 				P.act = "eat"
 				P.fig.serve("loaf")
+				main.presents.did("bread")
 				P.want = main.c.yaw + .5
 				P.lock = 4.
 				main.toast("%s, 아직 따뜻해요" % next("bread", LOAVES))

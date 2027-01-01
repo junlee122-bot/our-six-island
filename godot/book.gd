@@ -555,7 +555,7 @@ func rack() -> Array:
 					l.append(str(k).get_slice(":", 1))
 		_:
 			match rail:
-				"today": return Racks.clothes(hung).map(func(k): return [g[k].slot, k])
+				"today": return (Racks.seasonal(hung) + Racks.shoes(hung) + Racks.of("always")).map(func(k): return [g[k].slot, k]) # what will not stay first
 				"friends": l = main.FRIENDS.filter(func(k): return k != main.me.who)
 				"later": # to try on, and to know when it comes
 					var now := Racks.clothes(hung)
@@ -670,8 +670,8 @@ func _clothes() -> void:
 			_receipt()
 			return
 		if rail == "today":
-			_words(p, "%s 진열이에요. 새벽 다섯 시마다 몇 점이 바뀌고, 지나간 옷도 다시 돌아와요." % Racks.TERM[Racks.term(hung)], Rect2(40, y - 4, 640, 30), 18, SOFT)
-			y += 32
+			_words(p, "%s 진열이에요. 새벽 다섯 시마다 몇 점이 바뀌고, 지나간 옷도 다시 돌아와요." % Racks.TERM[Racks.term(hung)], Rect2(40, y, 640, 30), 18, SOFT)
+			y += 38
 	if mode not in ["brolly", "goods"] and rail != "today":
 		var x := 40
 		var tabs := SLOTS

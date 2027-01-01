@@ -347,6 +347,8 @@ func ask_(w: String) -> void:
 	at(body(w).p + Vector2(.55, .75))
 	m.talk_to(body(w))
 	read()
+	if m.presents.on(): # something they have for you comes first; it can wait, and then the rest is there
+		m.pick(1)
 	var i: int = m.asks_of(w).find([Nests.ASK[w], "nest"])
 	ok("%s: it can be asked about" % w, i == 0)
 	m.pick(maxi(0, i))

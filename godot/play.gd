@@ -401,6 +401,7 @@ func sow() -> void:
 	var k: String = s[pick_n % s.size()]
 	_work("plant", func():
 		if main.purse.use(k, 1):
+			main.presents.did("sown")
 			main.purse.mine().crops.append([k.trim_prefix("seed_"), snappedf(at.x, .01), snappedf(at.y, .01), Purse.day(), false])
 			main.keep()
 			lay(), .95)

@@ -456,6 +456,7 @@ var lights: Lights
 var harvest: Harvest
 var letters: Letters
 var moments: Moments
+var presents: Presents
 var damp: Damp
 var bite: Bite
 var morrow: Morrow
@@ -515,6 +516,7 @@ func _extras() -> void:
 	harvest = Harvest.new(self)
 	letters = Letters.new(self)
 	moments = Moments.new(self)
+	presents = Presents.new(self)
 	damp = Damp.new(self)
 	bite = Bite.new(self)
 	morrow = Morrow.new(self)
@@ -1311,6 +1313,8 @@ func offer() -> void:
 func asks_of(who: String) -> Array:
 	if moments.on():
 		return moments.asks(who)
+	if presents.asks(who):
+		return presents.asks(who)
 	return story.asks(who) + harvest.asks(who) + letters.asks(who) + Talk.asks(who)
 func pick(i: int) -> void:
 	if story.picked(i):
@@ -1349,6 +1353,9 @@ func pick(i: int) -> void:
 		return
 	if ask[1] is String and str(ask[1]).begins_with("moment_"):
 		moments.answer(ask[1])
+		return
+	if ask[1] is String and str(ask[1]).begins_with("gift_"):
+		presents.answer(ask[1])
 		return
 	if ask[1] is String and str(ask[1]).begins_with("name_"):
 		harvest.answer(ask[1])
@@ -1410,6 +1417,7 @@ func talk_to(n: Dictionary) -> void:
 	if seen:
 		bond.instead()
 		moments.drop()
+		presents.drop()
 		story.visit.shown = false # that can wait
 		offer()
 	if cards.soot > 0. and not mate.who in cards.told: # one word about your face, once from each
@@ -1423,9 +1431,11 @@ func talk_to(n: Dictionary) -> void:
 		bond.heard()
 		if moments.on() and moments.asks(mate.who).is_empty():
 			moments.finish()
+		presents.finish()
 		choices())
 func end_talk() -> void:
 	moments.drop()
+	presents.drop()
 	talking = false
 	carry.drop()
 	hud.box.visible = false
