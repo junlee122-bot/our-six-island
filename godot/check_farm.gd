@@ -70,6 +70,7 @@ func _go() -> void:
 	rows_()
 	dung()
 	late()
+	each()
 	paper()
 	neighbours()
 	print("problems ", bad)
@@ -90,7 +91,8 @@ func dates() -> void:
 	q = at_five.call(2027, 9, 1)
 	ok("in September sweet potatoes and cabbage for tomatoes", "tomato" in q[0] and "sweetpotato" in q[1] and "cabbage" in q[1] and not "tomato" in q[1])
 	q = at_five.call(2027, 12, 1)
-	ok("in December cabbage alone", "sweetpotato" in q[0] and "cabbage" in q[1] and not "sweetpotato" in q[1])
+	ok("in December what stands the cold: %s" % [q[1].slice(4)], "sweetpotato" in q[0] and q[1].slice(4) == [&"cabbage", &"spinach", &"scallion", &"pansy", "compost"])
+	table()
 	ok("the four of before on every day, and compost", range(0, 800).all(func(i): return Play.on_sale(Kst.number(2027, 1, 1) + i).slice(0, 4).map(func(k): return str(k)) == ["strawberry", "carrot", "radish", "pumpkin"] and Play.on_sale(Kst.number(2027, 1, 1) + i)[-1] == "compost"))
 	at(2027, 10, 5)
 	ok("the next day for peas is the first of March", Field.date(Field.next("pea")) == "3월 1일" and Field.next("cabbage") == Kst.day())
@@ -102,6 +104,56 @@ func dates() -> void:
 	Kst.pin += 4.
 	ok("nor sweet potatoes by a page drawn before five", "sweetpotato" in l and not m.play.buy("sweetpotato") and p.mine().beom == had)
 	at(2027, 10, 5)
+
+## As it was agreed: seed, seed back, days, how many, again in, worth, the odd one, when, a flower.
+const TABLE := {
+	strawberry = [40, 20, 3, 4, 2, 130, "눈딸기", "", false], carrot = [30, 15, 3, 3, 0, 130, "갈래 당근", "", false], radish = [50, 25, 3, 2, 0, 180, "연두 무", "", false], pumpkin = [150, 70, 5, 1, 0, 620, "별골 호박", "", false],
+	lettuce = [25, 10, 2, 3, 0, 90, "분홍 상추", "spring", false], potato = [40, 20, 3, 4, 0, 110, "자주 감자", "spring", false], pea = [45, 20, 3, 3, 0, 100, "다섯알 완두", "spring", false], wheat = [60, 30, 4, 4, 0, 140, "쌍이삭 밀", "spring", false],
+	tomato = [70, 35, 4, 2, 3, 150, "노랑 토마토", "summer", false], pepper = [50, 25, 3, 3, 3, 120, "노을 고추", "summer", false], cucumber = [40, 20, 3, 3, 3, 110, "흰 오이", "summer", false], eggplant = [75, 35, 4, 2, 0, 190, "줄무늬 가지", "summer", false],
+	corn = [80, 40, 4, 3, 0, 190, "알록 옥수수", "summer", false], watermelon = [240, 120, 7, 1, 0, 780, "달수박", "summer", false], sweetpotato = [55, 25, 4, 3, 0, 140, "보라 고구마", "autumn", false], sorghum = [55, 25, 4, 4, 0, 150, "흰 수수", "autumn", false],
+	grape = [125, 60, 5, 3, 3, 180, "청포도", "autumn", false], cabbage = [90, 45, 5, 2, 0, 260, "노란 속배추", "autumn,winter", false], spinach = [35, 15, 3, 3, 0, 130, "붉은 줄기 시금치", "autumn,winter", false], scallion = [30, 15, 2, 2, 0, 110, "쌍대파", "autumn,winter", false],
+	tulip = [50, 25, 3, 2, 0, 130, "겹튤립", "spring", true], sunflower = [70, 35, 4, 2, 0, 170, "갈색 해바라기", "summer", true], cosmos = [35, 15, 3, 3, 0, 90, "두빛 코스모스", "autumn", true], pansy = [45, 20, 3, 2, 0, 140, "눈테 팬지", "winter", true]}
+func table() -> void:
+	var eat := TABLE.keys().filter(func(k): return not TABLE[k][8])
+	ok("twenty to eat and four flowers, counted apart", eat.size() == 20 and TABLE.size() == 24 and Play.CROPS.size() == 24 and Play.CROPS.keys().all(func(k): return TABLE.has(k) and Play.CROPS[k].has("flower") == TABLE[k][8]))
+	for k in TABLE:
+		var t: Array = TABLE[k]
+		var c: Dictionary = Play.CROPS[k]
+		ok("%s: %s, %s" % [k, Goods.about(k).name, t[7] if t[7] else "all year"], [c.price, int(Goods.about("seed_" + k).sell), c.days, c.n, c.again, int(Goods.about(k).sell)] == t.slice(0, 6) and ",".join(c.get("when", [])) == t[7] and Field.ODD[k][0] == t[6]
+			and range(0, 800).all(func(i): return Field.season(k, Kst.number(2027, 1, 1) + i) == (t[7] == "" or Racks.term(Kst.number(2027, 1, 1) + i) in t[7].split(",")))
+			and ["p_" + k, "v_" + k, k].all(func(g): return ResourceLoader.exists("res://goods/%s.scn" % g)) and (Field.FRUIT[k][0] == "" or ResourceLoader.exists("res://goods/%s.scn" % Field.FRUIT[k][0])))
+		ok("%s: no seed is worth more back than it cost, and a plant always gives more than its seed" % k, t[1] < t[0] and t[3] * t[5] > t[0])
+
+## Each of them once round: sown on its first day, ripe on its day and not before, as many as agreed, one more for the water, the odd one for the compost, and again or not.
+func each() -> void:
+	print("each of them once round")
+	for k in TABLE:
+		var t: Array = TABLE[k]
+		at(2027, {"spring": 3, "summer": 6, "autumn": 9, "winter": 12, "": 5}[t[7].get_slice(",", 0)], 1)
+		p.mine().crops = []
+		p.mine().bag = []
+		f.own().more = {}
+		f.own().odd = []
+		m.play.lay()
+		give("seed_" + k, 1)
+		before(0)
+		var did := press("sow")
+		run(3.)
+		if p.mine().crops.size() != 1:
+			ok("%s: sown" % k, false)
+			continue
+		f.own().more[Field.key(p.mine().crops[0])] = 1
+		p.mine().crops[0][4] = true
+		Kst.pin += 86400. * (t[2] - 1)
+		m.play.lay()
+		var early: bool = m.play.ripe(p.mine().crops[0])
+		Kst.pin += 86400.
+		m.play.lay()
+		before(0)
+		did = press("harvest") and did
+		run(3.5)
+		var left: Array = p.mine().crops
+		ok("%s: %d on day %d, the odd one found, %s" % [k, bag(k), t[2], "and again" if t[4] else "and bare earth"], did and not early and bag(k) == t[3] + 1 and f.page().odd.size() == 1 and k in f.page().odd and f.page().more.is_empty() and (left.is_empty() if t[4] == 0 else left.size() == 1 and left[0][3] == Kst.day() - t[2] + t[4]))
 
 func old() -> void:
 	print("a yard of before")
@@ -359,7 +411,7 @@ func dung() -> void:
 		f.own().more = {Field.key(p.mine().crops[0]): 1}
 		m.play.lay()
 		var b: Node3D = m.play.beds[0]
-		ok("%s: %s is to be seen" % [k, Field.ODD[k][0]], b.find_children("*", "MeshInstance3D", true, false).size() >= 2 and ResourceLoader.exists("res://goods/%s.scn" % Play.held_(k, true)) and (k in ["carrot", "radish", "cabbage"] or ResourceLoader.exists("res://goods/%s.scn" % Field.FRUIT[k][0])))
+		ok("%s: %s is to be seen" % [k, Field.ODD[k][0]], b.find_children("*", "MeshInstance3D", true, false).size() >= 2 and ResourceLoader.exists("res://goods/%s.scn" % Play.held_(k, true)) and (Field.FRUIT[k][0] == "" or ResourceLoader.exists("res://goods/%s.scn" % Field.FRUIT[k][0])))
 	# all of it once: six squares of carrots with everything
 	p.mine().crops = []
 	p.mine().bag = []

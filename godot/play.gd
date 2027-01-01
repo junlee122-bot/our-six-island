@@ -3,7 +3,14 @@ class_name Play extends Node3D
 ## days until it is ripe, how many, in how many days again, what the seeds cost; `when` it is sown (racks.gd), or all the year round. What has been sown is always brought home once.
 const CROPS := {strawberry = {days = 3, n = 4, again = 2, price = 40}, carrot = {days = 3, n = 3, again = 0, price = 30}, radish = {days = 3, n = 2, again = 0, price = 50}, pumpkin = {days = 5, n = 1, again = 0, price = 150},
 	pea = {days = 3, n = 3, again = 0, price = 45, when = ["spring"]}, tomato = {days = 4, n = 2, again = 3, price = 70, when = ["summer"]},
-	sweetpotato = {days = 4, n = 3, again = 0, price = 55, when = ["autumn"]}, cabbage = {days = 5, n = 2, again = 0, price = 90, when = ["autumn", "winter"]}}
+	sweetpotato = {days = 4, n = 3, again = 0, price = 55, when = ["autumn"]}, cabbage = {days = 5, n = 2, again = 0, price = 90, when = ["autumn", "winter"]},
+	lettuce = {days = 2, n = 3, again = 0, price = 25, when = ["spring"]}, potato = {days = 3, n = 4, again = 0, price = 40, when = ["spring"]}, wheat = {days = 4, n = 4, again = 0, price = 60, when = ["spring"]},
+	pepper = {days = 3, n = 3, again = 3, price = 50, when = ["summer"]}, cucumber = {days = 3, n = 3, again = 3, price = 40, when = ["summer"]}, eggplant = {days = 4, n = 2, again = 0, price = 75, when = ["summer"]},
+	corn = {days = 4, n = 3, again = 0, price = 80, when = ["summer"]}, watermelon = {days = 7, n = 1, again = 0, price = 240, when = ["summer"]},
+	sorghum = {days = 4, n = 4, again = 0, price = 55, when = ["autumn"]}, grape = {days = 5, n = 3, again = 3, price = 125, when = ["autumn"]},
+	spinach = {days = 3, n = 3, again = 0, price = 35, when = ["autumn", "winter"]}, scallion = {days = 2, n = 2, again = 0, price = 30, when = ["autumn", "winter"]},
+	tulip = {days = 3, n = 2, again = 0, price = 50, when = ["spring"], flower = true}, sunflower = {days = 4, n = 2, again = 0, price = 70, when = ["summer"], flower = true},
+	cosmos = {days = 3, n = 3, again = 0, price = 35, when = ["autumn"], flower = true}, pansy = {days = 3, n = 2, again = 0, price = 45, when = ["winter"], flower = true}}
 const PLOTS := 16
 const CRAFT := {chime = {shell = 3}, duck = {wood = 2}, wreath = {cone = 2, daisy = 1}}
 const COOK := {stew = {fish = 1}, compote = {apple = 1, honey = 1}, soup = {carrot = 2}, braised = {radish = 1, mackerel = 1}}
@@ -528,7 +535,7 @@ func harvest(i: int) -> void:
 		field.reaped()
 		main.keep()
 		clods(at, 9)
-		show_(held_(k, odd[0]), 1.25 if k != "pumpkin" else 1.7)
+		show_(held_(k, odd[0]), {pumpkin = 1.7, watermelon = 1.5}.get(k, 1.25))
 		lay(), 1.18)
 	_row(at, func(j): return field.plant(j) >= 0 and ripe(main.purse.mine().crops[field.plant(j)]), func(j): harvest(field.plant(j)))
 ## How it looks in your hands: the odd one as itself.
@@ -572,7 +579,7 @@ func _bed(q: Array, odd := false) -> Node3D:
 	if a >= CROPS[q[0]].days or a > 0 and CROPS[q[0]].again and a >= CROPS[q[0]].days - 1:
 		var fruit: Array = Field.FRUIT[q[0]]
 		var b: String = fruit[int(odd)] if ripe(q) else ""
-		if not (b and q[0] == "cabbage"): # the whole of it is the odd one
+		if not (b and fruit[0] == "" and fruit.size() > 4): # the whole of it is the odd one
 			var g := Goods.make("p_" + q[0])
 			g.position.y = .03
 			g.scale = Vector3.ONE * 1.25

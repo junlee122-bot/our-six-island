@@ -16,7 +16,7 @@ static func rows(k: String) -> Array: # what there is to know before paying
 	var d := Purse.day()
 	return ["심는 철  %s" % when(k) + (" · %s까지" % Field.date(until(k)) if c.has("when") else ""),
 		"오늘 심으면 %s 새벽에 %d개" % [Field.date(d + c.days), c.n] + ", 물을 주면 하나 더",
-		"한 번 심으면 %d일마다 또 열려요" % c.again if c.again else "거두면 빈 흙으로 돌아가요",
+		"한 번 심으면 %d일마다 또 열려요" % c.again if c.again else "먹지 않고 보거나 선물하는 꽃이에요" if c.has("flower") else "거두면 빈 흙으로 돌아가요",
 		"철이 지나도 심어 둔 것은 한 번 꼭 거둘 수 있어요" if c.has("when") else "하나를 팔면 %d범" % Goods.about(k).sell]
 
 static func draw(b: Book) -> void:
@@ -29,21 +29,21 @@ static func draw(b: Book) -> void:
 	b.sel = clampi(b.sel, 0, l.size() - 1)
 	for i in l.size():
 		var k: String = l[i]
-		var c := b._cell(p, Rect2(44 + (i % 5) * 118, 116 + (i / 5) * 138, 110, 130), i == b.sel, func(): b.sel = i; b.draw_all())
-		b._pic(c, "good:" + k, Rect2(14, 2, 82, 82))
-		b._words(c, Goods.about(k).name, Rect2(0, 80, 110, 24), 16, Book.INK, true)
-		b._words(c, "%d범" % Play.cost(k), Rect2(0, 102, 110, 24), 16, Book.BLUE, true)
-	var y := 116 + ceili(l.size() / 5.) * 138 + 18
+		var c := b._cell(p, Rect2(44 + (i % 6) * 98, 106 + (i / 6) * 138, 92, 130), i == b.sel, func(): b.sel = i; b.draw_all())
+		b._pic(c, "good:" + k, Rect2(7, 2, 78, 78))
+		b._words(c, Goods.about(k).name if k != "compost" else "거름", Rect2(0, 78, 92, 24), 16, Book.INK, true)
+		b._words(c, "%d범" % Play.cost(k), Rect2(0, 101, 92, 24), 16, Book.BLUE, true)
+	var y := 106 + ceili(l.size() / 6.) * 138 + 12
 	var next: Array = Play.CROPS.keys().filter(func(k): return not k in l)
 	next.sort_custom(func(a, c): return Field.next(a) < Field.next(c))
 	if next:
 		b._words(p, "철이 오면 들어와요", Rect2(48, y, 400, 30), 21, Book.SOFT)
-		for i in mini(next.size(), 5):
-			var c := b._cell(p, Rect2(44 + i * 118, y + 36, 110, 118), false)
-			var t := b._pic(c, "good:" + next[i], Rect2(21, 2, 68, 68))
+		for i in mini(next.size(), 6):
+			var c := b._cell(p, Rect2(44 + i * 98, y + 34, 92, 112), false)
+			var t := b._pic(c, "good:" + next[i], Rect2(15, 2, 62, 62))
 			t.modulate = Color(1, 1, 1, .55)
-			b._words(c, Goods.about(next[i]).name, Rect2(0, 68, 110, 22), 15, Book.SOFT, true)
-			b._words(c, Field.date(Field.next(next[i])) + "부터", Rect2(0, 90, 110, 22), 14, Book.SOFT, true)
+			b._words(c, Goods.about(next[i]).name, Rect2(0, 64, 92, 22), 15, Book.SOFT, true)
+			b._words(c, Field.date(Field.next(next[i])) + "부터", Rect2(0, 86, 92, 22), 13, Book.SOFT, true)
 	if not m.play.field.page().hoe:
 		b._words(p, "줄 맞춰 심는 작은 밭은 어떠세요?", Rect2(48, 690, 340, 30), 19, Book.SOFT)
 		b._press(p, "괭이 받기", Rect2(470, 678, 154, 50), func(): m.play.field.get_hoe(); b.draw_all())

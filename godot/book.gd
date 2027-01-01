@@ -147,7 +147,8 @@ func _sheet(r: Rect2) -> Panel:
 	return p
 func _pic(p: Control, key: String, r: Rect2) -> TextureRect:
 	var t := TextureRect.new()
-	t.texture = studio.icon(key)
+	if key: # without one the caller has a picture of its own
+		t.texture = studio.icon(key)
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

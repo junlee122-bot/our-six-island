@@ -11,10 +11,17 @@ const WIDE := 4 # squares are counted in rows of four however large it is, so no
 const DUNG := 30 # a handful of compost
 ## The odd one of each kind: its name, and the pattern that is drawn after it.
 const ODD := {strawberry = ["눈딸기", "씨앗 물방울"], carrot = ["갈래 당근", "두 갈래 잎"], radish = ["연두 무", "초록 어깨"], pumpkin = ["별골 호박", "둥근 세로 골"],
-	pea = ["다섯알 완두", "콩알 다섯"], tomato = ["노랑 토마토", "별꼭지"], sweetpotato = ["보라 고구마", "얇은 뿌리"], cabbage = ["노란 속배추", "겹깃"]}
-## What is seen on a plant when it is ripe: as usual, and the odd one; how large, where. Without the first the plant itself is the odd one.
+	pea = ["다섯알 완두", "콩알 다섯"], tomato = ["노랑 토마토", "별꼭지"], sweetpotato = ["보라 고구마", "얇은 뿌리"], cabbage = ["노란 속배추", "겹깃"],
+	lettuce = ["분홍 상추", "물결 끝단"], potato = ["자주 감자", "점박이 단추"], wheat = ["쌍이삭 밀", "빗살 테두리"], pepper = ["노을 고추", "비스듬한 줄"], cucumber = ["흰 오이", "옅은 세로 줄"], eggplant = ["줄무늬 가지", "두 톤 곡선"],
+	corn = ["알록 옥수수", "알갱이 격자"], watermelon = ["달수박", "달과 지그재그"], sorghum = ["흰 수수", "작은 술"], grape = ["청포도", "포도 한 송이"], spinach = ["붉은 줄기 시금치", "붉은 땀"], scallion = ["쌍대파", "짙어지는 초록"],
+	tulip = ["겹튤립", "봉오리 셋"], sunflower = ["갈색 해바라기", "작은 해"], cosmos = ["두빛 코스모스", "꽃잎 여덟 장"], pansy = ["눈테 팬지", "나비 깃"]}
+## What is seen on a plant when it is ripe: as usual, and the odd one; how large, where. With true the whole plant is the odd one, instead of the usual.
+const UP := Vector3(0, .03, 0)
 const FRUIT := {strawberry = ["strawberry", "v_strawberry", .62, Vector3(.1, .03, .11)], carrot = ["", "v_carrot", .8, Vector3(.13, .03, .16)], radish = ["", "v_radish", .72, Vector3(.13, .0, .16)], pumpkin = ["pumpkin", "v_pumpkin", 1.15, Vector3(.1, .03, .11)],
-	pea = ["f_pea", "v_pea", 1.25, Vector3(0, .03, 0)], tomato = ["f_tomato", "v_tomato", 1.25, Vector3(0, .03, 0)], sweetpotato = ["f_sweetpotato", "v_sweetpotato", 1.05, Vector3(.13, .05, .2)], cabbage = ["", "v_cabbage", 1.25, Vector3(0, .03, 0)]}
+	pea = ["f_pea", "v_pea", 1.25, Vector3(0, .03, 0)], tomato = ["f_tomato", "v_tomato", 1.25, Vector3(0, .03, 0)], sweetpotato = ["f_sweetpotato", "v_sweetpotato", 1.05, Vector3(.13, .05, .2)], cabbage = ["", "v_cabbage", 1.25, UP, true],
+	lettuce = ["", "v_lettuce", 1.25, UP, true], potato = ["f_potato", "v_potato", 1.25, UP], wheat = ["", "v_wheat", 1.25, UP, true], pepper = ["f_pepper", "v_pepper", 1.25, UP], cucumber = ["f_cucumber", "v_cucumber", 1.25, UP], eggplant = ["f_eggplant", "v_eggplant", 1.25, UP],
+	corn = ["f_corn", "v_corn", 1.25, UP], watermelon = ["f_watermelon", "v_watermelon", 1.25, UP], sorghum = ["", "v_sorghum", 1.25, UP, true], grape = ["f_grape", "v_grape", 1.25, UP], spinach = ["", "v_spinach", 1.25, UP, true], scallion = ["", "v_scallion", 1.25, UP, true],
+	tulip = ["", "v_tulip", 1.25, UP, true], sunflower = ["", "v_sunflower", 1.25, UP, true], cosmos = ["", "v_cosmos", 1.25, UP, true], pansy = ["", "v_pansy", 1.25, UP, true]}
 const SAY := ["첫 수확을 하셨다고 들었습니다. 흙이 마음에 든 모양입니다.", "줄을 맞춰 심어 보시겠습니까. 괭이 하나를 우체통 옆에 두고 가겠습니다. 지금처럼 심으셔도 잘 자랍니다."]
 var main: Node3D
 var on := false # the hoe is over your shoulder
