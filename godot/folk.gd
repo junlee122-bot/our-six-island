@@ -101,6 +101,8 @@ static func folk(b: Book) -> void:
 		if met:
 			portrait(c, w, Rect2(5, 6, 80, 88))
 			bar(c, int(bond.of(w).n), Rect2(13, 122, 64, 8))
+			if b.main.story.errand.line(w):
+				dot(c, Vector2(78, 14), 6.)
 		else:
 			b._words(c, "?", Rect2(5, 20, 80, 60), 44, Color("#bfae8a"), true, true)
 		b._words(c, b.main.hud.NAMES_.get(w, w) if met else "", Rect2(0, 95, 90, 24), 16, Book.INK, true)
@@ -163,6 +165,7 @@ static func folk(b: Book) -> void:
 		told.append(Visit.TITLE)
 	if story.nests.done(who):
 		told.append(Nests.TITLE[who])
+	told.append_array(story.errand.did(who))
 	if who == Supper.WHO and story.supper.times():
 		told.append(Supper.TITLE)
 	if who in Settle.WHO and story.settle.did(who):
@@ -207,7 +210,7 @@ static func outing(b: Book) -> String:
 static func tale(m: Node3D, who: String) -> String:
 	var l: Array = m.story.when(who)
 	if l.is_empty():
-		return ""
+		return m.story.errand.line(who)
 	if m.sky.time in l:
 		return "들려줄 이야기가 있대요. 지금 만날 수 있어요"
 	var s := Year.till(m, l[0])

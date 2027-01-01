@@ -48,6 +48,7 @@ var visit: Visit # an outing of its own: visit.gd
 var arrival: Arrival # the first day: arrival.gd
 var nests: Nests # where residents live: nests.gd
 var stay: Stay # 나루, who came as a guest: stay.gd
+var errand: Errand # the small things they ask: errand.gd
 var supper: Supper # carrot soup with 몽글: supper.gd
 var settle: Settle # and 뚜깡 and 차롱, who came only to work: settle.gd
 var days: Days # how everybody gets from one place to the next, and what is on today: days.gd
@@ -71,6 +72,7 @@ func _init(m: Node3D, f: Flock) -> void:
 	stay = Stay.new(self)
 	settle = Settle.new(self)
 	supper = Supper.new(self)
+	errand = Errand.new(self)
 	days = Days.new(self)
 	marks()
 
@@ -266,7 +268,7 @@ func stop() -> void:
 	beam.stop()
 	seeds.stop()
 	stay.stop()
-	if (step_ > 0 or settle.on or homing) and TITLES.has(who) and not who in ["mongeul", "gabung"]: # back to where the hour has them
+	if ((step_ > 0 or settle.on or homing) and TITLES.has(who) or errand.placed() or homing and errand.moved) and who and not who in ["mongeul", "gabung"]: # back to where the hour has them
 		_settle(her())
 	var q := mongeul()
 	if q.get("secret", false): # curled up in the field, or out without her hat: only for the one who was here
@@ -274,6 +276,7 @@ func stop() -> void:
 		q.erase("secret")
 	settle.stop()
 	supper.stop()
+	errand.stop()
 	who = ""
 	walk = null
 	way = []
@@ -880,6 +883,8 @@ func marks() -> void:
 		beam.marks()
 	if seeds:
 		seeds.marks()
+	if errand:
+		errand.marks()
 	if not main.bond.all().has("mongeul") or not has("mongeul"):
 		return
 	match pick_of("mongeul", 14):
@@ -984,6 +989,7 @@ func step(dt: float) -> void:
 	stay.step(dt)
 	settle.step(dt)
 	supper.step(dt)
+	errand.step(dt)
 	days.step(dt)
 	main.sky.mist = move_toward(main.sky.mist, mist, dt * .45)
 	for g in glints:

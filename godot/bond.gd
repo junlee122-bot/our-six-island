@@ -164,6 +164,10 @@ func opening(who: String) -> Dictionary:
 				v = main.story.days.town.opening(who)
 			if v:
 				o = {key = v[0], l = v[1]}
+		if o.is_empty() and main.story: # what you did for them yesterday
+			var v: Array = main.story.errand.opening(who)
+			if v:
+				o = {key = v[0], l = v[1]}
 		if o.is_empty() and main.story:
 			var v: Array = main.story.stay.opening(who)
 			if v:

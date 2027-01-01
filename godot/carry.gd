@@ -118,6 +118,17 @@ func drop() -> void:
 		keeper.clip = ""
 	keeper = null
 
+## Broken off half way: the thing was only ever a picture of itself.
+func cancel() -> void:
+	for q in deals:
+		q.item.queue_free()
+		for f in [q.a, q.b]:
+			if f.clip in ["give", "take"]:
+				f.clip = ""
+	deals = []
+	quick = false
+	drop()
+
 func step(dt: float) -> void:
 	if not pick.is_empty():
 		_picking(dt)

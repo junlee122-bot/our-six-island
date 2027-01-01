@@ -1347,6 +1347,8 @@ func offer() -> void:
 func asks_of(who: String) -> Array:
 	if moments.on():
 		return moments.asks(who)
+	if story.errand.asking:
+		return story.errand.asks(who)
 	if presents.asks(who):
 		return presents.asks(who)
 	if play.field.asks(who):
@@ -1354,7 +1356,7 @@ func asks_of(who: String) -> Array:
 	var l := Talk.asks(who)
 	if who == "gwen" and play.field.page().odd: # she would like to sew it
 		l.insert(1, ["내가 찾은 무늬", "stitch"])
-	return story.asks(who) + harvest.asks(who) + letters.asks(who) + l
+	return story.asks(who) + story.errand.asks(who) + harvest.asks(who) + letters.asks(who) + l
 func pick(i: int) -> void:
 	if story.picked(i):
 		return
@@ -1389,6 +1391,9 @@ func pick(i: int) -> void:
 		return
 	if ask[1] is String and str(ask[1]).begins_with("visit_"):
 		story.visit.answer(ask[1] == "visit_yes")
+		return
+	if ask[1] is String and str(ask[1]).begins_with("err_"):
+		story.errand.answer(ask[1])
 		return
 	if ask[1] is String and str(ask[1]).begins_with("moment_"):
 		moments.answer(ask[1])
@@ -1479,6 +1484,7 @@ func talk_to(n: Dictionary) -> void:
 func end_talk() -> void:
 	moments.drop()
 	presents.drop()
+	story.errand.drop()
 	play.field.asking = false
 	talking = false
 	carry.drop()
@@ -1964,6 +1970,7 @@ func move_cam(dt: float, now: bool) -> void:
 	story.visit.look(cam)
 	story.tales.look(cam)
 	story.stay.frame(cam)
+	story.errand.look(cam)
 	harvest.look(cam)
 	if eye:
 		cam.rotation.x = -c.pitch
@@ -2038,7 +2045,7 @@ func labels(dt := 0.) -> void:
 	hud.icons.map.visible = not shop.inside()
 	hud.tell(sky.time, sky.weather, purse.mine().beom)
 	var n := nearest() if started and story.arrival.eye < .05 and not title.visible and not nap.after.is_valid() and not cards.on and not yut.on and not talking and not c.wide and not book.visible else []
-	hud.act.visible = not n.is_empty() and not hud.moods.visible and c.get("sky", 0.) < .5
+	hud.act.visible = not n.is_empty() and not hud.moods.visible and (c.get("sky", 0.) < .5 or story.errand.up())
 	if n:
 		hud.act.text = "E   " + n[1]
 		hud.act.modulate = Color(1.25, 1.1, .7) if n[0] == "hook" else Color.WHITE

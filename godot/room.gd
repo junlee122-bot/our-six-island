@@ -207,7 +207,11 @@ void vertex() { at = VERTEX; }
 void fragment() { // from further off only the sheen of glass; close by, you
 	float g = fract((at.x + at.y * .55) * 1.1);
 	vec3 sheen = mix(vec3(.62, .7, .72), vec3(.86, .9, .9), smoothstep(.0, 2., at.y)) + .1 * smoothstep(.3, .34, g) * smoothstep(.52, .48, g) + .07 * smoothstep(.58, .6, g) * smoothstep(.66, .64, g);
-	ALBEDO = mix(sheen, texture(seen, vec2(1. - SCREEN_UV.x, SCREEN_UV.y)).rgb * vec3(1.4, 1.45, 1.43) + vec3(.02), live); }"""
+	ALBEDO = sheen;
+	if (live > 0.) { // before it was drawn for the first time the picture holds anything at all, even what is no number: never let that through
+		vec3 s = texture(seen, vec2(1. - SCREEN_UV.x, SCREEN_UV.y)).rgb;
+		if (all(greaterThanEqual(s, vec3(0.))) && all(lessThan(s, vec3(64.)))) { ALBEDO = mix(sheen, s * vec3(1.4, 1.45, 1.43) + vec3(.02), live); }
+	} }"""
 	mt.set_shader_parameter("seen", v.get_texture())
 	n.material_override = mt
 	n.layers = 4

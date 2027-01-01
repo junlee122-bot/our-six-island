@@ -431,6 +431,8 @@ func open(path: String) -> String:
 			m.fold = kept_
 		if o.get("gifts") is Dictionary: # from the neighbours: what was done, when it was put off, who has seen it on (presents.gd)
 			m.gifts = Presents.clean(o.gifts)
+		if o.get("errand") is Dictionary: # what the neighbours asked of you (errand.gd)
+			m.errand = Errand.clean(o.errand)
 		if o.get("farm") is Dictionary: # the small field, its compost and the odd ones (field.gd)
 			m.farm = Field.clean(o.farm)
 		if o.get("paint") is Dictionary: # what your home is painted with (paint.gd)
