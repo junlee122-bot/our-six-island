@@ -201,12 +201,12 @@ func _go() -> void:
 			var had: int = m.purse.mine().bag.reduce(func(a, z): return a + z.n, 0)
 			m.doing(q[0])
 			run(m, .8)
-			if q[0] in ["sell", "clothes", "wardrobe"]:
+			if q[0] in ["sell", "clothes", "wardrobe", "pail"]:
 				for i in 3:
 					if m.talking and not m.book.visible:
 						m.next_line()
 				run(m, .3)
-				ok("%s opens the page, %s" % [q[0], m.book.mode], m.book.visible and m.book.mode == q[0])
+				ok("%s opens the page, %s" % [q[0], m.book.mode], m.book.visible and m.book.mode == ("pond" if q[0] == "pail" else q[0]))
 				ok("the camera stays in front", m.cam.position.z > 0. and absf(m.cam.position.x - b.x) < 9.)
 				m.book.close()
 				run(m, .3)

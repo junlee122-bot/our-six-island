@@ -17,7 +17,7 @@ func secs(s: float) -> void:
 		m.tick(.1)
 	await process_frame
 func here(l := {}) -> Dictionary:
-	return {shown = l}
+	return {shown = l, takes = Hall.TAKES}
 ## The first of what waits for an answer.
 func answer(path: String, st: int, o := {}) -> Array:
 	var i := calls.find_custom(func(q): return q[0] == path)
@@ -147,6 +147,77 @@ func _go() -> void:
 	await process_frame
 	ok("one stands, one is in the bag again as it was: %s %s" % [m.purse.mine().bag, notes()], n("mackerel") == 1 and n("apple") == 1 and m.purse.mine().bag.any(func(o): return o.k == "mackerel" and o.cm == 33.) and not m.purse.mine().best.has("mackerel") and "채린이 먼저" in notes())
 	ok("under the other's name: " + at("mackerel"), "처음 가져온 이웃, 채린" in at("mackerel"))
+	calls.clear()
+	net.page.busy = false
+	net.page.under = {}
+
+	# one that came after the stands: from an older island nothing is asked, from this one it swims under the floor
+	m.hall.hear({shown = {carp = ["minjae"]}})
+	m.purse.mine().bag = [{k = "goldfish", n = 1, cm = 9.4}, {k = "salmon", n = 1, cm = 71.}]
+	ok("an older island takes twenty-four", m.hall.kinds().size() == 24 and m.shop.fresh_ones().is_empty())
+	m.hall.give(["goldfish"])
+	ok("and is not offered more", m.hall.gift().is_empty() and n("goldfish") == 1)
+	m.hall.hear({shown = {carp = ["minjae"], whale = ["dowon"]}, takes = Hall.TAKES + ["whale"]})
+	ok("a newer one may know more than is drawn here", m.hall.kinds().size() == 29 and m.hall.has("whale") and shown() == ["carp"])
+	m.hall.hear(here({carp = ["minjae"]}))
+	ok("this one takes both", m.shop.fresh_ones() == ["goldfish", "salmon"])
+	await give()
+	page()
+	m.hall.hear(here({carp = ["minjae"], goldfish = ["yuchan"]}))
+	answer("/gift", 200, {got = ["salmon"], museum = here({carp = ["minjae"], goldfish = ["yuchan"], salmon = ["minjae"]}), turn = 6.5})
+	await secs(.3)
+	ok("the later goldfish is in the bag again, as long as it was, and once: %s" % [m.purse.mine().bag], m.purse.mine().bag.size() == 1 and m.purse.mine().bag[0].k == "goldfish" and m.purse.mine().bag[0].n == 1 and m.purse.mine().bag[0].cm == 9.4 and m.hall.gift().is_empty())
+	ok("she says where the salmon is: " + notes(), "물안경통으로" in notes() and "유찬이 먼저" in notes())
+	var pond: Pond = m.shop.room.pond
+	ok("under the floor are those of fresh water: %s" % [pond.kinds], pond.kinds == ["carp", "goldfish"])
+	for i in 400:
+		pond.step(.1)
+		for o in pond.there:
+			for f in o.l:
+				if o.t > Pond.COME and o.out < 0. and (Vector2(f.position.x, f.position.z).length() > pond.wide - .08 or f.position.y > -.08 or f.position.y < -pond.deep):
+					ok("%s is in the water: %s" % [o.k, f.position], false)
+	pond.fill(["minnow", "crucian", "carp", "catfish", "goldfish", "sculpin"])
+	var been := {}
+	for i in 1500:
+		pond.step(.1)
+		var in_ := pond.there.filter(func(o): return o.out < 0.)
+		if in_.size() > 3 or i > 40 and pond.there.size() > 4:
+			ok("three at once: %s" % [pond.there.map(func(o): return o.k)], false)
+		for o in in_:
+			been[o.k] = true
+			for f in o.l:
+				if o.t > Pond.COME and (Vector2(f.position.x, f.position.z).length() > pond.wide - .05 or f.position.y > -.05 or f.position.y < -pond.deep):
+					ok("%s is in the water: %s" % [o.k, f.position], false)
+	ok("all six come by: %s" % [been.keys()], been.size() == 6)
+	pond.fill([])
+	ok("an older book opened again: nobody is left", pond.there.is_empty() and pond.get_child_count() == 0 or pond.there.is_empty())
+	# looking in
+	m.hall.hear(here({carp = ["minjae"], minnow = ["dowon"], salmon = ["minjae"], mackerel = ["chaerin"], olive_flounder = ["dowon"]}))
+	m.go(m.shop.base("museum") + Vector2(1.5, 1.75))
+	await secs(.3)
+	m.shop.doing("pail")
+	await secs(1.2)
+	ok("the page of the water: %s" % m.book.mode, m.book.visible and m.book.mode == "pond" and m.book.has_node("Tank"))
+	for w in Pond.WATERS:
+		PondPage.water = w
+		PondPage.first = ""
+		m.book.draw_all()
+		var in_: Array = m.book.get_node("Tank/Pond").kinds
+		ok("%s: %s" % [w, in_], in_ == {fresh = ["minnow", "carp"], mouth = ["salmon"], sea = ["mackerel", "olive_flounder"]}[w] and m.book.stage.find_children("Fish_*", "Button", true, false).size() == in_.size())
+		for i in 900:
+			m.book.get_node("Tank/Pond").step(.1)
+			for o in m.book.get_node("Tank/Pond").there:
+				for f in o.l:
+					if f.position.y > 0. or f.position.y < -PondPage.DEEP:
+						ok("%s is in the water: %s" % [o.k, f.position], false)
+	m.book.stage.find_child("Fish_olive_flounder", true, false).pressed.emit()
+	ok("asked for by name, and who gave it", PondPage.first == "olive_flounder" and m.book.stage.find_children("*", "Label", true, false).any(func(l): return "도원이 맡긴 광어" in l.text))
+	m.book.close()
+	await process_frame
+	ok("put away with the book", not m.book.has_node("Tank"))
+	m.go(m.shop.base("museum") + Vector2(0, .4))
+	await secs(.3)
+	m.hall.hear(here({carp = ["minjae"], mackerel = ["chaerin"], apple = ["minjae"]}))
 	calls.clear()
 	net.page.busy = false
 	net.page.under = {}

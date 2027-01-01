@@ -17,6 +17,11 @@ try {
   // different things in one moment
   await a.gd('purse.add("shell", 0.0)'); await b.gd('purse.add("mackerel", 33.0)'); await Promise.all([a.gd('hall.give(["shell"])'), b.gd('hall.give(["mackerel"])')]); await Promise.all([a, b].map(free));
   ok('both stand at both', await until(async () => (await Promise.all([a, b].map((g) => g.gd('hall.all().keys().size()')))).join() === '3,3'));
+  // one of those with no stand: a goldfish from each, into the pond under the floor. The later one is told who was first and has its own back, to the millimetre, once
+  await a.gd('purse.add("goldfish", 9.4)'); await b.gd('purse.add("goldfish", 12.7)'); await Promise.all([a, b].map((g) => g.gd('hall.give(["goldfish"])'))); await Promise.all([a, b].map(free));
+  const gold = [await n(a, 'goldfish'), await n(b, 'goldfish')], first = await stand(a, 'goldfish'), cms = async (g) => (await g.gd('purse.mine().bag')).filter((q) => q.k === 'goldfish').map((q) => [q.n, q.cm]); ok(`one goldfish is gone: ${gold}, ${first}`, gold[0] + gold[1] === 1 && first.join() === (gold[0] ? 'minseo' : 'dowon'));
+  ok('with its own length', JSON.stringify(await cms(gold[0] ? a : b)) === (gold[0] ? '[[1,9.4]]' : '[[1,12.7]]')); await nap(1500); ok('and only once', JSON.stringify(await cms(gold[0] ? a : b)) === (gold[0] ? '[[1,9.4]]' : '[[1,12.7]]') && (await (gold[0] ? a : b).gd('hall.gift().is_empty()')));
+  ok('it swims in the pond at both', await until(async () => (await Promise.all([a, b].map((g) => g.gd('shop.room.pond.kinds.has("goldfish")')))).every(Boolean)));
   // the line breaks with something on its way
   await a.gd('purse.add("conch", 0.0)'); k.kill(); await a.gd('hall.give(["conch"])'); await nap(1500);
   const held = await a.gd('hall.gift()'), bag = await n(a, 'conch'); ok(`in the bag or on its way, not both: ${bag} ${JSON.stringify(held)}`, bag + (held.l?.length ?? 0) === 1);
@@ -27,7 +32,7 @@ try {
   // somebody who was not there
   await b.quit(); const c = await game('c'); await letter(c, codes[2]); ok('a third is in', (await inside(c))?.who === 'chaerin'); const all = JSON.stringify(await a.gd('hall.all()'));
   ok(`and finds the same: ${all}`, await until(async () => JSON.stringify(await c.gd('hall.all()')) === all)); ok('nothing of it is in the own page', (await c.gd('purse.museum.is_empty()')) === true);
-  const copy = await k.ask('/owner/export'); ok('a copy has the museum', Array.isArray(copy.shown) && copy.shown.length === 4);
+  const copy = await k.ask('/owner/export'); ok('a copy has the museum', Array.isArray(copy.shown) && copy.shown.length === 5);
   for (const [i, g] of [a, c].entries()) ok(`no errors in ${'ac'[i]}: ${g.errors.slice(0, 4).join(' | ')}`, !g.errors.length);
 } catch (x) { k.bad++; console.log('BAD it broke off:', x); console.log(k.log.slice(-800)); }
 await k.done();

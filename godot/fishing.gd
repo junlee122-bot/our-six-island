@@ -286,7 +286,7 @@ func _card() -> void:
 		main.hud.catch_card(q.name, cm, q.say, false, false)
 		return
 	var more := "%s범에 팔려요" % Purse.num(Purse.worth(kind))
-	if Fish.stands(kind) and not main.hall.has(kind):
+	if main.hall.wants(kind) and not main.hall.has(kind):
 		more += "  ·  박물관에 아직 없어요"
 	if not main.purse.fits(kind):
 		more += "  ·  가방에 자리가 없어요"

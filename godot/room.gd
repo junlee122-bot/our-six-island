@@ -89,6 +89,7 @@ func _init(id: String, isle: Island) -> void:
 ## What moves in the room or can change: fish under the floor, steam, things in pots and in glass cases.
 var swims: Array = []
 var puffs: Array = []
+var pond: Pond # fresh water under the floor, with what was given in it
 var cases := {} # kind -> [the stand's place, what stands there now]
 func _live() -> void:
 	var more: Dictionary = info.get("more", {})
@@ -113,6 +114,13 @@ func _live() -> void:
 		n.material_override = mt
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
+		if more.pool.size() > 3:
+			mt.albedo_color = Color(.72, .93, .9, .07)
+			mt.roughness = .3 # the lamp is not to lie in it like an egg
+			mt.metallic_specular = .25
+			pond = Pond.new(more.pool[2], more.pool[3])
+			pond.position = Vector3(more.pool[0], 0, more.pool[1])
+			add_child(pond)
 	for q in more.get("steam", []):
 		for i in 5:
 			var b := Feel.ball(.05, "#fffffe", true)
@@ -129,6 +137,8 @@ func _live() -> void:
 var clock := 0.
 func stir(dt: float) -> void:
 	clock += dt
+	if pond:
+		pond.step(dt)
 	for q in swims:
 		var a: float = clock * .32 / q[2] * (1. if q[0].kind != "crucian" else -1.) + q[3]
 		var way := 1. if q[0].kind != "crucian" else -1.
@@ -141,6 +151,8 @@ func stir(dt: float) -> void:
 		q[0].scale = Vector3.ONE * maxf(.01, sin(o * PI) * (.7 + o)) * q[3]
 ## Puts what was given to the museum on its stand.
 func fill(given: Dictionary) -> void:
+	if pond:
+		pond.fill(Pond.of(given.keys(), "fresh"))
 	for k in cases:
 		if not given.has(k) and cases[k][2] != null: # an older book was opened again, or another island's
 			cases[k][2].get_parent().queue_free()

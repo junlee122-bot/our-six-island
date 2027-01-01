@@ -147,9 +147,11 @@ func catch(k: String, p: Vector2) -> void:
 func page() -> void:
 	ok("when: %s %s %s" % [FishPage.months("catfish"), FishPage.months("salmon"), FishPage.months("goldfish")], FishPage.months("catfish") == "5~10월" and FishPage.months("salmon") == "9~11월" and FishPage.months("goldfish") == "일 년 내내" and FishPage.hours("catfish") == "밤과 새벽빛" and FishPage.hours("carp") == "언제든")
 	var best: Dictionary = m.purse.mine().best.duplicate()
+	var held: Array = m.purse.mine().bag
 	for known in [true, false]:
 		if not known:
 			m.purse.mine().best = {}
+			m.purse.mine().bag = []
 		m.open_book("fish")
 		for i in Fish.KINDS.size():
 			m.book.sel = i
@@ -160,26 +162,78 @@ func page() -> void:
 			for l in m.book.stage.find_children("*", "Label", true, false):
 				var wide: float = l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
 				ok("it fits: %s %d in %d" % [l.text, wide, l.size.x], wide <= l.size.x + 1. or l.autowrap_mode != TextServer.AUTOWRAP_OFF)
-		ok("how many: %s" % known, words(m.book.stage).has("%d가지 가운데 %d가지를 만났어요" % [Fish.KINDS.size(), Fish.KINDS.size() if known else 0]))
+		ok("how many: %s" % known, words(m.book.stage).has("%d가지 가운데 %d가지" % [Fish.KINDS.size(), Fish.KINDS.size() if known else 0]))
 		for l in m.book.stage.get_children().filter(func(c): return c is Button):
 			ok("the tab is there", l.position.x + l.size.x < 1180.)
 		m.book.close()
 	m.purse.mine().best = best
+	m.purse.mine().bag = held
+	shelves()
 func words(c: Node) -> Array:
 	return c.find_children("*", "Label", true, false).map(func(l): return l.text)
+# ---- insects, and what is picked up: three pages, and three different things said of each
+func shelves() -> void:
+	var p: Dictionary = m.purse.mine()
+	var was := p.duplicate(true)
+	var museum: Dictionary = m.purse.museum.duplicate()
+	ok("every kind the museum takes is on one page, once", FishPage.list("fish").size() == 10 and FishPage.list("bug").size() == 6 and FishPage.list("pick").size() == 13 and (FishPage.list("fish") + FishPage.list("bug") + FishPage.list("pick")).all(func(k): return k in Hall.TAKES))
+	p.bag = []
+	p.known = []
+	p.erase("met")
+	m.purse.museum = {tiger = "hohyeon", wood = m.me.who}
+	m.purse.add("cicada", 0.) # in the bag from before such days were written down
+	p.known.append("honey")
+	m.play.gain("rhino")
+	m.play.gain("fossil")
+	m.purse.add("glass", 0.) # from a friend
+	m.purse.add("carrot", 0.)
+	m.purse.meet("carrot")
+	m.purse.meet("carp")
+	ok("only what you found yourself has a day: %s" % [p.met], p.met == {rhino = Purse.day(), fossil = Purse.day()})
+	ok("five ways of knowing: %s" % [["rhino", "cicada", "honey", "wood", "tiger", "glass"].map(func(k): return FishPage.had(m, k))], ["rhino", "cicada", "honey", "wood", "tiger", "glass"].map(func(k): return FishPage.had(m, k)) == ["met", "bag", "sold", "gave", "", "bag"])
+	m.open_book("fish")
+	for s in ["bug", "pick"]:
+		FishPage.part = s
+		for i in FishPage.list().size():
+			m.book.sel = i
+			m.book.draw_all()
+			var k: String = FishPage.list()[i]
+			var all := words(m.book.stage)
+			ok("%s by its name only when it is known" % k, all.has(Goods.about(k).name) == (FishPage.had(m, k) != ""))
+			for l in m.book.stage.find_children("*", "Label", true, false):
+				var wide: float = l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+				ok("it fits: %s %d in %d" % [l.text, wide, l.size.x], wide <= l.size.x + 1. or l.autowrap_mode != TextServer.AUTOWRAP_OFF)
+			if k == "tiger":
+				ok("somebody else's stands there and the page is still empty", "박물관에는 호현이 맡긴 것이 있어요" in all and "아직 만나지 못했어요" in all)
+			if k == "rhino":
+				ok("its day: %s" % [all.filter(func(t): return "처음 만났" in t)], all.any(func(t): return "일에 처음 만났어요" in t) and "박물관에는 아직 없어요" in all)
+		ok("how many of them: %s" % s, words(m.book.stage).has("%d가지 가운데 1가지" % FishPage.list().size()))
+	m.book.close()
+	FishPage.part = "fish"
+	p.met.whale = 3 # from a game newer than this one
+	m.purse.save("user://shelf.json")
+	var q := Purse.new()
+	ok("read again it is the same, and what this game does not know is kept", q.open("user://shelf.json") == "ok" and q.all[m.me.who].met == p.met)
+	DirAccess.remove_absolute("user://shelf.json")
+	p.clear()
+	p.merge(was)
+	m.purse.museum = museum
 # ---- who goes into a pot, and who is asked about first
 func pots() -> void:
 	var bag: Array = m.purse.mine().bag
 	var l: Array = m.play.dishes({stew = {fish = 1}})
 	var in_: Array = l.map(func(q): return q[1].keys().filter(func(k): return Fish.KINDS.has(k))[0])
 	ok("no goldfish and no sculpin in the pot: %s" % [in_], in_.size() == Fish.KINDS.size() - 2 and not "goldfish" in in_ and not "sculpin" in in_)
-	ok("only what the museum has a stand for is kept for it", m.play.dear("carp") and not m.play.dear("salmon"))
+	ok("the last one of a kind is kept for the museum, stand or no stand", m.play.dear("carp") and m.play.dear("salmon"))
+	m.hall.takes = Hall.FIRST
+	ok("walking alone asks no island", m.play.dear("salmon") and m.hall.kinds().size() == 29)
+	m.hall.takes = Hall.TAKES
 	m.purse.mine().bag = [{k = "goldfish", n = 2, cm = 9.}]
 	ok("nor when it is the only one you have", m.play.have("fish") == 0 and not m.purse.use("fish", 1) and m.purse.mine().bag[0].n == 2)
 	m.purse.mine().bag = bag
 	m.go(Shop.base("museum") + Vector2(0., -.95))
 	m.tick(.033)
-	ok("the museum takes the five it has stands for and leaves you the others: %s" % [m.shop.fresh_ones()], m.shop.fresh_ones().size() == 5)
+	ok("the museum takes all ten: %s" % [m.shop.fresh_ones()], m.shop.fresh_ones().size() == 10)
 # ---- and the same book, read again
 func again() -> void:
 	var at := "user://waters.json"

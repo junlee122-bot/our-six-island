@@ -92,6 +92,7 @@ func _mine(q: Dictionary) -> void:
 	if of == "%s %d" % [main.me.who, Purse.day()]: # picked up over five in the morning it was still yesterday's
 		main.purse.found().append(q.i)
 	main.purse.add(q.k, 0.)
+	main.purse.meet(q.k)
 	main.hud.gain("+ " + Goods.about(q.k).name)
 	main.keep()
 

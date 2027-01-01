@@ -2,7 +2,8 @@
 // copies; one friend's page turned back; and then friends who give in any order over a line that loses questions and answers: no shell is ever lost or there twice.
 import { DatabaseSync } from 'node:sqlite';
 import { Books, TABLES, dump, putBack, whole } from './src/books.ts';
-import { Museum } from './src/museum.ts';
+import { readFileSync } from 'node:fs';
+import { Museum, TAKES } from './src/museum.ts';
 
 let bad = 0, asked = 0; const ok = (what, yes) => { asked++; if (!yes) { bad++; console.log('BAD', what); } }, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const REST = 'CREATE TABLE invites (code TEXT PRIMARY KEY, who TEXT NOT NULL, until INTEGER NOT NULL); CREATE TABLE keys (key TEXT PRIMARY KEY, who TEXT NOT NULL, made INTEGER NOT NULL, seen INTEGER NOT NULL); CREATE TABLE days (day TEXT NOT NULL, k TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, k));';
@@ -10,25 +11,31 @@ const nothing = () => { const db = new DatabaseSync(':memory:'), sql = { exec: (
 const page = (who, bag, more = {}, museum = {}) => JSON.stringify({ who, v: 1, me: { who }, mine: { beom: 100, bag, ...more }, museum });
 const isle = (open = true) => { const sql = nothing(), books = new Books(sql), m = new Museum(sql); if (open) m.open(1000); let n = 0; return { sql, books, m, put: (who, p, at) => books.write(who, books.when(who).rev, `write-${who}-${++n}`, p, false, at), give: (who, id, at) => m.give(who, id, books.read(who)?.page, at), bag: (who) => JSON.parse(books.read(who).page).mine.bag }; };
 const carp = [{ k: 'carp', n: 2, cm: 41 }], gift = (id, ...l) => ({ gift: { id, l: l.map((k) => [k, 0]) } });
+{ // ---- what is taken: the same here and in the game, and what is not goes home
+  const g = readFileSync(new URL('../godot/hall.gd', import.meta.url), 'utf8'), l = (n) => [...g.match(new RegExp(`^const ${n} := (?:FIRST \\+ )?\\[(.*)\\]$`, 'm'))[1].matchAll(/"(\w+)"/g)].map((q) => q[1]);
+  ok('one list in both', same([...l('FIRST'), ...l('TAKES')], TAKES) && l('FIRST').length === 24 && TAKES.length === 29 && new Set(TAKES).size === 29);
+  const a = isle(); a.put('minjae', page('minjae', [], { gift: { id: 'gift-0031', l: [['goldfish', 9.4], ['pea', 0], ['olive_flounder', 44.1], ['whale', 900]] } }), 1100);
+  ok('five more swim here, and what nobody asked for goes home', same(a.give('minjae', 'gift-0031', 1200), { got: ['goldfish', 'olive_flounder'] }) && same(Object.keys(a.m.state().shown), ['goldfish', 'olive_flounder']));
+}
 { // ---- two come with a carp each
   const a = isle(), b = isle();
-  ok('an empty one', same(a.m.state(), { shown: {} }));
+  ok('an empty one', same(a.m.state(), { shown: {}, takes: TAKES }));
   ok('not without a page', a.give('minjae', 'gift-0001', 1100).why === 'not on your page');
   a.put('minjae', page('minjae', carp), 1100); a.put('hohyeon', page('hohyeon', carp), 1100);
   ok('not while it is still in the bag', a.give('minjae', 'gift-0001', 1200).why === 'not on your page' && same(a.m.state().shown, {}));
-  a.put('minjae', page('minjae', [{ k: 'carp', n: 1, cm: 41 }], gift('gift-0001', 'carp')), 1200); a.put('hohyeon', page('hohyeon', [{ k: 'carp', n: 1, cm: 41 }], gift('gift-0002', 'carp', 'moon_shell')), 1200);
+  a.put('minjae', page('minjae', [{ k: 'carp', n: 1, cm: 41 }], gift('gift-0001', 'carp')), 1200); a.put('hohyeon', page('hohyeon', [{ k: 'carp', n: 1, cm: 41 }], gift('gift-0002', 'carp', 'shell')), 1200);
   ok('the first', same(a.give('minjae', 'gift-0001', 1300), { got: ['carp'] }));
-  ok('the second hears that it goes home, and what of theirs stands', same(a.give('hohyeon', 'gift-0002', 1300), { got: ['moon_shell'] }));
-  ok('both see the same', same(a.m.state().shown, { carp: ['minjae'], moon_shell: ['hohyeon'] }));
-  ok('asked again: the same', same(a.give('minjae', 'gift-0001', 9000), { got: ['carp'] }) && same(a.give('hohyeon', 'gift-0002', 9000), { got: ['moon_shell'] }) && same(Object.keys(a.m.state().shown), ['carp', 'moon_shell']));
+  ok('the second hears that it goes home, and what of theirs stands', same(a.give('hohyeon', 'gift-0002', 1300), { got: ['shell'] }));
+  ok('both see the same', same(a.m.state().shown, { carp: ['minjae'], shell: ['hohyeon'] }));
+  ok('asked again: the same', same(a.give('minjae', 'gift-0001', 9000), { got: ['carp'] }) && same(a.give('hohyeon', 'gift-0002', 9000), { got: ['shell'] }) && same(Object.keys(a.m.state().shown), ['carp', 'shell']));
   a.put('minjae', page('minjae', [{ k: 'carp', n: 1, cm: 41 }]), 1400);
   ok('and after it is off their page', same(a.give('minjae', 'gift-0001', 9000), { got: ['carp'] }));
   ok('nobody asks with the name of another\'s', a.give('hohyeon', 'gift-0001', 9000).why === 'not on your page' && a.give('minjae', 'gift-0002', 9000).why === 'not on your page');
   ok('another island has its own', same(b.m.state().shown, {}));
   a.put('dowon', page('dowon', [], {}, { carp: 'dowon', goldfish: 'dowon' }), 1500); a.m.open(1600);
-  ok('an old game\'s page changes nothing here', same(a.m.state().shown, { carp: ['minjae'], moon_shell: ['hohyeon'] }));
+  ok('an old game\'s page changes nothing here', same(a.m.state().shown, { carp: ['minjae'], shell: ['hohyeon'] }));
   ok('nonsense', [undefined, 4, '', 'x', 'a b c d e f', {}].every((id) => a.give('minjae', id, 1).why === 'what?'));
-  a.put('dowon', page('dowon', [], { gift: { id: 'gift-0009', l: [['__proto__', 0], 4, null, ['UP', 0], ['a'.repeat(40), 0], ['apple', 0], ['apple', 0]] } }), 1700);
+  a.put('dowon', page('dowon', [], { gift: { id: 'gift-0009', l: [['__proto__', 0], 4, null, ['UP', 0], ['moon_shell', 0], ['a'.repeat(40), 0], ['apple', 0], ['apple', 0]] } }), 1700);
   ok('nor does nonsense on a page', same(a.give('dowon', 'gift-0009', 1800), { got: ['apple'] }));
   // ---- copies
   const text = dump(a.sql, 5), copy = JSON.parse(text), c = isle(false);
@@ -60,7 +67,7 @@ const carp = [{ k: 'carp', n: 2, cm: 41 }], gift = (id, ...l) => ({ gift: { id, 
   back('minjae', 3); ok('and forward again nothing more is gone', same(a.bag('minjae'), [{ k: 'carp', n: 1, cm: 41 }]));
 }
 // ---- any order, over a line that loses half of it, with games switched off in between
-let seed = 11; const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n, WHO = ['dowon', 'minseo', 'chaerin', 'yuchan'], KINDS = ['carp', 'crucian', 'scallop'];
+let seed = 11; const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n, WHO = ['dowon', 'minseo', 'chaerin', 'yuchan'], KINDS = ['carp', 'goldfish', 'conch'];
 for (let g = 0; g < 300; g++) {
   const a = isle(); let t = 2000, n = 0; const folk = WHO.map((w) => ({ w, bag: Object.fromEntries(KINDS.map((k) => [k, 2])), gift: null, sent: '' }));
   const text = (f) => page(f.w, KINDS.filter((k) => f.bag[k]).map((k) => ({ k, n: f.bag[k], cm: 0 })), f.gift ? { gift: f.gift } : {});

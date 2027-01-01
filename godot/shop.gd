@@ -25,7 +25,7 @@ const SHOPS := {
 		["craft", -2.6, -1.35, 1.0, ""], ["bigchair", -4.7, -1.45, .8, "커다란 의자 올려다보기"], ["colors", 3.5, -1.0, 1.0, "색 견본 보기"]]},
 	tea = {door = "tea", name = "날개 찻집", mat = [0., 2.95], folk = {charong = [1.55, -1.75, -.35]}, touch = [
 		["pour", 0., .35, 1.0, "차 한 잔 따르기"], ["leaves", -3.55, -.75, .9, "찻잎 향기 맡기"]]},
-	museum = {door = "museum", name = "모시 박물관", mat = [0., 2.95], folk = {beatrice = [0., -2.3, 0.]}, touch = [["donate", 0., -.95, .8, ""]]},
+	museum = {door = "museum", name = "모시 박물관", mat = [0., 2.95], folk = {beatrice = [0., -2.3, 0.]}, touch = [["donate", 0., -.95, .8, ""], ["pail", 1.72, 2.42, .85, "물속 들여다보기"]]},
 	realty = {door = "realty", name = "집 안내소", mat = [-.6, 2.95], folk = {hyungman = [-3.7, -2.15, .16], bongmison = [3.85, -2.35, -.16]}, touch = [
 		["model", 2.35, 2.2, 1.0, "섬 모형 들여다보기"], ["doll", 0., -2.85, 1.0, "인형 집 들여다보기"]]},
 	light = {door = "lighthouse", name = "소라 등대", mat = [.6, 2.75], folk = {}, touch = [
@@ -302,7 +302,7 @@ func taken(at: Vector2) -> bool:
 func fresh_ones() -> Array:
 	var l := []
 	for q in main.purse.mine().bag:
-		if room and room.cases.has(q.k) and not main.hall.has(q.k) and not q.k in l:
+		if main.hall.wants(q.k) and not main.hall.has(q.k) and not q.k in l:
 			l.append(q.k)
 	return l
 func case_near(p: Vector2) -> String:
@@ -550,9 +550,12 @@ func doing(k: String) -> bool:
 			if l.is_empty() or main.hall.shut():
 				main.play._work("peep", func():
 					var why: String = main.hall.shut()
-					say("모시 박물관", why if why and (l or not main.hall.known()) else "%d가지 가운데 %d가지가 모였어요." % [room.cases.size(), room.cases.keys().filter(main.hall.has).size()]), .6)
+					say("모시 박물관", why if why and (l or not main.hall.known()) else "%d가지 가운데 %d가지가 모였어요." % [main.hall.kinds().size(), main.hall.kinds().filter(main.hall.has).size()]), .6)
 				return true
 			main.play._work("drawer", func(): main.hall.give(l), .95)
+		"pail":
+			look(Vector2(1.72, 2.42))
+			main.open_book("pond")
 		"case":
 			var f := case_near(P.p)
 			if f:

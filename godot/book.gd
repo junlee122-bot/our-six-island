@@ -89,6 +89,7 @@ func close() -> void:
 		return
 	visible = false
 	PaintPage.leave(self)
+	PondPage.leave(self)
 	if trial:
 		main.put_on(main.me)
 	trial = {}
@@ -201,6 +202,8 @@ func draw_all() -> void:
 		ParcelPage.draw(self)
 	elif mode == "fish":
 		FishPage.draw(self)
+	elif mode == "pond":
+		PondPage.draw(self)
 	elif mode == "stitch":
 		Stitch.draw(self)
 	elif mode == "seeds":

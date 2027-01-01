@@ -4,6 +4,18 @@ class_name Hall extends RefCounted
 ## Its word is the last one: of each kind, it stands there now, or somebody was first and it is in your bag again. Until then it is in neither, and it is written which; so
 ## whatever goes out in between, a line or a computer, nothing is lost and nothing is there twice.
 const AGAIN := 6.
+## What is taken, which is not the same as what has a stand: the stands of the room are as many as there is wall, and what swims needs none (pond.gd). The island has the same
+## list (TAKES in museum.ts) and sends its own; what is not on both is not asked for. One that sends none is from when there were twenty-four.
+const FIRST := ["minnow", "crucian", "carp", "mackerel", "seabream", "tiger", "dragon", "cicada", "hopper", "firefly", "rhino", "shell", "glass", "stone", "camellia", "daisy", "wood", "cone", "apple", "honey", "fossil", "conch", "urchin", "abalone"]
+const TAKES := FIRST + ["catfish", "goldfish", "sculpin", "salmon", "olive_flounder"]
+## What she says of those who came after the stands were built, when the first of them arrives.
+const SAYS := {
+	catfish = "돌 밑에 없다고? 수염부터 찾아보는 거야.",
+	goldfish = "저 꼬리, 펼치면 부채만 한 거야. 내 손보다 조금 작지만.",
+	sculpin = "돌이 하나 줄었지? 저쪽에 하나 늘어난 거야.",
+	salmon = "잠깐 보는 거야. 물결하고 반대로 가잖아.",
+	olive_flounder = "모래가 눈을 깜빡였다고? 제대로 본 거야."}
+var takes: Array = TAKES
 var main: Node3D
 var heard := false # an island has told what stands there
 var stands := {} # kind -> [who brought it first]; of before there was one for all, everybody who had
@@ -20,6 +32,11 @@ func known() -> bool:
 	return heard or alone()
 func has(k: String) -> bool:
 	return main.purse.museum.has(k) if alone() else stands.has(k)
+## Whether one of these is wanted here at all, now or once it has been given.
+func wants(k: String) -> bool:
+	return k in (TAKES if alone() else takes)
+func kinds() -> Array: # all that are counted
+	return TAKES.filter(wants)
 func who(k: String) -> Array:
 	if alone():
 		return [main.purse.museum[k]] if main.purse.museum.has(k) else []
@@ -29,7 +46,10 @@ func all() -> Dictionary: # for the stands of the room
 func hear(o) -> void: # from the island; null from one that has none yet
 	heard = o is Dictionary and o.get("shown") is Dictionary
 	stands = {}
+	takes = FIRST
 	if heard:
+		if o.get("takes") is Array:
+			takes = o.takes.filter(func(k): return k is String)
 		for k in o.shown:
 			var l: Array = o.shown[k].filter(func(w): return w in main.FRIENDS) if o.shown[k] is Array else []
 			if l:
@@ -59,7 +79,7 @@ func give(l: Array) -> void:
 	if alone():
 		var got := []
 		for k in l:
-			if not p.museum.has(k) and p.use(k, 1):
+			if wants(k) and not p.museum.has(k) and p.use(k, 1):
 				p.museum[k] = main.me.who
 				got.append(k)
 		main.shop.room.fill(all())
@@ -71,7 +91,7 @@ func give(l: Array) -> void:
 	var g := []
 	for k in l:
 		var i: int = p.mine().bag.find_custom(func(q): return q.k == k)
-		if i >= 0 and not has(k):
+		if i >= 0 and wants(k) and not has(k):
 			p.take(i)
 			g.append([k, p.long])
 	if g.is_empty():
@@ -129,7 +149,10 @@ static func names(l: Array, of: Dictionary) -> String:
 func _thank(got: Array, back: Array) -> void:
 	var s := ""
 	if got:
+		var swims: Array = got.filter(func(k): return SAYS.has(k))
 		s = "%s. 받침에 이름도 적어 두는 거야." % ", ".join(got.map(func(k): return Goods.about(k).name))
+		if swims:
+			s = "%s. %s %s" % [", ".join(got.map(func(k): return Goods.about(k).name)), {fresh = "발밑 연못에 놓아준 거야.", mouth = "물안경통으로 들여다보면 있는 거야.", sea = "물안경통으로 들여다보면 있는 거야."}[Pond.water(swims[0])], SAYS[swims[0]]]
 	if back:
 		var by := who(back[0])
 		s += (" " if s else "") + "%s %s 먼저 맡긴 거야. 도로 넣어 두는 거야." % [Talk.topic(", ".join(back.map(func(k): return Goods.about(k).name))), Talk.subject(names(by, main.NAMES)) if by and back.size() == 1 else "다른 이웃이"]

@@ -54,6 +54,17 @@ func _next() -> void:
 			g.rotation = Vector3(.5, .5, 0)
 			stage.add_child(g)
 			box = AABB(Vector3(-.15, -.05, -.15), Vector3(.3, .3, .3))
+		elif p[0] == "find": # for the page of what one meets: all of it, however large, and an insect from above with its wings open
+			var bug := Bug.KINDS.has(p[1])
+			var g := Bug.body(p[1]) if bug else Goods.make(p[1])
+			if bug and Bug.KINDS[p[1]].flaps > 0.:
+				(g.get_node("R") as Node3D).rotation.z = .12
+				(g.get_node("L") as Node3D).rotation.z = -.12
+			var turn := Node3D.new()
+			turn.rotation = Vector3(1.05, .45, 0) if bug else Vector3(.5, .5, 0)
+			turn.add_child(g)
+			stage.add_child(turn)
+			box = (turn.transform * Room._size(g)).grow(.012)
 		elif p[0] == "home": # furniture, seen a little from above, as large as it is
 			var g := Goods.make(p[1])
 			var turn := Node3D.new()

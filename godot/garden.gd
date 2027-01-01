@@ -115,6 +115,8 @@ func _lawn() -> void:
 	for j in n:
 		for i in n:
 			var a := j * (n + 1) + i
+			if absf(lerpf(-side, side, (i + .5) / n)) < 2.2 and absf(lerpf(-side, side, (j + .5) / n) - .7) < 2.2: # under the floor of every room there is none: two of them have water there
+				continue
 			for q in [a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1]:
 				st.add_index(q)
 	st.generate_normals()

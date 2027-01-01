@@ -55,9 +55,6 @@ static var skins := {}
 ## Whether any cook would put it in a pot.
 static func cooks(k: String) -> bool:
 	return KINDS.has(k) and KINDS[k].get("pot", true)
-## Whether the museum has a stand for it. The newer kinds have none yet.
-static func stands(k: String) -> bool:
-	return KINDS.has(k) and not KINDS[k].has("water")
 ## Whether it can be met now, in this month and at this hour.
 static func out(k: String, month: int, hour: String) -> bool:
 	var q: Dictionary = KINDS[k]

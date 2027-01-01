@@ -203,7 +203,7 @@ func dish(of: Dictionary) -> Array:
 	return l[main.meal.index() if of == COOK and main.homes.pot().is_empty() else pick_n % l.size()]
 ## The only one of its kind that you have, and the museum has none yet.
 func dear(k: String) -> bool:
-	return Fish.stands(k) and have(k) == 1 and not main.hall.has(k)
+	return Fish.KINDS.has(k) and main.hall.wants(k) and have(k) == 1 and not main.hall.has(k)
 var sure := {} # a fish you were asked about, and when
 func _recipe(of: Dictionary, verb: String) -> String:
 	var d := dish(of)
@@ -376,6 +376,7 @@ func empty() -> bool:
 	return false
 func gain(k: String) -> void:
 	main.purse.add(k, 0.)
+	main.purse.meet(k)
 	main.hud.gain("+ " + Goods.about(k).name)
 	main.keep()
 ## Held up between the hands and into the bag.

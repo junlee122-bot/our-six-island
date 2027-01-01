@@ -64,6 +64,15 @@ func land(k: String, cm: float) -> bool: # true when it is the biggest yet
 	m.best[k] = maxf(cm, m.best.get(k, 0.))
 	m.held = {k = k, cm = cm}
 	return more
+## Found by yourself, for the page of things one meets (fish_page.gd): the day of the first. Not what was given, bought or grown.
+func meet(k: String) -> void:
+	if not k in Hall.TAKES or Fish.KINDS.has(k): # a fish has its length for that
+		return
+	var m := mine()
+	if not m.has("met"):
+		m.met = {}
+	if not m.met.has(k):
+		m.met[k] = day()
 func held() -> Dictionary: # {k, cm}, or {}
 	return mine().get("held", {})
 func pocket() -> bool: # what is in your hands goes into the bag, if there is room
@@ -327,6 +336,11 @@ func open(path: String) -> String:
 		var held_ = o.get("held")
 		if held_ is Dictionary and Fish.KINDS.has(str(held_.get("k"))) and (held_.get("cm") is float or held_.get("cm") is int): # caught, and then the game was closed
 			m.held = {k = str(held_.k), cm = float(held_.cm)}
+		if o.get("met") is Dictionary:
+			m.met = {}
+			for k in o.met: # whatever it is: a kind that is not made here yet is kept as it was
+				if k is String and (o.met[k] is float or o.met[k] is int):
+					m.met[k] = int(o.met[k])
 		for k in o.get("known", []):
 			if not Goods.about(str(k)).is_empty():
 				m.known.append(k)

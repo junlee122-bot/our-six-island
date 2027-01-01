@@ -13,11 +13,15 @@ export const COLUMNS: Record<string, string[]> = { shown: ['k', 'givers', 'at', 
 export const KEYS: Record<string, string[]> = { shown: ['k'], hall: ['one'] };
 
 const KIND = /^[a-z][a-z0-9_]{0,31}$/, ID = /^[\w-]{8,64}$/, MOST = 100;
+/** What is taken: the same list as TAKES in godot/hall.gd, and each game is told it, so that a newer one does not offer what this island would send home again. What stands here
+ *  already stays, on the list or not. */
+export const TAKES = ['minnow', 'crucian', 'carp', 'mackerel', 'seabream', 'tiger', 'dragon', 'cicada', 'hopper', 'firefly', 'rhino', 'shell', 'glass', 'stone', 'camellia', 'daisy', 'wood', 'cone', 'apple', 'honey', 'fossil', 'conch', 'urchin', 'abalone',
+  'catfish', 'goldfish', 'sculpin', 'salmon', 'olive_flounder'];
 type Row = { k: string; givers: string; at: number; id: string };
 type Bag = { k?: unknown; n?: unknown }[];
 type Page = { museum?: unknown; mine?: { bag?: unknown; gift?: { id?: unknown; l?: unknown } } };
 /** kind -> who brought it: one name, or all of those from before. */
-export type State = { shown: Record<string, Who[]> };
+export type State = { shown: Record<string, Who[]>; takes: string[] };
 const parse = (page: string): Page => { try { return (JSON.parse(page) ?? {}) as Page; } catch { return {}; } };
 
 export class Museum {
@@ -31,7 +35,7 @@ export class Museum {
     for (const [k, l] of by) this.sql.exec('INSERT INTO shown (k, givers, at, id) VALUES (?, ?, ?, ?)', k, [...l].sort().join(), now, '');
     this.sql.exec('INSERT INTO hall (one, at) VALUES (?, ?)', 'open', now);
   }
-  state(): State { return { shown: Object.fromEntries(this.sql.exec<Row>('SELECT k, givers, at, id FROM shown ORDER BY k').toArray().map((r) => [r.k, r.givers.split(',') as Who[]])) }; }
+  state(): State { return { shown: Object.fromEntries(this.sql.exec<Row>('SELECT k, givers, at, id FROM shown ORDER BY k').toArray().map((r) => [r.k, r.givers.split(',') as Who[]])), takes: TAKES }; }
   /** What became of the gift that is written on their page: the kinds that stand here by it. `why`: it cannot be said, and nothing has changed. */
   give(who: Who, id: unknown, page: string | undefined, now: number): { got: string[] } | { why: string } {
     const g = page ? parse(page).mine?.gift : undefined;
@@ -42,7 +46,7 @@ export class Museum {
     const got: string[] = [];
     for (const q of g.l as unknown[]) {
       const k = Array.isArray(q) ? q[0] : null;
-      if (typeof k !== 'string' || !KIND.test(k) || got.includes(k) || this.sql.exec('SELECT k FROM shown WHERE k = ?', k).toArray().length) continue;
+      if (typeof k !== 'string' || !TAKES.includes(k) || got.includes(k) || this.sql.exec('SELECT k FROM shown WHERE k = ?', k).toArray().length) continue;
       this.sql.exec('INSERT INTO shown (k, givers, at, id) VALUES (?, ?, ?, ?)', k, who, now, id);
       got.push(k);
     }
