@@ -368,7 +368,7 @@ func open_book(mode: String) -> void:
 		return
 	if play.wet or not play.job.is_empty() or not play.dip.is_empty() or not P.hop.is_empty():
 		return
-	if sea.busy() or carry.busy() or talking and not mode in ["gift", "sell", "clothes", "goods", "brolly", "salon", "furniture", "house", "paint", "stitch"]:
+	if sea.busy() or carry.busy() or talking and not mode in ["gift", "sell", "clothes", "goods", "brolly", "salon", "furniture", "house", "paint", "stitch", "photo"]:
 		return
 	begin()
 	if book.visible:
@@ -473,6 +473,7 @@ var welcome: Welcome
 var parcel: Parcel
 var album: Album
 var snap: Snap
+var frames: Frames
 var paint: Paint
 var knack: Knack # on trial, and off in every game that is handed out
 var spring: Spring
@@ -540,6 +541,7 @@ func _extras() -> void:
 	parcel.changed.connect(func(): ParcelPage.heard(book))
 	album = Album.new(self)
 	snap = Snap.new(self)
+	frames = Frames.new(self)
 	album.changed.connect(func(): AlbumPage.heard(book))
 	hearth = Hearth.new(self)
 	eaves = Eaves.new(self)
@@ -1099,6 +1101,15 @@ func doing(k: String) -> void:
 	if k in ["enter", "leave", "climb"]:
 		shop.doing(k)
 		return
+	if k == "snap":
+		snap.alone()
+		return
+	if k == "frame":
+		frames.doing()
+		return
+	if k == "look_frame":
+		snap.regard()
+		return
 	if k == "deco":
 		if homes.mine() and not homes.deco:
 			open_book("store")
@@ -1110,6 +1121,9 @@ func doing(k: String) -> void:
 			var gone := haul.near(P.p, P.a, 1.1)
 			if gone and P.act == "sit": # not from under you
 				toast("일어나서 넣을게요")
+			elif not gone and frames.near() >= 0:
+				toast(Frames.KINDS[frames.mine().hang[frames.near()][4]].name + ", 창고에 넣었어요")
+				frames.take_down(frames.near())
 			elif gone:
 				toast(Haul.KINDS[gone.k].name + ", 창고에 넣었어요")
 				homes.put_away(gone)
@@ -1404,6 +1418,9 @@ func pick(i: int) -> void:
 		story.begin(mate.who)
 		return
 	if ask[1] is String and ask[1] == "snap":
+		if not frames.mine().cam:
+			show_lines(["사진기가 있으면 같이 찍을 수 있어요. 등불 잡화점에서 팔아요."], choices)
+			return
 		show_lines([Snap.words(mate.who).yes], func(): snap.begin(mate.who))
 		return
 	if ask[1] is String and ask[1] == "supper":
@@ -1579,6 +1596,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				doing("ride")
 			KEY_N:
 				play.net()
+			KEY_P:
+				doing("snap")
 			KEY_B:
 				doing("deco")
 			KEY_T:
@@ -1685,7 +1704,7 @@ func _steps(dt: float) -> void:
 	if hopping(P, dt):
 		return
 	var d := Vector2.ZERO
-	if not talking and not hud.typing() and hud.root.is_inside_tree() and not book.mirror() and not title.visible and not hud.menu.visible and not cards.on and not yut.on and story.beam.boat == null:
+	if not talking and not hud.typing() and hud.root.is_inside_tree() and not book.mirror() and not title.visible and not hud.menu.visible and not cards.on and not yut.on and not snap.on() and story.beam.boat == null:
 		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
 			d.x -= 1.
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
@@ -1794,7 +1813,7 @@ func move_gab(dt: float) -> void:
 	elif G.act == "sit": # on his bench, for as long as the story keeps him there
 		pass
 	elif talking and mate.who == "gabung":
-		face(G, Vector2(snap.at[0].x, snap.at[0].z) if snap.on() else P.p)
+		face(G, Vector2(snap.at[0].x, snap.at[0].z) if snap.has("gabung") else P.p)
 	elif G.reply > 0.:
 		G.reply -= dt
 		face(G, P.p)
@@ -1845,7 +1864,7 @@ func move_gab(dt: float) -> void:
 			if r == G.p:
 				G.stuck += dt
 			G.p = r
-	elif not snap.on() and d < 3.2 and G.act == "idle" and G.errand.is_empty():
+	elif not snap.has("gabung") and d < 3.2 and G.act == "idle" and G.errand.is_empty():
 		face(G, P.p)
 	G.v = lerpf(G.v, sp, 1. - exp(-dt * 8.))
 	if G.act == "spin":
@@ -2043,7 +2062,7 @@ func move_cam(dt: float, now: bool) -> void:
 	var a := sky.cam_attr
 	c.going = lerpf(c.get("going", 0.), 1. if P.v > .8 and not talking else 0., k.call(2.2)) # on the way you see where you are going; when you stop, whoever is before you stands out
 	a.dof_blur_amount = lerpf(lerpf(.07, .022, c.going), .045, o) * (1. - minf(1., sky_ * 2.6))
-	a.dof_blur_far_enabled = sky.quality < 2 and o < .5 and sky_ < .35
+	a.dof_blur_far_enabled = sky.quality < 2 and o < .5 and sky_ < .35 and not (snap.on() and snap.bare)
 	a.dof_blur_near_enabled = a.dof_blur_far_enabled
 	a.dof_blur_far_distance = d + 5. # whoever is near you stays clear; only the scenery behind goes soft
 	a.dof_blur_far_transition = d * .9 + 2.
@@ -2099,6 +2118,7 @@ func labels(dt := 0.) -> void:
 		return null if f == null or not f.root.visible or c.o > .25 or title.visible or cam.is_position_behind(at) or at.distance_to(P.fig.root.position) > 26. else cam.unproject_position(at))
 	hud.wide.visible = c.wide and c.o > .5
 	hud.icons.deco.visible = homes.mine()
+	hud.icons.snap.visible = frames.mine().cam
 	hud.icons.ride.visible = ride.mine() and not shop.inside()
 	hud.icons.ride.button_pressed = ride.on()
 	hud.icons.deco.button_pressed = homes.deco
@@ -2192,7 +2212,7 @@ func tick(dt: float, now := false) -> void:
 		var lit: bool = Figure.LANTERNS.has(p.who) and glow > .25
 		p.fig.parts.umbrella.visible = pours and not (story.seeds.cover and p.who == Seeds.WHO) and p.act != "dance" and not Figure.LANTERNS.has(p.who)
 		var home: float = p.home if p.act == "sit" else atan2(P.p.x - p.p.x, P.p.y - p.p.y) if talking and mate.who == p.who and not story.visit.view and not story.busy_with(p.who) else p.home
-		if snap.on() and mate.who == p.who:
+		if snap.has(p.who):
 			see = clampf(angle_difference(p.fig.root.rotation.y, snap.toward(p.p)), -.7, .7)
 			home = p.home if p.act == "sit" else snap.toward(p.p)
 		if lights.gaze(p):
@@ -2230,6 +2250,7 @@ func tick(dt: float, now := false) -> void:
 	_catching(dt)
 	haul.step(dt)
 	homes.step(dt)
+	frames.step()
 	nap.run(dt)
 	cards.run(dt)
 	yut.run(dt)

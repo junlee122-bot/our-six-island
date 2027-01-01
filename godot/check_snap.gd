@@ -131,6 +131,7 @@ func _go() -> void:
 	m.choose("day", "clear", true)
 	m.shop.hours(true)
 	m.purse.mine().erase("snaps")
+	m.purse.mine().frames = Frames.fresh().merged({cam = true}, true)
 	run(.2)
 	var all: Array = ["gabung"] + m.crowd.map(func(q): return q.who).filter(func(w): return not w in m.FRIENDS)
 	for w in all:

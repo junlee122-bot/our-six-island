@@ -224,6 +224,10 @@ func draw_all() -> void:
 		FoldPage.draw(self)
 	elif mode == "signs":
 		SignPage.draw(self)
+	elif mode == "photo":
+		FramesPage.sell(self)
+	elif mode == "frame":
+		FramesPage.choose(self)
 	elif mode in AlbumPage.MODES:
 		AlbumPage.draw(self)
 	elif mode in Pavilions.PAGES:
@@ -239,12 +243,14 @@ func draw_all() -> void:
 
 ## Everything about your own home on one spread: what waits in the store room, what can be bought, how the house grows.
 ## Which pages there are: at home what is yours, at the carpenter's what can be had, at the office the plans. Nothing is bought at home.
-const PAGES := {store = ["store", "quilt", "wall", "floor"], furniture = ["furniture", "quilt", "wall", "floor", "paint"], house = ["house", "paint"], paint = ["paint", "furniture", "quilt", "wall", "floor"]}
+const PAGES := {store = ["store", "framed", "quilt", "wall", "floor"], furniture = ["furniture", "quilt", "wall", "floor", "paint"], house = ["house", "paint"], paint = ["paint", "furniture", "quilt", "wall", "floor"]}
 var pages: Array = []
 func _buying() -> bool:
 	return not "store" in pages
-const ROOMS_ := {store = "창고", furniture = "가구", quilt = "이불", wall = "벽지", floor = "바닥", house = "넓히기", paint = "집 바깥"}
+const ROOMS_ := {store = "창고", furniture = "가구", quilt = "이불", wall = "벽지", floor = "바닥", house = "넓히기", paint = "집 바깥", framed = "액자"}
 func _home() -> void:
+	if mode == "framed" and not pages:
+		pages = PAGES.store
 	var m: Dictionary = main.purse.mine()
 	var h: Dictionary = main.homes.of(main.me.who)
 	var p := _sheet(Rect2(130, 70, 1340, 760))
@@ -264,6 +270,9 @@ func _home() -> void:
 		return
 	if not _buying():
 		_press(p, "가구 옮기기", Rect2(958, 676, 240, 50), func(): close(); main.homes.toggle(), true)
+	if mode == "framed":
+		FramesPage.store(self, p)
+		return
 	if Homes.LOOKS.has(mode):
 		_looks(p, m, h)
 		return

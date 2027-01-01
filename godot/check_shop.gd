@@ -58,7 +58,7 @@ func _init() -> void:
 		while t < s:
 			m.tick(.033)
 			t += .033
-	for w in [["thresh", 3], ["makima", 1]]:
+	for w in [["thresh", 4], ["makima", 1]]:
 		for n in m.crowd:
 			if n.who == w[0]:
 				m.P.p = n.p + Vector2(sin(n.home), cos(n.home)) * 1.6

@@ -133,6 +133,7 @@ func clean(who: String, o) -> Dictionary:
 		var f := Field.clean(o.farm)
 		c.farm = {at = f.at, a = f.a, n = f.n, tilled = f.tilled}
 	c.paint = Paint.clean({on = o.get("paint")}).on
+	c.hang = Frames.heard(o.get("hang"))
 	c.wear = Mate.known(main, o.wear, who) if o.get("wear") is Dictionary else {}
 	return c
 func _leaf() -> String:
@@ -550,6 +551,7 @@ func build(what: String) -> bool:
 	if not main.play.job.is_empty(): # a pot half cooked: it stays in the bag as it was
 		main.stop()
 	m.beom -= cost
+	main.frames.moved(int(h.size), int(o.size))
 	h.size = o.size
 	h.up = o.up
 	h.put = o.put
@@ -603,7 +605,7 @@ func offer() -> Array:
 		return []
 	if deco:
 		var it: Dictionary = main.haul.near(P.p, P.a, 1.1)
-		return ["push" if Haul.KINDS[it.k].heavy else "lift", "%s %s   T 창고에 넣기" % [Haul.KINDS[it.k].name, "밀기" if Haul.KINDS[it.k].heavy else "들기"]] if it else []
+		return ["push" if Haul.KINDS[it.k].heavy else "lift", "%s %s   T 창고에 넣기" % [Haul.KINDS[it.k].name, "밀기" if Haul.KINDS[it.k].heavy else "들기"]] if it else main.frames.offer()
 	var b := Shop.base(here)
 	var up := here.begins_with("up")
 	if up and P.p.distance_to(b + HATCH + Vector2(0, .95)) < .8:
@@ -623,7 +625,7 @@ func offer() -> Array:
 		if Haul.KINDS[it.k].has("seat"):
 			return ["rest", "앉기"]
 		return ["use", TOUCH[it.k][0]]
-	return []
+	return main.frames.offer()
 func thing() -> Dictionary:
 	var P = main.P
 	var o := {}

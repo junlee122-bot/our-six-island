@@ -422,6 +422,8 @@ func open(path: String) -> String:
 		var snaps_ := Snap.clean(o.get("snaps")) # with the neighbours (snap.gd)
 		if snaps_:
 			m.snaps = snaps_
+		if o.get("frames") is Dictionary: # a camera, and what hangs on the walls at home (frames.gd)
+			m.frames = Frames.clean(o.frames)
 		if o.get("hush") is Array: # notes in the hall that this friend does not want to see (album.gd)
 			m.hush = o.hush.filter(func(q): return q is String).slice(-60)
 		if o.get("tab") is float or o.get("tab") is int: # to which line of the island this page has come, and what is on its way to a friend (parcel.gd)

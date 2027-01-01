@@ -65,6 +65,11 @@ func _next() -> void:
 			turn.add_child(g)
 			stage.add_child(turn)
 			box = (turn.transform * Room._size(g)).grow(.012)
+		elif p[0] in ["frame", "camera"]:
+			var g := Frames.camera() if p[0] == "camera" else Frames.make(p[1])
+			g.rotation = Vector3(.3, -.5, 0) if p[0] == "camera" else Vector3(.06, -.25, 0)
+			stage.add_child(g)
+			box = (AABB(Vector3(-.15, -.14, -.1), Vector3(.3, .3, .3))) if p[0] == "camera" else AABB(Vector3(-Frames.size_of(p[1]).x / 2., -.3, -.2), Vector3(Frames.size_of(p[1]).x, .6, .4))
 		elif p[0] == "home": # furniture, seen a little from above, as large as it is
 			var g := Goods.make(p[1])
 			var turn := Node3D.new()

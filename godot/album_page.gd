@@ -169,7 +169,7 @@ static func _mine(b: Book) -> void:
 	b._words(p, "내 사진첩", Rect2(48, 34, 380, 60), 46, Book.INK, false, true)
 	b._press(p, "회관 벽", Rect2(470, 42, 150, 48), func(): b.turn("frames")).name = "Wall"
 	if main.snap.mine():
-		b._press(p, "이웃과 찍은 사진", Rect2(276, 42, 184, 48), func(): whose = ""; pick = ""; b.turn("snaps")).name = "Snaps"
+		b._press(p, "내가 찍은 사진", Rect2(276, 42, 184, 48), func(): whose = ""; pick = ""; b.turn("snaps")).name = "Snaps"
 	var q := {}
 	for x in A.mine:
 		if x.id == pick:
@@ -254,14 +254,14 @@ static func _snaps(b: Book) -> void:
 	var N: Snap = main.snap
 	var p := _sheet(b)
 	FolkPages.fold(p)
-	b._words(p, "이웃과 찍은 사진", Rect2(48, 34, 420, 60), 42, Book.INK, false, true)
+	b._words(p, "내가 찍은 사진", Rect2(48, 34, 420, 60), 42, Book.INK, false, true)
 	b._press(p, "이웃", Rect2(510, 42, 110, 48), func(): b.turn("folk")).name = "Folk"
 	var l := N.of(whose) if whose else N.mine().duplicate()
 	l.reverse()
 	if l.is_empty():
 		whose = ""
 		_say(b, p, "아직 한 장도 없어요", Rect2(48, 300, 572, 44), 32, Book.INK)
-		_say(b, p, "편해진 이웃에게 말을 걸면 같이 찍을 수 있어요.", Rect2(48, 352, 572, 32))
+		_say(b, p, "P를 누르면 어디서나 찍어요. 편해진 이웃에게 말을 걸면 같이 찍어요." if main.frames.mine().cam else "등불 잡화점에서 사진기를 팔아요.", Rect2(48, 352, 572, 32))
 		return
 	var q: Dictionary = l[0]
 	for x in l:
@@ -277,7 +277,7 @@ static func _snaps(b: Book) -> void:
 		_print(b, c, x, Rect2(8, 8, 171, 114))
 		var d := Kst.date(x.d)
 		b._words(c, "%d월 %d일" % [d.month, d.day], Rect2(188, 14, 88, 24), 16, Book.SOFT)
-		b._words(c, main.bond.name_of(x.w), Rect2(188, 40, 88, 26), 18)
+		b._words(c, title(main, x), Rect2(188, 40, 88, 26), 18)
 	if pages > 1:
 		b._press(p, "‹", Rect2(240, 682, 56, 46), func(): page -= 1; b.draw_all(), false, page > 0).name = "Before"
 		b._words(p, "%d / %d" % [page + 1, pages], Rect2(300, 690, 70, 30), 20, Book.SOFT, true)
@@ -286,9 +286,9 @@ static func _snaps(b: Book) -> void:
 		b._press(p, "모두 보기", Rect2(48, 682, 150, 46), func(): whose = ""; b.draw_all()).name = "All"
 	_print(b, p, q, Rect2(700, 96, 600, 404))
 	var d := Kst.date(q.d)
-	_say(b, p, "%s · %d년 %d월 %d일%s" % [Talk.with(main.bond.name_of(q.w)), d.year, d.month, d.day, " · " + q.l if q.l else ""], Rect2(700, 512, 600, 34), 23, Book.INK)
-	_say(b, p, Snap.words(q.w).after, Rect2(720, 552, 560, 34), 20, Book.PERS)
-	_say(b, p, "나만 보는 사진이에요. 이 컴퓨터에 들어 있어요." if FileAccess.file_exists(N.file(q)) else "찍은 사진은 다른 컴퓨터에 있어요. 그날 모습으로 다시 그렸어요.", Rect2(720, 600, 560, 30), 17)
+	_say(b, p, "%s · %d년 %d월 %d일%s" % [Talk.with(main.bond.name_of(q.w)) if q.w else title(main, q), d.year, d.month, d.day, " · " + q.l if q.l else ""], Rect2(700, 512, 600, 34), 23, Book.INK)
+	_say(b, p, Snap.words(q.w).after if q.w else "", Rect2(720, 552, 560, 34), 20, Book.PERS)
+	_say(b, p, "나만 보는 사진이에요. 이 컴퓨터에 들어 있어요." if FileAccess.file_exists(N.file(q)) else "찍은 컴퓨터에서만 그대로 볼 수 있어요." if q.get("o", false) else "찍은 사진은 다른 컴퓨터에 있어요. 그날 모습으로 다시 그렸어요.", Rect2(720, 600, 560, 30), 17)
 	var again: bool = sure == q.id
 	b._press(p, "정말 뺄래요" if again else "이 사진 빼기", Rect2(1100, 682, 200, 46), func():
 		if again:
@@ -299,6 +299,8 @@ static func _snaps(b: Book) -> void:
 		b.draw_all()).name = "Gone"
 	if again:
 		b._words(p, "없애면 되돌릴 수 없어요.", Rect2(700, 692, 390, 30), 18, Book.SOFT)
+static func title(main: Node3D, q: Dictionary) -> String:
+	return "풍경" if q.get("o", false) else main.bond.name_of(q.w) if q.w else "나"
 static func _print(b: Book, p: Control, q: Dictionary, r: Rect2) -> void:
 	FolkPages.plate(b, p, r, Album.EDGE.paper, 8)
 	var t: Texture2D = b.main.snap.picture(q)

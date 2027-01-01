@@ -138,6 +138,9 @@ class Icon extends Button:
 				draw_polyline([c + Vector2(-15, -9), c + Vector2(-5, -13), c + Vector2(5, -9), c + Vector2(15, -13), c + Vector2(15, 9), c + Vector2(5, 13), c + Vector2(-5, 9), c + Vector2(-15, 13), c + Vector2(-15, -9)], i, w, true)
 				draw_line(c + Vector2(-5, -12), c + Vector2(-5, 8), i, 2.4, true)
 				draw_line(c + Vector2(5, -8), c + Vector2(5, 12), i, 2.4, true)
+			"snap":
+				draw_polyline([c + Vector2(-15, -7), c + Vector2(-7, -7), c + Vector2(-4, -12), c + Vector2(4, -12), c + Vector2(7, -7), c + Vector2(15, -7), c + Vector2(15, 11), c + Vector2(-15, 11), c + Vector2(-15, -7)], i, w, true)
+				draw_arc(c + Vector2(0, 2), 5.6, 0., TAU, 24, i, w, true)
 			"deco":
 				draw_polyline([c + Vector2(-9, -14), c + Vector2(-9, 13)], i, w, true)
 				draw_polyline([c + Vector2(-9, 1), c + Vector2(10, 1), c + Vector2(10, 13)], i, w, true)
@@ -302,7 +305,7 @@ func _menu() -> void:
 	keys.add_theme_constant_override("v_separation", 7)
 	keys.visible = false
 	r.add_child(keys)
-	for o in [["걷기, 달리기", "WASD, Shift"], ["하기, 말 걸기", "E"], ["앉기, 눕기, 기대기", "X"], ["마음, 몸짓", "F"], ["잡은 물고기 놓아주기", "G"], ["헤엄치기", "Z"], ["잠자리채", "N"], ["살금살금", "Ctrl"], ["둘러보기", "끌기 (낚시할 땐 오른쪽 단추)"], ["가까이, 멀리", "휠"], ["내 집 꾸미기", "B, R, T"], ["허풍 카드", "1~5, Enter, L, Space, V"]]:
+	for o in [["걷기, 달리기", "WASD, Shift"], ["하기, 말 걸기", "E"], ["앉기, 눕기, 기대기", "X"], ["마음, 몸짓", "F"], ["사진 찍기 (사진기가 있으면)", "P"], ["잡은 물고기 놓아주기", "G"], ["헤엄치기", "Z"], ["잠자리채", "N"], ["살금살금", "Ctrl"], ["둘러보기", "끌기 (낚시할 땐 오른쪽 단추)"], ["가까이, 멀리", "휠"], ["내 집 꾸미기", "B, R, T"], ["허풍 카드", "1~5, Enter, L, Space, V"]]:
 		for i in 2:
 			var q := _label(Label.new(), 19, INK_ if i == 0 else TEAL, Color(0, 0, 0, 0))
 			q.text = o[i]
@@ -314,7 +317,7 @@ func _tap(k: String) -> void:
 	elif k == "menu":
 		menu_called.emit()
 	else:
-		did.emit({ride = "ride", deco = "deco", bag = "bag", closet = "wardrobe", mood = "feel"}[k])
+		did.emit({ride = "ride", deco = "deco", bag = "bag", closet = "wardrobe", mood = "feel", snap = "snap"}[k])
 ## Rows with the name on the left and the choices on the right, all starting on the same line. The first screen has them too.
 func prefer(k: String, q) -> void:
 	Prefs.put(k, q, keeps)
@@ -687,13 +690,14 @@ func _init() -> void:
 	br.offset_left = -26
 	br.offset_bottom = -16
 	root.add_child(br)
-	for o in [["ride", "요동이", "H"], ["deco", "꾸미기", "B"], ["bag", "가방", "Tab"], ["closet", "옷장", "C"], ["mood", "마음", "F"], ["map", "지도", "M"], ["menu", "메뉴", "Esc"]]:
+	for o in [["ride", "요동이", "H"], ["deco", "꾸미기", "B"], ["bag", "가방", "Tab"], ["closet", "옷장", "C"], ["mood", "마음", "F"], ["snap", "사진기", "P"], ["map", "지도", "M"], ["menu", "메뉴", "Esc"]]:
 		var b := Icon.new(o[0], o[1], o[2], ui)
 		b.pressed.connect(_tap.bind(o[0]))
 		br.add_child(b)
 		icons[o[0]] = b
 	icons.deco.visible = false
 	icons.ride.visible = false
+	icons.snap.visible = false
 	_btn(wide, "가까이 보기   M", CREAM, INK_, 24)
 	wide.pressed.connect(func(): wide_toggled.emit())
 	_center(wide, -28)

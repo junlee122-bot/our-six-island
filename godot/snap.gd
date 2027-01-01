@@ -1,6 +1,7 @@
 class_name Snap extends RefCounted
 ## A picture with somebody who lives here, taken where you happen to meet (design paper 50). From "이제 편한 이웃" on they say yes.
 ## It is a real picture of the place and stays on this computer; the page keeps only who, when, where and in what. On another computer the two of you are drawn anew from that, before the stage of the hall.
+## With a camera of your own (frames.gd) you also take one of yourself, or of the view alone, wherever you are.
 ## Nobody else who plays is in it: they were not asked. Their own game does not change for it.
 const FROM := 30
 const MOST := 48
@@ -8,7 +9,15 @@ const SIZE := Vector2i(720, 480)
 const GAP := 1.06 # apart, from nose to nose
 const NEAR := .94 # and when you know each other well
 const POSE := {still = "가만히", wave = "손 흔들기", chin = "꽃받침", cheer = "만세", hip = "허리에 손"}
+const NEARER := 1.5 # from you to the camera, when you hold it yourself
+const FARTHER := 7.
 var main: Node3D
+var own := false # your own camera: nobody was asked
+var bare := false # and you are not in it
+var turn := 0. # where that camera stands
+var tip := .1
+var far := 3.4
+var drag := false
 var stage := "" # "", pose, count, shot, seen
 var t := 0.
 var id := ""
@@ -34,6 +43,9 @@ func on() -> bool:
 	return stage in ["pose", "count", "shot"]
 static func words(w: String) -> Dictionary:
 	return Cast.row(w).get("snap", {yes = "사진이요? 좋아요. 여기서 찍어요.", after = "잘 나왔네요. 잘 간직해 주세요.", pose = "still", face = "plain"})
+## Whether they stand with you before it.
+func has(w: String) -> bool:
+	return on() and not own and mate.get("who") == w
 func mine() -> Array:
 	return main.purse.mine().get("snaps", [])
 func of(w: String) -> Array:
@@ -54,6 +66,8 @@ static func clean(l) -> Array:
 			for k in q.wear:
 				if q.wear[k] is String or k == "sew":
 					s.wear[k] = q.wear[k]
+		if is_same(q.get("o"), true): # only the place
+			s.o = true
 		if not o.any(func(x): return x.id == s.id):
 			o.append(s)
 	return o.slice(-MOST)
@@ -65,6 +79,8 @@ func begin(w: String) -> void:
 		main.choices()
 		return
 	main.carry.drop()
+	own = false
+	bare = false
 	stage = "pose"
 	t = 0.
 	id = ""
@@ -80,6 +96,74 @@ func begin(w: String) -> void:
 	main.hud.box.visible = false
 	main.hud.root.visible = false
 	draw()
+## Your own camera, out of the bag.
+func alone() -> void:
+	if on():
+		stop()
+		return
+	if not main.frames.mine().cam:
+		main.toast("사진기가 있으면 찍을 수 있어요. 등불 잡화점에서 팔아요")
+		return
+	if mine().size() >= MOST:
+		main.toast("사진첩이 가득해요. 한 장 빼고 찍어요")
+		return
+	if not spare():
+		main.toast("지금은 손이 바빠요")
+		return
+	main.P.goal = null
+	own = true
+	bare = false
+	drag = false
+	stage = "pose"
+	t = 0.
+	id = ""
+	mate = {}
+	from = main.P.p
+	tip = .1
+	far = 3.4
+	turn = main.P.fig.root.rotation.y if main.P.act == "sit" else main.c.yaw # whoever sits does not turn round for it
+	var first := turn
+	for i in 12: # from where you stand in the open, as near as can be to how you were looking
+		var a: float = first + (i + 1) / 2 * TAU / 12. * (1. if i % 2 else -1.)
+		if reach(a, tip, far) >= far - .05:
+			turn = a
+			break
+	_aim()
+	main.hud.root.visible = false
+	draw()
+func spare() -> bool:
+	return not main.talking and not main.book.visible and not main.c.wide and main.P.act in ["idle", "sit"] and main.P.hop.is_empty() and main.P.fig.lie_t <= 0. and main.nap.step == "" and not main.haul.busy() and not main.carry.busy() and not main.ride.busy() and not main.play.wet and main.play.job.is_empty() and main.play.dip.is_empty() and main.play.tune == "" and not main.sea.busy() and not main.cards.on and not main.yut.on and main.shop.going.is_empty() and not main.story.running()
+## How far off that way it can stand with nothing between.
+func reach(a: float, up: float, want: float) -> float:
+	if main.shop.inside():
+		return want
+	var o: Vector3 = main.P.fig.root.position + Vector3(0, .95, 0)
+	var out := Vector3(sin(a) * cos(up), sin(up), cos(a) * cos(up))
+	var d := .3
+	var roof: bool = Place.top(o.x, o.z) > o.y # on a porch: out from under it first
+	while d < want:
+		d += .15
+		var f := o + out * d
+		var over := Place.top(f.x, f.z) + .2
+		if f.y < maxf(Place.ground(f.x, f.z), Place.water(f.x, f.z)) + .2 or f.y < over and not roof:
+			return maxf(.8, d - .25)
+		roof = roof and f.y < over
+	return .8 if roof else want
+func _aim() -> void:
+	var feet: Vector3 = main.P.fig.root.position
+	var a: float = main.shop.yaw_in(turn) if main.shop.inside() else turn
+	var up := clampf(tip, .0 if main.shop.inside() else -.25, 1.1)
+	var out := Vector3(sin(a) * cos(up), sin(up), cos(a) * cos(up))
+	if bare: # through your own eyes
+		var e := feet + Vector3(0, 1.05 if main.P.act == "sit" else 1.25, 0)
+		out = Vector3(sin(a) * cos(tip), sin(tip), cos(a) * cos(tip))
+		at = [e, e - out, clampf(remap(far, NEARER, FARTHER, 24., 62.), 24., 62.)]
+		return
+	var d := reach(a, up, far)
+	var to := feet + Vector3(0, lerpf(.9, .66, clampf((d - 1.5) / 2., 0., 1.)) - (.3 if main.P.act == "sit" else 0.), 0)
+	at = [to + Vector3(0, .2, 0) + out * d, to, 37.]
+	if main.P.act != "sit":
+		main.face(main.P, Vector2(at[0].x, at[0].z))
 ## From where the two of you can be seen side by side: round about outdoors, and in a room from where a room is always looked into.
 func find() -> void:
 	views = []
@@ -184,6 +268,8 @@ func look(cam: Camera3D) -> void:
 	cam.position = cam.position.lerp(at[0], u)
 	cam.basis = cam.basis.orthonormalized().slerp(Basis.looking_at(at[1] - at[0]), u)
 	cam.fov = lerpf(cam.fov, at[2], u)
+	if own and on():
+		main.P.fig.root.visible = not bare
 
 func step(dt: float) -> void:
 	gaze = move_toward(gaze, 1. if on() else 0., dt / .7) if on() or gaze > 0. else 0.
@@ -191,15 +277,18 @@ func step(dt: float) -> void:
 		return
 	t += dt
 	if on():
-		if not main.talking or main.mate != mate or main.book.visible: # called away
+		if own and (not spare() or main.P.p != from) or not own and (not main.talking or main.mate != mate or main.book.visible): # called away
 			stop()
 			return
-		_hold(main.P.fig, pose, face)
-		var w := words(mate.who)
-		_hold(mate.fig, w.pose, w.face)
-		if mate.who == "gabung" and main.G.act != "sit": # round and round in the rain, or dancing
+		if own:
+			_aim()
+		_hold(main.P.fig, "still" if main.P.act == "sit" else pose, face)
+		if not own:
+			var w := words(mate.who)
+			_hold(mate.fig, w.pose, w.face)
+		if not own and mate.who == "gabung" and main.G.act != "sit": # round and round in the rain, or dancing
 			main.G.act = "idle"
-		if lift > 0.: # the board behind the counter is long enough for two
+		if lift > 0. and not own: # the board behind the counter is long enough for two
 			main.P.fig.root.position.y = Place.walk_y(main.P.p.x, main.P.p.y) + lift
 		for q in main.net.mates.values() if main.net.mates is Dictionary else main.net.mates:
 			q.fig.root.visible = false
@@ -221,7 +310,7 @@ func _free(f: Figure) -> void:
 	f.posed = []
 	if f.clip.begins_with("snap_"):
 		f.clip = ""
-## The picture itself: nothing but the two of you and the place.
+## The picture itself: nothing but whoever is in it and the place.
 func _shot() -> void:
 	panel.visible = false
 	var was := mate
@@ -230,7 +319,11 @@ func _shot() -> void:
 		await RenderingServer.frame_post_draw
 	if stage != "shot" or mate != was:
 		return
-	var q := {id = "%d-%x" % [Purse.day(), randi()], w = mate.who, d = Purse.day(), l = Place.region(mate.p), f = [face, words(mate.who).face], p = [pose, words(mate.who).pose], coat = mate.fig.wears.get("coat", ""), wear = main.album.worn()}
+	var q := {id = "%d-%x" % [Purse.day(), randi()], w = "", d = Purse.day(), l = Place.region(main.P.p), f = [face, "plain"], p = ["still" if main.P.act == "sit" else pose, "still"], coat = "", wear = main.album.worn()}
+	if bare:
+		q.o = true
+	if not own:
+		q.merge({w = mate.who, l = Place.region(mate.p), f = [face, words(mate.who).face], p = [pose, words(mate.who).pose], coat = mate.fig.wears.get("coat", "")}, true)
 	var im: Image
 	if DisplayServer.get_name() == "headless":
 		im = Image.create(SIZE.x, SIZE.y, false, Image.FORMAT_RGB8)
@@ -252,6 +345,8 @@ func _shot() -> void:
 	stage = "seen"
 	t = 0.
 	hold_up(q)
+	if own:
+		return
 	main.hud.box.visible = true
 	main.show_lines([words(was.who).after], main.choices)
 ## What of the screen is in it.
@@ -260,6 +355,13 @@ static func crop(s: Vector2) -> Rect2:
 	return Rect2((s.x - h * 1.5) / 2., (s.y * .84 - h) / 2., h * 1.5, h).abs()
 func _back() -> void:
 	_free(main.P.fig)
+	if own:
+		main.P.fig.root.visible = true
+		main.hud.root.visible = true
+		if panel:
+			panel.queue_free()
+			panel = null
+		return
 	_free(mate.fig)
 	var was: Vector2 = main.P.p
 	if was != from:
@@ -274,7 +376,7 @@ func _back() -> void:
 func stop() -> void:
 	if not on():
 		return
-	var still: bool = main.talking and main.mate == mate
+	var still: bool = not own and main.talking and main.mate == mate
 	stage = ""
 	_back()
 	if still:
@@ -286,10 +388,25 @@ func put_away() -> void:
 		seen.queue_free()
 		seen = null
 func input(e: InputEvent) -> void:
+	if own and stage == "pose":
+		if e is InputEventMouseButton:
+			if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
+				far = maxf(NEARER, far * .92)
+			elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
+				far = minf(FARTHER, far * 1.09)
+			elif e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+				drag = e.pressed
+			return
+		if e is InputEventMouseMotion:
+			if drag or e.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+				var k: float = Prefs.now.look * (.5 if bare else 1.)
+				turn = wrapf(turn - e.relative.x * .005 * k, -PI, PI)
+				tip = clampf(tip + e.relative.y * .0032 * k * (-1. if Prefs.now.flip else 1.), -1.1, 1.1)
+			return
 	if not e is InputEventKey or not e.pressed or e.echo or stage != "pose" and e.physical_keycode != KEY_ESCAPE:
 		return
 	match e.physical_keycode:
-		KEY_ESCAPE:
+		KEY_ESCAPE, KEY_P:
 			if stage != "shot":
 				stop()
 		KEY_E, KEY_SPACE, KEY_ENTER:
@@ -299,6 +416,9 @@ func input(e: InputEvent) -> void:
 		KEY_RIGHT, KEY_D:
 			other(1)
 func other(by: int) -> void:
+	if own:
+		turn = wrapf(turn + by * .2, -PI, PI)
+		return
 	if stage == "pose" and views.size() > 1:
 		n = posmod(n + by, views.size())
 		_go()
@@ -353,7 +473,12 @@ func draw() -> void:
 		q.add_theme_font_size_override("font_size", int(20 * k))
 		q.pressed.connect(go)
 		row.add_child(q)
-	for row in [["얼굴", AlbumPage.FACE, "Face_", face], ["몸짓", POSE, "Pose_", pose]]:
+	var sets := [["얼굴", AlbumPage.FACE, "Face_", face], ["몸짓", POSE, "Pose_", pose]]
+	if own and main.P.act == "sit":
+		sets[1][1] = {}
+	if bare:
+		sets = [["", {}, "Pose_", ""]]
+	for row in sets:
 		var l := HBoxContainer.new()
 		l.alignment = BoxContainer.ALIGNMENT_CENTER
 		l.add_theme_constant_override("separation", int(8 * k))
@@ -366,23 +491,62 @@ func draw() -> void:
 					pose = o
 				draw.call_deferred())
 		if row[2] == "Face_":
-			if views.size() > 1:
+			if own:
+				pass
+			elif views.size() > 1:
 				btn.call(l, "다른 쪽에서", "Turn", false, func(): other(1))
 		else:
 			var gap := Control.new()
 			gap.custom_minimum_size.x = 18 * k
 			l.add_child(gap)
+			if own:
+				btn.call(l, "나도 나오기" if bare else "풍경만", "Bare", false, func():
+					bare = not bare
+					tip = 0. if bare else .1
+					draw.call_deferred())
 			btn.call(l, "찰칵 (E)", "Go", true, snap)
 			var go := l.get_node("Go") as Button
 			for w in ["normal", "hover"]:
 				go.add_theme_stylebox_override(w, Hud.flat(Color("#c9573c") if w == "normal" else Color("#b64a31")))
 			btn.call(l, "그만 (Esc)", "Stop", false, stop)
+	if own:
+		var say := Label.new()
+		say.text = "끌면 돌아보고, 휠로 가까이 가요"
+		say.add_theme_font_override("font", h.ui)
+		say.add_theme_font_size_override("font_size", int(18 * k))
+		say.add_theme_color_override("font_outline_color", Color(.2, .15, .1, .8))
+		say.add_theme_constant_override("outline_size", 8)
+		say.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		say.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rows.add_child(say)
+		rows.move_child(say, 0)
 	rows.reset_size()
 	var z := rows.get_combined_minimum_size()
 	rows.size = z
 	rows.position = Vector2((s.x - z.x) / 2., s.y - z.y - 14. * k)
+## The one on the wall before you, close up.
+func regard() -> void:
+	var w: String = main.homes.who_of(main.homes.here)
+	var i: int = main.frames.near()
+	if on() or i < 0:
+		return
+	var q: Dictionary = main.frames.of(w)[i][5]
+	var tex: Texture2D = main.frames.picture(w, q)
+	if q.is_empty():
+		return
+	if tex == null:
+		main.toast("인화하는 중이에요")
+		return
+	hold_up(q, tex, caption(q, w))
+	stage = "seen"
+	t = 0.
+func caption(q: Dictionary, whose := "") -> String:
+	var d := Kst.date(q.d)
+	var whom := "" if whose in ["", main.me.who] else str(main.NAMES[whose])
+	var who := "풍경" if q.get("o", false) else "%s 함께" % Talk.with(main.bond.name_of(q.w)) if q.w and whom == "" else "%s, %s" % [whom, main.bond.name_of(q.w)] if q.w else whom if whom else "나"
+	return "%s · %d월 %d일" % [who, d.month, d.day]
 ## The picture, held up in the corner while they say a word about it.
-func hold_up(q: Dictionary) -> void:
+func hold_up(q: Dictionary, tex: Texture2D = null, line := "내 사진첩에 넣었어요") -> void:
 	if seen:
 		seen.queue_free()
 	seen = Panel.new()
@@ -390,21 +554,23 @@ func hold_up(q: Dictionary) -> void:
 	seen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	seen.add_theme_stylebox_override("panel", Hud.flat(Color("#fbf6ea"), 6))
 	var s: Vector2 = main.hud.root.size
-	var w := minf(360., s.x * .27)
+	var w := minf(560., s.x * .44) if tex else minf(360., s.x * .27)
 	seen.size = Vector2(w + 24, w / 1.5 + 54)
 	seen.position = Vector2(s.x - seen.size.x - 34, 92)
 	seen.pivot_offset = seen.size / 2.
 	seen.rotation = .035
 	main.hud.root.add_child(seen)
 	var i := TextureRect.new()
-	i.texture = textures[q.id]
+	i.texture = tex if tex else textures[q.id]
 	i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	i.clip_contents = true
 	i.position = Vector2(12, 12)
 	i.size = Vector2(w, w / 1.5)
 	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	seen.add_child(i)
 	var l := Label.new()
-	l.text = "내 사진첩에 넣었어요"
+	l.text = line
 	l.add_theme_font_override("font", main.hud.ui)
 	l.add_theme_font_size_override("font_size", 17)
 	l.add_theme_color_override("font_color", Hud.INK)
@@ -419,18 +585,24 @@ func folder() -> String:
 func file(q: Dictionary) -> String:
 	return "%s/%s-%s.webp" % [folder(), main.me.who, q.id]
 ## As it was taken; or, on a computer that does not have it, the same two in the same clothes.
-func picture(q: Dictionary) -> Texture2D:
-	if textures.has(q.id):
+func picture(q: Dictionary, who := "") -> Texture2D:
+	var mine_: bool = who in ["", main.me.who]
+	if mine_ and textures.has(q.id):
 		return textures[q.id]
-	if FileAccess.file_exists(file(q)):
+	if mine_ and FileAccess.file_exists(file(q)):
 		var im := Image.new()
 		if im.load_webp_from_buffer(FileAccess.get_file_as_bytes(file(q))) == OK:
 			im.generate_mipmaps()
 			textures[q.id] = ImageTexture.create_from_image(im)
 			return textures[q.id]
-	if not Figure.known(q.w):
+	if q.get("o", false): # a view cannot be drawn anew: the sea and the sky of it
+		return Frames.haze()
+	if q.w and (not Figure.known(q.w) or q.w in main.FRIENDS):
 		return null
-	return main.album.shoot.picture("snap-" + q.id, [{who = main.me.who, face = q.f[0], pose = q.p[0], wear = q.wear}, {who = q.w, face = q.f[1], pose = q.p[1], coat = q.coat}])
+	var l := [{who = main.me.who if mine_ else who, face = q.f[0], pose = q.p[0], wear = q.wear}]
+	if q.w:
+		l.append({who = q.w, face = q.f[1], pose = q.p[1], coat = q.coat})
+	return main.album.shoot.picture("snap-" + ("" if mine_ else who + "-") + q.id, l)
 func drop(id_: String) -> void:
 	for q in mine():
 		if q.id == id_:
