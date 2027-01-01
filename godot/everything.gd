@@ -31,7 +31,10 @@ func parcel(m: Node3D) -> void:
 		m.title.go("code")
 		m.title.code.text = card
 		m.title._enter_code()
-		await _until(func(): return m.net.key and not m.title.visible, 90.)
+		await _until(func():
+			if m.title.step == "look": # how to look comes before the first boat; here it stays as it is
+				m.title.boarding.go({})
+			return m.net.key and not m.title.visible, 90.)
 	if not m.started or m.title.visible:
 		m.begin()
 	m.story.stop()
