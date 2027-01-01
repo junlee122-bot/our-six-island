@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>모시모시 섬 안내서</title>
+<meta name="claude:search" content="범타듀밸리2를 받은 친구가 보는 그림 안내서. 윈도우와 맥에 설치하기, 파란 창이 떴을 때 누를 것, 초대 코드 넣기, 첫 배, 기본 조작, 끄기와 기록, 막혔을 때 할 일을 게임 화면 사진과 함께 차례로 보여 준다. 청록 바다와 호랑이 로고가 있는 설치 가이드, 시작 안내.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*fonts*/
+:root{--sea:#27696f;--deep:#17494b;--tiger:#e2703a;--burnt:#a8431c;--cream:#fbf4e4;--paper:#fffdf6;--ink:#3a322b;--soft:#6b5f53;--sun:#ffd58a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--cream);color:var(--ink);color-scheme:light;font:400 17px/1.65 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word;overflow-x:clip}
+h1,h2,h3,.n,kbd,.go,.bye{font-family:Jua,Jua2,Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:400}
+h1{font-size:clamp(34px,5.6vw,52px);line-height:1.1;margin:0}
+h2{font-size:clamp(30px,4.2vw,42px);line-height:1.15;margin:0 0 .5em}
+h3{font-size:22px;line-height:1.3;margin:0 0 4px}
+p{margin:0}b{font-weight:600}img{display:block;max-width:100%;height:auto}
+.band{padding:clamp(44px,6vw,84px) max(5vw,18px)}
+.in{max-width:1180px;margin:0 auto}
+.lead{font-size:clamp(17px,2vw,20px);max-width:36em}
+
+.hero{position:relative;height:clamp(300px,54svh,620px);background:url(pics/sail.webp) 47% 42%/cover #8fd0d3}
+.hero svg{position:absolute;left:0;bottom:-1px;width:100%;height:34px}
+.top{background:var(--sea);color:var(--cream);padding-top:0;padding-bottom:clamp(40px,5vw,68px)}
+.top .in{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:0 clamp(24px,5vw,72px);align-items:start}
+.logo{width:100%;max-width:390px;margin-top:-170px;position:relative;justify-self:end;order:2}
+.say{padding-top:26px}
+.say .lead{margin:14px 0 22px}
+.go{display:inline-flex;align-items:center;min-height:54px;padding:6px 28px;border-radius:30px;background:var(--sun);color:var(--ink);text-decoration:none;font-size:20px;margin:0 8px 10px 0}
+.go.b{background:none;color:var(--cream);box-shadow:inset 0 0 0 2px var(--cream)}
+a:focus-visible{outline:3px solid var(--tiger);outline-offset:3px}
+
+nav{position:sticky;top:0;z-index:5;background:var(--cream);box-shadow:0 1px 0 #e4d9bd}
+nav div{display:flex;gap:6px;overflow-x:auto;padding:8px max(5vw,14px);scrollbar-width:none;max-width:1244px;margin:0 auto}
+nav a{flex:none;display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:22px;color:var(--deep);text-decoration:none;font-weight:600;font-size:16px}
+nav a:hover{background:#efe5cb}
+
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px clamp(20px,4vw,56px);list-style:none;margin:28px 0 0;padding:0}
+.three svg{width:84px;height:72px;margin-bottom:10px}
+
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:56px clamp(28px,5vw,72px)}
+ol.steps{list-style:none;counter-reset:s;margin:22px 0 0;padding:0;display:grid;gap:30px}
+ol.steps>li{counter-increment:s;display:grid;grid-template-columns:42px minmax(0,1fr);gap:0 14px}
+ol.steps>li::before{content:counter(s);font:400 21px/38px Jua,sans-serif;width:38px;height:38px;border-radius:50%;background:var(--tiger);color:#fff;text-align:center}
+ol.steps h3{padding-top:5px}
+ol.steps img,.pic{margin-top:14px}
+.note{color:var(--soft);font-size:16px}
+.shot{border-radius:12px;box-shadow:0 10px 26px #3a322b2b}
+
+/* the windows that are not ours are only sketched: bars where they have words of their own */
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.win{background:#1b5faa;color:#fff;border-radius:4px;padding:14px 14px 12px;min-height:158px;display:flex;flex-direction:column;font-size:14px;line-height:1.3}
+.win strong{font-weight:600;font-size:15px;margin-bottom:10px}
+.win i,.mac i{display:block;height:6px;border-radius:3px;background:#7fa9d8;margin-bottom:6px}
+.win u{align-self:flex-start;margin-top:4px;padding:2px 5px}
+.win span{margin-top:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}
+.win s{text-decoration:none;box-shadow:inset 0 0 0 1.5px #fff;padding:4px 9px;white-space:nowrap}
+.win .hit,.mac .hit{box-shadow:0 0 0 3px var(--sun),0 0 0 6px var(--tiger);border-radius:4px}
+.win s.hit{box-shadow:inset 0 0 0 1.5px #fff,0 0 0 3px var(--sun),0 0 0 6px var(--tiger)}
+.mac{margin-top:14px;background:#f4f4f5;color:#2b2b2e;border-radius:12px;box-shadow:0 0 0 1px #d5d5d9,0 10px 26px #3a322b2b;font-size:14px;line-height:1.4;overflow:hidden}
+.mac header{display:flex;align-items:center;gap:7px;padding:11px 14px;background:#e6e6e9;font-weight:600}
+.mac header em{width:11px;height:11px;border-radius:50%;background:#c3c3c8}
+.mac header em:nth-child(3){margin-right:8px}
+.mac div{padding:16px 16px 20px}
+.mac i{background:#cfcfd5}
+.mac section{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border-radius:8px;padding:14px;margin-top:12px}
+.mac section p{flex:1}
+.mac .hit{background:#fff;padding:5px 11px;white-space:nowrap;margin-right:6px}
+
+.boat{background:var(--sea);color:var(--cream)}
+.four{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px clamp(20px,3.4vw,44px);list-style:none;margin:30px 0 0;padding:0}
+.four img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin-bottom:16px}
+
+.keys{background:var(--deep);color:var(--cream)}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:38px clamp(20px,4vw,56px);margin-top:30px}
+.caps{height:104px;display:flex;align-items:flex-end;margin-bottom:14px}
+kbd{display:inline-flex;align-items:center;justify-content:center;min-width:48px;height:48px;padding:0 12px;border-radius:11px;background:var(--cream);color:var(--ink);box-shadow:0 5px 0 #cdbf9c;font-size:22px;line-height:1}
+.wasd{display:grid;grid-template-columns:repeat(3,48px);gap:9px 6px}
+.wasd kbd:first-child{grid-column:2}.wasd kbd:nth-child(2){grid-column:1}
+.more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px clamp(20px,4vw,56px);margin:44px 0 0;padding:34px 0 0;border-top:2px solid #ffffff2b;list-style:none}
+.more li{display:flex;align-items:center;gap:14px}
+.more kbd{min-width:38px;height:38px;font-size:17px;border-radius:9px;box-shadow:0 4px 0 #cdbf9c;padding:0 9px}
+.keys .end{margin-top:34px}
+
+.day figure{margin:0;display:flex;flex-direction:column}
+.day .row{display:grid;gap:36px 24px;grid-template-columns:minmax(0,7fr) minmax(0,5fr);margin-top:30px}
+.day .row+.row{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:36px}
+.day img{width:100%;object-fit:cover;border-radius:14px;margin-bottom:14px}
+.day .row:not(.row+.row) img{height:clamp(210px,29vw,360px)}
+
+.sleep{background:var(--sun)}
+.sleep .two{gap:30px clamp(28px,5vw,72px);margin-top:26px}
+
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px clamp(28px,5vw,72px);margin:28px 0 0}
+dt{font-family:Jua,Jua2,Pretendard,sans-serif;font-size:21px;line-height:1.35;color:var(--burnt);margin-bottom:3px}
+dd{margin:0}
+.ask{margin-top:44px;background:var(--sea);color:var(--cream);border-radius:18px;padding:26px clamp(20px,3vw,36px)}
+
+footer{background:#1c3350;color:var(--cream);overflow:hidden}
+.bye{font-size:clamp(30px,4.6vw,48px);line-height:1.2;text-align:center;padding:clamp(44px,6vw,76px) 18px 8px}
+footer img{width:100%;max-height:600px;object-fit:cover;object-position:50% 30%}
+
+@media(max-width:860px){.logo{max-width:270px;margin:-122px auto 0;order:0;justify-self:center}.top .in{grid-template-columns:minmax(0,1fr)}.say{text-align:center;padding-top:16px}.say .lead{margin-inline:auto}.two,dl{grid-template-columns:minmax(0,1fr)}.big,.more{grid-template-columns:repeat(2,minmax(0,1fr))}nav{position:static}html{scroll-padding-top:12px}}
+@media(max-width:620px){.hero{height:46svh}.go{margin:0 4px 10px;padding:6px 22px;font-size:19px}.three,.four,.day .row,.day .row+.row{grid-template-columns:minmax(0,1fr)}.three li{display:grid;grid-template-columns:84px minmax(0,1fr);gap:0 16px}.three svg{grid-row:1/3;margin:0}.big{gap:32px 16px}.more{gap:16px}.more li{align-items:flex-start;gap:10px}.more span{padding-top:6px;line-height:1.35}.wasd{grid-template-columns:repeat(3,42px)}.wasd kbd{min-width:0;height:42px;font-size:19px}.day .row:not(.row+.row) img{height:auto}.pair{grid-template-columns:minmax(0,1fr)}.win{min-height:136px}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<div class="hero" role="img" aria-label="돛단배를 타고 모시모시 섬 부두로 다가가는 모습">
+<svg viewBox="0 0 1200 34" preserveAspectRatio="none" aria-hidden="true"><path fill="#27696f" d="M0 34V18q50-22 100 0t100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0 100 0V34Z"/></svg>
+</div>
+<header class="band top"><div class="in">
+<img class="logo" src="name.svg" alt="범타듀밸리2 모시모시 섬">
+<div class="say">
+<h1>모시모시 섬에 오는 법</h1>
+<p class="lead">설치하고, 초대 코드를 한 번 넣고, 배를 타면 도착이에요.</p>
+<a class="go" href="#windows">윈도우에 설치</a><a class="go b" href="#mac">맥에 설치</a>
+</div>
+</div></header>
+<nav aria-label="차례"><div><a href="#windows">윈도우</a><a href="#mac">맥</a><a href="#first">처음 켜기</a><a href="#keys">조작</a><a href="#day">첫날</a><a href="#sleep">끄기와 기록</a><a href="#help">막히면</a></div></nav>
+
+<main>
+<section class="band" style="padding-bottom:0"><div class="in">
+<h2>세 가지만 챙겨요</h2>
+<ul class="three">
+<li><svg viewBox="0 0 84 72" aria-hidden="true"><rect x="4" y="4" width="76" height="50" rx="7" fill="#27696f"/><rect x="11" y="11" width="62" height="36" rx="2" fill="#a9dcd8"/><path d="M11 38q8-5 16 0t16 0 16 0 14 0v9H11Z" fill="#3b8a88"/><path d="M34 35h22l-4 6H38Z" fill="#b8502a"/><path d="M45 34V18l9 16Z" fill="#fbf4e4"/><path d="M30 68h24M42 54v13" stroke="#17494b" stroke-width="6" stroke-linecap="round"/></svg>
+<h3>윈도우나 맥 컴퓨터</h3><p>휴대폰으로는 못 놀아요. 빈자리는 2GB쯤 있으면 넉넉해요.</p></li>
+<li><svg viewBox="0 0 84 72" aria-hidden="true"><path d="M8 20h68v44a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4Z" fill="#c98b4e"/><path d="M4 12a4 4 0 0 1 4-4h68a4 4 0 0 1 4 4v14H4Z" fill="#e0a566"/><path d="M36 8h12v28l-6-5-6 5Z" fill="#e2703a"/></svg>
+<h3>받은 게임 파일</h3><p>게임을 만든 친구에게 직접 받은 것만 열어요.</p></li>
+<li><svg viewBox="0 0 84 72" aria-hidden="true"><path d="M6 12h72v16a8 8 0 0 0 0 16v16H6V44a8 8 0 0 0 0-16Z" fill="#e2703a"/><path d="M24 28h36M24 42h24" stroke="#fbf4e4" stroke-width="6" stroke-linecap="round"/></svg>
+<h3>내 초대 코드</h3><p>내 이름이 적힌 코드예요. 한 번만 쓸 수 있으니 다른 사람에게 보여 주지 않아요.</p></li>
+</ul>
+</div></section>
+
+<section class="band"><div class="in two">
+<div id="windows">
+<h2>윈도우에 설치하기</h2>
+<ol class="steps">
+<li><div><h3>받은 설치 파일을 두 번 눌러요</h3></div></li>
+<li><div><h3>파란 창이 뜨면 "추가 정보", 그다음 "실행"</h3>
+<p>돈을 내고 사는 서명이 없어서 윈도우가 한 번 물어보는 거예요. 안 뜨면 그냥 넘어가요.</p>
+<div class="pair" role="img" aria-label="첫 파란 창에서 추가 정보를 누르면, 다음 창에 실행 단추가 나와요">
+<div class="win"><strong>Windows의 PC 보호</strong><i style="width:94%"></i><i style="width:72%"></i><u class="hit">추가 정보</u><span><s>실행 안 함</s></span></div>
+<div class="win"><strong>Windows의 PC 보호</strong><i style="width:94%"></i><i style="width:72%"></i><i style="width:58%"></i><span><s class="hit">실행</s><s>실행 안 함</s></span></div>
+</div>
+<p class="note" style="margin-top:14px">"실행"이 아예 안 보이면 설정을 바꾸지 말고 화면을 찍어 보내 주세요.</p></div></li>
+<li><div><h3>호랑이가 나오면 "설치하기"</h3><p>줄무늬가 지나가는 동안은 일하는 중이에요.</p><img class="shot" src="pics/hello.webp" width="1000" height="711" alt="설치 첫 화면. 아래에 설치하기 단추가 있어요"></div></li>
+<li><div><h3>"섬으로 가기"를 누르면 게임이 켜져요</h3><p>다음부터는 바탕 화면의 호랑이를 누르면 돼요.</p></div></li>
+</ol>
+</div>
+<div id="mac">
+<h2>맥에 설치하기</h2>
+<ol class="steps">
+<li><div><h3>압축을 풀고 응용 프로그램 폴더로 옮겨요</h3><p>받은 파일을 두 번 누르면 풀려요. 나온 호랑이를 <b>응용 프로그램</b> 폴더로 끌어다 놓고, 거기서 열어요.</p></div></li>
+<li><div><h3>두 번 눌러요. 처음에는 막히는 게 맞아요</h3><p>알림 창은 닫기만 해요. 휴지통으로 옮기지 않아요.</p></div></li>
+<li><div><h3>시스템 설정에서 "그래도 열기"</h3>
+<p><b>시스템 설정</b>의 <b>개인정보 보호 및 보안</b>에 들어가 아래쪽까지 내려요. "그래도 열기"를 누르고 맥 암호를 넣으면 켜져요.</p>
+<div class="mac" role="img" aria-label="시스템 설정의 개인정보 보호 및 보안 아래쪽에 그래도 열기 단추가 있어요"><header><em></em><em></em><em></em>개인정보 보호 및 보안</header><div><i style="width:46%"></i><i style="width:64%"></i><section><p>범타듀밸리2</p><span class="hit">그래도 열기</span></section></div></div></div></li>
+<li><div><h3>다음부터는 그냥 열려요</h3><p>"손상되었다"고만 나오고 "그래도 열기"가 없으면, 거기서 멈추고 화면을 찍어 보내 주세요.</p></div></li>
+</ol>
+</div>
+</div></section>
+
+<section class="band boat" id="first"><div class="in">
+<h2>처음 켜면 배가 기다려요</h2>
+<p class="lead">배는 맨 처음 한 번만 타요. 그다음부터는 내 집 침대에서 눈을 떠요.</p>
+<ol class="four">
+<li><img src="pics/code.webp" alt="초대 코드를 넣는 화면"><h3>초대 코드를 넣어요</h3><p>"초대 코드로 들어가기"를 누르고 코드를 적거나 붙여 넣어요. 코드가 내 이름을 알고 있어서 누구인지 고르지 않아요. 한 번 넣으면 컴퓨터가 기억해요.</p></li>
+<li><img src="pics/look.webp" alt="선착장에서 내 모습을 정하는 배표"><h3>내 모습을 정해요</h3><p>"직접 꾸밀래요"를 누르면 머리와 옷을 입어 볼 수 있어요. 바로 떠나도 시작 옷 열네 벌은 모두 내 옷장에 들어와요.</p></li>
+<li><img src="pics/quay.webp" alt="배 앞에서 손을 흔드는 모습"><h3>배를 타고 섬으로 가요</h3><p>가만히 보고 있으면 섬에 닿아요. 아무 키나 누르면 다음 장면으로 넘어가요.</p></li>
+<li><img src="pics/wake.webp" alt="침대와 작은 부엌이 있는 내 집"><h3>여기가 내 집이에요</h3><p>모두 침대 하나와 작은 부엌으로 시작해요. 다음에 켜면 이 침대예요. <b>E</b>를 누르면 일어나요.</p></li>
+</ol>
+</div></section>
+
+<section class="band keys" id="keys"><div class="in">
+<h2>이 여섯 가지면 충분해요</h2>
+<div class="big">
+<div><div class="caps"><div class="wasd"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div></div><h3>걷기</h3><p>화살표 키도 돼요. 땅을 누르면 거기까지 걸어가요.</p></div>
+<div><div class="caps"><kbd>Shift</kbd></div><h3>달리기</h3><p>걸으면서 누르고 있어요.</p></div>
+<div><div class="caps"><kbd>E</kbd></div><h3>하기, 말 걸기</h3><p>화면 아래에 빨간 단추가 뜨면 눌러요.</p></div>
+<div><div class="caps"><svg width="74" height="100" viewBox="0 0 74 100" aria-hidden="true"><rect x="5" y="4" width="64" height="92" rx="32" fill="#cdbf9c"/><rect x="5" y="0" width="64" height="92" rx="32" fill="#fbf4e4"/><path d="M37 0v38M5 38h64" stroke="#cdbf9c" stroke-width="3"/><rect x="31" y="13" width="12" height="20" rx="6" fill="#e2703a"/></svg></div><h3>둘러보기</h3><p>마우스로 끌면 하늘까지 보여요. 휠은 가까이, 멀리.</p></div>
+<div><div class="caps"><kbd>M</kbd></div><h3>지도</h3><p>우리 집과 가게가 어디인지 보여요.</p></div>
+<div><div class="caps"><kbd>Esc</kbd></div><h3>메뉴, 닫기</h3><p>설정과 끄기도 여기 있어요.</p></div>
+</div>
+<ul class="more">
+<li><kbd>X</kbd><span>앉기, 눕기, 기대기</span></li><li><kbd>F</kbd><span>마음 표현하기</span></li><li><kbd>Enter</kbd><span>친구에게 말하기</span></li>
+<li><kbd>Tab</kbd><span>가방</span></li><li><kbd>C</kbd><span>옷장</span></li><li><kbd>B</kbd><span>내 집 꾸미기</span></li>
+<li><kbd>Z</kbd><span>헤엄치기</span></li><li><kbd>N</kbd><span>잠자리채</span></li><li><kbd>Ctrl</kbd><span>살금살금 걷기</span></li>
+</ul>
+<p class="end">잊어버리면 <b>Esc</b>를 누르고 "조작법 보기"를 열어요.</p>
+</div></section>
+
+<section class="band day" id="day"><div class="in">
+<h2>첫날에는 이런 걸 해 봐요</h2>
+<p class="lead">꼭 해야 하는 일도, 마감도 없어요. 며칠 쉬었다 와도 손해 보는 게 없어요.</p>
+<div class="row">
+<figure><img src="pics/talk.webp" alt="목장에서 몽글과 이야기하는 모습"><h3>이웃에게 말을 걸어요</h3><p>모두 처음 보는 사이예요. 자주 만나면 조금씩 친해지고 편지도 와요.</p></figure>
+<figure><img src="pics/fish.webp" alt="호수 부두에서 낚시하는 모습"><h3>물가에서 낚시해요</h3><p><b>E</b>로 던지고, 찌가 푹 잠길 때 한 번 더. 그다음에는 누르면 뜰채가 올라가고 놓으면 내려가요.</p></figure>
+</div>
+<div class="row">
+<figure><img src="pics/plaza.webp" alt="광장 분수 앞에 모인 친구들"><h3>친구를 만나요</h3><p>지금 게임을 켜 둔 친구만 섬에 있어요. 시간을 맞춰 광장에서 만나요.</p></figure>
+<figure><img src="pics/map.webp" alt="가게와 집 이름이 적힌 섬 지도"><h3>가게를 구경해요</h3><p>물고기는 등불 잡화점에서 팔고, 옷은 보송 옷집에서 사요. 처음에 1,000범을 갖고 시작해요.</p></figure>
+</div>
+</div></section>
+
+<section class="band sleep" id="sleep"><div class="in">
+<h2>끌 때는 자러 가요</h2>
+<div class="two">
+<div><h3>Esc, 그리고 "자고 게임 끝내기"</h3><p>창을 그냥 닫아도 이불을 덮고 나서 꺼져요. 놀던 것은 저절로 적혀요.</p></div>
+<div><h3>기록은 두 곳에 남아요</h3><p>내 컴퓨터에 적고, 섬에도 한 부 보내 둬요. 게임을 지워도 기록은 남아요.</p></div>
+<div><h3>새 내용은 켤 때 저절로 받아요</h3><p>새로 생긴 것이 있으면 첫 화면이 받아 와요. 다시 설치하지 않아도 돼요.</p></div>
+<div><h3>컴퓨터를 바꾸면 새 초대 코드가 필요해요</h3><p>게임을 만든 친구에게 말해 주세요. 두 대로 번갈아 놀고 싶을 때도 미리 말해 주세요.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="help"><div class="in">
+<h2>막히면 여기를 봐요</h2>
+<dl>
+<div><dt>"맞지 않는 코드예요"</dt><dd>글자를 다시 봐 주세요. 한 번 쓴 코드는 다시 못 써요. 그래도 안 되면 새 코드를 부탁해요.</dd></div>
+<div><dt>"섬에 닿지 못했어요"</dt><dd>인터넷을 확인하고 "다시 해 보기"를 눌러요. 전에 들어온 적이 있으면 "혼자 걷기"로 먼저 놀고 있어도 돼요.</dd></div>
+<div><dt>"이번에는 새 설치 파일이 필요해요"</dt><dd>새 파일을 받아서 한 번 더 설치해요. 놀던 기록은 그대로예요.</dd></div>
+<div><dt>"게임이 이미 켜져 있어요"</dt><dd>먼저 켜 둔 창이 있어요. 그 창에서 이어서 놀아요.</dd></div>
+<div><dt>"기록이 두 개 있어요"</dt><dd>적힌 날짜를 보고 하나를 골라요. 고르지 않은 것도 지우지 않고 따로 남겨 둬요.</dd></div>
+<div><dt>느리거나 컴퓨터가 뜨거워요</dt><dd>Esc를 누르고 그래픽을 "보통"이나 "낮음"으로 바꿔요.</dd></div>
+<div><dt>글자가 작아요</dt><dd>Esc를 누르고 글자 크기를 "크게"로 바꿔요.</dd></div>
+<div><dt>게임을 지우고 싶어요</dt><dd>윈도우는 설정의 앱 목록에서 범타듀밸리2를 제거해요. 맥은 응용 프로그램 폴더에서 휴지통으로 옮겨요.</dd></div>
+</dl>
+<div class="ask"><h3>그래도 안 되면 두 가지를 보내 주세요</h3><p>화면을 찍은 사진, 그리고 첫 화면의 "설정" 맨 아래에 적힌 판 번호예요. 초대 코드가 보이는 사진은 다른 곳에 올리지 않아요.</p></div>
+</div></section>
+</main>
+<footer><p class="bye">섬에서 만나요</p><img src="night.svg" alt="등대가 켜진 모시모시 섬의 밤"></footer>
+</body>
+</html>

@@ -42,7 +42,7 @@
 - 물고기, 곤충, 가구는 색만 바꾼 같은 모양을 두지 않는다.
 - 옷은 `godot-forge/clothes/rails/`에 철마다 나눠 걸고 코드로 짓는다. 한 벌이 한 줄이라 계속 더한다. 명품과 쇼핑몰은 흐름만 참고하고 상표, 로고, 고유 무늬는 쓰지 않는다. **차분한 색, 한 벌에 장식 하나. 꽃무늬나 알록달록한 옷은 넣지 않는다. 거리 옷과 일본 고스는 조금 더 과감하게(먹색·와인색·크림색 안에서)**(`20-clothes.md`).
 - 머리는 `godot-forge/salon/cuts.mjs`에 한 줄이 한 가지다. 더한 뒤에는 `check.mjs`와 `check_salon.gd`로 아홉 명 모두에게 씌워 **얼굴과 옷이 깨지지 않는지** 본다. 효과음 후보 659개는 `assets/sfx`에 있고(CC0), **운영자가 들어 보고 고른 것만** 게임에 넣는다.
-- **로고와 앱 그림**(52장): 범의 ㅂ이 호랑이 얼굴, 2가 꼬리, 이름이 배를 탄다. 그리는 코드는 `godot-forge/brand/`. 윈도우 설치 화면은 같은 그림으로 "배 한 번 타기"다. 앱 그림은 꾸러미로 못 바꾼다.
+- **로고와 앱 그림**(52장): 범의 ㅂ이 호랑이 얼굴, 2가 꼬리, 이름이 배를 탄다. 그리는 코드는 `godot-forge/brand/`. 윈도우 설치 화면은 같은 그림으로 "배 한 번 타기"다. 친구에게 보내는 안내서는 `godot-forge/guide/`(게임의 단추나 조작이 바뀌면 안내서도 함께 고친다). 앱 그림은 꾸러미로 못 바꾼다.
 - **카메라는 어디서나 하늘부터 발밑까지 막지 않는다**(끌기, 낚시 중에는 오른쪽 단추). 하늘은 `godot/shaders/sky.gdshader`(해, 노을, 달, 별, 구름), 바다가 하늘빛을 되비춘다. 꽃 언덕 서쪽 벤치는 노을을 바라본다.
 - 방은 섬 안에 있어야 한다. 방 둘레에는 풀밭과 나무(`godot/garden.gd`), 창밖에는 언덕과 하늘을 둔다. 허공에 뜬 방은 만들지 않는다.
 - 움직임은 모두 새로 만든다(`14-motions.md`). 화면은 `15-screen.md`를 따른다.
@@ -176,7 +176,8 @@ node moshi-server/check_deploy.mjs                  # 서버를 올리는 길 (�
 godot --headless --path godot --script check_exit.gd  # 이것저것 하고 끄기: 남은 조각 0
 node godot-forge/release/build.mjs <고도> --for solo|test|main --platform win-x64|mac-universal   # 나눠 줄 판. 주소는 환경 변수로만
 node godot-forge/brand/forge.mjs <크로미움> [폴더]     # 로고와 앱 그림, 폴더를 주면 설치 화면 그림까지
-node godot-forge/installer/make.mjs <크로미움> <게임.exe> <설치파일.exe> --version 2027.1.1   # 윈도우 설치 파일 (NSIS 필요, 저장소 밖에만)
+node godot-forge/installer/make.mjs <크로미움> <게임.exe> <설치파일.exe> --version 2027.1.1   # 윈도우 설치 파일과 안내서 (NSIS 필요, 저장소 밖에만)
+node godot-forge/guide/make.mjs <안내서.html>        # 친구에게 보내는 안내서만 (게임에 없는 말이 있으면 멈춘다)
 node godot-forge/release/patch.mjs make|check|all ...  # 꾸러미를 시험에, 확인한 뒤 모두에게 (쓰는 법은 파일 맨 위)
 node godot-forge/release/check_patch.mjs <고도>       # 첫 화면: 서명, 거짓 목록, 이상한 꾸러미, 끊긴 줄, 쓰러진 판
 node godot-forge/release/packs.mjs <고도> <윈도우 폴더>,<맥 폴더> --shelf <폴더>  # 두 기기의 내용물이 저마다 제 꾸러미를 받는지
