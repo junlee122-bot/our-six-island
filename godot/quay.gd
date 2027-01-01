@@ -1,6 +1,6 @@
 class_name Quay extends Node3D
 ## The landing on the other side of the water, where a friend waits for the first boat (boarding.gd lays its ticket over it): boards, a ticket window,
-## a rail with four sets of clothes, gulls; and on the horizon the island itself, the real one, 440 metres away over the same sea.
+## a rail with fourteen sets of clothes, gulls; and on the horizon the island itself, the real one, 440 metres away over the same sea.
 ## Then: along the jetty, a hop, a wave, and out. The last picture of it is the first of the arrival (arrival.gd), so nothing is seen to change.
 const AT := Vector3(14., 1.02, 470.) # the boards; the water is at 0
 const BOAT := Vector3(-3.95, -1.02, -5.7) # beside the jetty
@@ -35,8 +35,8 @@ func _init(m: Node3D) -> void:
 	for s in Boarding.sets():
 		var id: String = Boarding.sets()[s][0]
 		tops[id] = _top(id)
-		tops[id].position = Vector3(-.63 + i * .42, .47, 0)
-		tops[id].rotation.y = -.72
+		tops[id].position = Vector3(-.8125 + i * .125, .47, 0)
+		tops[id].rotation.y = -1.15
 		rail.add_child(tops[id])
 		i += 1
 	var glass := Goods.make("quayglass")

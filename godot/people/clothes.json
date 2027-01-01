@@ -175,6 +175,280 @@
   "note": "크림색 끈 하나",
   "set": "노을 편지"
  },
+ "t_gilet": {
+  "slot": "top",
+  "season": "always",
+  "rail": "first",
+  "name": "긴 조끼 겹옷",
+  "price": 0,
+  "note": "크림색 티 위에 무릎까지 오는 밤색 조끼",
+  "set": "빵 굽는 아침"
+ },
+ "b_roll": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "first",
+  "name": "접단 청바지",
+  "price": 0,
+  "note": "짙은 청에 밑단만 옅게 접은",
+  "set": "빵 굽는 아침"
+ },
+ "s_flour": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "first",
+  "name": "밀가루 클로그",
+  "price": 0,
+  "note": "도톰한 나무 밑창",
+  "set": "빵 굽는 아침"
+ },
+ "t_henley": {
+  "slot": "top",
+  "season": "always",
+  "rail": "first",
+  "name": "와플 헨리넥",
+  "price": 0,
+  "note": "올록볼록한 천에 작은 단추 셋",
+  "set": "책 읽는 창가"
+ },
+ "b_cord": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "first",
+  "name": "골덴 통바지",
+  "price": 0,
+  "note": "이끼색 골덴, 넉넉한 통",
+  "set": "책 읽는 창가"
+ },
+ "s_nap": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "first",
+  "name": "낮잠 로퍼",
+  "price": 0,
+  "note": "굽이 낮은 부드러운 가죽",
+  "set": "책 읽는 창가"
+ },
+ "t_camp": {
+  "slot": "top",
+  "season": "always",
+  "rail": "first",
+  "name": "그늘 반팔 셔츠",
+  "price": 0,
+  "note": "열린 깃, 가는 하늘색 세로 결",
+  "set": "그늘진 정오"
+ },
+ "b_shade": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "first",
+  "name": "넓은 반바지",
+  "price": 0,
+  "note": "밑단을 한 번 접은 흙빛 린넨",
+  "set": "그늘진 정오"
+ },
+ "s_pier": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "first",
+  "name": "부두 캔버스화",
+  "price": 0,
+  "note": "맨발에 신는 흰 캔버스",
+  "set": "그늘진 정오"
+ },
+ "t_moon": {
+  "slot": "top",
+  "season": "always",
+  "rail": "first",
+  "name": "달무리 골지 니트",
+  "price": 0,
+  "note": "목을 도톰하게 감싸고 소매가 둥근",
+  "set": "달빛 산책"
+ },
+ "b_tier": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "first",
+  "name": "두 단 긴치마",
+  "price": 0,
+  "note": "걸을 때 물결치는 잿빛 치마",
+  "skirt": true,
+  "set": "달빛 산책"
+ },
+ "s_night": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "first",
+  "name": "밤길 앵클부츠",
+  "price": 0,
+  "note": "발목까지 한 색인 먹색 가죽",
+  "set": "달빛 산책"
+ },
+ "t_alley": {
+  "slot": "top",
+  "season": "always",
+  "rail": "first",
+  "name": "초승달 박시 후드",
+  "price": 0,
+  "note": "물 빠진 검정, 등에 커다란 초승달",
+  "set": "심야 골목"
+ },
+ "b_cargo": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "first",
+  "name": "큰주머니 카고바지",
+  "price": 0,
+  "note": "옆에 덮개 주머니, 아주 넉넉한 통",
+  "set": "심야 골목"
+ },
+ "s_chunk": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "first",
+  "name": "통굽 어글리슈즈",
+  "price": 0,
+  "note": "겹겹이 이은 회색, 두꺼운 밑창",
+  "set": "심야 골목"
+ },
+ "t_layer": {
+  "slot": "top",
+  "season": "always",
+  "rail": "first",
+  "name": "겹쳐 입은 줄소매 티",
+  "price": 0,
+  "note": "검정 반팔 밑으로 줄무늬 긴팔, 뿌린 듯한 동그라미",
+  "set": "옥상 스케이트"
+ },
+ "b_baggy": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "first",
+  "name": "체인 통청바지",
+  "price": 0,
+  "note": "먹색 청, 허리에 걸린 사슬 하나",
+  "set": "옥상 스케이트"
+ },
+ "s_deck": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "first",
+  "name": "납작 보드화",
+  "price": 0,
+  "note": "먹색 스웨이드, 흰 밑창",
+  "set": "옥상 스케이트"
+ },
+ "t_track": {
+  "slot": "top",
+  "season": "always",
+  "rail": "first",
+  "name": "외줄 트랙 재킷",
+  "price": 0,
+  "note": "목까지 올린 지퍼, 소매에 크림색 줄 하나",
+  "set": "새벽 트랙"
+ },
+ "b_line": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "first",
+  "name": "옆줄 트랙 팬츠",
+  "price": 0,
+  "note": "검정에 크림색 옆줄, 끌리는 통",
+  "set": "새벽 트랙"
+ },
+ "s_dash": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "first",
+  "name": "은빛 러닝화",
+  "price": 0,
+  "note": "은색 천에 물결 밑창",
+  "set": "새벽 트랙"
+ },
+ "t_lace": {
+  "slot": "top",
+  "season": "always",
+  "rail": "first",
+  "name": "레이스깃 블라우스",
+  "price": 0,
+  "note": "크림색 레이스 깃에 와인색 리본",
+  "set": "흑장미 다과회"
+ },
+ "b_bell": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "first",
+  "name": "종 모양 검정 치마",
+  "price": 0,
+  "note": "부푼 치마 밑으로 레이스 한 단, 검정 타이츠",
+  "skirt": true,
+  "set": "흑장미 다과회"
+ },
+ "s_stage": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "first",
+  "name": "통굽 리본화",
+  "price": 0,
+  "note": "두꺼운 밑창에 끈 두 줄",
+  "set": "흑장미 다과회"
+ },
+ "t_haori": {
+  "slot": "top",
+  "season": "always",
+  "rail": "first",
+  "name": "그믐 하오리",
+  "price": 0,
+  "note": "늘어진 검정 겉옷에 은사슬, 등에는 가는 달무리",
+  "set": "그믐밤"
+ },
+ "b_hakama": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "first",
+  "name": "주름 통바지",
+  "price": 0,
+  "note": "발등까지 떨어지는 깊은 주름",
+  "skirt": true,
+  "set": "그믐밤"
+ },
+ "s_buckle": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "first",
+  "name": "버클 부츠",
+  "price": 0,
+  "note": "은색 버클 둘, 묵직한 앞코",
+  "set": "그믐밤"
+ },
+ "t_corset": {
+  "slot": "top",
+  "season": "always",
+  "rail": "first",
+  "name": "끈조임 줄무늬 티",
+  "price": 0,
+  "note": "검은 허리띠를 은구멍에 끈으로 조인",
+  "set": "유령 극장"
+ },
+ "b_ghost": {
+  "slot": "bottom",
+  "season": "always",
+  "rail": "first",
+  "name": "세 겹 유령 치마",
+  "price": 0,
+  "note": "아래로 갈수록 옅어지는 얇은 천",
+  "skirt": true,
+  "set": "유령 극장"
+ },
+ "s_laceup": {
+  "slot": "shoes",
+  "season": "always",
+  "rail": "first",
+  "name": "끈 올린 통굽 부츠",
+  "price": 0,
+  "note": "와인색 끈을 발목까지",
+  "set": "유령 극장"
+ },
  "t_blouse": {
   "slot": "top",
   "season": "summer",

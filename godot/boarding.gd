@@ -5,6 +5,7 @@ var main: Node3D
 var title: Title
 var page := "" # card, edit
 var tab := "set"
+var down := {} # how far each page is scrolled
 var more := false # all the colours
 var draft := {} # slot -> what is being tried on
 var t := 0.
@@ -48,7 +49,7 @@ func _lay(p: Control) -> void:
 	p.offset_left = -64
 func due() -> bool:
 	return main.story.arrival.due() and main.purse.mine().get("first", "") == "" and (main.kept() or main.has_meta("boarding"))
-## The four sets everybody has from the first day: {name: [ids]}.
+## The fourteen sets everybody has from the first day: {name: [ids]}.
 static func sets() -> Dictionary:
 	var o := {}
 	var g := Figure.rail()
@@ -158,7 +159,7 @@ func _card() -> void:
 	_tear(v)
 	_press(v, "이대로 출발할래요", go.bind({}), true, 440.)
 	_press(v, "직접 꾸밀래요", open.bind("edit"), false, 440.)
-	_say(v, "지금은 이대로 가도 좋아요.\n머리는 나중에 미용실에서, 옷은 옷장에서 바꿀 수 있어요.\n어느 쪽이든 시작 옷 네 벌은 모두 받아요.", 17, Color("#7d7164"))
+	_say(v, "지금은 이대로 가도 좋아요.\n머리는 나중에 미용실에서, 옷은 옷장에서 바꿀 수 있어요.\n어느 쪽이든 시작 옷 열네 벌은 모두 받아요.", 17, Color("#7d7164"))
 ## The coloured end of the ticket, with what is printed on it.
 func _head(v: VBoxContainer, wide: float) -> void:
 	var h := Control.new()
@@ -246,10 +247,18 @@ func _edit() -> void:
 			tab = k
 			_edit())
 		tabs.add_child(b)
-	var page_ := Control.new()
-	page_.custom_minimum_size = Vector2(586, 424)
+	var page_ := ScrollContainer.new()
+	page_.custom_minimum_size = Vector2(600, 424)
+	page_.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(page_)
-	_things(page_)
+	var on := Control.new()
+	page_.add_child(on)
+	_things(on)
+	var was: int = down.get(tab, 0)
+	page_.get_v_scroll_bar().value_changed.connect(func(y): down[page_.get_meta("tab")] = int(y))
+	page_.set_meta("tab", tab)
+	if was:
+		page_.set_deferred("scroll_vertical", was)
 	_tear(v)
 	_press(v, "이 모습으로 출발", func(): go(draft), true, 586.)
 	var low := HBoxContainer.new()
@@ -293,7 +302,8 @@ func _things(p: Control) -> void:
 	var cols := 5 if small else 3 if l.size() > 2 else 2
 	var w := (586. - (cols - 1) * 10.) / cols
 	var rows := ceili(l.size() / float(cols))
-	var h := minf((424. - (rows - 1) * 10.) / rows, 142. if small else 221.)
+	var h := minf((424. - (minf(rows, 2. if not small else 9.) - 1) * 10.) / minf(rows, 2. if not small else 9.), 142. if small else 207.)
+	p.custom_minimum_size = Vector2(586, rows * (h + 10) - 10)
 	var now := worn()
 	for i in l.size():
 		var q: Array = l[i]
@@ -315,6 +325,10 @@ func _things(p: Control) -> void:
 			b.add_child(disc)
 			if q[1] == null:
 				main.book._words(b, "+", Rect2(0, 12 + r * .5 - 24, w, 44), 32, Hud.TEAL, true)
+		elif tab == "set" and i: # laid out flat: the top, what goes under it, and the shoes
+			main.book._pic(b, "bottom:" + str(q[2].bottom), Rect2(w * .47, h * .25, w * .5, h * .55))
+			main.book._pic(b, "shoes:" + str(q[2].shoes), Rect2(w * .05, h * .54, w * .4, h * .28))
+			main.book._pic(b, q[1], Rect2(w * .03, 4, w * .6, h * .54))
 		else:
 			main.book._pic(b, q[1], Rect2(8, 6, w - 16, h - 44))
 		main.book._words(b, q[0], Rect2(2, h - 36, w - 4, 30), 17, Hud.INK_, true)

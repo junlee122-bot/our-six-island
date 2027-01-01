@@ -133,7 +133,7 @@ func _go() -> void:
 	ok("the press of the page before does nothing", m.title.step == "look")
 	press("직접 꾸밀래요")
 	ok("the page to try things on", b.page == "edit" and b.edit.visible and not b.card.visible)
-	ok("four sets of three, for nothing", Boarding.sets().size() == 4 and Boarding.sets().values().all(func(l): return l.size() == 3 and l.map(func(i): return Figure.rail()[i].slot) == ["top", "bottom", "shoes"]))
+	ok("fourteen sets of three, for nothing", Boarding.sets().size() == 14 and Boarding.sets().values().all(func(l): return l.size() == 3 and l.map(func(i): return Figure.rail()[i].slot) == ["top", "bottom", "shoes"]))
 	for t in Boarding.TABS:
 		if t != "glasses":
 			b.tab = t
