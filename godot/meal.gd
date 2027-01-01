@@ -1,5 +1,5 @@
 class_name Meal extends RefCounted
-## One dish by several hands: whoever has fished lays the mackerel by, whoever has a radish adds it, one cuts, one stirs, and it stands on the low table beside the kitchen.
+## One dish by several hands: whoever has fished lays the mackerel by, whoever has a radish adds it, one cuts, one stirs, and it stands on the low table beside the kitchen in the bakery.
 ## One friend alone can do all of it, or set down what they have cooked for themselves, or, played alone, sit there and eat it.
 ## Three things are kept apart: what you can do is yours; the dish is the island's, and only the server says how far it is (moshi-server/src/meal.ts); and that you ate it,
 ## and with whom, is on your own page: r.deeds["meal-…"] = {v: "braised:mackerel:c" (what, what of it was yours, c cut and s stirred), with, day}.
@@ -7,7 +7,8 @@ class_name Meal extends RefCounted
 ## it was cooked, and is gone; or it was taken back, and lies in the bag. Asked again and again until there is an answer, whatever happened in between.
 const DISHES := {soup = ["carrot", "carrot"], braised = ["radish", "mackerel"], compote = ["apple", "honey"], stew = []} # as moshi-server/src/meal.ts
 const WHOLE := 9
-const TABLE := Vector2(22.2, -9.2) # between the bakery and the back of its kitchen, clear of both doors
+const ROOM := "bakery"
+static var TABLE := Vector2.ZERO # in the bakery (_init), on the rug before the oven, a step from the kitchen
 const SEATS := [Vector2(-.86, 0), Vector2(.86, 0), Vector2(0, .8), Vector2(0, -.8)]
 const HIGH := .275 # of the table's top above the mat
 const SHELF := Vector2(-1.04, -.2) # from the kitchen
@@ -29,6 +30,7 @@ var before := 0 # how many urgent things there were, for R
 
 func _init(m: Node3D) -> void:
 	main = m
+	TABLE = Shop.base(ROOM) + Vector2(-2.55, 1.72)
 	table = Node3D.new()
 	main.add_child(table)
 	table.position = Vector3(TABLE.x, Place.walk_y(TABLE.x, TABLE.y), TABLE.y)
@@ -336,7 +338,7 @@ func _done(id: String, k: String) -> void:
 
 # ---- at the table
 func near() -> bool:
-	return main.P.p.distance_to(TABLE) < 1.75 and not main.shop.inside()
+	return main.P.p.distance_to(TABLE) < 1.75 and main.shop.id == ROOM
 func seated() -> bool:
 	return main.P.act == "sit" and main.P.p.distance_to(TABLE) < 1.3
 func _seats() -> Array: # that nobody sits at, the nearest first
@@ -456,16 +458,16 @@ func _bowl(p: Vector2, k: String) -> void:
 func _came(q: Dictionary, k: String, w: String) -> void:
 	if not main.started or main.talking or main.title.visible or main.story.running() or main.story.apart:
 		return
-	var close: bool = main.P.p.distance_to(TABLE) < 9. and not main.shop.inside()
+	var close: bool = main.shop.id == ROOM
 	var dish: String = Goods.about(q.dish).name
 	if not close and not me() in givers(q): # only whom it concerns
 		return
 	if k[0] == "a" and k != "a%d" % WHOLE:
-		main.toast("%s %s 보탰어요%s" % [Talk.subject(_name(w)), Talk.object(Goods.about(DISHES[q.dish][int(k.substr(1))]).name), ". 빵집 뒤 부엌에서 끓일 수 있어요" if full(q) else ""])
+		main.toast("%s %s 보탰어요%s" % [Talk.subject(_name(w)), Talk.object(Goods.about(DISHES[q.dish][int(k.substr(1))]).name), ". 빵집 부엌에서 끓일 수 있어요" if full(q) else ""])
 	elif k == "a%d" % WHOLE and close:
 		main.toast("%s %s 상에 올렸어요" % [Talk.subject(_name(w)), Talk.object(dish)])
 	elif k == "stir":
-		main.toast("%s 다 됐어요. 빵집 뒤 둥근 상에 있어요" % Talk.subject(dish))
+		main.toast("%s 다 됐어요. 빵집 둥근 상에 있어요" % Talk.subject(dish))
 	elif k == "eat" and close:
 		main.toast("%s 한 그릇 떴어요" % Talk.subject(_name(w)))
 

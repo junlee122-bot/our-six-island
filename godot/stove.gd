@@ -1,5 +1,5 @@
 class_name Stove extends RefCounted
-## The board and the pot behind the bakery, as somebody stands at them: what is cut comes off slice by slice, what is in the pot is raw, and then it is done.
+## The board and the pot of the kitchen you are at, in the bakery or in somebody's home, as somebody stands at them: what is cut comes off slice by slice, what is in the pot is raw, and then it is done.
 ## Only the picture. What goes in and what comes out is counted elsewhere (play.gd make_, meal.gd), whether anybody looks or not.
 const BOARD := Vector3(-.36, .681, .08)
 const POT := Vector3(.36, .598, 0.)
@@ -23,6 +23,13 @@ var swirl := 0.
 func _init(m: Node3D, n: Node3D) -> void:
 	main = m
 	at = n
+## Whichever kitchen is in this room. What was in the last one is not carried over.
+func _here() -> void:
+	var it: Dictionary = main.homes.pot()
+	var n: Node3D = it.n if it else main.play.spots.kitchen.n
+	if not is_same(n, at):
+		clear()
+		at = n
 ## Of what goes in, the one that is not cut: it waits on the plate.
 static func beside(need: Dictionary) -> String:
 	for q in need:
@@ -50,6 +57,7 @@ func clear() -> void:
 	rest = 0.
 ## Everything on the board; `with` lies by it, whole.
 func board(k: String, with := "") -> void:
+	_here()
 	clear()
 	dish = k
 	side = with
@@ -71,6 +79,7 @@ func slice(n: int) -> void:
 		stump.scale = Vector3(1. - .55 * cuts / SLICES[c], 1, 1) if c != "apple" else Vector3.ONE * (1. - .16 * cuts)
 ## From the board into the pot.
 func pot(k: String, ready := false) -> void:
+	_here()
 	clear()
 	dish = k
 	swirl = 0.
@@ -95,6 +104,7 @@ func cook(u: float, dt: float) -> void:
 	rest = LEFT
 ## Who stands at it steps in a little, on every screen.
 func step(dt: float) -> void:
+	_here()
 	var mine: Figure = main.P.fig
 	var here: Array = [[mine, main.P.p]]
 	for w in main.net.mates:

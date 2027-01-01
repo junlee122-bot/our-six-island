@@ -3,6 +3,7 @@ class_name Haul extends Node3D
 ## Half sizes, height; `seat` is how high you sit on it.
 const KINDS := {
 	crate = {name = "사과 상자", of = "사과 상자", w = .25, d = .2, h = .34, heavy = false},
+	kitchen = {name = "작은 부엌", w = .74, d = .34, h = 1.2, heavy = true}, # in every home from the first day, and never sold (homes.gd)
 	stool = {name = "걸상", of = "걸상", w = .2, d = .2, h = .38, heavy = false, seat = .36, price = 600},
 	planter = {name = "화분", of = "화분", w = .28, d = .15, h = .28, heavy = false, price = 700},
 	deck = {name = "평상", of = "평상", w = .94, d = .58, h = .4, heavy = true, seat = .385, lie = true},

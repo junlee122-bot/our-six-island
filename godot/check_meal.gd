@@ -322,6 +322,6 @@ func _go() -> void:
 	# the places themselves
 	for q in Meal.SEATS:
 		ok("one can stand at %s" % q, Place.stand(Meal.TABLE + q, .2) and Place.free_near(Meal.TABLE + q).distance_to(Meal.TABLE + q) < .5)
-	ok("the kitchen is as free as it was", Place.stand(m.play.spots.kitchen.p + Vector2(0, .9), .3))
+	ok("the kitchen is free before it", Place.stand(m.play.spots.kitchen.p + Vector2(0, .9).rotated(-m.play.spots.kitchen.a), .3))
 	print("asked %d problems %d" % [asked, bad])
 	quit(bad)

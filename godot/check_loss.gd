@@ -167,6 +167,8 @@ func pot() -> void:
 					m.purse.mine().bag.append({k = "minnow" if u == "fish" else u, n = need[u] + spare, cm = 0.})
 				m.play.pick_n = i
 				m.play.make_(of[0], of[1], of[2])
+				if m.play.job.is_empty(): # the only minnow: asked once
+					m.play.make_(of[0], of[1], of[2])
 				pass_(14.)
 				m.stop()
 				ok("%s with a full bag, %d over: %d" % [k, spare, count(k)], count(k) == 1 - spare and m.purse.mine().bag.size() <= Purse.POCKETS and need.keys().all(func(u): return count("minnow" if u == "fish" else u) == (need[u] + 1 if spare else 0)))

@@ -4,7 +4,7 @@ import { inside, kit, letter, nap, until } from './kit.mjs';
 const k = await kit(process.argv[2]), { ok, owner, game, serve } = k, line = (q) => JSON.stringify(q, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v)), same = (a, b) => line(a) === line(b);
 const has = (g, w) => g.gd(`play.have("${w}")`), word = async (g) => (await g.gd('nearest()'))?.[1] ?? '', still = (g) => until(() => g.gd('play.job.is_empty()'), 15000), pot = (g, i) => g.gd(`meal.find("${i}").get("did", {})`), deed = (g, i) => g.gd(`purse.mine().get("deeds", {}).get("${i}")`);
 const turn = async (g, what, most = 9) => { for (let i = 0; i < most; i++) { if ((await word(g)).includes(what)) return true; await g.gd('play.other()'); await nap(80); } return !!(await until(async () => (await word(g)).includes(what), 2500)); };
-const to = async (g, at) => { await g.gd('stop()'); await g.gd(`go(${at})`); await nap(250); }, kitchen = (g, x = 0) => to(g, `play.spots.kitchen.p + Vector2(${x}, 0.9)`), table = (g, s) => to(g, `meal.TABLE + Vector2(${s * 1.1}, 0.55)`);
+const to = async (g, at) => { await g.gd('stop()'); await g.gd(`go(${at})`); await nap(250); }, kitchen = (g, x = 0) => to(g, `play.spots.kitchen.p + Vector2(0.9, ${-x})`), table = (g, s) => to(g, `Vector2(meal.table.position.x, meal.table.position.z) + Vector2(${s * 1.1}, 0.55)`);
 const press = async (g, what) => { const yes = await turn(g, what); ok(`${what}: ${await word(g)}`, yes); await g.gd('doing("act")'); await nap(200); await still(g); await nap(150); };
 try {
   await serve(); const [a, b] = await Promise.all([game('a'), game('b')]), [ca, cb] = [(await owner('invite', 'dowon')).code, (await owner('invite', 'minseo')).code];

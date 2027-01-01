@@ -139,6 +139,7 @@ func go() -> void:
 	ok("two carrots, one soup: %s" % [m.purse.mine().bag], have() == 1 and m.play.have("carrot") == 0)
 
 	# ---- when you may ask
+	hour("day")
 	know(w, 13, {story = Story.clean({done = 1, day = Purse.day() - 5, picks = {"14": 0}})})
 	ok("not before you know each other a little", not S.may(w))
 	know(w, 20, {story = Story.clean({done = 1, day = Purse.day() - 5, picks = {"14": 0}})})

@@ -26,12 +26,14 @@ func cook(k: String) -> void:
 	for g in need:
 		for i in need[g]:
 			m.purse.add(g, 0.)
-	m.P.p = m.play.spots.kitchen.p + Vector2(0, .9)
+	m.P.p = m.play.spots.kitchen.p + Vector2(0, .9).rotated(-m.play.spots.kitchen.a)
 	for i in 12:
 		if m.play.dish(Play.COOK)[0] == k:
 			break
 		m.play.pick_n += 1
-	m.play.make_(Play.COOK, "kitchen", ["chop", "stir"])
+	for i in 2: # the only mackerel, and the museum has none: asked once
+		if m.play.job.is_empty():
+			m.play.make_(Play.COOK, "kitchen", ["chop", "stir"])
 	for i in 400:
 		m._process(.05)
 		if i % 50 == 0:

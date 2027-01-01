@@ -79,7 +79,7 @@ func _go() -> void:
 
 	# nothing heard yet
 	into("minjae")
-	ok("a home nobody has told of: the first bed, %s, and you are told: %s" % [room(), m.hud.toast.text], room().size() == 1 and m.hud.toast.text.contains("아직 못 들었어요"))
+	ok("a home nobody has told of: the first bed and the first kitchen, %s, and you are told: %s" % [room(), m.hud.toast.text], room().size() == 2 and m.hud.toast.text.contains("아직 못 들었어요"))
 	ok("and nobody's book is begun", not m.purse.all.has("minjae"))
 	parts += 1
 
@@ -99,7 +99,7 @@ func _go() -> void:
 	ok("their yard as they left it", yard("minjae").all(func(q): return moved.any(func(v): return v[0] == q.k and Vector2(v[1], v[2]).distance_to(q.p) < .01)))
 	ok("what they grow", m.play.others.minjae.size() == 2)
 	ok("clothes this game does not know stay on their hanger", H.of("minjae").wear == {top = "minjae", hair = "h_cloud"})
-	ok("who has none on the island has the first bed, whatever this computer once knew", H.of("dowon").size == 0 and H.of("dowon").put.size() == 1)
+	ok("who has none on the island has the first bed, whatever this computer once knew", H.of("dowon").size == 0 and H.of("dowon").put.size() == 2)
 	ok("and not a letter of it in your book", JSON.stringify(m.purse.all) == book and not m.purse.all.has("minjae"))
 	parts += 1
 

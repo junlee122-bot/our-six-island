@@ -159,6 +159,9 @@ func _go() -> void:
 				for j in q[2][k][w]:
 					m.purse.add("carp" if w == "fish" else w, 40. if w == "fish" else 0.)
 			m.doing(q[1])
+			if k == "stew": # the only carp, and the museum has none: asked once, and nothing is begun
+				ok("the museum's fish is asked about: %s" % m.hud.toast.text, m.play.job.is_empty() and m.hud.toast.text.contains("박물관") and bag.call("carp") == 1)
+				m.doing(q[1])
 			run(1.)
 			m.P.act = "work"
 			run(9.)

@@ -27,6 +27,73 @@ func walk(to: Vector2) -> bool: # steps toward it, sliding round things
 		m.P.p = Place.slide(m.P.p, m.P.p + d.normalized() * .06, 0.)
 	return false
 
+func kitchen() -> Dictionary:
+	return m.homes.pot()
+func before(x := 0., far := .9) -> Vector2:
+	return kitchen().p + Vector2(x, far).rotated(-kitchen().a)
+## Two carrots of one's own, one soup, in one's own room; walked off half way, nothing.
+func cooks(who: String) -> void:
+	ok("%s has room before the kitchen" % who, kitchen() and Homes.WORK.all(func(x): return Place.stand(before(x, .84), .2)) and walk(before()))
+	m.P.a = kitchen().a + PI
+	m.purse.mine().bag = [{k = "carrot", n = 2, cm = 0.}]
+	for i in Play.COOK.size():
+		if m.nearest() and m.nearest()[1].begins_with("당근 수프"):
+			break
+		m.doing("wave")
+	ok("offers the pot: %s" % [m.nearest()], m.nearest() and m.nearest()[0] == "cook" and m.nearest()[1].begins_with("당근 수프"))
+	m.doing("act")
+	pass_(1.)
+	ok("the board of this kitchen", m.P.act == "work" and m.play.stove.at == kitchen().n and m.play.stove.stump != null)
+	m.stop()
+	pass_(.4)
+	ok("walked off: both are still there", m.play.have("carrot") == 2 and m.play.have("soup") == 0)
+	m.go(before())
+	m.P.a = kitchen().a + PI
+	m.doing("cook")
+	pass_(9.)
+	ok("one soup, once", m.play.have("carrot") == 0 and m.play.have("soup") == 1 and m.P.act == "idle")
+## Homes from before there were kitchens, of every size, as full as they can be: nothing that stands there is moved.
+func old_homes() -> void:
+	m.become("yuchan")
+	var i: int = m.FRIENDS.find("yuchan")
+	for size in 3:
+		for how in ["bare", "taken", "full"]:
+			var h: Dictionary = Homes.new_home()
+			h.size = size
+			h.up = size == 2
+			h.put = [["cot", 0, -Homes.HALF[size][0] + .8, -Homes.HALF[size][1] + 1.15, 0.]]
+			if how == "taken":
+				h.put.append(["drawers", 0, Homes.HALF[size][0] - .5, 1.5, -PI / 2.])
+			m.purse.mine().home = h
+			if how == "full": # as the game itself would fill it
+				into("home%d" % i)
+				m.homes._out(kitchen())
+				m.homes.deco = true
+				for n in 40:
+					h.box = {table = 1}
+					if not m.homes.take_out("table"):
+						break
+				m.homes.note()
+				h.box = {}
+				m.go(m.shop.mats[m.shop.id])
+				m.doing("leave")
+				pass_(1.4)
+			var was: Array = h.put.filter(func(q): return q[0] != "kitchen").duplicate(true)
+			into("home%d" % i)
+			var k := kitchen()
+			ok("size %d %s: a kitchen, or one in the store room" % [size, how], (not k.is_empty()) != (int(h.box.get("kitchen", 0)) == 1))
+			ok("size %d %s: nothing else has moved" % [size, how], was.all(func(q): return h.put.any(func(o): return o[0] == q[0] and absf(o[2] - q[2]) < .002 and absf(o[3] - q[3]) < .002)) and h.put.size() == was.size() + int(not k.is_empty()))
+			ok("size %d %s: room for it" % [size, how], not k.is_empty() or how == "full")
+			if k:
+				ok("size %d %s: it stands well" % [size, how], m.haul.fits(k, k.p, k.a) and m.homes.reached(before()))
+			m.go(m.shop.mats[m.shop.id])
+			m.doing("leave")
+			pass_(1.4)
+			into("home%d" % i) # and not a second one
+			ok("size %d %s: one, and only one" % [size, how], h.put.filter(func(q): return q[0] == "kitchen").size() + int(h.box.get("kitchen", 0)) == 1)
+			m.go(m.shop.mats[m.shop.id])
+			m.doing("leave")
+			pass_(1.4)
 func _go() -> void:
 	m = (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(m)
@@ -39,7 +106,7 @@ func _go() -> void:
 		var id := "home%d" % i
 		into(id)
 		ok("%s goes in" % who, m.shop.id == id and H.here == id and H.mine())
-		ok("only a bed to begin with", m.haul.all.filter(func(it): return it.has("room")).map(func(it): return it.k) == ["cot"])
+		ok("a bed and a kitchen to begin with", m.haul.all.filter(func(it): return it.has("room")).map(func(it): return it.k) == ["cot", "kitchen"])
 		var bed: Dictionary = m.haul.all.filter(func(it): return it.has("room"))[0]
 		ok("the bed stands well", m.haul.fits(bed, bed.p, bed.a))
 		ok("a way to the bed", walk(bed.p + Vector2(1.0, .3)))
@@ -58,6 +125,7 @@ func _go() -> void:
 		m.stop()
 		pass_(.8)
 		ok("and up again on the floor", Place.stand(m.P.p, .2))
+		cooks(who)
 		m.go(m.shop.mats[id])
 		pass_(.2)
 		ok("offers the way out", m.nearest() and m.nearest()[0] == "leave")
@@ -212,5 +280,6 @@ func _go() -> void:
 	var was: Dictionary = m.purse.all.hohyeon.home
 	ok("comes back from a save", int(p.all.hohyeon.home.size) == 2 and p.all.hohyeon.home.up and p.all.hohyeon.home.put.size() == was.put.size() and p.all.hohyeon.home.put.any(func(q): return q[1] == 1))
 	ok("and its paper", p.all.hohyeon.home.look == was.look and p.all.hohyeon.home.own.wall.size() == Homes.LOOKS.wall.size())
+	old_homes()
 	print("homes ", m.FRIENDS.size(), " furniture ", Homes.list().size(), " problems ", bad)
 	quit(int(bad > 0))

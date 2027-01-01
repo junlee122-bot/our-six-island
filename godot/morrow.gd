@@ -86,13 +86,13 @@ func _was(who: String) -> Array: # the lines, if you were there yesterday
 			for w in l:
 				if _lit(w):
 					return ["어제 %s 초에 불 켜 줬지. 고마워." % main.NAMES[w], "빵집에서도 그 불빛은 보였거든."]
-		"himmel": # the kitchen is behind his bakery
+		"himmel": # the kitchen is in his bakery
 			var l: Array = _deeds().keys().filter(func(id): return (id.begins_with("meal-") or id.begins_with("plate-")) and int(_deeds()[id].get("day", -1)) == y)
 			if l:
 				var with: Array = l.reduce(func(a, id): return a + _deeds()[id].with.filter(func(w): return not w in a), [])
 				if with:
-					return ["어제 빵집 뒤에 그릇이 나란히 놓여 있던데. %s 먹었지?" % Talk.with(", ".join(with.slice(0, 2).map(func(w): return main.NAMES.get(w, w)))), "냄새가 오븐을 이겼어. 용사로서 인정할 수밖에!"]
-				return ["어제 빵집 뒤 상에 빈 그릇이 하나 있던데. {me}였지?", "바닥까지 깨끗하더라. 그런 그릇은 씻기도 즐거워!"]
+					return ["어제 우리 빵집 상에 그릇이 나란히 놓여 있던데. %s 먹었지?" % Talk.with(", ".join(with.slice(0, 2).map(func(w): return main.NAMES.get(w, w)))), "냄새가 오븐을 이겼어. 용사로서 인정할 수밖에!"]
+				return ["어제 우리 빵집 상에 빈 그릇이 하나 있던데. {me}였지?", "바닥까지 깨끗하더라. 그런 그릇은 씻기도 즐거워!"]
 		"hyungman":
 			var q: Dictionary = main.shared.was.get(Hearth.KIND, {})
 			if q and q.day == y and Shared.part(q, main.me.who) in ["warm", "kept"]:

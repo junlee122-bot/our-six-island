@@ -236,7 +236,8 @@ func builds() -> void:
 		var o := {}
 		for q in h.put:
 			o[q[0]] = o.get(q[0], 0) + 1
-		for k in h.box:
+		o.erase("kitchen") # it comes by itself wherever there is none (check_home.gd)
+		for k in h.box.keys().filter(func(b): return b != "kitchen"):
 			o[k] = o.get(k, 0) + int(h.box[k])
 		return o
 	for size in 3:
@@ -265,7 +266,7 @@ func builds() -> void:
 					if off == Vector2.ZERO and not grow:
 						ok(what + ": in the way", plan.bed if k == "cot" else h.box.get("stool", 0) == 1)
 					if off == Vector2(-1.6, 0) and not grow:
-						ok(what + ": not in the way", built and h.box.is_empty())
+						ok(what + ": not in the way", built and h.box.keys().all(func(b): return b == "kitchen"))
 					if built:
 						m.shop.lay_floor(id)
 						m.go(m.shop.mats[id])
@@ -275,7 +276,7 @@ func builds() -> void:
 								ok(what + ": and what is left stands free", m.haul.fits(it, it.p, it.a, .03))
 	H.of(m.me.who).merge(Homes.new_home(), true)
 	m.purse.mine().beom = 100
-	ok("too dear: nothing moves", not H.build("up") and H.of(m.me.who).put.size() == 1)
+	ok("too dear: nothing moves", not H.build("up") and H.of(m.me.who).put.size() == 2)
 	m.shop.lay_floor(id)
 	through += 1
 

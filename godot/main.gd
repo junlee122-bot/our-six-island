@@ -707,6 +707,8 @@ func nearest() -> Array:
 	if tale:
 		return tale
 	if shop.inside():
+		if shop.id == Meal.ROOM and (play.at_work() or meal.offer()): # the kitchen for everybody, and its table
+			return play.offer_near() if play.at_work() else meal.offer()
 		var in_ := shop.offer()
 		return in_ if in_ else ["sip", "한 모금 마시기"] if tea > 0 else []
 	if cards.soot > 0. and P.p.length() < 4.6 and play.job.is_empty():

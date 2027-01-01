@@ -5,7 +5,8 @@ const SIZES := ["home1", "home2", "home3"]
 const BUILD := [{name = "작은 방", say = "침대 하나로 시작하는 방이에요.", price = 0}, {name = "넓은 방", say = "창문이 하나 더 생기고, 두 배 가까이 넓어져요.", price = 12000}, {name = "큰 방", say = "거실과 침실을 나눠도 될 만큼 넓어요. 창문이 넷이에요.", price = 30000}]
 const UP := {name = "2층", say = "사다리 계단과 둥근 창이 있는 지붕 밑 방이에요.", price = 45000}
 const HALF := [[3.0, 2.35], [4.1, 3.1], [5.3, 3.9]] # half the width, how deep behind the middle
-const FIRST := [["cot", 0, -2.2, -1.2, 0.]]
+const FIRST := [["cot", 0, -2.2, -1.2, 0.], ["kitchen", 0, 2.44, 1.41, -PI / 2.]]
+const OFF_WALL := .56 # from the kitchen's middle to the wall behind it
 const HATCH := Vector2(2.9, 1.1)
 ## A quiet colour for each friend's walls, after the walls and roof outside.
 const WALL := ["#dfeaf0", "#f6ddd2", "#dfe0e6", "#f5dfe3", "#e2eddd", "#f8e4cc", "#dfeaf4", "#f6e8c8", "#f7ddd0"]
@@ -212,7 +213,7 @@ func settle() -> void:
 				main.haul.lay_for(who)
 				main.play.lay_for(who)
 			if shape != [int(now.size), now.up]:
-				if who_of(here) == who and main.P.act == "sit":
+				if who_of(here) == who and (main.P.act == "sit" or not main.play.job.is_empty()):
 					main.stop()
 				main.shop.rebuilt(who)
 			elif who_of(here) == who and here != "":
@@ -245,8 +246,10 @@ func sync() -> void:
 		main.go(Place.free_near(P.p))
 ## A guest cannot move anything: whether what was set down round them has cut them off from the way out.
 func walled() -> bool:
+	return not reached(main.P.p, 1.3 if main.P.act == "sit" else .45)
+## Whether one can walk from the door to there.
+func reached(to: Vector2, near := .3) -> bool:
 	var from: Vector2 = main.shop.mats[here]
-	var P = main.P
 	var seen_ := {}
 	var todo: Array[Vector2i] = [Vector2i.ZERO]
 	while todo:
@@ -254,12 +257,12 @@ func walled() -> bool:
 		var p := from + Vector2(c) * .16
 		if seen_.has(c) or not Place.stand(p, .2) and c != Vector2i.ZERO:
 			continue
-		if p.distance_to(P.p) < (1.3 if P.act == "sit" else .45):
-			return false
+		if p.distance_to(to) < near:
+			return true
 		seen_[c] = true
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			todo.append(c + d)
-	return true
+	return false
 func _out(it: Dictionary) -> void:
 	Place.drop_solid(it.n)
 	main.haul.all.erase(it)
@@ -387,6 +390,8 @@ func enter(id: String, room: Room) -> void:
 		var b := Shop.base(id)
 		Place.put_solid("stair" + id, [b.x + at.x, b.y + at.y, .62 if up else .5, .52 if up else 1.0, 0.])
 	spawn()
+	if mine():
+		hearthless()
 func leave() -> void:
 	if here == "":
 		return
@@ -407,6 +412,41 @@ func spawn() -> void:
 		if int(q[1]) == floor_ and Haul.KINDS.has(q[0]):
 			_stand(q[0], b + Vector2(q[2], q[3]), q[4])
 	papered()
+## A home begun before there were kitchens gets its own, for nothing: where it stands in a new home, or along whichever wall has room before it.
+## What stands there already is not touched; if there is no room at all it waits in the store room.
+func hearthless() -> void:
+	var h := of(main.me.who)
+	if here != my_home() or int(h.box.get("kitchen", 0)) > 0 or h.put.any(func(q): return q[0] == "kitchen"):
+		return
+	var it := {k = "kitchen", who = main.me.who, room = here, p = Vector2.ZERO, a = 0., n = Node3D.new()}
+	add_child(it.n)
+	var b := Shop.base(here)
+	var at := []
+	for q in _walls(int(h.size)):
+		if main.haul.fits(it, b + q[0], q[1]) and WORK.all(func(x): return Place.stand(b + q[0] + Vector2(x, .84).rotated(-q[1]), .2)) and reached(b + q[0] + Vector2(0, .84).rotated(-q[1])):
+			at = q
+			break
+	it.n.queue_free()
+	if at:
+		_stand("kitchen", b + at[0], at[1])
+		note()
+	else:
+		h.box.kitchen = 1
+		main.keep()
+		main.toast("작은 부엌이 생겼어요. 자리가 없어서 창고에 넣어 뒀어요")
+const WORK := [-.36, .36] # where one stands at it: before the board, before the pot
+static func _walls(size: int) -> Array: # [where, which way it faces], the best place first
+	var x: float = HALF[size][0] - OFF_WALL
+	var z: float = HALF[size][1]
+	var l := [[Vector2(x, 1.41), -PI / 2.]]
+	for s in [1., -1.]:
+		for i in 40:
+			var v := 1.9 - i * .1
+			if v > -z + .9:
+				l.append([Vector2(s * x, v), -s * PI / 2.])
+	for i in int((x - .3) * 20.):
+		l.append([Vector2(x - .3 - i * .1, -z + OFF_WALL), 0.])
+	return l
 func _stand(k: String, p: Vector2, a: float) -> Dictionary:
 	var it := {k = k, who = who_of(here), room = here, p = p, a = a, n = Goods.make(k)}
 	main.haul.add_child(it.n)
@@ -471,13 +511,14 @@ func plan(what: String) -> Dictionary:
 		var was: Array = HALF[o.size - 1]
 		for q in o.put:
 			if int(q[1]) == 0:
-				q[2] = float(q[2]) * HALF[o.size][0] / was[0]
+				q[2] = signf(q[2]) * (HALF[o.size][0] - was[0] + absf(q[2])) if q[0] == "kitchen" and absf(q[2]) > was[0] - .9 else float(q[2]) * HALF[o.size][0] / was[0]
 				q[3] = -HALF[o.size][1] + .14 + (float(q[3]) + was[1]) if q[3] < 0. else q[3]
 	if o.up:
 		for q in o.put.filter(func(q): return int(q[1]) == 0 and _under_stair(q, o.size)):
 			if Haul.KINDS[q[0]].has("lie"):
 				o.bed = true
-			o.away.append(q[0])
+			if q[0] != "kitchen": # it looks for another wall by itself
+				o.away.append(q[0])
 			o.put.erase(q)
 	return o
 func _under_stair(q: Array, size: int) -> bool: # or on the floor before it
@@ -497,6 +538,8 @@ func build(what: String) -> bool:
 	var o := plan(what)
 	if o.bed: # nobody's bed is put away for them
 		return false
+	if not main.play.job.is_empty(): # a pot half cooked: it stays in the bag as it was
+		main.stop()
 	m.beom -= cost
 	h.size = o.size
 	h.up = o.up
@@ -564,6 +607,8 @@ func offer() -> Array:
 		return ["hush", "이불 여며 주기"]
 	var it := thing()
 	if it:
+		if it.k == "kitchen":
+			return ["cook", main.play._recipe(Play.COOK, "끓이기")]
 		if Haul.KINDS[it.k].has("lie"):
 			return ["bed", "침대에 눕기   X 앉기"]
 		if Haul.KINDS[it.k].has("seat"):
@@ -575,7 +620,7 @@ func thing() -> Dictionary:
 	var o := {}
 	var least := .75
 	for it in main.haul.all:
-		if it.get("room", "") == here and (TOUCH.has(it.k) or Haul.KINDS[it.k].has("seat")):
+		if it.get("room", "") == here and (TOUCH.has(it.k) or Haul.KINDS[it.k].has("seat") or it.k == "kitchen" and (P.p - it.p as Vector2).rotated(it.a).y > Haul.KINDS.kitchen.d):
 			var g := Haul.gap(it, P.p)
 			var ahead := Vector2(sin(P.a), cos(P.a)).dot((it.p - P.p as Vector2).normalized())
 			g += .25 * (1. - ahead)
@@ -614,6 +659,12 @@ func use() -> void:
 	else:
 		var o: Array = TOUCH[it.k]
 		main.play._work(o[1], func(): main.shop.say(Haul.KINDS[it.k].name, main.shop.next("own_" + it.k, o[3])), o[2])
+## The kitchen of this home, whoever's it is, or {}.
+func pot() -> Dictionary:
+	for it in main.haul.all if here else []:
+		if it.k == "kitchen" and it.get("room", "") == here:
+			return it
+	return {}
 ## Into bed: along it, the head on the pillow.
 func lie_down(it: Dictionary) -> void:
 	var P = main.P

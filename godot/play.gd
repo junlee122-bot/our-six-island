@@ -7,8 +7,10 @@ const COOK := {stew = {fish = 1}, compote = {apple = 1, honey = 1}, soup = {carr
 const TUNES := {guitar = "기타", janggu = "장구", flute = "피리"}
 const SEA := {conch = 50, urchin = 30, abalone = 20}
 ## What stands where: kind, x, z, which way it faces, half sizes.
-const PLACES := [["seedstand", -40.4, -6.9, 0., .54, .24], ["workbench", -47.2, -6.85, .05, .66, .32], ["kitchen", 23.85, -7.45, .08, .74, .34], ["rack", -5.2, -10.2, .25, .68, .24], ["mat", 7.4, 8.6, -.5, 0., 0.]]
-const WORK := {valkyrie = "hammer", himmel = "stir", nasera = "water", lumi = "guitar", ttukkang = "hammer"}
+const PLACES := [["seedstand", -40.4, -6.9, 0., .54, .24], ["workbench", -47.2, -6.85, .05, .66, .32], ["rack", -5.2, -10.2, .25, .68, .24], ["mat", 7.4, 8.6, -.5, 0., 0.]]
+## The kitchen that is for everybody stands in the bakery, along the wall of the window side: where several cook together (meal.gd). One's own is at home (homes.gd).
+const KITCHEN := [Vector2(-5.06, 1.98), PI / 2.]
+const WORK := {valkyrie = "hammer", nasera = "water", lumi = "guitar", ttukkang = "hammer"}
 var main: Node3D
 var stove: Stove
 var bugs := Bug.new()
@@ -54,6 +56,12 @@ func setup(m: Node3D) -> void:
 		if q[4] > 0.:
 			Place.put_solid(n, [at.x, at.y, q[4], q[5], q[3]])
 		spots[q[0]] = {p = at, a = q[3], n = n}
+	var oven: Vector2 = Shop.base("bakery") + KITCHEN[0]
+	spots.kitchen = {p = oven, a = KITCHEN[1], n = Goods.make("kitchen")}
+	spots.kitchen.n.position = Vector3(oven.x, Place.walk_y(oven.x, oven.y), oven.y)
+	spots.kitchen.n.rotation.y = KITCHEN[1]
+	add_child(spots.kitchen.n)
+	Place.put_solid(spots.kitchen.n, [oven.x, oven.y, .74, .34, KITCHEN[1]])
 	stove = Stove.new(main, spots.kitchen.n)
 	var i := 0
 	for k in TUNES:
@@ -148,10 +156,11 @@ func dishes(of: Dictionary) -> Array:
 	return l
 func dish(of: Dictionary) -> Array:
 	var l := dishes(of)
-	return l[main.meal.index() if of == COOK else pick_n % l.size()]
+	return l[main.meal.index() if of == COOK and main.homes.pot().is_empty() else pick_n % l.size()]
 ## The only one of its kind that you have, and the museum has none yet.
 func dear(k: String) -> bool:
 	return Fish.KINDS.has(k) and have(k) == 1 and not main.hall.has(k)
+var sure := {} # a fish you were asked about, and when
 func _recipe(of: Dictionary, verb: String) -> String:
 	var d := dish(of)
 	var k: String = d[0]
@@ -162,7 +171,7 @@ func _recipe(of: Dictionary, verb: String) -> String:
 	return "%s %s · %s   R 다른 것" % [Goods.about(k).name, verb, ", ".join(l)]
 ## R turns to the next of whatever is offered.
 func other() -> bool:
-	if main.shop.inside() and main.nearest() and main.nearest()[0] == "craft":
+	if main.shop.inside() and main.nearest() and (main.nearest()[0] == "craft" or main.nearest()[0] == "cook" and main.homes.pot()):
 		pick_n += 1
 		return true
 	if main.meal.offer() and main.meal.choices().size() > 1 and (main.nearest() + [""])[0] == "meal":
@@ -206,7 +215,7 @@ func doing(k: String) -> bool:
 				gain("seed_" + c)
 		"craft": make_(CRAFT, "workbench", ["hammer", "hammer"])
 		"cook":
-			if main.meal.choice():
+			if main.homes.pot().is_empty() and main.meal.choice():
 				main.meal.act()
 			else:
 				make_(COOK, "kitchen", ["chop", "stir"])
@@ -550,7 +559,15 @@ func make_(of: Dictionary, where: String, clips_: Array) -> void:
 	if not main.purse.fits(k, 1, need): # what goes in makes room for what comes out
 		main.toast("가방이 꽉 찼어요")
 		return
-	var s: Dictionary = spots[where]
+	var s: Dictionary = main.homes.pot() if where == "kitchen" and main.homes.pot() else spots[where]
+	if where == "kitchen" and Homes.WORK.any(func(x): return not Place.stand(s.p + Vector2(x, .84).rotated(-s.a), .15)):
+		main.toast("부엌 앞을 조금 비워 주세요")
+		return
+	for q in need: # the museum would have liked to see it: asked once, and the same button again is the answer
+		if dear(q) and main.sky.clock - sure.get(q, -99.) > 8.:
+			sure[q] = main.sky.clock
+			main.toast("%s 이 한 마리뿐이고 박물관에도 아직 없어요. 그래도 끓이려면 한 번 더 눌러요" % Talk.topic(Goods.about(q).name))
+			return
 	var at := func(x: float) -> Vector2: return s.p + Vector2(x, .86 if where == "workbench" else .84).rotated(-s.a)
 	main.glide(bench[0] if bench else at.call(-.36 if where == "kitchen" else 0.))
 	P.want = bench[1] if bench else s.a + PI

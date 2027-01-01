@@ -1,5 +1,5 @@
 class_name Supper extends RefCounted
-## One bowl of carrot soup, for two: from your own bed of carrots to the pot behind the bakery, and with it to 몽글's mat beside the pasture.
+## One bowl of carrot soup, for two: from your own bed of carrots to your own pot at home, and with it to 몽글's mat beside the pasture.
 ## It is the smallest round in which cooking and remembering meet. Nothing is won by it. The soup is gone, and the evening written down, in one and the
 ## same moment, when both of you have eaten: whoever only said yes, or left half way, still has the soup and has eaten nothing.
 ## The record: r.supper = {n: how often, day: the last time, pick: 0 or 1, of the first time}
@@ -102,14 +102,20 @@ func _eat(r: int) -> void:
 	f.clip = "sip"
 	await s.wait(1.2)
 	main.P.fig.clip = "sip"
-	await s.wait(2.8)
+	await s.wait(.9) # she has swallowed hers, and then you yours: it is in the eyes
+	f.smile = 3.
+	await s.wait(1.2)
+	main.P.fig.smile = 2.5
+	await s.wait(.7)
 	var a := int(main.bond.of(WHO).supper.pick) if not first else 0
 	if first:
 		await s.say(["…달다. 땅속에서 사흘 동안 달아졌나 봐.", "양들은 풀만 먹는데도 푹신하잖아. 나는 이거 먹고 푹신해질래."])
 		a = await s.ask("꼬마 몫도 남겨 두자.", "마지막 한 숟갈은 네가 먹어.")
 		s.quiet()
 		f.clip = "sip"
-		await s.wait(3.)
+		await s.wait(2.1)
+		f.smile = 2.5
+		await s.wait(.9)
 		await s.say(["응. 당근 꼭지. 울타리에 걸어 둘게. 냄새로 알 거야."] if a == 0 else ["…둘로 나누자. 반 숟갈씩.", "숟갈은 반으로 안 나눠지는데, 수프는 나눠지네."])
 		await s.say(["배부르면 하품이 커져. 봐.", "그릇은 내가 씻을게. 너는 하늘이나 봐."])
 	else:
