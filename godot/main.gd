@@ -178,6 +178,8 @@ func become(who: String) -> void:
 			p.fig.dress(own(p.who))
 	if story:
 		story.stop()
+	if snap:
+		snap.forget()
 	me = own(who)
 	purse.who = who
 	P.fig.dress(own(who))
@@ -470,6 +472,7 @@ var hall: Hall
 var welcome: Welcome
 var parcel: Parcel
 var album: Album
+var snap: Snap
 var paint: Paint
 var knack: Knack # on trial, and off in every game that is handed out
 var spring: Spring
@@ -536,6 +539,7 @@ func _extras() -> void:
 	paint = Paint.new(self)
 	parcel.changed.connect(func(): ParcelPage.heard(book))
 	album = Album.new(self)
+	snap = Snap.new(self)
 	album.changed.connect(func(): AlbumPage.heard(book))
 	hearth = Hearth.new(self)
 	eaves = Eaves.new(self)
@@ -1375,7 +1379,7 @@ func asks_of(who: String) -> Array:
 	var l := Talk.asks(who)
 	if who == "gwen" and play.field.page().odd: # she would like to sew it
 		l.insert(1, ["내가 찾은 무늬", "stitch"])
-	return story.asks(who) + story.errand.asks(who) + harvest.asks(who) + letters.asks(who) + l
+	return story.asks(who) + story.errand.asks(who) + harvest.asks(who) + letters.asks(who) + l.slice(0, -1) + snap.asks(who) + l.slice(-1)
 func pick(i: int) -> void:
 	if story.picked(i):
 		return
@@ -1398,6 +1402,9 @@ func pick(i: int) -> void:
 		return
 	if ask[1] is String and ask[1] == "story":
 		story.begin(mate.who)
+		return
+	if ask[1] is String and ask[1] == "snap":
+		show_lines([Snap.words(mate.who).yes], func(): snap.begin(mate.who))
 		return
 	if ask[1] is String and ask[1] == "supper":
 		story.supper.begin(mate.who)
@@ -1530,6 +1537,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if title.visible:
 		title.input(e)
+		return
+	if snap.on():
+		snap.input(e)
 		return
 	if yut.on:
 		yut.input(e)
@@ -1784,7 +1794,7 @@ func move_gab(dt: float) -> void:
 	elif G.act == "sit": # on his bench, for as long as the story keeps him there
 		pass
 	elif talking and mate.who == "gabung":
-		face(G, P.p)
+		face(G, Vector2(snap.at[0].x, snap.at[0].z) if snap.on() else P.p)
 	elif G.reply > 0.:
 		G.reply -= dt
 		face(G, P.p)
@@ -1835,7 +1845,7 @@ func move_gab(dt: float) -> void:
 			if r == G.p:
 				G.stuck += dt
 			G.p = r
-	elif d < 3.2 and G.act == "idle" and G.errand.is_empty():
+	elif not snap.on() and d < 3.2 and G.act == "idle" and G.errand.is_empty():
 		face(G, P.p)
 	G.v = lerpf(G.v, sp, 1. - exp(-dt * 8.))
 	if G.act == "spin":
@@ -2018,6 +2028,7 @@ func move_cam(dt: float, now: bool) -> void:
 	story.tales.look(cam)
 	story.stay.frame(cam)
 	story.errand.look(cam)
+	snap.look(cam)
 	harvest.look(cam)
 	if eye:
 		cam.rotation.x = -c.pitch
@@ -2166,7 +2177,7 @@ func tick(dt: float, now := false) -> void:
 	if ride.busy():
 		P.fig.climb = 0.
 	var near := P.p.distance_to(G.p) < 3.4
-	var look := func(o: Body, q: Body) -> float: return angle_difference(o.a, atan2(q.p.x - o.p.x, q.p.y - o.p.y)) if near and o.act == "idle" else 0.
+	var look := func(o: Body, q: Body) -> float: return 0. if snap.on() else angle_difference(o.a, atan2(q.p.x - o.p.x, q.p.y - o.p.y)) if near and o.act == "idle" else 0.
 	var a := P.fig.update(dt, 0. if ride.busy() else P.stride, P.act, 1. if pt.umbrella.visible else 0., ride.gaze() if ride.busy() else look.call(P, G), glow)
 	var b := G.fig.update(dt, G.v, "dance" if G.act == "spin" else G.act, 0. if G.act in ["dance", "spin", "sit"] or sky.glow < .25 else .55 if G.v > .5 else 1., look.call(G, P), sky.glow)
 	for p in crowd:
@@ -2181,6 +2192,9 @@ func tick(dt: float, now := false) -> void:
 		var lit: bool = Figure.LANTERNS.has(p.who) and glow > .25
 		p.fig.parts.umbrella.visible = pours and not (story.seeds.cover and p.who == Seeds.WHO) and p.act != "dance" and not Figure.LANTERNS.has(p.who)
 		var home: float = p.home if p.act == "sit" else atan2(P.p.x - p.p.x, P.p.y - p.p.y) if talking and mate.who == p.who and not story.visit.view and not story.busy_with(p.who) else p.home
+		if snap.on() and mate.who == p.who:
+			see = clampf(angle_difference(p.fig.root.rotation.y, snap.toward(p.p)), -.7, .7)
+			home = p.home if p.act == "sit" else snap.toward(p.p)
 		if lights.gaze(p):
 			home = atan2(Lights.SKY[0].x - p.p.x, Lights.SKY[0].z - p.p.y)
 		if care.has(p.who) and p.act != "sit":
@@ -2202,6 +2216,7 @@ func tick(dt: float, now := false) -> void:
 	hall.step(dt)
 	parcel.step(dt)
 	album.step(dt)
+	snap.step(dt)
 	AlbumPage.step(book)
 	paint.step(dt)
 	spring.step(dt)

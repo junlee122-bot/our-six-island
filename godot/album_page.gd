@@ -1,6 +1,6 @@
 class_name AlbumPage extends RefCounted
 ## The pages of the pictures (album.gd): the wall with its five frames and the notes, the pictures you are in, standing before the camera, and a note to write.
-const MODES := ["frames", "album", "camera", "pin"]
+const MODES := ["frames", "album", "camera", "pin", "snaps"]
 const FACE := {plain = "그대로", glad = "활짝", wink = "윙크", oh = "오!"}
 const POSE := {still = "가만히", wave = "손 흔들기"}
 const EDGE := {paper = "마른 종이", oak = "느티나무"}
@@ -13,6 +13,7 @@ const LINES := {
 static var frame := 0 # which one is looked at
 static var pick := "" # which picture of mine
 static var page := 0
+static var whose := "" # which neighbour's, or everybody's
 static var with_ := []
 static var slot := 1
 static var edge := "paper"
@@ -86,6 +87,7 @@ static func draw(b: Book) -> void:
 		"album": _mine(b)
 		"camera": _camera(b)
 		"pin": _pin(b)
+		"snaps": _snaps(b)
 
 # ---- the wall
 static func _wall(b: Book) -> void:
@@ -166,6 +168,8 @@ static func _mine(b: Book) -> void:
 	FolkPages.fold(p)
 	b._words(p, "내 사진첩", Rect2(48, 34, 380, 60), 46, Book.INK, false, true)
 	b._press(p, "회관 벽", Rect2(470, 42, 150, 48), func(): b.turn("frames")).name = "Wall"
+	if main.snap.mine():
+		b._press(p, "이웃과 찍은 사진", Rect2(276, 42, 184, 48), func(): whose = ""; pick = ""; b.turn("snaps")).name = "Snaps"
 	var q := {}
 	for x in A.mine:
 		if x.id == pick:
@@ -207,7 +211,7 @@ static func _mine(b: Book) -> void:
 		b._press(p, "벽에서 내리기", Rect2(900, 552, 200, 54), func(): A.ask("down", q.id), false, able).name = "Down"
 	elif A._open(q) and not q.ask.yes:
 		_say(b, p, "이 사진을 우리 섬 회관 %s에 걸어도 될까요?" % _which(int(q.ask.slot)), Rect2(700, 486, 600, 34), 24, Book.INK)
-		_say(b, p, "섬 친구 모두가 보게 돼요. 모두 좋다고 해야 걸리고, 누구든 나중에 내릴 수 있어요.", Rect2(720, 522, 560, 30), 17)
+		_say(b, p, "모두 좋다고 해야 걸려요. 누구든 나중에 내릴 수 있어요.", Rect2(720, 522, 560, 30), 17)
 		b._press(p, "걸어도 좋아", Rect2(712, 566, 180, 54), func(): A.ask("yes", q.id, {no = q.ask.no}), true, able).name = "Yes"
 		b._press(p, "우리끼리만", Rect2(908, 566, 180, 54), func(): A.ask("us", q.id, {no = q.ask.no}), false, able).name = "Us"
 		b._press(p, "나중에", Rect2(1104, 566, 180, 54), func(): b.turn("frames")).name = "Later"
@@ -244,6 +248,66 @@ static func _mine(b: Book) -> void:
 			b.draw_all(), false, able).name = "Gone"
 	if again:
 		b._words(p, "내가 나온 사진이라 없앨 수 있어요. 벽과 친구 사진첩에서도 사라지고 되돌릴 수 없어요." if not solo else "벽에서도 사라지고 되돌릴 수 없어요.", Rect2(700, 676, 390, 56), 18, Book.PERS)
+# ---- with the neighbours: mine alone, on this computer
+static func _snaps(b: Book) -> void:
+	var main: Node3D = b.main
+	var N: Snap = main.snap
+	var p := _sheet(b)
+	FolkPages.fold(p)
+	b._words(p, "이웃과 찍은 사진", Rect2(48, 34, 420, 60), 42, Book.INK, false, true)
+	b._press(p, "이웃", Rect2(510, 42, 110, 48), func(): b.turn("folk")).name = "Folk"
+	var l := N.of(whose) if whose else N.mine().duplicate()
+	l.reverse()
+	if l.is_empty():
+		whose = ""
+		_say(b, p, "아직 한 장도 없어요", Rect2(48, 300, 572, 44), 32, Book.INK)
+		_say(b, p, "편해진 이웃에게 말을 걸면 같이 찍을 수 있어요.", Rect2(48, 352, 572, 32))
+		return
+	var q: Dictionary = l[0]
+	for x in l:
+		if x.id == pick:
+			q = x
+	pick = q.id
+	var pages := ceili(l.size() / 8.)
+	page = clampi(page, 0, pages - 1)
+	for i in mini(8, l.size() - page * 8):
+		var x: Dictionary = l[page * 8 + i]
+		var c := b._cell(p, Rect2(48 + (i % 2) * 292, 108 + (i / 2) * 140, 280, 130), x.id == q.id, func(): pick = x.id; sure = ""; b.draw_all())
+		c.name = "Shot_" + x.id
+		_print(b, c, x, Rect2(8, 8, 171, 114))
+		var d := Kst.date(x.d)
+		b._words(c, "%d월 %d일" % [d.month, d.day], Rect2(188, 14, 88, 24), 16, Book.SOFT)
+		b._words(c, main.bond.name_of(x.w), Rect2(188, 40, 88, 26), 18)
+	if pages > 1:
+		b._press(p, "‹", Rect2(240, 682, 56, 46), func(): page -= 1; b.draw_all(), false, page > 0).name = "Before"
+		b._words(p, "%d / %d" % [page + 1, pages], Rect2(300, 690, 70, 30), 20, Book.SOFT, true)
+		b._press(p, "›", Rect2(374, 682, 56, 46), func(): page += 1; b.draw_all(), false, page < pages - 1).name = "After"
+	if whose:
+		b._press(p, "모두 보기", Rect2(48, 682, 150, 46), func(): whose = ""; b.draw_all()).name = "All"
+	_print(b, p, q, Rect2(700, 96, 600, 404))
+	var d := Kst.date(q.d)
+	_say(b, p, "%s · %d년 %d월 %d일%s" % [Talk.with(main.bond.name_of(q.w)), d.year, d.month, d.day, " · " + q.l if q.l else ""], Rect2(700, 512, 600, 34), 23, Book.INK)
+	_say(b, p, Snap.words(q.w).after, Rect2(720, 552, 560, 34), 20, Book.PERS)
+	_say(b, p, "나만 보는 사진이에요. 이 컴퓨터에 들어 있어요." if FileAccess.file_exists(N.file(q)) else "찍은 사진은 다른 컴퓨터에 있어요. 그날 모습으로 다시 그렸어요.", Rect2(720, 600, 560, 30), 17)
+	var again: bool = sure == q.id
+	b._press(p, "정말 뺄래요" if again else "이 사진 빼기", Rect2(1100, 682, 200, 46), func():
+		if again:
+			sure = ""
+			N.drop(q.id)
+		else:
+			sure = q.id
+		b.draw_all()).name = "Gone"
+	if again:
+		b._words(p, "없애면 되돌릴 수 없어요.", Rect2(700, 692, 390, 30), 18, Book.SOFT)
+static func _print(b: Book, p: Control, q: Dictionary, r: Rect2) -> void:
+	FolkPages.plate(b, p, r, Album.EDGE.paper, 8)
+	var t: Texture2D = b.main.snap.picture(q)
+	if t:
+		var i := b._pic(p, "", r.grow(-maxf(4., r.size.x * .015)))
+		i.texture = t
+		i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	elif r.size.x > 200.:
+		_say(b, p, "인화하는 중이에요", Rect2(r.position.x, r.get_center().y - 18, r.size.x, 36), 22)
 static func _which(n: int) -> String:
 	return "큰 액자" if n == 1 else "작은 액자 %d" % (n - 1)
 
@@ -286,7 +350,7 @@ static func _camera(b: Book) -> void:
 	i.texture = A.shoot.get_texture()
 	i.stretch_mode = TextureRect.STRETCH_SCALE
 	A.shoot.look(l)
-	var n := b._words(p, "", Rect2(48, 250, 832, 150), 110, Color.WHITE, true, true)
+	var n := b._words(p, "", Rect2(60, 96, 150, 130), 100, Color.WHITE, true, true)
 	n.name = "Count"
 	n.add_theme_color_override("font_outline_color", Color(.25, .18, .1, .7))
 	n.add_theme_constant_override("outline_size", 18)

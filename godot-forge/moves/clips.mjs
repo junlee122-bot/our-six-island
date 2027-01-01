@@ -139,5 +139,13 @@ Object.entries({
   cosmos: { q: [0.95, 0, 0], hold: 'L', at: 0.53, l: [0.16, 0.6, 0.22], r: [0.1, 0.5, 0.25], low: DEEP, lean: 0.38, mid: [[0.72, { l: [0.02, 0.57, 0.28], r: [0.08, 0.5, 0.26], tw: 0.08 }], [0.89, { l: [0.0, 0.52, 0.28], r: [0.04, 0.46, 0.27] }]], show: [[1.56, { l: [0.05, 0.78, 0.27], hx: 0 }], [1.74, { l: [0.05, 0.69, 0.27], hx: 0.12 }]] },
   pansy: { q: [0.5, 0, 0], hold: 'B', at: 0.57, l: [0.1, 0.46, 0.26], r: [0.16, 0.47, 0.22], low: LOW, lean: 0.56, hx: 0.14, mid: [[0.74, { l: [0.06, 0.46, 0.27], r: [0.1, 0.46, 0.27] }], [0.94, { l: [0.04, 0.46, 0.28], r: [0.04, 0.46, 0.28], hz: 0.06 }]], show: [[1.7, { l: [0.03, 0.7, 0.27], r: [0.03, 0.7, 0.27], hx: 0.2, hz: 0.1 }]] },
 }).forEach(([k, o]) => (C['harvest_' + k] = REAP(o)));
+// ---- for a picture (snap.gd): held, and breathing a little
+const HOLD = (a, b) => [3.2, '', '', 1, [[0, a], [1.6, { ...a, ...b }], [3.2, a]]];
+Object.assign(C, {
+  snap_wave: [1.5, '', '', 1, [[0, { l: [0.17, 0.5, 0.03], r: [0.25, 0.9, 0.1], hz: -0.05 }], [0.38, { l: [0.17, 0.5, 0.03], r: [0.31, 0.88, 0.1], hz: -0.05 }], [0.75, { l: [0.17, 0.5, 0.03], r: [0.25, 0.9, 0.1], hz: -0.05 }], [1.12, { l: [0.17, 0.5, 0.03], r: [0.31, 0.88, 0.1], hz: -0.05 }], [1.5, { l: [0.17, 0.5, 0.03], r: [0.25, 0.9, 0.1], hz: -0.05 }]]],
+  snap_chin: HOLD({ l: [0.1, 0.76, 0.24], r: [0.1, 0.76, 0.24], hz: 0.09, lean: 0.04 }, { hz: 0.06 }),
+  snap_cheer: HOLD({ l: [0.36, 0.92, 0.1], r: [0.36, 0.92, 0.1], hx: -0.05, lean: -0.03 }, { l: [0.35, 0.95, 0.1], r: [0.35, 0.95, 0.1] }),
+  snap_hip: HOLD({ l: [0.17, 0.54, 0.06], r: [0.17, 0.54, 0.06], bz: 0.05, hz: -0.07, L: [0.03, -0.08], K: [0.02, 0.14] }, { hz: -0.04 }),
+});
 const out = {}; for (const [k, [t, tool, hand, loop, keys, , hold, hq]] of Object.entries(C)) out[k] = { t, tool, hand, loop, ...(hold && { hold }), ...(hq && { hq }), keys: keys.map(([at, o]) => { const { l, r, ...rest } = o; return { at: +at.toFixed(3), ...(l && { l: reach(l) }), ...(r && { r: reach(r) }), ...rest }; }) };
 writeFileSync('godot/people/clips.json', JSON.stringify(out)); console.log(Object.keys(out).length, 'clips,', Object.keys(known).length, 'places for a hand, the worst', worst.toFixed(3), 'm off');

@@ -62,7 +62,7 @@ func _stand(slots: Array) -> void:
 	var at := places(slots.size())
 	for i in slots.size():
 		var q: Dictionary = slots[i]
-		var f := _body(q.who, q.get("wear", {}))
+		var f := _body(q.who, _wear(q))
 		f.root.visible = true
 		f.root.position = at[i][0]
 		f.root.rotation.y = at[i][1]
@@ -71,8 +71,14 @@ func _stand(slots: Array) -> void:
 	eye.fov = v[2]
 	eye.look_at_from_position(v[0], v[1])
 	eye.make_current()
+static func _wear(q: Dictionary) -> Dictionary:
+	return {coat = q.coat} if q.has("coat") else q.get("wear", {})
 func _body(w: String, wear: Dictionary) -> Figure:
 	var o: Dictionary = Mate.known(main, wear, w)
+	var home: bool = not w in main.FRIENDS # a neighbour: their own clothes, of that season
+	if home:
+		o = {coat = wear.get("coat", "") if Figure.kit.people.has(wear.get("coat", "")) else ""}
+	var worn_: String = Faces.on.get(w, "") # what the real one has on stays as it is
 	var mark := JSON.stringify(o)
 	if not figs.has(w):
 		var props := (load("res://people/me.scn") as PackedScene).instantiate()
@@ -85,6 +91,8 @@ func _body(w: String, wear: Dictionary) -> Figure:
 	if figs[w][1] != mark:
 		figs[w][1] = mark
 		figs[w][0].dress(o)
+	if home:
+		Faces.on[w] = worn_
 	return figs[w][0]
 func _move(slots: Array, dt: float) -> void:
 	var at := places(slots.size())
@@ -94,7 +102,7 @@ func _move(slots: Array, dt: float) -> void:
 		f.fid_t = 9.
 		var s: float = at[i][2]
 		if s >= 0.:
-			f.pose = Figure.FLOOR[slots[i].who]
+			f.pose = Figure.FLOOR.get(slots[i].who, "cross")
 			f.seat = s
 		f.update(dt, 0., "sit" if s >= 0. else "wave" if slots[i].pose == "wave" else "idle", 0., 0., 0.)
 
@@ -144,7 +152,7 @@ func step(dt: float) -> void:
 			add_child(room)
 			eye.environment = room.env
 		else:
-			_body(l[job.n].who, l[job.n].get("wear", {}))
+			_body(l[job.n].who, _wear(l[job.n]))
 			job.n += 1
 		return
 	job.n += 1

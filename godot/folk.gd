@@ -123,6 +123,9 @@ static func folk(b: Book) -> void:
 	var name: String = b.main.hud.NAMES_.get(who, who)
 	plate(b, p, Rect2(710, 44, 220, 250), Book.CELL, 28)
 	portrait(p, who, Rect2(716, 48, 208, 242))
+	var shots: int = b.main.snap.of(who).size()
+	if shots:
+		b._press(p, "사진 %d장" % shots, Rect2(758, 252, 124, 38), func(): AlbumPage.whose = who; AlbumPage.pick = ""; b.turn("snaps")).name = "Snaps"
 	b._words(p, name, Rect2(956, 60, 300, 62), 48, Book.INK, false, true)
 	b._words(p, Cast.work(who).trim_suffix(", 손님") if b.main.ledger.lives(who) else Cast.work(who), Rect2(958, 128, 340, 34), 22, Book.SOFT)
 	b._words(p, "집: " + home(b, who), Rect2(958, 156, 340, 28), 18, Book.SOFT)

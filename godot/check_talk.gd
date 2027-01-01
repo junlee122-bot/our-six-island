@@ -112,6 +112,14 @@ func _init() -> void:
 								m.typed = m.full.length()
 								m.next_line()
 						ok("%s: the last says goodbye ('%s')" % [who, want[i]], not m.talking)
+					elif ask[1] is String and ask[1] == "snap":
+						for j in 4:
+							if not m.snap.on():
+								m.typed = m.full.length()
+								m.next_line()
+						ok("%s: you stand before the camera" % who, m.snap.on())
+						m.snap.stop()
+						ok("%s: and need not" % who, m.talking and m.hud.picks.visible and not m.snap.on())
 					elif ask[1] is String:
 						ok("%s: '%s' opens" % [who, want[i]], m.book.visible or m.story.running())
 						m.story.stop()
