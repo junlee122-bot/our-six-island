@@ -249,7 +249,13 @@ func _next(q: Dictionary, g: Dictionary) -> void:
 			g.stage = "out"
 			if _with_you(g.from): # across the room to its door, before your eyes
 				var inner: bool = Nests.INNER.has(g.k) and Nests.INNER[g.k][0] == g.from
-				_leg(g, [q.p] + s._round(q.p, Nests.before(g.k) if inner else main.shop.mats[g.from]))
+				var door: Array = s._round(q.p, Nests.before(g.k) if inner else main.shop.mats[g.from])
+				if door.is_empty(): # somebody stands in the only way: a little later, then
+					g.stage = "wait"
+					g.t = 3.
+					Place.put_solid(q.who, [q.p.x, q.p.y, .3, 0., 0.])
+					return
+				_leg(g, [q.p] + door)
 				return
 			_next(q, g)
 		"out":

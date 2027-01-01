@@ -751,7 +751,7 @@ func step(dt: float) -> void:
 		main.P.v = q.v
 	if s.running() and s.who == WHO:
 		if s.step_ > 0 and main.shop.going.is_empty() and dim_to < .5 and dim < .5 and (main.P.p.distance_to(where) > 16. or main.shop.inside() if where != null else main.shop.id != room_for(s.step_)):
-			s.stop() # you have gone; it can be begun again any day
+			s.leave_off() # you have gone; it can be begun again any day
 		return
 	var now := not duet() and s.ready(WHO) == 100 # the morning on which it has come up
 	if now != sprouts:

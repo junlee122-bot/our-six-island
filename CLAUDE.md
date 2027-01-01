@@ -101,6 +101,7 @@ godot --headless --path godot --script check_yut.gd  # 윷놀이 규칙 사백 �
 godot --headless --path godot --script check_cards.gd  # 허풍 카드 아홉 판 (규칙 대조는 check_liarsbar.gd)
 godot --headless --path godot --script check_bond.gd  # 정, 편지, 공책의 이웃과 편지 (마흔 날을 돌려 본다)
 godot --headless --path godot --script check_story.gd  # 몽글의 이야기 다섯 장을 두 가지 대답으로, 양 떼
+godot --headless --path godot --script check_stray.gd  # 이야기 도중에 나가기: 가게, 집, 이웃 문, 잠자리, 첫 화면. 멈춤 없이 접히고 다른 문과 이야기가 열리는지
 godot --headless --path godot --script check_tales.gd  # 뚜깡과 차롱의 다섯 장: 두 친구의 두 대답, 도중에 떠나기, 다음 만남
 godot --headless --path godot --script check_seeds.gd  # 나세라의 일반편과 호현 전용편: 두 대답, 도중에 떠나기, 서로 섞이지 않기 (-- story, duet, leave, two로 나눠서)
 godot --headless --path godot --script check_beam.gd  # 가붕과 럭스의 다섯 장씩, 등대가 밤마다 보내는 내 신호 (-- tell gabung, tell lux, leave gabung, leave lux, light로 나눠서)

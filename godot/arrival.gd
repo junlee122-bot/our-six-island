@@ -358,19 +358,17 @@ func _door(w: String) -> Vector2: # on the island, whatever the hour: a room beh
 			return d.out
 	return Nests.spot(main, w, "")[0]
 func _lead(q: Dictionary, dt: float) -> void:
-	var was := [s.who, s.walk, s.way, s.pace, s.heel]
-	s.who = q.who
+	var was := [s.walk, s.way, s.pace, s.heel]
 	s.walk = _door(q.who)
 	s.way = q.get("way", [])
 	s.pace = 1.7
 	s.heel = false
-	s._walk(dt)
+	s._walk(dt, q)
 	q.way = s.way
-	s.who = was[0]
-	s.walk = was[1]
-	s.way = was[2]
-	s.pace = was[3]
-	s.heel = was[4]
+	s.walk = was[0]
+	s.way = was[1]
+	s.pace = was[2]
+	s.heel = was[3]
 func _back(w: String) -> void:
 	var q := one(w)
 	var k: String = Nests.where(main, w) # it may have grown dark, or light, since they were called away

@@ -25,7 +25,11 @@ class Page extends RefCounted:
 var page := Page.new()
 var main: Node3D
 var flock: Flock
-var who := "" # whose chapter is running
+var who := "": # whose chapter is running
+	set(v):
+		if v != who: # where the one before was going is nothing to the next: they may be in another house altogether
+			halt()
+		who = v
 var step_ := 0
 var mode := "" # what it waits for: talk, ask, press, time, until
 var run := 0
@@ -37,6 +41,7 @@ var walk = null # where they are going
 var pace := 1.5
 var way: Array = [] # round what stands between
 var heel := false # they keep close behind you
+var stroll: Array = [] # her way round the sheep, one morning, when nobody else has a chapter
 var kept: Array[Node3D] = [] # what the chapters have left
 var glints: Array = []
 var echo := Vector3.ZERO
@@ -44,6 +49,7 @@ var looked := {}
 var mist := 0.
 var said_gone := false
 var lamb_with := false
+var lamb := {} # where 꼬마 was before it was lost, while it is
 var visit: Visit # an outing of its own: visit.gd
 var arrival: Arrival # the first day: arrival.gd
 var nests: Nests # where residents live: nests.gd
@@ -253,6 +259,26 @@ func begin(w: String) -> void:
 		45: _three(run)
 		60: _four(run)
 		100: _five(run)
+## On their own feet to nowhere any more.
+func halt() -> void:
+	if who:
+		her().erase("lost")
+		her().erase("stuck")
+		her().erase("rest")
+	walk = null
+	way = []
+	heel = false
+## You have gone, or there was no way on. It can be begun again any day, from its first word; nothing of this time is kept, and nothing of the chapters before is lost.
+func leave_off() -> void:
+	var w := who
+	var k := step_
+	stop()
+	if k > 0 and w and not main.title.visible:
+		main.toast("몽글이랑 꼬마 찾기는 목장에서 다시 시작할 수 있어요" if w == "mongeul" and k == 60 else "%s의 이야기는 다음에 처음부터 다시 들을 수 있어요" % main.bond.name_of(w))
+## Hers are all out in the field or a step from it. Another roof, the title page, bed, or the far side of the village: then you have gone. Those of the others look to it themselves.
+func _gone() -> bool:
+	return who == "mongeul" and step_ > 0 and mode != "home" and visit.stage != "in" and nests.room == "" and not supper.on and not errand.on and main.shop.going.is_empty() \
+		and (main.title.visible or main.nap.step != "" or main.shop.inside() or main.P.p.distance_to(HOME) > 60.)
 ## Broken off for good: another friend, bed, the title page. Nothing of it is written down.
 func stop() -> void:
 	var homing := mode == "home"
@@ -281,18 +307,27 @@ func stop() -> void:
 	supper.stop()
 	errand.stop()
 	who = ""
-	walk = null
-	way = []
-	heel = false
+	halt()
 	lamb_with = false
+	_lamb_home()
 	mist = 0.
 	_clear_glints()
 	looked = {}
 	main.sky.scene = ""
 	_hat(true)
+## It was lost in a chapter you walked out of: so it is in the field as before, and not waiting in the mist for ever.
+func _lamb_home() -> void:
+	if lamb.is_empty():
+		return
+	var l := flock.named("꼬마")
+	for k in lamb:
+		l[k] = lamb[k]
+	flock._place(l)
+	lamb = {}
 func _finish(r: int, pick: int) -> void:
 	if r != run:
 		return
+	lamb = {}
 	var s := rec(who)
 	s.done = steps(route(who)).find(step_) + 1
 	s.day = Purse.day()
@@ -629,7 +664,7 @@ func _four(r: int) -> void:
 	await say(["응. 뛰자. 나도 뛸게."] if a == 0 else ["응. 넌 귀가 밝으니까. 크게 부를게."])
 	shut()
 	var l := flock.named("꼬마")
-	Place.drop_solid("lamb")
+	lamb = {p = l.p, act = "graze", t = 4., low = 0., goal = null}
 	l.p = LOST[2]
 	l.act = "stay"
 	l.goal = null
@@ -1010,12 +1045,12 @@ func step(dt: float) -> void:
 				q.erase("secret")
 				_hat(true)
 			elif main.P.p.distance_to(q.p) < 12. and q.p.distance_to(ON) > .1: # going on, slowly, with her back to you
-				who = "mongeul"
-				if walk == null:
-					walk = ON
-					pace = .55
-				_walk(dt)
-				who = ""
+				walk = ON
+				pace = .55
+				way = stroll
+				_walk(dt, q)
+				stroll = way
+				halt()
 		elif away and main.sky.time == "day" and coda("mongeul") and not mongeul().get("secret", false):
 			_strolls()
 		if hiding():
@@ -1026,8 +1061,11 @@ func step(dt: float) -> void:
 				said_gone = true
 				main.toast("몽글이 안 보여요. 풀밭 어딘가에 있나 봐요")
 		return
+	if _gone():
+		leave_off()
+		return
 	_walk(dt)
-	if lamb_with:
+	if lamb_with and together(main.P.p, flock.named("꼬마").p):
 		var l := flock.named("꼬마")
 		var d: Vector2 = main.P.p - l.p
 		if d.length() > 1.2:
@@ -1046,9 +1084,14 @@ func step(dt: float) -> void:
 		"home":
 			if walk == null:
 				_home()
-func _walk(dt: float) -> void:
-	var q := her()
-	if heel and walk == null and q.p.distance_to(main.P.p) > 2.5:
+const FAR := 60. # nobody walks further than this in one go within a chapter
+## Two places one can walk between: under the same roof or both under the sky, and not at the two ends of the world.
+static func together(a: Vector2, b: Vector2) -> bool:
+	return a.is_finite() and b.is_finite() and Shop.inside_at(a) == Shop.inside_at(b) and a.distance_to(b) < FAR
+func _walk(dt: float, q := her()) -> void:
+	if heel and (not together(q.p, main.P.p) or q.get("rest", 0.) > main.sky.clock): # you are in another house, or where nobody can follow: they wait where they are
+		walk = null
+	elif heel and walk == null and q.p.distance_to(main.P.p) > 2.5:
 		walk = main.P.p + (q.p - main.P.p).normalized() * 1.7
 	if walk == null:
 		q.v = move_toward(q.get("v", 0.), 0., dt * 9.)
@@ -1060,6 +1103,7 @@ func _walk(dt: float) -> void:
 	if walk.distance_to(q.p) < .1:
 		walk = null
 		way = []
+		q.erase("stuck")
 		q.v = 0.
 		Place.put_solid(q.who, [q.p.x, q.p.y, .3, 0., 0.])
 		return
@@ -1068,6 +1112,9 @@ func _walk(dt: float) -> void:
 		way = []
 	if not way and not _clear(q.p, walk):
 		way = _round(q.p, walk)
+		if way.is_empty(): # there is none
+			_no_way(q)
+			return
 	while way.size() > 1 and (q.p.distance_to(way[0]) < .08 or q.p.distance_to(way[0]) < .4 and _clear(q.p, way[1])):
 		way.pop_front()
 	var e: Vector2 = (way[0] if way else walk) - q.p
@@ -1075,8 +1122,15 @@ func _walk(dt: float) -> void:
 	var to_: Vector2 = q.p + e.normalized() * minf(q.v * dt, e.length())
 	var got := Place.slide(q.p, to_, Place.walk_y(q.p.x, q.p.y), .22)
 	q.lost = q.get("lost", 0.) + dt if got.distance_to(q.p) < q.v * dt * .3 else 0.
-	if q.lost > 1.2: # should not happen; but no chapter may hang on it
+	if q.lost > 1.2 and (not heel and way.size() < 2 and walk.distance_to(q.p) < 1. or not Place.stand(q.p, .22) and not _aboard(q.p)): # the place itself: close in beside a table, on the edge of a mat. Or up from such a place
 		got = to_
+	elif q.lost > 1.2: # somebody has stepped into the way: another one, a few times. Never through a wall
+		q.lost = 0.
+		way = []
+		q.stuck = q.get("stuck", 0) + 1
+		if q.stuck > 4:
+			_no_way(q)
+			return
 	for s in flock.all: # they make way for her too
 		var d: Vector2 = s.p - got
 		if d.length() < .55 and s.act != "lie":
@@ -1086,35 +1140,106 @@ func _walk(dt: float) -> void:
 	q.home = lerp_angle(q.home, atan2(e.x, e.y), minf(1., dt * 9.))
 	q.p = got
 	q.fig.root.position = Vector3(got.x, Place.walk_y(got.x, got.y), got.y)
+## No chapter may hang on it, and nobody goes through a wall for it: who follows you waits, who was on the way home is home, and a scene is broken off, to be begun again.
+func _no_way(q: Dictionary) -> void:
+	push_warning("no way for %s from %s to %s" % [q.who, q.p, walk])
+	q.v = 0.
+	q.erase("lost")
+	q.erase("stuck")
+	Place.put_solid(q.who, [q.p.x, q.p.y, .3, 0., 0.])
+	var follows := heel
+	if follows:
+		q.rest = main.sky.clock + 3.
+	walk = null
+	way = []
+	if follows or not running() or q != her():
+		return
+	if mode == "home":
+		_home()
+	elif arrival.stage == "" and step_ > 0: # what is no chapter goes on from where they stand
+		leave_off()
 func _clear(a: Vector2, b: Vector2) -> bool:
 	var n := ceili(a.distance_to(b) / .25)
+	var y := Place.walk_y(a.x, a.y)
 	for i in range(1, n):
-		if not Place.stand(a.lerp(b, float(i) / n), .24):
+		var c := a.lerp(b, float(i) / n)
+		var h := Place.walk_y(c.x, c.y)
+		if absf(h - y) > .36 or not Place.stand(c, .24) and not _aboard(c):
 			return false
+		y = h
 	return true
 const CELL := .35
-func _round(a: Vector2, b: Vector2) -> Array:
-	var g := AStarGrid2D.new()
-	var from: Vector2 = a.min(b) - Vector2.ONE * 5.
-	var size := Vector2i(((a - b).abs() + Vector2.ONE * 10.) / CELL)
-	g.region = Rect2i(Vector2i.ZERO, size)
-	g.cell_size = Vector2.ONE * CELL
-	g.offset = from
-	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	g.update()
-	for x in size.x:
-		for y in size.y:
-			if not Place.stand(from + Vector2(x, y) * CELL, .25):
-				g.set_point_solid(Vector2i(x, y))
-	var cell := func(p: Vector2) -> Vector2i:
-		var c := Vector2i(((p - from) / CELL).round())
-		for r in 5:
-			for x in range(-r, r + 1):
-				for y in range(-r, r + 1):
-					if g.is_in_boundsv(c + Vector2i(x, y)) and not g.is_point_solid(c + Vector2i(x, y)):
-						return c + Vector2i(x, y)
-		return c
-	var l: Array = Array(g.get_point_path(cell.call(a), cell.call(b)))
+## On the planks of a pier or a bridge, with room for the feet.
+func _aboard(c: Vector2) -> bool:
+	return Place.span(c.x, c.y).size() > 0 and Place._ok(c, c, Place.walk_y(c.x, c.y), .22)
+const MOST := 5000 # cells looked at before one says there is no way
+static var widest := 0 # the largest search so far: for the checks
+func _round(a: Vector2, b: Vector2) -> Array: # [] when there is no such way
+	if not together(a, b):
+		return []
+	# only the cells on the way are ever looked at: a whole field of them would be seen as a stop
+	var high := {} # how high one stands there; INF where nobody does
+	var h := func(k: Vector2i) -> float:
+		if not high.has(k):
+			var c := a + Vector2(k) * CELL
+			high[k] = Place.walk_y(c.x, c.y) if Place.stand(c, .25) or _aboard(c) else INF
+		return high[k]
+	var near := func(p: Vector2, more: float) -> Array: # free cells about it: the nearest, and those hardly further. Among rocks and tables it may lead nowhere
+		var c := Vector2i(((p - a) / CELL).round())
+		var o_ := []
+		for x in range(-4, 5):
+			for y in range(-4, 5):
+				if h.call(c + Vector2i(x, y)) < INF:
+					o_.append([p.distance_to(a + Vector2(c + Vector2i(x, y)) * CELL), c + Vector2i(x, y)])
+		o_.sort()
+		return o_.filter(func(q): return q[0] <= o_[0][0] + more)
+	var ends := {}
+	for q in near.call(b, .1 if Place.stand(b, .25) or _aboard(b) else .5):
+		ends[q[1]] = true
+	var cost := {}
+	var from := {}
+	var todo := {} # by how long the whole would be
+	var low := 1 << 30
+	var add := func(k: Vector2i, u: float) -> int:
+		var at := int((u + (a + Vector2(k) * CELL).distance_to(b) * 1.05) / .2)
+		if not todo.has(at):
+			todo[at] = []
+		todo[at].append(k)
+		return at
+	for q in near.call(a, .1 if Place.stand(a, .25) or _aboard(a) else .7):
+		cost[q[1]] = q[0]
+		low = mini(low, add.call(q[1], q[0]))
+	var done := {}
+	var got = null
+	var most := low + 400
+	while low < most and ends and done.size() < MOST:
+		if not todo.get(low):
+			low += 1
+			continue
+		var k: Vector2i = todo[low].pop_back()
+		if done.has(k):
+			continue
+		done[k] = true
+		if ends.has(k):
+			got = k
+			break
+		var y: float = h.call(k)
+		for v: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+			var n := k + v
+			if done.has(n) or absf(h.call(n) - y) > .36 or v.x and v.y and (absf(h.call(k + Vector2i(v.x, 0)) - y) > .36 or absf(h.call(k + Vector2i(0, v.y)) - y) > .36):
+				continue
+			var u: float = cost[k] + Vector2(v).length() * CELL
+			if u < cost.get(n, INF):
+				cost[n] = u
+				from[n] = k
+				low = mini(low, add.call(n, u))
+	widest = maxi(widest, high.size())
+	if got == null:
+		return []
+	var l := [a + Vector2(got) * CELL]
+	while from.has(got):
+		got = from[got]
+		l.push_front(a + Vector2(got) * CELL)
 	var o := []
 	var at_ := a
 	for i in range(1, l.size()): # only the corners

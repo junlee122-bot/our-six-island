@@ -790,7 +790,7 @@ func step(dt: float) -> void:
 			return
 		var k := room_for(s.who, s.step_) if ROOM.has(s.who) else ""
 		if ROOM.has(s.who) and main.shop.going.is_empty() and (main.shop.id != k if k else main.shop.inside() or main.P.p.distance_to(ANVIL) > 40.):
-			s.stop() # you have gone; it can be begun again any day
+			s.leave_off() # you have gone; it can be begun again any day
 		return
 	_cups()
 	_dropped()

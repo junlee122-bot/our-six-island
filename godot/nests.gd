@@ -197,6 +197,8 @@ func _door(k: String) -> Array:
 			return [p, at_]
 	return [p, Place.free_near(out_ + way)]
 func knock(k: String) -> void:
+	if s.running() and s.step_ > 0 and s.mode != "home" and s.arrival.stage == "" and room == "" and not s.who in people(k) and not main.talking: # a chapter that waits somewhere behind you: you have gone to see somebody else
+		s.leave_off()
 	if s.running() or not out.is_empty() or main.haul.busy():
 		if main.haul.busy():
 			main.toast("두 손이 차 있어요")

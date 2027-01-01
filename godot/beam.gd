@@ -867,7 +867,7 @@ func step(dt: float) -> void:
 	if boat:
 		_float(dt)
 	if s.running() and s.who in WHO and s.step_ > 0 and main.shop.going.is_empty() and s.seeds.dim_to < .5 and s.seeds.dim < .5 and _gone():
-		s.stop() # you have gone; it can be begun again any day
+		s.leave_off() # you have gone; it can be begun again any day
 	if greeted == Purse.day() or main.sky.time != "night" or main.sky.scene != "" or main.shop.inside() or not main.started or main.title.visible or main.talking or s.running() or main.c.wide or s.pick_of("gabung", 14) < 0 or int(s.rec("gabung").day) == Purse.day():
 		out_t = 0.
 		return
