@@ -968,7 +968,7 @@ func _catching(dt: float) -> void:
 	alone -= dt
 	if alone <= 0.:
 		alone = randf_range(7., 16.)
-		var l := crowd.filter(func(q): return q.p.distance_to(P.p) < 15. and q.p.distance_to(P.p) > 2.4 and q.act in ["idle", "sit"] and q.fig.feel == "" and not bite.at(q) and not (talking and mate.who == q.who))
+		var l := crowd.filter(func(q): return q.p.distance_to(P.p) < 15. and q.p.distance_to(P.p) > 2.4 and q.act in ["idle", "sit"] and q.fig.feel == "" and not bite.at(q) and not q.get("secret", false) and not (talking and mate.who == q.who))
 		if l:
 			var q: Dictionary = l.pick_random()
 			var own: Array = Feel.own(q.who)[3]

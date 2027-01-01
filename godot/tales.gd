@@ -19,7 +19,7 @@ const DOOR := Vector2(33.52, -39.89) # of 뚜깡's own mending room, the only on
 const TITLES := {ttukkang = {14: "깡, 깡깡", 30: "멀쩡해진 문", 45: "걸어 둔 벽", 60: "못 고친 하나", 100: "금을 따라"},
 	charong = {14: "손님 칸", 30: "한 번에 맞히기", 45: "풀지 않은 보자기", 60: "향이 없던 겨울", 100: "이름 붙이기"}}
 ## Where each can be begun and is played: a room, or before the smithy by daylight.
-const ROOM := {ttukkang = {60: "mend", 100: "mend"}, charong = {14: "tea", 30: "tea", 45: "pantry", 60: "pantry", 100: "pantry"}}
+static var ROOM := {ttukkang = {60: "mend", 100: "mend"}, charong = {14: "tea", 30: "tea", 45: "pantry", 60: "pantry", 100: "pantry"}}.merged(Crumb.ROOM)
 const NOTES := {ttukkang = {14: "해 있을 때 대장간 앞으로 와. 말은 안 해도 돼. 나도 안 할 거야.", 30: "문 얘기면 나 아니야. 안 물어봤어도 나 아니야. 해 있을 때 대장간 앞에 있을 거고.",
 		45: "대장간 옆 벽 봤어? 안 봤으면 됐어. 봤으면 와. 해 있을 때.", 60: "밤에 방으로 와. 문 안 잠가. 고칠 거 있는 건 아니고. 못 고친 거 하나 있어.", 100: "놋쇠 녹여 뒀어. 밤에 와. 손이 두 사람 거 필요해."},
 	charong = {14: "낮에 찻집으로 한번 와요. 급한 건 아니고요. 물은 늘 올려 두니까요.", 30: "오늘 낮에는 주문하지 말고 앉아 계세요. 제가 한번 맞혀 볼게요. 그다음엔 부탁 하나만요.",
@@ -92,6 +92,9 @@ func begin(w: String, step_: int, r: int) -> void:
 		return
 	if w in Beam.WHO:
 		s.beam.begin(w, step_, r)
+		return
+	if w in Crumb.WHO:
+		s.crumb.begin(step_, r)
 		return
 	match "%s%d" % [w, step_]:
 		"ttukkang14": _clang(r)
