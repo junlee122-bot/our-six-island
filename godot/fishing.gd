@@ -1,5 +1,5 @@
 class_name Fishing extends Node3D
-## One cast from the swing to the catch: cast → wait → bite → strike → fight → land → show, or miss.
+## One cast from the swing to the catch: cast → wait → bite → strike → fight → land → show → stow or free, or miss.
 ## It poses the angler, bends the rod, lays the line and moves the fish. main.gd asks it what the button means.
 const LONG := 1.75 # the rod
 ## One stance: arms (forward, twist, outward), forearms, body, legs; `el` is how high the rod points, from straight ahead.
@@ -17,6 +17,7 @@ const STANCE := {
 	offer = {aL = Vector3(-.98, 0, .04), aR = Vector3(-.98, 0, -.04), fL = -.62, fR = -.62, lean = -.07, tw = 0., hx = -.03, hy = 0., hz = .07, bz = 0., L = Vector2(.06, -.06), K = Vector2(.05, .05), el = 1.45},
 	hug = {aL = Vector3(-.82, 0, .1), aR = Vector3(-.82, 0, -.1), fL = -.85, fR = -.85, lean = -.26, tw = 0., hx = .06, hy = -.05, hz = .1, bz = 0., L = Vector2(-.3, -.22), K = Vector2(.5, .46), el = 1.45},
 	stow = {aL = Vector3(-.5, 0, .1), aR = Vector3(.55, 0, -.32), fL = -.9, fR = -.95, lean = .1, tw = -.34, hx = .16, hy = -.02, hz = -.1, bz = .03, L = Vector2(.06, -.06), K = Vector2(.1, .12), el = 1.45},
+	bow = {aL = Vector3(-.78, 0, .06), aR = Vector3(-.78, 0, -.06), fL = -.3, fR = -.3, lean = .62, tw = 0., hx = .12, hy = -.24, hz = 0., bz = 0., L = Vector2(-1.3, -.5), K = Vector2(1.3, 1.5), el = 1.45},
 	reel_back = {aL = Vector3(-2., 0, .5), aR = Vector3(-1.9, 0, -.5), fL = -.3, fR = -.3, lean = -.5, tw = .2, hx = .2, hy = 0., hz = .1, bz = .1, L = Vector2(-.95, .2), K = Vector2(.1, .5), el = 1.9},
 	sat = {aL = Vector3(.5, 0, .5), aR = Vector3(.45, 0, -.5), fL = -.25, fR = -.25, lean = -.16, tw = 0., hx = .2, hy = -.27, hz = -.12, bz = 0., L = Vector2(-1.5, -1.3), K = Vector2(.15, .35), el = 1.2}}
 var main: Node3D
@@ -41,6 +42,12 @@ var step_t := 0.
 var bot := false
 var off := false # holding up something from the bag
 var told := false # how the net works, said once
+var sure := false # asked whether it is to go back into the water
+var again := false # it was caught some time ago, and you have not said yet
+var full_told := false
+var held_told := ""
+var brink := Vector3.ZERO # where it is given back to the water
+var saw := {} # who spoke of it, and on which day
 var pull := 0.
 var bend := Vector3.ZERO
 var bend_v := Vector3.ZERO
@@ -148,6 +155,8 @@ static func _blob(u: float) -> Vector2:
 	var a := u * TAU
 	return Vector2(sin(a) * .2 * (1. - .35 * cos(a + PI)), cos(a) * .5) if absf(cos(a)) < .93 or cos(a) > 0. else Vector2(sin(a) * .55, -.56)
 
+## What somebody says who sees you give one back, once a day.
+const SAW := {lux = "어, 꼬리 봤어? 돌아갈 땐 더 빠르네.", mongeul = "저기까지 내가 눈으로 배웅했어.", charong = "손 시리겠어요. 잔 하나 데워 둘게요."}
 func start(from: Vector2, facing: float) -> void:
 	way = Vector2(sin(facing), cos(facing))
 	var far := 2.6
@@ -159,6 +168,19 @@ func start(from: Vector2, facing: float) -> void:
 	var w := from + way * far
 	out_ = Vector3(w.x, Place.water(w.x, w.y), w.y)
 	on = true
+	off = false
+	var h: Dictionary = main.purse.held()
+	if h: # first the one that is still in your hands
+		again = true
+		kind = h.k
+		cm = h.cm
+		_clear()
+		fish = Fish.make(kind)
+		add_child(fish)
+		hook = out_
+		_go("show")
+		return
+	again = false
 	_again()
 
 ## The hour as the fish count it: the last three minutes of the night, when it grows light, are an hour of their own.
@@ -182,7 +204,14 @@ func _clear() -> void:
 	reel.visible = false
 
 func stop() -> void:
-	if on and phase in ["land", "show", "stow"] and not off:
+	if on and phase in ["land", "show"] and not off and main.purse.held(): # you walked on: it comes along
+		if main.purse.pocket():
+			phase = "stow"
+			main.keep()
+		else:
+			held_told = main.me.who
+			main.toast("가방에 자리가 없어요. %s 한 마리는 아직 손에 있어요" % Fish.KINDS[kind].name)
+	if on and phase == "stow" and not off:
 		main.hud.gain("%s 한 마리 · 가방에" % Fish.KINDS[kind].name)
 	off = false
 	on = false
@@ -226,24 +255,42 @@ func _go(p: String) -> void:
 			var q: Dictionary = Fish.KINDS[kind]
 			cm = snappedf(lerpf(q.cm[0], q.cm[1], pow(randf(), 1.5)), .1)
 			var first: bool = not main.purse.mine().best.has(kind)
-			best = main.purse.add(kind, cm) # yours from this moment, whatever you do next
+			best = main.purse.land(kind, cm) # yours from this moment, whatever you do next
 			main.knack.caught(first)
 			main.keep()
 			_splash(hook, 2.)
 			main.P.fig.smile = 9.
 		"show":
-			spark.global_position = _palm()
-			spark.restart()
-			var q: Dictionary = Fish.KINDS[kind]
-			if off: # from the bag: nothing new comes in
-				main.hud.catch_card(q.name, cm, q.say, false, false)
-			else:
-				main.hud.catch_card(q.name, cm, q.say, best)
+			sure = false
+			if not again:
+				spark.global_position = _palm()
+				spark.restart()
+			_card()
+		"free":
+			main.hud.card.visible = false
+			main.P.want = atan2(way.x, way.y)
+			brink = out_
+			for i in 42: # the nearest water before your feet
+				var q := Vector2(main.P.p.x, main.P.p.y) + way * (.6 + i * .1)
+				if not Place.span(q.x, q.y) and Place.water(q.x, q.y) - Place.ground(q.x, q.y) > .25:
+					brink = Vector3(q.x, Place.water(q.x, q.y), q.y)
+					break
 		"miss":
 			reel.visible = false
 			_splash(hook, .8)
 			main.toast("놓쳤어요. 물고기는 유유히 돌아갔어요")
 
+func _card() -> void:
+	var q: Dictionary = Fish.KINDS[kind]
+	if off: # from the bag: nothing new comes in
+		main.hud.catch_card(q.name, cm, q.say, false, false)
+		return
+	var more := "%s범에 팔려요" % Purse.num(Purse.worth(kind))
+	if Fish.stands(kind) and not main.hall.has(kind):
+		more += "  ·  박물관에 아직 없어요"
+	if not main.purse.fits(kind):
+		more += "  ·  가방에 자리가 없어요"
+	main.hud.catch_card(q.name, cm, "물로 돌려보낼까요?" if sure else "아까 잡은 한 마리, 어떻게 할까요?" if again else q.say, best and not again, not again, "도감과 길이는 그대로 남아요" if sure else more)
 ## What the button says now.
 func button() -> Array:
 	match phase:
@@ -254,20 +301,45 @@ func button() -> Array:
 		"fight":
 			return []
 		"show":
-			return ["hook", "가방에 넣기"] if t > .9 else []
+			return [] if t <= .9 else ["hook", "가방에 넣기" if off else "좀 더 볼래요" if sure else "가방에 담기" if main.purse.fits(kind) else "나중에 고르기"]
+		"free":
+			return []
 	return ["stop", "낚시 그만"]
+
+## And the other one beside it: to let it go.
+func other() -> String:
+	return "" if not on or phase != "show" or off or t <= .9 else "놓아줄게요" if sure else "놓아주기"
+func give_back() -> void:
+	if other() == "":
+		return
+	if not sure: # asked once
+		sure = true
+		_card()
+		return
+	if main.purse.let_go():
+		main.keep()
+		_go("free")
 
 func press() -> void:
 	match phase:
 		"bite":
 			_go("strike")
 		"show":
-			if t > .9:
+			if t <= .9:
+				return
+			if sure:
+				sure = false
+				_card()
+			elif off or main.purse.pocket():
+				if not off:
+					main.keep()
 				main.hud.card.visible = false
 				_go("stow")
+			else:
+				main.stop()
 
 func busy() -> bool: # what must not be broken off by a stray tap
-	return on and phase in ["bite", "strike", "fight", "land", "stow"] or on and phase == "show" and t < .9
+	return on and phase in ["bite", "strike", "fight", "land", "stow", "free"] or on and phase == "show" and t < .9
 
 func _held() -> bool:
 	return bot and fight.bot() or not bot and (Input.is_physical_key_pressed(KEY_E) or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
@@ -281,6 +353,10 @@ func step(dt: float) -> void:
 			r.scale = Vector3(1, .25, 1) * lerpf(.12, r.get_meta("s"), 1. - pow(1. - a / 1.1, 2.))
 			(r.material_override as StandardMaterial3D).albedo_color.a = .7 * (1. - a / 1.1)
 	if not on:
+		var h: Dictionary = main.purse.held()
+		if h and held_told != main.me.who and main.started and main.P.act == "idle" and main.P.v > .5 and not main.talking: # from the last time
+			held_told = main.me.who
+			main.toast("아까 잡은 %s 한 마리가 아직 손에 있어요. 가방을 열면 담고, 물가에서는 놓아줄 수 있어요" % Fish.KINDS[h.k].name)
 		return
 	t += dt
 	clock += dt
@@ -328,11 +404,30 @@ func step(dt: float) -> void:
 			if t > .7:
 				main.stop()
 				return
+		"free":
+			if t > .92 and t - dt <= .92:
+				_splash(brink, .25 + .5 * Fish.KINDS[kind].size)
+			if t > 1.2 and t - dt <= 1.2:
+				_ring(brink + Vector3(way.x, 0, way.y) * .5, .5)
+				_seen()
+			if t > 1.65:
+				main.stop()
+				return
 		"miss":
 			if t > 2.1:
 				main.stop()
 				return
 	_pose(dt)
+
+func _seen() -> void:
+	for w in SAW:
+		if saw.get(w) == Kst.day():
+			continue
+		var b: Dictionary = main.story.nests.body(w)
+		if b and not b.get("secret", false) and b.fig.root.visible and main.P.p.distance_to(b.p) < 9.:
+			saw[w] = Kst.day()
+			main.hud.bubble(w, SAW[w])
+			return
 
 func _mix(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 	var o := {}
@@ -400,6 +495,10 @@ func _pose(dt: float) -> void:
 		"stow": # the bag hangs at the back of the right hip
 			q = _mix(_held_pose(), S.stow, ease(t / .32, -1.6))
 			q.hx += .1 * sin(minf(t / .6, 1.) * PI)
+		"free":
+			q = _mix(_held_pose(), S.bow, ease(t / .6, -1.7)) if t < .9 else _mix(S.bow, S.hold, ease((t - 1.3) / .35, -1.6))
+			if t > 1.3: # a shake of the wet hand
+				q.aR.x += .3 * sin(clock * 40.) * smoothstep(1.65, 1.35, t)
 		"miss":
 			q = _mix(S.fight, S.reel_back, ease(t / .16, .5))
 			q.aL.x += .35 * sin(clock * 17.) * smoothstep(.6, .1, t)
@@ -434,7 +533,7 @@ func _palm() -> Vector3:
 func draw(dt: float) -> void:
 	var bob: Node3D = main.bob
 	rod_i.visible = on and not off
-	line_i.visible = on and not phase in ["show", "miss", "stow"] and not (phase == "cast" and t < .5)
+	line_i.visible = on and not phase in ["show", "miss", "stow", "free"] and not (phase == "cast" and t < .5)
 	if not on:
 		return
 	var b: Basis = Basis(Vector3.UP, main.P.fig.root.rotation.y)
@@ -452,7 +551,7 @@ func draw(dt: float) -> void:
 		hook = hook.lerp(Vector3(to.x, water, to.z), 1. - exp(-dt * 6.))
 	# --- rod
 	var hand := _bone("handR")
-	var standing := phase in ["show", "stow"] or phase == "land" and t > .5
+	var standing := phase in ["show", "stow", "free"] or phase == "land" and t > .5
 	if standing:
 		if stake == Transform3D() or phase == "land" and t < .56:
 			var g2 := main.P.fig.root.position as Vector3
@@ -522,7 +621,7 @@ func draw(dt: float) -> void:
 	# --- the fish out of the water
 	if not fish:
 		return
-	fish.visible = phase in ["land", "show", "stow"]
+	fish.visible = phase in ["land", "show", "stow", "free"]
 	if phase == "land":
 		var k := smoothstep(.12, .98, t)
 		var c0 := hook + Vector3(0, -.15, 0)
@@ -536,6 +635,26 @@ func draw(dt: float) -> void:
 			spray.global_position = p
 			if not spray.emitting:
 				spray.restart()
+	elif phase == "free":
+		var sz: float = Fish.KINDS[kind].size
+		var go := way.rotated(.9 * smoothstep(1., 1.4, t)) # one turn, and away
+		var nose := Basis(Vector3.UP, atan2(go.x, go.y))
+		var p := _palm() + Vector3(0, .06, 0)
+		var drop := smoothstep(.62, .92, t)
+		if t < .92:
+			nose = nose * Basis(Vector3.RIGHT, .5 * sin(drop * PI))
+			p = p.lerp(brink, drop) + Vector3(0, .22 * sin(drop * PI), 0)
+			if t < .5: # the head comes round to the water
+				nose = fish.global_basis.orthonormalized().slerp(nose, smoothstep(0., .5, t) * .3)
+		else:
+			p = brink + Vector3(go.x, 0, go.y) * 2.6 * pow(t - .92, 1.4) + Vector3(0, -.5 * smoothstep(.92, 1.6, t), 0)
+		fish.global_basis = nose.scaled(Vector3.ONE * sz)
+		fish.global_position = p
+		fish.swim(dt, .05 + .2 * drop, .8 + 2. * drop)
+		shade.visible = t > .95
+		shade.position = Vector3(p.x, brink.y + .012, p.z)
+		shade.rotation.y = atan2(go.x, go.y)
+		shade.scale = Vector3.ONE * sz * 1.25 * smoothstep(1.65, 1.3, t)
 	elif phase == "stow":
 		var k := smoothstep(.12, .52, t)
 		var hip: Vector3 = _bone("hips") + side * .2 - fwd * .16 + Vector3(0, .1, 0)

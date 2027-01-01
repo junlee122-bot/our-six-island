@@ -497,7 +497,7 @@ func _bag() -> void:
 		_words(p, k.name, Rect2(700, 372, 610, 62), 48, INK, true, true)
 		_words(p, k.say, Rect2(720, 444, 570, 36), 23, INK, true)
 		var knows: bool = q.k in m.known or mode == "sell"
-		_words(p, ("가장 큰 것 %.1f cm" % q.cm if Goods.is_fish(q.k) else "%d개 있어요" % q.n) + (" · 잡화점에 팔면 %s범" % Purse.num(k.sell) if knows else ""), Rect2(700, 488, 610, 34), 21, SOFT, true)
+		_words(p, (("%.1f cm" if q.n == 1 else "%d마리 · 가장 큰 것 %%.1f cm" % q.n) % q.cm if Goods.is_fish(q.k) and q.cm > 0. else "%d마리 있어요" % q.n if Goods.is_fish(q.k) else "%d개 있어요" % q.n) + (" · 잡화점에 팔면 %s범" % Purse.num(k.sell) if knows else ""), Rect2(700, 488, 610, 34), 21, SOFT, true)
 		if mode == "gift":
 			var r: Dictionary = main.bond.of(main.mate.who)
 			if r.tastes.has(q.k):

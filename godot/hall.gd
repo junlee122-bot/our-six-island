@@ -72,8 +72,8 @@ func give(l: Array) -> void:
 	for k in l:
 		var i: int = p.mine().bag.find_custom(func(q): return q.k == k)
 		if i >= 0 and not has(k):
-			g.append([k, float(p.mine().bag[i].cm)])
-			p.use(k, 1)
+			p.take(i)
+			g.append([k, p.long])
 	if g.is_empty():
 		return
 	p.mine().gift = {id = "gift-%x-%x" % [int(Time.get_unix_time_from_system() * 1000.), randi()], l = g, home = false}

@@ -118,7 +118,8 @@ func _init() -> void:
 		p.mine().bag.append({k = "minnow", n = 20, cm = 9.})
 	m.P.p = Vector2(60, -27)
 	m.doing("fish")
-	ok("a full bag: no fishing, nothing lost", m.P.act == "idle" and not m.sea.on)
+	ok("a full bag: you may fish all the same", m.P.act == "fish" and m.sea.on)
+	m.stop()
 	var g := Purse.new() # what the museum was given is kept, and nonsense is not
 	g.museum = {carp = "hohyeon", nothing_like_it = "minjae"}
 	g.save("user://check-museum.json")

@@ -134,8 +134,8 @@ func lend(id: String, s: int, k: String) -> void:
 	var i: int = m.bag.find_custom(func(q): return q.k == k)
 	if i < 0 or id == "" or mine_at(id, s):
 		return
-	var cm: float = m.bag[i].cm
 	main.purse.take(i)
+	var cm: float = main.purse.long
 	var q := find(id)
 	var n := 1 + maxi(times(q.did.get("a%d" % s, {}).get(me())), times(q.did.get("b%d" % s, {}).get(me()))) if q else 1
 	if not m.has("lent"):

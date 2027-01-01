@@ -36,7 +36,7 @@ func held(k: int, s: float) -> void:
 	pass_(s)
 	key(k, false)
 func bag() -> int:
-	return m.purse.mine().bag.reduce(func(n, q): return n + q.n, 0)
+	return m.purse.mine().bag.reduce(func(n, q): return n + q.n, 0) + int(m.purse.mine().has("held")) # one in your hands is yours too
 func walks() -> bool: # on their feet, in the light, and able to walk
 	var from: Vector2 = m.P.p
 	var far := 0.

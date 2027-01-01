@@ -210,7 +210,7 @@ func step(dt: float) -> void:
 	pt.rod.visible = false
 	pt.bun.visible = act == "eat" and fig.food == "bun"
 	if act == "fish":
-		fig.cast = Fishing.STANCE.get({cast = "throw", bite = "watch", strike = "strike", fight = "fight", land = "haul", show = "offer", stow = "stow"}.get(is_.get("pose", ""), "hold"), Fishing.STANCE.hold)
+		fig.cast = Fishing.STANCE.get({cast = "throw", bite = "watch", strike = "strike", fight = "fight", land = "haul", show = "offer", stow = "stow", free = "bow"}.get(is_.get("pose", ""), "hold"), Fishing.STANCE.hold)
 	if act == "swim":
 		fig.pit_to = 1.8 if is_.get("wet", 0) == 2 else .3 + .55 * clampf(v / 1.2, 0., 1.)
 	if hop >= 0.:

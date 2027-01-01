@@ -27,6 +27,7 @@ var ui: Font = load("res://fonts/GothicA1-Bold.ttf")
 var sign_font: Font = load("res://fonts/YeonSung.ttf")
 var root := Control.new()
 var act := Button.new()
+var act2 := Button.new() # what else can be done, beside it
 var tags := []
 var toast := Label.new()
 var hint := Label.new()
@@ -301,7 +302,7 @@ func _menu() -> void:
 	keys.add_theme_constant_override("v_separation", 7)
 	keys.visible = false
 	r.add_child(keys)
-	for o in [["걷기, 달리기", "WASD, Shift"], ["하기, 말 걸기", "E"], ["앉기, 눕기, 기대기", "X"], ["마음, 몸짓", "F"], ["헤엄치기", "Z"], ["잠자리채", "N"], ["살금살금", "Ctrl"], ["둘러보기", "끌기 (낚시할 땐 오른쪽 단추)"], ["가까이, 멀리", "휠"], ["내 집 꾸미기", "B, R, T"], ["허풍 카드", "1~5, Enter, L, Space, V"]]:
+	for o in [["걷기, 달리기", "WASD, Shift"], ["하기, 말 걸기", "E"], ["앉기, 눕기, 기대기", "X"], ["마음, 몸짓", "F"], ["잡은 물고기 놓아주기", "G"], ["헤엄치기", "Z"], ["잠자리채", "N"], ["살금살금", "Ctrl"], ["둘러보기", "끌기 (낚시할 땐 오른쪽 단추)"], ["가까이, 멀리", "휠"], ["내 집 꾸미기", "B, R, T"], ["허풍 카드", "1~5, Enter, L, Space, V"]]:
 		for i in 2:
 			var q := _label(Label.new(), 19, INK_ if i == 0 else TEAL, Color(0, 0, 0, 0))
 			q.text = o[i]
@@ -701,6 +702,10 @@ func _init() -> void:
 	act.add_theme_font_size_override("font_size", 22)
 	act.pressed.connect(func(): did.emit("act"))
 	_center(act, -92)
+	_btn(act2, "", CREAM, INK_)
+	act2.add_theme_font_size_override("font_size", 22)
+	act2.pressed.connect(func(): did.emit("free"))
+	_center(act2, -92)
 	_center(_label(hint, 18), -160)
 	hint.text = "WASD 걷기 · Shift 달리기 · 누른 곳으로 걸어가요 · X 앉기, 눕기, 기대기 · F 마음 · Ctrl 살금살금 · Z 헤엄 · 끌면 하늘까지 둘러봐요"
 	# Ten small faces in a row: a key each, or a press.
@@ -990,7 +995,7 @@ func reel_at(r: Control, at: Vector2) -> void:
 		var s := root.size
 		r.position = Vector2(clampf(at.x + 120., 20., s.x - r.size.x - 20.), clampf(at.y - r.size.y * .62, 20., s.y - r.size.y - 40.))
 
-func catch_card(name: String, cm: float, say: String, more: bool, new := true) -> void:
+func catch_card(name: String, cm: float, say: String, more: bool, new := true, foot := "") -> void:
 	if not card_l:
 		var b := StyleBoxFlat.new()
 		b.bg_color = PAPER
@@ -1008,7 +1013,7 @@ func catch_card(name: String, cm: float, say: String, more: bool, new := true) -
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 3)
 		card.add_child(v)
-		for q in [[sign_font, 30, TEAL], [ui, 17, RED], [ui, 16, INK]]:
+		for q in [[sign_font, 30, TEAL], [ui, 17, RED], [ui, 16, INK], [ui, 15, INK]]:
 			var l := Label.new()
 			l.add_theme_font_override("font", q[0])
 			l.add_theme_font_size_override("font_size", q[1])
@@ -1025,6 +1030,9 @@ func catch_card(name: String, cm: float, say: String, more: bool, new := true) -
 	card_l[0].text = name + ("를" if (name.unicode_at(name.length() - 1) - 0xAC00) % 28 == 0 else "을") + " 낚았어요!" if new else name
 	card_l[1].text = "%.1f cm" % cm + ("  ·  지금까지 가장 커요" if more else "")
 	card_l[2].text = say
+	card_l[3].text = foot
+	card_l[3].visible = foot != ""
+	card.reset_size()
 	card.visible = true
 
 func _center(c: Control, y: float) -> void:

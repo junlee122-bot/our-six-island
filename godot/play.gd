@@ -1022,6 +1022,7 @@ static func _uphill(p: Vector2) -> Vector2:
 	for v in Place.SIDE:
 		g += v * Place.ground(p.x + v.x * 3., p.y + v.y * 3.)
 	return g.normalized()
+var round_ := [] # [where, which way]: swimming round a stone to where one gets up
 func paddle(d: Vector2, run: bool, dt: float) -> void:
 	var P = main.P
 	if not dip.is_empty():
@@ -1034,7 +1035,17 @@ func paddle(d: Vector2, run: bool, dt: float) -> void:
 	var push := .55 + .75 * float(fposmod(P.fig.stroke, 1.) < .42) # faster while the arms pull
 	var to: Vector2 = P.p + d * P.v * push * dt
 	var q = null
-	if not swims(to) and not deep and d.dot(_uphill(P.p)) > .6: # straight at the land: out, and not along it
+	if round_:
+		var left: Vector2 = round_[0] - P.p
+		if deep or d.dot(round_[1]) < .7 or left.length() > 2.3: # another way, then
+			round_ = []
+		elif left.length() > .03:
+			P.p += left.limit_length(P.v * push * dt)
+			return
+		else:
+			q = ashore(P.p, round_[1])
+			round_ = []
+	if q == null and not swims(to) and not deep and d.dot(_uphill(P.p)) > .6: # straight at the land: out, and not along it
 		q = ashore(P.p, d)
 	if q == null:
 		for a in [0., .6, -.6, 1.15, -1.15]:
@@ -1045,6 +1056,13 @@ func paddle(d: Vector2, run: bool, dt: float) -> void:
 		if deep:
 			return
 		q = ashore(P.p, d)
+		if q == null: # a stone on the bank right before you: round it, to where one gets up
+			for o in [.5, -.5, 1., -1., 1.5, -1.5, 2., -2.]:
+				for b in [0., .35, .7]:
+					var to_: Vector2 = P.p + d.orthogonal() * o - d * b
+					if swims(to_) and swims(P.p.lerp(to_, .6)) and ashore(to_, d) != null:
+						round_ = [to_, d]
+						return
 	if q != null: # out you climb
 		var top = null
 		if P.p.distance_to(q) > 2. or Place.walk_y(q.x, q.y) - Place.water(P.p.x, P.p.y) >= 1.:

@@ -382,6 +382,13 @@ func open_book(mode: String) -> void:
 	if talking and not mode in ["sell", "gift"]: # the shopkeeper looks on from beside you
 		c.yaw = wrapf(atan2(mate.p.x - P.p.x, mate.p.y - P.p.y) + PI + .55, -PI, PI)
 	turned = 0
+	if purse.held(): # the one in your hands goes in first
+		var k: String = purse.held().k
+		if purse.pocket():
+			hud.gain("%s 한 마리 · 가방에" % Fish.KINDS[k].name)
+			keep()
+		elif mode == "bag":
+			toast("가방에 자리가 없어요. %s 한 마리는 아직 손에 있어요" % Fish.KINDS[k].name)
 	book.open(mode)
 func book_closed(mode: String, did: bool) -> void:
 	hud.title.visible = true
@@ -995,7 +1002,7 @@ func _flag() -> void:
 
 func doing(k: String) -> void:
 	begin()
-	if talking or not shop.going.is_empty():
+	if talking or not shop.going.is_empty() or sea.on and sea.phase == "free": # a second and a half, and it is on its way
 		return
 	if k.begins_with("feel-") and not ride.busy():
 		feel(k.substr(5))
@@ -1261,14 +1268,16 @@ func doing(k: String) -> void:
 			open_book(k)
 		"fish":
 			stop()
-			if not purse.room():
-				toast("가방이 꽉 찼어요. 등불 잡화점에서 비우고 오세요")
-				return
+			if not purse.room() and not sea.full_told and not purse.held():
+				sea.full_told = true
+				toast("가방이 꽉 찼어요. 들어갈 자리가 없는 물고기는 놓아줄 수 있어요")
 			P.want = float(Place.shore(P.p, P.a))
 			P.act = "fish"
 			sea.start(P.p, P.want)
 		"hook":
 			sea.press()
+		"free":
+			sea.give_back()
 
 # ---- talk
 var kept_face := "" # what a present put on it
@@ -1535,6 +1544,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				doing("feel-" + Feel.ORDER[e.physical_keycode - KEY_1])
 			KEY_0:
 				doing("feel-" + Feel.ORDER[9])
+			KEY_G:
+				doing("free")
 			KEY_C:
 				open_book("wardrobe")
 			KEY_TAB:
@@ -2017,6 +2028,13 @@ func labels(dt := 0.) -> void:
 	if n:
 		hud.act.text = "E   " + n[1]
 		hud.act.modulate = Color(1.25, 1.1, .7) if n[0] == "hook" else Color.WHITE
+	hud.act2.visible = hud.act.visible and sea.other() != ""
+	if hud.act2.visible:
+		hud.act2.text = "G   " + sea.other()
+	for q in [[hud.act, -1., hud.act2], [hud.act2, 1., hud.act]]: # side by side
+		var off: float = q[1] * (q[2].size.x + 14.) * .5 if hud.act2.visible else 0.
+		q[0].offset_left = off
+		q[0].offset_right = off
 
 const SHORE := 2.4 # the plaza's height, where the weather was first hung
 func _name(l: Label, yes: bool, at: Vector3, pin: bool) -> void:

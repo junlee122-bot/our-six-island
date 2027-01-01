@@ -32,7 +32,7 @@ func _init() -> void:
 					out[k] = out.get(k, 0) + 1
 			if m.sea.phase == "show" and m.sea.t > 1.5:
 				var b: Array = m.nearest()
-				if b != ["hook", "가방에 넣기"]:
+				if b != ["hook", "가방에 담기"] or m.sea.other() != "놓아주기":
 					bad += 1
 					print("PROBLEM button ", b)
 				m.doing("act")

@@ -19,7 +19,31 @@ func mine() -> Dictionary:
 		all[who] = fresh()
 	return all[who]
 
-# ---- bag. A pocket is {k, n, cm}: what, how many, the longest of them.
+# ---- bag. A pocket is {k, n, cm}: what, how many, the longest of them; and l, of more than one fish, how long each is, the longest first. 0 is one nobody has
+# measured: of piles from before they were told apart only the longest is known. One that leaves is always the smallest, so what is said of the longest stays true.
+static func lengths(q: Dictionary) -> Array:
+	if q.get("l") is Array and q.l.size() == int(q.n):
+		return q.l.duplicate()
+	var l := [float(q.cm)]
+	l.resize(int(q.n))
+	return l.map(func(v): return v if v is float else 0.)
+static func _pile(q: Dictionary, l: Array) -> void: # so many, and so long
+	l.sort()
+	l.reverse()
+	q.n = l.size()
+	q.cm = l[0] if l else 0.
+	if l.size() > 1 and q.cm > 0.:
+		q.l = l
+	else:
+		q.erase("l")
+## The n smallest of a pocket; how long they are. The pocket goes when it is empty.
+static func pull(bag: Array, q: Dictionary, n: int) -> Array:
+	var l := lengths(q)
+	var out := l.slice(l.size() - n)
+	_pile(q, l.slice(0, l.size() - n))
+	if q.n <= 0:
+		bag.remove_at(bag.find_custom(func(o): return is_same(o, q)))
+	return out
 func room() -> bool:
 	return mine().bag.size() < POCKETS
 func add(k: String, cm: float) -> bool: # true when it is the biggest yet
@@ -29,11 +53,28 @@ func add(k: String, cm: float) -> bool: # true when it is the biggest yet
 		m.best[k] = maxf(cm, m.best.get(k, 0.))
 	for q in m.bag:
 		if q.k == k and q.n < PILE:
-			q.n += 1
-			q.cm = maxf(q.cm, cm)
+			_pile(q, lengths(q) + [cm])
 			return more
 	m.bag.append({k = k, n = 1, cm = cm})
 	return more
+## Out of the water and in your hands: it is yours, and its length is on your page; whether it goes into the bag or back into the water is still to be said. One at most.
+func land(k: String, cm: float) -> bool: # true when it is the biggest yet
+	var m := mine()
+	var more: bool = cm > float(m.best.get(k, 0.))
+	m.best[k] = maxf(cm, m.best.get(k, 0.))
+	m.held = {k = k, cm = cm}
+	return more
+func held() -> Dictionary: # {k, cm}, or {}
+	return mine().get("held", {})
+func pocket() -> bool: # what is in your hands goes into the bag, if there is room
+	var q := held()
+	if q.is_empty() or not fits(q.k):
+		return false
+	lay(q.k, q.cm)
+	mine().erase("held")
+	return true
+func let_go() -> bool: # back into the water. Nothing else changes by it
+	return mine().erase("held")
 ## One back into the bag as it was; nothing is learnt by it.
 func lay(k: String, cm: float) -> void:
 	var best: Dictionary = mine().best.duplicate()
@@ -55,14 +96,13 @@ func fits(k: String, n := 1, uses := {}) -> bool:
 		if q.k == k:
 			left += maxi(0, PILE - int(q.n))
 	return left >= n
+var long := 0. # how long the one was that was taken last
 func take(i: int) -> String: # one out of a pocket, to give away
 	var m := mine()
 	if i < 0 or i >= m.bag.size():
 		return ""
 	var k: String = m.bag[i].k
-	m.bag[i].n -= 1
-	if m.bag[i].n <= 0:
-		m.bag.remove_at(i)
+	long = pull(m.bag, m.bag[i], 1)[0]
 	return k
 ## Uses up n of a kind; "fish" is any fish, the cheapest first. All or nothing.
 func use(k: String, n: int) -> bool:
@@ -74,10 +114,8 @@ static func _use(bag: Array, k: String, n: int) -> bool:
 	l.sort_custom(func(a, b): return worth(a.k) < worth(b.k))
 	for q in l:
 		var t := mini(n, q.n)
-		q.n -= t
 		n -= t
-		if q.n <= 0:
-			bag.remove_at(bag.find_custom(func(o): return is_same(o, q)))
+		pull(bag, q, t)
 	return true
 func dug(d := day()) -> Array:
 	var m := mine()
@@ -98,10 +136,8 @@ func sell(i: int, n: int) -> int:
 		return -1
 	var q: Dictionary = m.bag[i]
 	var got := worth(q.k) * n
-	last = [{k = q.k, n = n, cm = q.cm}, got]
-	q.n -= n
-	if q.n == 0:
-		m.bag.remove_at(i)
+	last = [{k = q.k, n = n, cm = 0.}, got]
+	_pile(last[0], pull(m.bag, q, n))
 	m.beom += got
 	if not q.k in m.known:
 		m.known.append(q.k)
@@ -113,8 +149,7 @@ func undo() -> bool:
 	var q: Dictionary = last[0]
 	for p in m.bag:
 		if p.k == q.k and p.n + q.n <= PILE:
-			p.n += q.n
-			p.cm = maxf(p.cm, q.cm)
+			_pile(p, lengths(p) + lengths(q))
 			m.beom -= last[1]
 			last = []
 			return true
@@ -269,6 +304,8 @@ func open(path: String) -> String:
 		for q in o.get("bag", []):
 			if q is Dictionary and not Goods.about(str(q.get("k"))).is_empty() and m.bag.size() < POCKETS and int(q.get("n", 0)) > 0:
 				m.bag.append({k = q.k, n = clampi(int(q.n), 1, PILE), cm = float(q.get("cm", 0.))})
+				if q.get("l") is Array and q.l.size() == m.bag[-1].n and q.l.size() > 1 and q.l.all(func(v): return v is float or v is int) and float(q.l.max()) == m.bag[-1].cm:
+					_pile(m.bag[-1], q.l.map(func(v): return float(v)))
 			elif q is Dictionary and q.get("k") is String and int(q.get("n", 0)) > 0:
 				_lay(aside, ["bag"], q)
 		for k in o.get("own", []): # clothes that were renamed since then are left out
@@ -285,6 +322,9 @@ func open(path: String) -> String:
 		for k in o.get("best", {}):
 			if Fish.KINDS.has(k):
 				m.best[k] = float(o.best[k])
+		var held_ = o.get("held")
+		if held_ is Dictionary and Fish.KINDS.has(str(held_.get("k"))) and (held_.get("cm") is float or held_.get("cm") is int): # caught, and then the game was closed
+			m.held = {k = str(held_.k), cm = float(held_.cm)}
 		for k in o.get("known", []):
 			if not Goods.about(str(k)).is_empty():
 				m.known.append(k)

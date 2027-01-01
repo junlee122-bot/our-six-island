@@ -89,6 +89,11 @@ func _go() -> void:
 	ok("one gets out again wherever one went in, by the sand", jumps[0] > 20 and out[0] == jumps[0])
 	ok("and by a bank", jumps[1] > 40 and out[1] == jumps[1])
 	ok("fishing from the top of a bank is as it was", rod > 55)
+	var stone := 0 # a stone stands on the crest here, right before whoever swims straight back
+	for i in 12:
+		at(Vector2(-11.95, 13.95) + Vector2.from_angle(i * TAU / 12.) * .12, 3.927)
+		stone += int(m.play.edge() == null or round_trip(m.P.p))
+	ok("and past a stone on the bank", stone == 12)
 	var faces := 0
 	var up := 0
 	for i in 200000: # left standing on a face, by a page of an older island: one walks up, and is never stuck

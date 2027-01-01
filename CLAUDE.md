@@ -63,6 +63,7 @@ node godot-forge/moshi/forge.mjs <크로미움> godot/raw   # 섬 모양 만들�
 godot --headless --path godot --script bake.gd     # 장면 굽기
 godot --headless --path godot --script check.gd    # 모든 길 걸어 보기
 godot --headless --path godot --script check_fish.gd  # 저절로 스물네 번 낚아 보기
+godot --headless --path godot --script check_catch.gd  # 낚은 것: 잡는 순간 내 것, 담기와 놓아주기, 마리마다 길이, 꽉 찬 가방, 도중에 끄기
 godot --headless --path godot --script check_shop.gd  # 가방, 팔기, 옷 사기, 저장 시험
 godot --headless --path godot --script check_racks.gd  # 옷집 진열: 상설 8, 신발 2, 제철 4, 선물은 못 사기, 새벽 5시
 godot --headless --path godot --script check_presents.gd  # 주민 선물: 건네기, 미루기, 입고 만난 날의 인사, 친구마다 따로

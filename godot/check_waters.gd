@@ -127,7 +127,7 @@ func catch(k: String, p: Vector2) -> void:
 	m.sea.kind = k
 	m.sea._go("strike")
 	m.sea._go("land")
-	ok("%s is yours as soon as it lands" % k, m.purse.mine().bag.any(func(q): return q.k == k) and m.purse.mine().best.has(k) and m.sea.cm >= Fish.KINDS[k].cm[0] and m.sea.cm <= Fish.KINDS[k].cm[1])
+	ok("%s is yours as soon as it lands" % k, m.purse.held().get("k") == k and m.purse.mine().best.has(k) and m.sea.cm >= Fish.KINDS[k].cm[0] and m.sea.cm <= Fish.KINDS[k].cm[1])
 	for i in 60:
 		m.sea.step(.033)
 		m.sea.draw(.033)
