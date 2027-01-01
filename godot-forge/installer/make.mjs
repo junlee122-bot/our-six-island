@@ -1,6 +1,7 @@
 // One file to hand to a friend with Windows: draws the pages, and packs the game into the installer.
 //   node godot-forge/installer/make.mjs <chromium> <game.exe> <installer.exe> --version 2027.1.1
 // Needs NSIS 3 (makensis on the path, or its place in MAKENSIS). The game comes from godot-forge/release/build.mjs --platform win-x64.
+// Beside the installer it lays the picture of what to press when Windows asks (the blue window comes before the installer can say anything): send both.
 // Nothing made here belongs in the repository.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, linkSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
@@ -15,14 +16,14 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) stop('--version 을 숫자 셋으로 적�
 if (!existsSync(game)) stop('게임 파일이 없어요: ' + game);
 if (resolve(out).startsWith(resolve(root) + sep)) stop('설치 파일은 저장소 밖에 만들어 주세요.');
 const run = (c, a) => { const r = spawnSync(c, a, { stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, LC_ALL: 'C.UTF-8' } }); if (r.error?.code === 'ENOENT') stop('찾을 수 없어요: ' + c + ' (NSIS 3을 깔거나 MAKENSIS에 자리를 적어 주세요)'); return r.status === 0; };
-const art = mkdtempSync(join(tmpdir(), 'moshi-installer-')), made = join(dirname(resolve(out)), `.${Date.now()}.exe`);
+const art = mkdtempSync(join(tmpdir(), 'moshi-installer-')), made = join(dirname(resolve(out)), `.${Date.now()}.exe`), beside = join(dirname(resolve(out)), '파란 창이 뜨면.png');
 let ok = false;
 try {
   // With the game lying right beside the pictures: makensis stumbles over a Korean path where the computer speaks no Korean.
   const plain = join(art, 'game.exe'); try { linkSync(resolve(game), plain); } catch { copyFileSync(game, plain); }
   ok = run(process.execPath, [join(root, 'godot-forge/brand/forge.mjs'), chrome, art]) && ['100', '125', '150', '175', '200'].every((k) => readdirSync(join(art, k)).length > 10)
     && run(process.env.MAKENSIS || 'makensis', ['-V2', `-DEXE=${plain}`, `-DOUT=${made}`, `-DVERSION=${version}`, `-DART=${art}`, `-DICON=${join(root, 'godot/icon.ico')}`, join(root, 'godot-forge/installer/windows.nsi')]);
-  if (ok) renameSync(made, out); // only a finished one gets the name
+  if (ok) { renameSync(made, out); copyFileSync(join(art, 'blue.png'), beside); } // only a finished one gets the name
 } finally { rmSync(art, { recursive: true, force: true }); rmSync(made, { force: true }); }
 if (!ok) stop('설치 파일을 만들지 못했어요. 바로 위의 말을 봐 주세요.');
-console.log(`다 됐어요: ${out} (${Math.round(statSync(out).size / 1e6)}MB)`);
+console.log(`다 됐어요: ${out} (${Math.round(statSync(out).size / 1e6)}MB)\n친구에게 함께 보낼 그림: ${beside}`);
