@@ -473,10 +473,13 @@ func note() -> void:
 	var b := Shop.base(here)
 	var floor_ := 1 if here.begins_with("up") else 0
 	var h := of(who_of(here))
+	var was: int = h.put.hash()
 	h.put = h.put.filter(func(q): return int(q[1]) != floor_)
 	for it in main.haul.all:
 		if it.get("room", "") == here:
 			h.put.append([it.k, floor_, snappedf(it.p.x - b.x, .001), snappedf(it.p.y - b.y, .001), snappedf(it.a, .001)])
+	if h.put.hash() != was:
+		main.presents.did("decorate")
 	main.keep()
 func step(dt: float) -> void:
 	for l in lights:

@@ -147,6 +147,12 @@ func _init() -> void:
 	ok("at the next hello: " + l, "닮은 잔" in l and p.mine().gifts.seen.has("charong"))
 	m.end_talk()
 	calm("nasera", 31)
+	p.mine().crops = [["carrot", 1., 1., Purse.day(), false]]
+	talk("nasera")
+	ok("one piece of clothing a day is enough", not "gift_yes" in buttons())
+	m.end_talk()
+	day()
+	calm("nasera", 31)
 	p.mine().crops = []
 	talk("nasera")
 	ok("nothing sown, nothing yet", not "gift_yes" in buttons())
@@ -155,6 +161,7 @@ func _init() -> void:
 	ok("what the page tells counts as well: " + l, "gift_yes" in buttons() and "두 잎" in l)
 	ok("no word of another life, no pet name", not "여보" in l and not "전생" in l)
 	m.end_talk()
+	day()
 	calm("fortune", 31)
 	l = talk("fortune")
 	ok("the landing was long ago: " + l, "gift_yes" in buttons())
@@ -162,6 +169,66 @@ func _init() -> void:
 	m.end_talk() # goodbye while it is being handed over
 	go(6.)
 	ok("goodbye in between: still got, hands empty", p.has("top", "t_vb12a") and not m.talking and not m.carry.busy())
+	print("all of them: what each one remembers, and the next hello")
+	m.become("minseo")
+	m.end_talk()
+	m.damp.caught = true
+	p.mine().arrive = 3
+	p.mine().own = p.mine().own.filter(func(q): return not str(q).begins_with("top:t_vb"))
+	for w in Presents.words():
+		var q: Dictionary = Presents.words()[w]
+		p.mine().gifts = Presents.blank()
+		p.mine().crops = []
+		if not g.has(q.id):
+			ok("%s: %s is not on the rail" % [w, q.id], false)
+			continue
+		var k: String = q.deed
+		if k == "anvil":
+			calm(w, int(q.need))
+			m.bond.of(w).erase(m.story.route(w))
+		ok("%s: nothing remembered before" % w, k == "ashore" or not m.presents.done(k))
+		if q.has("by"):
+			ok("%s: each way is a real one (%s)" % [w, ", ".join(q.by)], q.by.all(func(b): return b == "decorate" or Shop.ROOMS.values().any(func(r): return r.touch.any(func(t): return t[0] == b)) or b in ["case", "cards", "yut", "stage", "craft", "model"]))
+			m.presents.did(q.by[-1])
+		elif k.begins_with("twice:"):
+			m.presents.met(w)
+			m.presents.met(w)
+			ok("%s: one day is not two" % w, not m.presents.done(k))
+			day()
+			m.presents.met(w)
+		elif k == "brolly":
+			m.presents.met(w)
+			ok("%s: no umbrella, nothing" % w, not m.presents.done(k))
+			m.P.fig.parts.umbrella.visible = true
+			m.presents.met(w)
+			m.P.fig.parts.umbrella.visible = false
+		elif k == "storm":
+			m.presents.met(w)
+			ok("%s: a clear day is nothing" % w, not m.presents.done(k))
+			m.choose("day", "snow", true)
+			m.presents.met(w)
+			m.choose("day", "clear", true)
+		elif k == "lamplight":
+			m.presents.met(w)
+			ok("%s: by day it is nothing" % w, not m.presents.done(k))
+			m.choose("night", "clear", true)
+			m.presents.met(w)
+			m.choose("day", "clear", true)
+		else:
+			m.presents.did(k)
+		ok("%s: remembered" % w, m.presents.done(k))
+		calm(w, int(q.need) - 1)
+		ok("%s: not before you know each other" % w, not m.presents.due(w))
+		calm(w, int(q.need))
+		var o: Array = m.presents.opening(w)
+		ok("%s: offered" % w, m.presents.step == "offer" and "".join(o[1]).length() > 30 and not "{me}" in "".join(o[1]))
+		ok("%s: taken" % w, m.presents.take(w) and p.has("top", q.id) and not m.presents.due(w) and not m.presents.take(w))
+		m.me.top = q.id
+		o = m.presents.opening(w)
+		ok("%s: seen on you" % w, m.presents.step == "worn" and o[1].size() == 1)
+		m.presents.finish()
+		ok("%s: once" % w, p.mine().gifts.seen.keys() == [w] and m.presents.opening(w).is_empty())
+	ok("and nobody else has any of it", not p.all.get("dowon", {}).get("own", []).any(func(q): return q != "top:t_vb01a" and str(q).begins_with("top:t_vb")))
 	print("the page")
 	var j: Dictionary = JSON.parse_string(JSON.stringify(p.mine()))
 	ok("as it was, read back", JSON.stringify(Presents.clean(j.gifts)) == JSON.stringify(p.mine().gifts))

@@ -1,7 +1,7 @@
 class_name Presents extends RefCounted
 ## One piece of clothing from each neighbour, once to each friend (design paper 46, words/gifts.json). It is for the time you have had together:
 ## something you did by the way, and that they know you well enough, in whichever order. Nobody is told of it before, nothing runs out, and it changes nothing between you.
-## In your own page, mine().gifts: did {what you did: day}, no {who: the day you said later}, days {who: [the last day you were here, how many]}, seen {who: the day they saw you in it}.
+## In your own page, mine().gifts: did {what you did: day}, no {who: the day you said later; "*": the day you last got one}, days {who: [the last day you were here, how many]}, seen {who: the day they saw you in it}.
 ## That you have it is written among your clothes and nowhere else.
 const PATIENCE := 3 # days on which you were here without the chance: then they find another way to begin
 static var book := {}
@@ -35,11 +35,24 @@ func mine() -> Dictionary:
 	return main.purse.mine().get_or_add("gifts", blank())
 ## Something somebody would remember. Written down the first time only.
 func did(what: String) -> void:
-	if not mine().did.has(what) and words().values().any(func(q): return q.deed == what):
-		mine().did[what] = Purse.day()
+	for q in words().values():
+		if (q.deed == what or what in q.get("by", [])) and not mine().did.has(q.deed):
+			mine().did[q.deed] = Purse.day()
+## What comes of meeting them: on a second day, in the rain, under an umbrella, by lantern light.
+func met(w: String) -> void:
+	if not words().has(w) or not main.me.who in main.purse.all:
+		return
+	var k: String = words()[w].deed
+	if k.begins_with("twice:"):
+		if not mine().did.has("once:" + w):
+			mine().did["once:" + w] = Purse.day()
+		elif mine().did["once:" + w] != Purse.day():
+			did(k)
+	elif k == "brolly" and main.P.fig.parts.umbrella.visible or k == "storm" and main.sky.weather in ["rain", "snow"] or k == "lamplight" and main.sky.time in ["dusk", "night"]:
+		did(k)
 func done(what: String) -> bool: # also what the page tells from before there was anything to write down
 	var m: Dictionary = main.purse.mine()
-	return mine().did.has(what) or what == "ashore" and int(m.get("arrive", 3)) >= 3 or what == "sown" and not m.crops.is_empty()
+	return mine().did.has(what) or what == "anvil" and int(main.bond.of("ttukkang").get(main.story.route("ttukkang"), {}).get("done", 0)) > 0 or what == "ashore" and int(m.get("arrive", 3)) >= 3 or what == "sown" and not m.crops.is_empty()
 func has(w: String) -> bool:
 	return main.purse.has("top", words()[w].id)
 func known_well(w: String) -> bool:
@@ -52,7 +65,7 @@ func count() -> void:
 			if q[0] != Purse.day():
 				mine().days[w] = [Purse.day(), q[1] + 1]
 func due(w: String) -> bool:
-	return words().has(w) and Figure.rail().has(words()[w].id) and known_well(w) and not has(w) and int(mine().no.get(w, -1)) != Purse.day() and (done(words()[w].deed) or int(mine().days.get(w, [0, 0])[1]) > PATIENCE)
+	return words().has(w) and Figure.rail().has(words()[w].id) and known_well(w) and not has(w) and int(mine().no.get(w, -1)) != Purse.day() and int(mine().no.get("*", -1)) != Purse.day() and (done(words()[w].deed) or int(mine().days.get(w, [0, 0])[1]) > PATIENCE)
 func opening(w: String) -> Array:
 	drop()
 	if not words().has(w) or not main.me.who in main.purse.all or main.story.running() or main.story.visit.shown or main.harvest.asks(w) + main.letters.asks(w) or main.story.asks(w).any(func(a): return a[1] is String and (a[1] in ["story", "stay_home"] or a[1].begins_with("settle"))): # something larger first
@@ -109,6 +122,7 @@ func take(w: String) -> bool:
 		return false
 	main.purse.mine().own.append("top:" + id)
 	mine().no.erase(w)
+	mine().no["*"] = Purse.day() # one a day is enough: whoever knows everybody well already is not handed twenty-four in a row
 	mine().days.erase(w)
 	main.hud.gain("%s · 옷장에 넣었어요" % Figure.rail()[id].name)
 	main.keep()

@@ -434,6 +434,8 @@ func doing(k: String) -> bool:
 			main.play._work("drawer", func(): # looked at once more: a page from the island may have come in between
 				main.play.buy(c), .95)
 		return true
+	if k != "bread": # that one is done when it is in your hand
+		main.presents.did(k)
 	match k:
 		"seedbook":
 			look(Vector2(3.95, 1.5))

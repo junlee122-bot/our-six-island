@@ -132,6 +132,7 @@ func opening(who: String) -> Dictionary:
 	var o := {}
 	if main.presents:
 		main.presents.count()
+		main.presents.met(who)
 	if w.has("first") and w.first.has(main.me.who) and not r.said.has("known"):
 		o = {key = "known", l = w.first[main.me.who]}
 	elif int(r.met) < 0:

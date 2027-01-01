@@ -3,8 +3,8 @@
 import * as T from 'three';
 import { box, cyl, ball, lathe, blob, sweep } from '../kit.js';
 const PI = Math.PI, WOOD = '#9c6a44', PALE = '#d9b07a', IRON = '#8d979c';
-const leafy = (w, l, cup = 0.2, lobes = 0, wave = 0) => { const g = new T.SphereGeometry(1, 16, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = (p.getZ(i) + 1) / 2, x = p.getX(i), k = Math.sin(Math.min(1, z * 1.1) * PI * 0.84 + 0.16) * (lobes ? 1 + 0.22 * Math.cos(z * PI * 2 * lobes) : 1); p.setXYZ(i, x * w * k, p.getY(i) * 0.008 + cup * l * z * z + x * x * w * 0.3 * k + wave * w * Math.abs(x) * Math.sin(z * 17 + x * 2), z * l); } g.computeVertexNormals(); return g; };
-const leaf = (b, p, a, w, l, c, up = 0.25, tilt = 0, lobes = 0, wave = 0) => b.add(leafy(w, l, up, lobes, wave), c, { p, r: [-tilt, a, 0] }, 'clay', 0.03);
+export const leafy = (w, l, cup = 0.2, lobes = 0, wave = 0, n = 16) => { const g = new T.SphereGeometry(1, n, Math.round(n * 0.62)), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = (p.getZ(i) + 1) / 2, x = p.getX(i), k = Math.sin(Math.min(1, z * 1.1) * PI * 0.84 + 0.16) * (lobes ? 1 + 0.22 * Math.cos(z * PI * 2 * lobes) : 1); p.setXYZ(i, x * w * k, p.getY(i) * 0.008 + cup * l * z * z + x * x * w * 0.3 * k + wave * w * Math.abs(x) * Math.sin(z * 17 + x * 2), z * l); } g.computeVertexNormals(); return g; };
+export const leaf = (b, p, a, w, l, c, up = 0.25, tilt = 0, lobes = 0, wave = 0) => b.add(leafy(w, l, up, lobes, wave), c, { p, r: [-tilt, a, 0] }, 'clay', 0.03);
 
 // ---- peas: three vines up a little fan of twigs
 const pod = (b, p, a, s, col, n, pea) => { const q = (g, c, o, k) => b.add(g, c, { p: [p[0] + Math.cos(a) * o[0] * s, p[1] + o[1] * s, p[2] - Math.sin(a) * o[0] * s], r: [0, a, 0], s: [s, s, s] }, k); q(lathe([[0, 0], [0.01, 0.008], [0.018, 0.035], [0.019, 0.085], [0.012, 0.115], [0, 0.125]], 14).rotateX(PI), col, [0, 0], 'gloss'); for (let i = 0; i < n; i++) { const y = -0.03 - (i * 0.07) / Math.max(1, n - 1); b.add(ball(0.0125, 12, 9), pea, { p: [p[0] + Math.sin(a) * 0.011 * s, p[1] + y * s, p[2] + Math.cos(a) * 0.011 * s], s: [s, s, s] }, 'gloss'); } };

@@ -46,6 +46,8 @@ func _init() -> void:
 	m.title.visible = false
 	m.started = true
 	m.become("minseo")
+	for w in Presents.words(): # their presents are a talk of their own: check_presents.gd
+		m.purse.mine().own.append("top:" + Presents.words()[w].id)
 	var most := 0
 	var rows := 0
 	for size_ in [Vector2i(1600, 900), Vector2i(1280, 720), Vector2i(1024, 768)]:
