@@ -110,7 +110,7 @@ func shore() -> void:
 			if not m.play.dip.is_empty(): break
 		if not m.play.dip.get("out",false): continue
 		var dist: float = m.play.dip.from.distance_to(m.play.dip.to)
-		var end: Vector2 = m.play.dip.to
+		var end: Vector2 = m.play.dip.get("top", m.play.dip.to) # up a bank without a stop, as the rule of the waterside has it
 		distances[snappedf(dist,.1)]=int(distances.get(snappedf(dist,.1),0))+1
 		n += 1
 		var pinched: bool = m.P.fig.clip == "hold_nose"

@@ -860,6 +860,25 @@ func ashore(p: Vector2, d: Vector2) -> Variant:
 		var top := Place.walk_y(q.x, q.y)
 		if top - w < 1.0 and top > w - .3 and Place.stand(q, .3):
 			return q
+	for a in [0., .35, -.35, .7, -.7, 1.1, -1.1]: # a little to one side, where a post or a stone is in the way
+		var q = atop(p, d.rotated(a))
+		if q != null:
+			return q
+	return null
+## A bank has nowhere to stand on the way: up the grass of it in one go, to where it is level again. Not up a cliff, and not through a rock.
+func atop(p: Vector2, d: Vector2) -> Variant:
+	var w := Place.water(p.x, p.y)
+	var was := w - SWIM
+	for i in range(1, 19):
+		var q: Vector2 = p + d * i * .25
+		var y_ := Place.walk_y(q.x, q.y)
+		if not Place.span(q.x, q.y).is_empty() or y_ - was > 1.35 or y_ - w > 2.9:
+			return null
+		was = maxf(y_, w - SWIM)
+		if y_ > w - .3 and Place.solid(q, .25):
+			return null
+		if y_ > w + .5 and Place.stand(q, .3):
+			return q
 	return null
 var came := Vector2.ZERO # where you jumped in
 func go_back() -> void: # no swimmer is ever lost
@@ -892,8 +911,12 @@ func _dipping(dt: float) -> void:
 		for b in LANDFALL:
 			if was < b[0] and dip.t >= b[0]:
 				_footing(b[1])
-	P.p = (dip.from as Vector2).lerp(dip.to, u)
-	if dip.out and dip.wade: # the feet are on the bottom by the time the front one is put down, and it is the sand that lifts you
+	var climbing: bool = dip.has("top") and was >= .5
+	if not climbing:
+		P.p = (dip.from as Vector2).lerp(dip.to, u)
+	if climbing:
+		pass
+	elif dip.out and dip.wade: # the feet are on the bottom by the time the front one is put down, and it is the sand that lifts you
 		y = lerpf(dip.y0, Place.walk_y(P.p.x, P.p.y), smoothstep(0., .5, u))
 	else:
 		y = lerpf(dip.y0, dip.y1, u) + (1.9 if not dip.out else 1.5) * u * (1. - u)
@@ -907,7 +930,23 @@ func _dipping(dt: float) -> void:
 			P.fig.pit = .2
 			dip = {}
 			sea_wait = 0.
-	elif u >= 1.:
+	elif climbing: # out of the water, and on up the bank without stopping
+		wet = false
+		P.act = "idle"
+		P.fig.clip = ""
+		var way: Vector2 = dip.top - P.p
+		P.v = 2.6
+		P.want = atan2(way.x, way.y)
+		P.p += way.normalized() * minf(way.length(), P.v * dt)
+		y = lerpf(y, Place.walk_y(P.p.x, P.p.y), 1. - exp(-dt * 14.))
+		if way.length() < .05:
+			y = Place.walk_y(P.p.x, P.p.y)
+			if not dip.get("on", false):
+				P.v = 0.
+				P.fig.clip = "shake"
+				job = {clip = "shake", t = 0., then = Callable(), at = -1., len = 1.1, done = false, after = Callable()}
+			dip = {}
+	elif u >= 1. and not dip.has("top"):
 		wet = false
 		P.act = "idle"
 		P.fig.phase = 0. # the back foot is the one that swings next
@@ -978,6 +1017,11 @@ func _drying(dt: float) -> void:
 		if q.t <= 0.:
 			q.n.queue_free()
 			soles.erase(q)
+static func _uphill(p: Vector2) -> Vector2:
+	var g := Vector2.ZERO
+	for v in Place.SIDE:
+		g += v * Place.ground(p.x + v.x * 3., p.y + v.y * 3.)
+	return g.normalized()
 func paddle(d: Vector2, run: bool, dt: float) -> void:
 	var P = main.P
 	if not dip.is_empty():
@@ -989,16 +1033,30 @@ func paddle(d: Vector2, run: bool, dt: float) -> void:
 	P.want = atan2(d.x, d.y)
 	var push := .55 + .75 * float(fposmod(P.fig.stroke, 1.) < .42) # faster while the arms pull
 	var to: Vector2 = P.p + d * P.v * push * dt
-	for a in [0., .6, -.6, 1.15, -1.15]:
-		var q: Vector2 = P.p + (to - P.p).rotated(a) * cos(a)
-		if swims(q):
-			P.p = q
+	var q = null
+	if not swims(to) and not deep and d.dot(_uphill(P.p)) > .6: # straight at the land: out, and not along it
+		q = ashore(P.p, d)
+	if q == null:
+		for a in [0., .6, -.6, 1.15, -1.15]:
+			var n: Vector2 = P.p + (to - P.p).rotated(a) * cos(a)
+			if swims(n):
+				P.p = n
+				return
+		if deep:
 			return
-	if deep:
-		return
-	var q = ashore(P.p, d)
+		q = ashore(P.p, d)
 	if q != null: # out you climb
-		dip = {t = 0., from = P.p, to = q, y0 = y, y1 = Place.walk_y(q.x, q.y), out = true, wade = _slopes(P.p, q)}
+		var top = null
+		if P.p.distance_to(q) > 2. or Place.walk_y(q.x, q.y) - Place.water(P.p.x, P.p.y) >= 1.:
+			top = q
+			var up: Vector2 = (q - P.p).normalized()
+			for i in range(1, 12): # the first step is onto the grass just above the water
+				q = P.p + up * i * .25
+				if Place.ground(q.x, q.y) > Place.water(q.x, q.y) + .05:
+					break
+		dip = {t = 0., from = P.p, to = q, y0 = y, y1 = Place.walk_y(q.x, q.y), out = true, wade = top != null or _slopes(P.p, q)}
+		if top != null:
+			dip.top = top
 		P.act = "work"
 		P.fig.clip = "shore_step"
 func _swimming(dt: float) -> void:

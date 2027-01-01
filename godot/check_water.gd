@@ -84,22 +84,26 @@ func out(at: Vector2, d: Vector2, on: bool, hz: int) -> void:
 	m.c.yaw = atan2(-d.x, -d.y)
 	m.c.tyaw = m.c.yaw
 	m.play.paddle(d, false, .05)
-	ok("out: " + name_, m.play.dip.get("out", false) and m.play.dip.wade == (at.x < 0.))
+	ok("out: " + name_, m.play.dip.get("out", false) and m.play.dip.wade and m.play.dip.has("top") == (at.x > 0.))
 	if m.play.dip.is_empty():
 		return
-	var end: Vector2 = m.play.dip.to
+	var end: Vector2 = m.play.dip.get("top", m.play.dip.to) # a bank has nowhere to stand on the way: on up to where it is level
+	var step := 0.
 	var seen := {}
 	var over := 0.
 	var t := 0.
 	key(KEY_W, on)
-	while not m.play.dip.is_empty() and t < 2.:
+	while not m.play.dip.is_empty() and t < 3.:
+		if m.play.dip.t < .5:
+			step += 1. / hz
 		seen[m.P.fig.clip] = true
 		var u: float = m.play.dip.t / .5
 		if u > .52: # from the front foot on there is always sand under one of them
 			over = maxf(over, m.play.y - Place.walk_y(m.P.p.x, m.P.p.y))
 		m.tick(1. / hz, false)
 		t += 1. / hz
-	ok("half a second, %.2f: %s" % [t, name_], absf(t - .5) < 1.5 / hz)
+	ok("half a second for the step, %.2f: %s" % [step, name_], absf(step - .5) < 1.5 / hz)
+	ok("and no dawdling after it, %.2f: %s" % [t, name_], t < (.5 if at.x < 0. else 2.4) + 1.5 / hz)
 	ok("one movement, and not the one for going in, %s: %s" % [seen.keys(), name_], not seen.has("hold_nose") and seen.has("shore_step"))
 	ok("feet on the sand, %.3f above it: %s" % [over, name_], at.x > 0. or over < .02)
 	ok("dry, on the same spot as ever: " + name_, not m.play.wet and m.P.p.distance_to(end) < .2 and Place.stand(m.P.p, .25))

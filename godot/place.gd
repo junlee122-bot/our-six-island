@@ -203,12 +203,27 @@ static func _ok(p: Vector2, q: Vector2, y: float, r: float) -> bool:
 		var g := maxf(p.distance_to(q), .02)
 		if (ny - y) / g > 1.5 and ny - y > .08 and not (ny - y < .34 and (stair(q.x, q.y) or span(p.x, p.y))): # a stair, or off the end of a deck
 			return false
-		var b := bank(q, ny)
-		if b > BANK and (p == q or b > bank(p, walk_y(p.x, p.y)) - .01): # too steep to climb and close enough to reach into you; only the way out is open
+		if steep(q, ny) and (p == q or ny < y or not steep(p, y)): # nobody stands on the face of a bank. Whoever is on one may only go up it
 			return false
 	return not solid(q, r)
-## How far the ground beside you rises over your feet, a shoulder's width away.
+## Where the land is no place to stand: a bank that would reach into your shoulder, and by the water any slope too steep for a beach.
+## So a shore is one of two things. On sand you walk in and out; on a bank you are on top of it, or you swim (play.gd, ashore).
 const BANK := .45
+const SHORE := .28 # as much as the ground may rise in a shoulder's width by the water: about 48 degrees
+static func steep(q: Vector2, y: float) -> bool:
+	var b := bank(q, y)
+	return b > BANK or b > SHORE and _wet_below(q, y)
+static func _wet_below(q: Vector2, y: float) -> bool:
+	var down := Vector2.ZERO
+	for v in SIDE:
+		down -= v * ground(q.x + v.x, q.y + v.y)
+	down = down.normalized()
+	for i in range(0, 13):
+		var a := q + down * i * .25
+		if water(a.x, a.y) - ground(a.x, a.y) > .22:
+			return y - water(a.x, a.y) < 2.8
+	return false
+## How far the ground beside you rises over your feet, a shoulder's width away.
 static func bank(q: Vector2, y: float) -> float:
 	var m := 0.
 	if stair(q.x, q.y):

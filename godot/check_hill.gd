@@ -37,18 +37,21 @@ func _go() -> void:
 		m.tick(.05, true)
 	seed(5)
 	var spots := [Vector2(20, 18.5), Vector2(11, 15.5), Vector2(5, 14), Vector2(8, 17)] # either side of the pier, where it was first seen
-	spots = spots.filter(func(q): return Place.stand(q))
-	ok("the places beside the pier can still be stood on", spots.size() > 2)
+	for q in spots:
+		ok("the face of the bank is no place to stand: %s" % q, not Place.stand(q))
+	spots = spots.map(func(q): return Place.free_near(q))
 	while spots.size() < 90:
 		var q := Vector2(randf_range(-180., 180.), randf_range(-150., 110.))
 		if Place.stand(q) and absf(Place.ground(q.x + 3., q.y) - Place.ground(q.x - 3., q.y)) + absf(Place.ground(q.x, q.y + 3.) - Place.ground(q.x, q.y - 3.)) > .9:
 			spots.append(q)
+	# From the sea below, with the camera level, the brow of a bank hides the shins of whoever stands at its edge, as it should: so not at pitch 0 there
 	var tot := {}
 	var hid := {}
+	var pier := spots.slice(0, 4)
 	for p in spots:
 		m.P.p = p
 		m.P.fig.root.position = Vector3(p.x, Place.walk_y(p.x, p.y), p.y)
-		for pit in [0., .1, .2, .25, .3, .36]:
+		for pit in [.1, .2, .25, .3, .36] if p in pier else [0., .1, .2, .25, .3, .36]:
 			for k in 6:
 				m.c.zoom = [7., 13.5, 20.][k % 3]
 				m.c.dist = m.c.zoom
@@ -68,13 +71,16 @@ func _go() -> void:
 		print("pitch %.2f: half hidden %d of %d" % [pit, hid.get(pit, 0), tot[pit]])
 		ok("pitch %.2f hides you %d times in %d" % [pit, hid.get(pit, 0), tot[pit]], hid.get(pit, 0) <= tot[pit] * (.01 if pit < .05 else .004))
 	var inside := 0
+	var face := 0
 	var all := 0
 	for i in 60000:
 		var q := Vector2(randf_range(-190., 190.), randf_range(-160., 120.))
 		if Place.ground(q.x, q.y) > -.2 and Place.stand(q):
 			all += 1
 			inside += int(Place.bank(q, Place.walk_y(q.x, q.y)) > Place.BANK)
+			face += int(Place.steep(q, Place.walk_y(q.x, q.y)))
 	ok("nobody stands with a bank in their shoulder: %d of %d" % [inside, all], all > 5000 and inside == 0)
+	ok("nor on the face of one: %d" % face, face == 0)
 	print("asked ", asked, " problems ", bad)
 	m.free()
 	quit(int(bad > 0))

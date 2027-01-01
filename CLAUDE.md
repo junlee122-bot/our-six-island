@@ -101,6 +101,7 @@ godot --headless --path godot --script check_supper.gd  # 당근 수프: 밭에�
 godot --headless --path godot --script check_ride.gd  # 요동이: 민재만, 어디서 내려도 걸을 수 있는지 (-- tight: 좁은 자리만)
 godot --headless --path godot --script check_look.gd  # 섬 곳곳에서 하늘부터 발밑까지 둘러보기
 godot --headless --path godot --script check_hill.gd  # 비탈에서 언덕이 몸을 가리지 않는지, 둑에 어깨가 파고들지 않는지
+godot --headless --path godot --script check_shore.gd  # 물가 규칙: 모래는 걸어서, 둑은 위에 서거나 헤엄, 들어간 곳은 모두 나올 수 있는지
 godot --headless --path godot --script check_save.gd  # 저장이 깨졌을 때 (저장을 고치면 꼭)
 godot --headless --path godot --script check_safe.gd  # 성급하게 눌러도 잃지 않기: 잠자리, 낚시와 곤충, 차, 지도, 증축, 선물
 godot --headless --path godot --script check_loss.gd  # 가방, 창고, 기록이 새지 않는지. 옛 방 서른두 칸의 자리
