@@ -58,6 +58,7 @@ meters = {k: dict(label=l, now=n(f), goal=g) for k, l, f, g in [
     ("cast", "주민", lambda: len(json.loads(show("godot/words/cast.json"))), None),
     ("lines", "말이 있는 주민", lambda: len(json.loads(show("godot/words/lines.json"))), 24),
     ("letters", "편지", lambda: sum(map(len, letters.values())), 169),
+    ("errands", "이웃의 부탁", lambda: len(json.loads(show("godot/words/errands.json"))), 174),
     ("across", "세 이웃 이야기", lambda: sum(q["id"].startswith("HK") for q in json.loads(show("godot/words/across.json"))), 8),
     ("moments", "철의 장면이 있는 이웃", lambda: len(json.loads(show("godot/words/moments.json"))["season"]), 24),
     ("birth", "생일을 아는 친구", lambda: len(keys("godot/year.gd", "FRIENDS")), 9),

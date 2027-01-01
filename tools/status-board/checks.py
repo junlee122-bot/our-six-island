@@ -9,7 +9,7 @@ a = argparse.ArgumentParser(); a.add_argument("game"); a.add_argument("godot"); 
 a = a.parse_args(); G = pathlib.Path(a.game).resolve(); logs = pathlib.Path(a.logs or tempfile.mkdtemp()); logs.mkdir(parents=True, exist_ok=True)
 git = lambda *q: subprocess.run(["git", "-C", str(G), *q], check=True, capture_output=True, text=True).stdout.strip()
 # 오래 걸리는 것은 나란히 돌리게 나눈다
-PARTS = dict(across="plan|meet|nobody|tales|hand|page|late", seeds="story|duet|leave|two", beam="tell gabung|tell lux|leave gabung|leave lux|light", days="roads|turns|rooms|today", faces="clothes|scenes", haul="|leans", play="|swim", ride="|tight")
+PARTS = dict(across="plan|meet|nobody|tales|hand|page|late", seeds="story|duet|leave|two", beam="tell gabung|tell lux|leave gabung|leave lux|light", days="roads|turns|rooms|today", faces="clothes|scenes", haul="|leans", play="|swim", ride="|tight", brolly="|caps", errand="rules|scenes|quits")
 cast = list(json.loads((G / "godot/words/cast.json").read_text())); cast = [c if isinstance(c, str) else c.get("id") for c in cast]
 hosts = re.findall(r'(\w+) = \["', re.search(r"const INNER := \{.*?\}", (G / "godot/nests.gd").read_text(), re.S)[0]) + ["mend", "plum"]
 SKIP = {"net", "liarsbar", "yut_mat"}  # 다른 검사가 부르는 조각
@@ -20,14 +20,14 @@ for p in sorted((G / "godot").glob("check*.gd")):
     if k in SKIP: continue
     parts = PARTS.get(k, "").split("|")
     if k == "apart":
-        told = "".join((G / f"godot/{f}.gd").read_text() for f in ("story", "tales", "beam"))
+        told = "".join((G / f"godot/{f}.gd").read_text() for f in ("story", "tales", "beam", "crumb") if (G / f"godot/{f}.gd").exists())
         w = [c for c in cast if re.search(rf"\b{c} = \{{14:", told)] + ["nasera"]; parts = ["friends"] + w
     jobs[k] = [([a.godot, "--headless", "--path", "godot", "--script", p.name] + (["--", *q.split()] if q else []), f"{k}-{q}".strip("-").replace(" ", "-")) for q in parts]
 ts = ["node", "--experimental-strip-types", "--no-warnings"]
-for f in ("check", "check_ledger", "check_shared", "check_meal", "check_museum", "check_post", "check_release", "check_town"): jobs["srv_" + f.replace("check_", "")] = [(ts + [f"moshi-server/{f}.mjs"], "srv_" + f)]
+for f in ("check", "check_ledger", "check_shared", "check_meal", "check_museum", "check_parcel", "check_post", "check_release", "check_town"): jobs["srv_" + f.replace("check_", "")] = [(ts + [f"moshi-server/{f}.mjs"], "srv_" + f)]
 jobs |= {"srv_deploy": [(["node", "moshi-server/check_deploy.mjs"], "srv_deploy")], "srv_crowd": [(["node", "moshi-server/crowd.mjs"], "srv_crowd")], "srv_shelf": [(["node", "moshi-patch/check.mjs"], "srv_shelf")],
          "pack_build": [(["node", "godot-forge/release/check_build.mjs"], "pack_build")], "pack_patch": [(["node", "godot-forge/release/check_patch.mjs", a.godot], "pack_patch")]}
-for f in "together pages homes move older spring supper lights harvest letters meal museum town".split(): jobs["two_" + f] = [(["node", f"moshi-server/{f}.mjs", a.godot], "two_" + f)]
+for f in "together pages homes move older spring supper lights harvest letters meal museum town parcel".split(): jobs["two_" + f] = [(["node", f"moshi-server/{f}.mjs", a.godot], "two_" + f)]
 if a.older: jobs["two_mixed"] = [(["node", "moshi-server/mixed.mjs", a.godot, a.older], "two_mixed")]
 only = [q for q in a.only.split(",") if q]
 if only: jobs = {k: v for k, v in jobs.items() if k in only}
