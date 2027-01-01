@@ -268,6 +268,8 @@ func dress(what: Dictionary) -> void:
 	fits = false
 	for c in sk.get_children():
 		if c is MeshInstance3D:
+			for i in c.get_surface_override_material_count(): # the shape is shared and lives on, its paint does not: let go of the paint first (53-talking-together.md)
+				c.set_surface_override_material(i, null)
 			c.queue_free()
 	if plumb:
 		plumb.queue_free()
