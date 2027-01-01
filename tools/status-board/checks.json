@@ -1,0 +1,707 @@
+{
+ "h": "7c65513c",
+ "at": "2027-01-01T12:17:56+00:00",
+ "where": "리눅스, 화면 없이",
+ "list": {
+  "across": {
+   "say": "주민끼리 부르고 거절하고 기억하기, 한 사람 건너 아홉 막과 오해 두 편, 둘의 오해를 거들기, 내 기록",
+   "ok": true,
+   "asked": 1318,
+   "bad": 0,
+   "sec": 505
+  },
+  "apart": {
+   "say": "내 이야기 중에는 남에게 안 보이기: 모든 주민의 모든 장",
+   "ok": true,
+   "asked": 94,
+   "bad": 0,
+   "sec": 36
+  },
+  "arrival": {
+   "say": "첫 입도: 호현과 나세라, 민재의 배, 세 갈래 대답, 건너뛰기, 도중에 끄기, 밤과 비",
+   "ok": true,
+   "asked": 170,
+   "bad": 0,
+   "sec": 127
+  },
+  "beam": {
+   "say": "가붕과 럭스의 다섯 장씩, 등대가 밤마다 보내는 내 신호",
+   "ok": true,
+   "asked": 716,
+   "bad": 0,
+   "sec": 116
+  },
+  "bite": {
+   "say": "먹을 것을 선물하면: 이야기가 끝난 뒤 한입, 삼킨 다음 한마디",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 7
+  },
+  "boarding": {
+   "say": "첫 배 전: 모습 정하기, 선착장에서 걸어가 타고 떠나기, 건너뛰기, 도중에 끄기, 미쿠색, 안경",
+   "ok": true,
+   "asked": 154,
+   "bad": 0,
+   "sec": 15
+  },
+  "bond": {
+   "say": "정, 편지, 공책의 이웃과 편지 (마흔 날을 돌려 본다)",
+   "ok": true,
+   "asked": 3382,
+   "bad": 0,
+   "sec": 11
+  },
+  "brolly": {
+   "say": "우산: 모든 머리에서 우산대와 천이 머리를 뚫지 않는지",
+   "ok": true,
+   "asked": 3031,
+   "bad": 0,
+   "sec": 29
+  },
+  "cards": {
+   "say": "허풍 카드 아홉 판 (규칙 대조는 check_liarsbar.gd)",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 96
+  },
+  "cast": {
+   "say": "주민 명단: 스물다섯 번째 손님, 순서와 이름 바꾸기, 옛 판, 100명",
+   "ok": true,
+   "asked": 216,
+   "bad": 0,
+   "sec": 48
+  },
+  "coast_walk": {
+   "say": "물에서 걸어 나오기: 물 밀기, 앞발과 뒷발, 털기",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 17
+  },
+  "damp": {
+   "say": "젖은 머리와 옷깃의 눈: 우산, 처마, 불 앞, 털기와 떨기, 이웃의 날씨 한마디",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 13
+  },
+  "day": {
+   "say": "섬의 하루: 한국 새벽 5시, 달과 해의 끝, 윤년, 빠른 시계",
+   "ok": true,
+   "asked": 50,
+   "bad": 0,
+   "sec": 5
+  },
+  "days": {
+   "say": "주민의 하루: 모든 길, 때가 바뀔 때, 방에 있을 때, 오늘 나들이",
+   "ok": true,
+   "asked": 1296,
+   "bad": 0,
+   "sec": 329
+  },
+  "exit": {
+   "say": "이것저것 하고 끄기: 남은 조각 0",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 5
+  },
+  "faces": {
+   "say": "스물네 명의 철 옷, 옷과 그림이 맞는지, 여섯 얼굴, 철마다 한 번의 작은 장면",
+   "ok": true,
+   "asked": 2873,
+   "bad": 0,
+   "sec": 12
+  },
+  "farm": {
+   "say": "작은 밭: 괭이, 칸, 심는 철, 물과 거름, 특이한 품종, 중복 수확",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 77
+  },
+  "feast": {
+   "say": "친구 생일: 케이크와 초, 새벽 5시, 7월 10일의 씨앗 가게, 요동이 고깔",
+   "ok": true,
+   "asked": 41,
+   "bad": 0,
+   "sec": 9
+  },
+  "feel": {
+   "say": "모두가 열 가지 마음을 서서, 앉아서",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 18
+  },
+  "fish": {
+   "say": "저절로 스물네 번 낚아 보기",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 41
+  },
+  "guests": {
+   "say": "손님: 때마다 어디 서는지, 눈앞에서 사라지지 않는지",
+   "ok": true,
+   "asked": 36,
+   "bad": 0,
+   "sec": 24
+  },
+  "hall": {
+   "say": "섬에 하나인 박물관: 맡기는 중, 먼저 맡긴 이웃, 끊김, 혼자일 때",
+   "ok": true,
+   "asked": 34,
+   "bad": 0,
+   "sec": 5
+  },
+  "hands": {
+   "say": "줍기, 모두에게 선물하기, 팔고 받기",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 20
+  },
+  "harvest": {
+   "say": "이름이 긴 채소: 혼자와 아홉 명, 자리 열고 닫기, 그림자극, 뚜깡의 받침, 다음 날과 다음 해",
+   "ok": true,
+   "asked": 96,
+   "bad": 0,
+   "sec": 24
+  },
+  "haul": {
+   "say": "마당 물건 옮기기, 차, 눕기",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 27
+  },
+  "hearth": {
+   "say": "화롯가 수프: 혼자, 친구와, 늦게, 줄이 끊겼을 때, 다음 날",
+   "ok": true,
+   "asked": 56,
+   "bad": 0,
+   "sec": 7
+  },
+  "hill": {
+   "say": "언덕: 비탈의 카메라, 오를 수 없는 둑",
+   "ok": true,
+   "asked": 8,
+   "bad": 0,
+   "sec": 14
+  },
+  "home": {
+   "say": "친구 집 아홉 채, 가구, 넓히기, 2층",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 26
+  },
+  "hours": {
+   "say": "남은 시간, 닫힌 문, 이야기가 기다리는 때, 낮의 연습",
+   "ok": true,
+   "asked": 341,
+   "bad": 0,
+   "sec": 5
+  },
+  "invite": {
+   "say": "초대 정보를 못 적었을 때",
+   "ok": true,
+   "asked": 15,
+   "bad": 0,
+   "sec": 25
+  },
+  "knack": {
+   "say": "시험용 기술 1~5단계",
+   "ok": true,
+   "asked": 56,
+   "bad": 0,
+   "sec": 39
+  },
+  "letters": {
+   "say": "겨울 편지: 접고 펴기, 이웃의 답장, 내년의 나, 친구와 바꾸는 화면, 가려야 할 글, 다음 해",
+   "ok": true,
+   "asked": 187,
+   "bad": 0,
+   "sec": 19
+  },
+  "lights": {
+   "say": "여름 불꽃: 아홉 자리, 20초와 64초, 늦게 오기, 이야기 중, 물결 종이, 다음 날",
+   "ok": true,
+   "asked": 89,
+   "bad": 0,
+   "sec": 11
+  },
+  "look": {
+   "say": "섬 곳곳에서 하늘부터 발밑까지 둘러보기",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 19
+  },
+  "loss": {
+   "say": "가방, 창고, 기록이 새지 않는지. 옛 방 서른두 칸의 자리",
+   "ok": true,
+   "asked": 184,
+   "bad": 0,
+   "sec": 61
+  },
+  "mates": {
+   "say": "거친 줄에서 친구가 튀지 않고 걷는지",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 29
+  },
+  "meal": {
+   "say": "여럿이 한 접시: 올려 두기, 보태기, 썰고 젓기, 빵집의 둥근 상, 혼자서도",
+   "ok": true,
+   "asked": 74,
+   "bad": 0,
+   "sec": 10
+  },
+  "morrow": {
+   "say": "행사 다음 날: 남은 탁자와 물통, 기억하는 이웃, 처음 만난 날",
+   "ok": true,
+   "asked": 31,
+   "bad": 0,
+   "sec": 9
+  },
+  "moves": {
+   "say": "모든 계단 오르내리기, 턱 넘기",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 38
+  },
+  "nests": {
+   "say": "주민 집: 때마다 어디 있는지, 문 두드리기, 함께 하는 일, 다음 날",
+   "ok": true,
+   "asked": 2516,
+   "bad": 0,
+   "sec": 100
+  },
+  "pack_build": {
+   "say": "만드는 도구가 실패하면 멈추는지 (가짜 고도로)",
+   "ok": true,
+   "asked": 33,
+   "bad": 0,
+   "sec": 12
+  },
+  "pack_patch": {
+   "say": "첫 화면: 서명, 거짓 목록, 이상한 꾸러미, 끊긴 줄, 쓰러진 판",
+   "ok": true,
+   "asked": 89,
+   "bad": 0,
+   "sec": 74
+  },
+  "pavilions": {
+   "say": "운세 천막, 바람 관측소, 강물 과수원: 모든 단추와 쪽지와 하늘, 저장에 아무것도 안 남는지",
+   "ok": true,
+   "asked": 225,
+   "bad": 0,
+   "sec": 14
+  },
+  "play": {
+   "say": "곤충, 기르기, 만들기, 놀이",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 83
+  },
+  "presents": {
+   "say": "주민 선물: 건네기, 미루기, 입고 만난 날의 인사, 친구마다 따로",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 7
+  },
+  "racks": {
+   "say": "옷집 진열: 상설 8, 신발 2, 제철 4, 선물은 못 사기, 새벽 5시",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 12
+  },
+  "renew": {
+   "say": "게임 안: 새 소품과 글, 공지와 모임, 바쁠 때 안 묻기",
+   "ok": true,
+   "asked": 169,
+   "bad": 0,
+   "sec": 108
+  },
+  "ride": {
+   "say": "요동이: 민재만, 어디서 내려도 걸을 수 있는지",
+   "ok": true,
+   "asked": 410,
+   "bad": 0,
+   "sec": 193
+  },
+  "rooms": {
+   "say": "가게 드나들기, 모든 의자와 만질 것",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 277
+  },
+  "safe": {
+   "say": "성급하게 눌러도 잃지 않기: 잠자리, 낚시와 곤충, 차, 지도, 증축, 선물",
+   "ok": true,
+   "asked": 446,
+   "bad": 0,
+   "sec": 83
+  },
+  "salon": {
+   "say": "미용실, 모든 머리를 모두에게 씌워 보기",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 6
+  },
+  "save": {
+   "say": "저장이 깨졌을 때",
+   "ok": true,
+   "asked": 139,
+   "bad": 0,
+   "sec": 64
+  },
+  "season": {
+   "say": "섬의 계절: 나무 열 가지, 낙엽, 눈이 쌓이고 녹는 때, 모두에게 같은지",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 6
+  },
+  "seeds": {
+   "say": "나세라의 일반편과 호현 전용편: 두 대답, 도중에 떠나기, 서로 섞이지 않기",
+   "ok": true,
+   "asked": 1373,
+   "bad": 0,
+   "sec": 80
+  },
+  "settle": {
+   "say": "뚜깡과 차롱의 이사: 모두 사는 섬에는 없는지, 불씨와 우리는 차, 깃발, 네 가지 첫마디, 방의 장",
+   "ok": true,
+   "asked": 249,
+   "bad": 0,
+   "sec": 40
+  },
+  "share": {
+   "say": "친구 집과 마당: 들은 그대로, 안에 있는 동안 바뀌기, 자는 친구",
+   "ok": true,
+   "asked": 49,
+   "bad": 0,
+   "sec": 13
+  },
+  "shop": {
+   "say": "가방, 팔기, 옷 사기, 저장 시험",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 8
+  },
+  "signs": {
+   "say": "생일 방명록: 케이크 옆, 일주일 동안 달력에서, 저마다 한 권",
+   "ok": true,
+   "asked": 29,
+   "bad": 0,
+   "sec": 11
+  },
+  "sit": {
+   "say": "모든 벤치와 바닥에 앉아 보기",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 19
+  },
+  "sky": {
+   "say": "천천히 바뀌는 하늘: 매시 33분, 43분 12초, 57분의 새벽빛",
+   "ok": true,
+   "asked": 30,
+   "bad": 0,
+   "sec": 7
+  },
+  "snags": {
+   "say": "문, 부두, 개울, 지도, 미용실, 뛰는 중, 벽 앞, 비와 눈, 화질",
+   "ok": true,
+   "asked": 4166,
+   "bad": 0,
+   "sec": 47
+  },
+  "spring": {
+   "say": "봄 나비: 꽃잎 놓기와 접기, 한쪽 빌리기, 빨랫줄, 달력, 다음 날",
+   "ok": true,
+   "asked": 48,
+   "bad": 0,
+   "sec": 9
+  },
+  "srv_check": {
+   "say": "섬 서버만: 열쇠, 기록, 되돌리기, 사본",
+   "ok": true,
+   "asked": 180,
+   "bad": 0,
+   "sec": 15
+  },
+  "srv_crowd": {
+   "say": "봇 아홉: 들락날락, 서버 쓰러짐, 거친 줄",
+   "ok": true,
+   "asked": 13,
+   "bad": 0,
+   "sec": 33
+  },
+  "srv_deploy": {
+   "say": "서버를 올리는 길 (가짜 서버로)",
+   "ok": true,
+   "asked": 20,
+   "bad": 0,
+   "sec": 7
+  },
+  "srv_ledger": {
+   "say": "섬 장부: 동시에 묻기, 활동일, 사본, 옛 섬",
+   "ok": true,
+   "asked": 43,
+   "bad": 0,
+   "sec": 11
+  },
+  "srv_meal": {
+   "say": "여럿이 한 접시의 서버 쪽: 맡기기, 한 번만, 사본",
+   "ok": true,
+   "asked": 627,
+   "bad": 0,
+   "sec": 3
+  },
+  "srv_museum": {
+   "say": "박물관 장부: 한 번만, 옛 기증자, 되돌리기, 사본",
+   "ok": true,
+   "asked": 928,
+   "bad": 0,
+   "sec": 2
+  },
+  "srv_post": {
+   "say": "친구 편지: 같은 두 통에 둘 다 좋다고 할 때만, 아무 차례로나 이백 판, 사본",
+   "ok": true,
+   "asked": 47,
+   "bad": 0,
+   "sec": 6
+  },
+  "srv_release": {
+   "say": "섬 서버의 판 확인",
+   "ok": true,
+   "asked": 35,
+   "bad": 0,
+   "sec": 3
+  },
+  "srv_shared": {
+   "say": "함께한 일: 수프, 방명록, 새벽 5시, 사본",
+   "ok": true,
+   "asked": 51,
+   "bad": 0,
+   "sec": 5
+  },
+  "srv_shelf": {
+   "say": "비공개 꾸러미 창고: 받기 표, 조각 받기, 놓는 차례 (이 컴퓨터의 가짜 상자로만)",
+   "ok": true,
+   "asked": 43,
+   "bad": 0,
+   "sec": 24
+  },
+  "srv_town": {
+   "say": "주민 사이의 장부: 아무도 없으면 안 적히기, 한 번만, 사본",
+   "ok": true,
+   "asked": 38,
+   "bad": 0,
+   "sec": 4
+  },
+  "stay": {
+   "say": "누가 사는지: 모두 사는 섬, 여덟 명의 섬, 나루가 온 섬. 종이배 두 대답",
+   "ok": true,
+   "asked": 236,
+   "bad": 0,
+   "sec": 41
+  },
+  "stitch": {
+   "say": "자수: 모든 윗옷의 가슴과 소매, 떼고 다시, 허리 틈",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 16
+  },
+  "story": {
+   "say": "몽글의 이야기 다섯 장을 두 가지 대답으로, 양 떼",
+   "ok": true,
+   "asked": 388,
+   "bad": 0,
+   "sec": 95
+  },
+  "stove": {
+   "say": "부엌의 도마와 냄비",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 11
+  },
+  "supper": {
+   "say": "당근 수프: 밭에서 돗자리까지, 도중에 떠나기, 다음 날, 돗자리 둘레",
+   "ok": true,
+   "asked": 145,
+   "bad": 0,
+   "sec": 77
+  },
+  "tales": {
+   "say": "뚜깡과 차롱의 다섯 장: 두 친구의 두 대답, 도중에 떠나기, 다음 만남",
+   "ok": true,
+   "asked": 660,
+   "bad": 0,
+   "sec": 103
+  },
+  "talk": {
+   "say": "모두의 모든 대답 단추, 날씨가 바뀐 뒤 누르기, 화면 크기 셋",
+   "ok": true,
+   "asked": 1518,
+   "bad": 0,
+   "sec": 20
+  },
+  "two_harvest": {
+   "say": "게임 두 개로 이름이 긴 채소 한 주 (서버 시계를 10월로 맞춰서)",
+   "ok": true,
+   "asked": 23,
+   "bad": 0,
+   "sec": 17
+  },
+  "two_homes": {
+   "say": "게임 세 개로 한 집 보기",
+   "ok": true,
+   "asked": 39,
+   "bad": 0,
+   "sec": 24
+  },
+  "two_letters": {
+   "say": "게임 두 개로 편지 맞바꾸기 (서버 시계를 12월로 맞춰서)",
+   "ok": true,
+   "asked": 29,
+   "bad": 0,
+   "sec": 17
+  },
+  "two_lights": {
+   "say": "게임 두 개로 불꽃 90초 (서버 시계를 8월로 맞춰서)",
+   "ok": true,
+   "asked": 32,
+   "bad": 0,
+   "sec": 162
+  },
+  "two_meal": {
+   "say": "게임 두 개로 고등어 무조림 한 접시",
+   "ok": true,
+   "asked": 45,
+   "bad": 0,
+   "sec": 79
+  },
+  "two_mixed": {
+   "say": "옛 판과 새 판을 섞어서",
+   "ok": true,
+   "asked": 20,
+   "bad": 0,
+   "sec": 22
+  },
+  "two_move": {
+   "say": "게임 세 개로 나루, 차롱, 뚜깡의 이사",
+   "ok": true,
+   "asked": 43,
+   "bad": 0,
+   "sec": 37
+  },
+  "two_museum": {
+   "say": "게임 두 개로 같은 잉어를 동시에 맡기기",
+   "ok": true,
+   "asked": 19,
+   "bad": 0,
+   "sec": 21
+  },
+  "two_older": {
+   "say": "옛 판, 다른 컴퓨터, 답이 없을 때 기록과 열쇠",
+   "ok": true,
+   "asked": 28,
+   "bad": 0,
+   "sec": 53
+  },
+  "two_pages": {
+   "say": "진짜 게임의 기록: 끊김, 두 번째 컴퓨터, 갈라진 기록",
+   "ok": true,
+   "asked": 28,
+   "bad": 0,
+   "sec": 70
+  },
+  "two_spring": {
+   "say": "게임 두 개로 손수건 나비 한 주 (서버 시계를 4월로 맞춰서)",
+   "ok": true,
+   "asked": 25,
+   "bad": 0,
+   "sec": 19
+  },
+  "two_supper": {
+   "say": "게임 두 개로 수프 한 저녁 (서버 시계를 1월로 맞춰서)",
+   "ok": true,
+   "asked": 25,
+   "bad": 0,
+   "sec": 204
+  },
+  "two_together": {
+   "say": "게임 두세 개를 켜서 같이 걷기",
+   "ok": true,
+   "asked": 46,
+   "bad": 0,
+   "sec": 41
+  },
+  "two_town": {
+   "say": "게임 두 개로 주민 이야기 한 막, 마흔 날 뒤",
+   "ok": true,
+   "asked": 11,
+   "bad": 0,
+   "sec": 60
+  },
+  "visit": {
+   "say": "몽글의 집 방문: 거절, 문 앞, 도중에 나가기, 세 크기의 집",
+   "ok": true,
+   "asked": 122,
+   "bad": 0,
+   "sec": 26
+  },
+  "walk": {
+   "say": "모든 길 걸어 보기",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 4
+  },
+  "water": {
+   "say": "헤엄과 자맥질이 그대로인지",
+   "ok": true,
+   "asked": null,
+   "bad": 0,
+   "sec": 25
+  },
+  "waters": {
+   "say": "물고기가 나오는 물가, 철, 때: 모든 물가, 던진 뒤 밤이 낮이 될 때, 공책의 물고기 쪽, 냄비와 박물관",
+   "ok": true,
+   "asked": 3500,
+   "bad": 0,
+   "sec": 8
+  },
+  "year": {
+   "say": "회관 달력과 내 수첩: 여섯 친구의 생일, 명절, 모임, 내 것만 보이는 것",
+   "ok": true,
+   "asked": 42,
+   "bad": 0,
+   "sec": 10
+  },
+  "yut": {
+   "say": "윷놀이 규칙 사백 판, 멍석에서 여섯 판, 예림이 들고 나기",
+   "ok": true,
+   "asked": 79,
+   "bad": 0,
+   "sec": 49
+  }
+ }
+}

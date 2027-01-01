@@ -59,6 +59,7 @@ for m in re.finditer(r"^(?:godot|node) .*?(check\w*\.gd|moshi-server/\w+\.mjs|mo
     f = m[1]; s = re.sub(r"\s*\((?:--|TZ=|check_|나무를|머리나|저장을)[^)]*\)", "", m[2]).strip()
     k = "walk" if f == "check.gd" else f[6:-3] if f.startswith("check") else {"moshi-patch/check.mjs": "srv_shelf", "release/check_build.mjs": "pack_build", "release/check_patch.mjs": "pack_patch", "moshi-server/check.mjs": "srv_check", "moshi-server/crowd.mjs": "srv_crowd"}.get(f) or ("srv_" + f[19:-4] if "check_" in f else "two_" + f[13:-4])
     say.setdefault(k, s)
+for k, v in {'coast_walk': '물에서 걸어 나오기: 물 밀기, 앞발과 뒷발, 털기', 'hill': '언덕: 비탈의 카메라, 오를 수 없는 둑', 'knack': '시험용 기술 1~5단계', 'srv_meal': '여럿이 한 접시의 서버 쪽: 맡기기, 한 번만, 사본', 'stove': '부엌의 도마와 냄비'}.items(): say.setdefault(k, v)
 path = HERE / "checks.json"; head = git("rev-parse", "--short=8", "HEAD"); old = json.loads(path.read_text()) if path.exists() else {}
 res = old.get("list", {}) if only and old.get("h") == head else {}
 for k, v in out.items():
