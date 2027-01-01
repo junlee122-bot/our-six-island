@@ -148,6 +148,8 @@ func read(seen: Array) -> void: # to the next buttons
 			seen.append(f)
 		m.next_line()
 func scenes(all: Array) -> void:
+	for w in Presents.words(): # the clothes they give you come first, and have a check of their own
+		m.purse.mine().own.append("top:" + Presents.words()[w].id)
 	var inside = m.shop.id
 	for s in ["summer", "winter"]:
 		var day := 5

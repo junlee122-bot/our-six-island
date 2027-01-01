@@ -468,12 +468,13 @@ func swim() -> void:
 	m.play.sea.clear()
 	for k in Play.SEA:
 		m.play.sea_wait = 99. # only what is put there: a chance shell nearby is somebody else's
+		var had: int = m.play.have(k) # a dive at one of the seventy places may have brought one up already
 		var n := Goods.make(k)
 		m.play.add_child(n)
 		m.play.sea.append({k = k, p = m.P.p + Vector2(.2, 0), n = n})
 		m.doing("act")
 		run(3.)
-		ok("a %s" % k, m.play.have(k) == 1 and not m.play.deep)
+		ok("a %s" % k, m.play.have(k) == had + 1 and not m.play.deep)
 		run(2.)
 	m.play.deep = true
 	m.play.under = 0.
