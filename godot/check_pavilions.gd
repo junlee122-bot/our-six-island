@@ -191,7 +191,7 @@ func _go() -> void:
 	m.keep()
 	var after: Dictionary = m.purse.mine()
 	for k in after:
-		if k == "post": # the days went by: letters came
+		if k in ["post", "away"]: # the days went by: letters came, and when you were last here is noted (welcome.gd)
 			continue
 		ok("%s: nothing of all this is written down" % k, JSON.stringify(after[k]) == JSON.stringify(JSON.parse_string(before).get(k)) or JSON.parse_string(JSON.stringify(after[k])) == JSON.parse_string(before).get(k))
 	_leave()

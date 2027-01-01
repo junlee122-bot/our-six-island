@@ -63,6 +63,8 @@
 node godot-forge/moshi/forge.mjs <크로미움> godot/raw   # 섬 모양 만들기
 godot --headless --path godot --script bake.gd     # 장면 굽기
 godot --headless --path godot --script check.gd    # 모든 길 걸어 보기
+godot --headless --path godot --script check_land.gd  # 섬을 다시 만든 뒤: 나무와 바위 4,047개가 제자리인지, 감나무 다섯 자리
+node godot-forge/check_signs.mjs <크로미움> [godot/raw]  # 간판 53개가 모두 우리 글꼴인지
 godot --headless --path godot --script check_fish.gd  # 저절로 스물네 번 낚아 보기
 godot --headless --path godot --script check_catch.gd  # 낚은 것: 잡는 순간 내 것, 담기와 놓아주기, 마리마다 길이, 꽉 찬 가방, 도중에 끄기
 godot --headless --path godot --script check_parcel.gd  # 친구 봉투와 맞바꾸기: 늦은 대답, 겹친 대답, 꽉 찬 가방, 예전 기록
