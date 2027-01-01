@@ -85,7 +85,13 @@ export function wrong(o: Record<string, unknown>): string {
   if ([...rows('homes'), ...rows('moves')].some((h) => !PLACE.test(String(h.folk)) || !PLACE.test(String(h.nest)) || Number(h.day) < 0)) return 'a broken home';
   if (rows('moves').some((m) => !isFriend(m.who) || (Number(m.came) ? !live.has(m.folk) || Number(m.came) <= Number(m.day) : live.has(m.folk)))) return 'a move that does not fit';
   if (rows('moves').filter((m) => !m.came).length > 1) return 'two moves at once';
-  const by = new Map<unknown, unknown>(); // one house, one household: only the two who came as a pair share theirs
-  for (const h of rows('homes')) { if (by.has(h.nest) && FIRST[String(h.folk)] !== h.nest) return 'two in one house'; by.set(h.nest, h.folk); }
+  if (live.size !== rows('homes').length) return 'somebody in two houses';
+  // Every house in it is one that is really built. A copy from a later server may know more of them: it is turned away as it is, never mended.
+  const built = new Set([...Object.values(FIRST), ...Object.values(COMING).map((c) => c.nest)]);
+  if ([...rows('homes'), ...rows('moves')].some((h) => !built.has(String(h.nest)))) return 'a house that is not built';
+  // One house, one household, in whatever order the rows come: only those who came together from the first day share theirs. Whoever is asked counts as well.
+  const by = new Map<string, Set<string>>();
+  for (const h of [...rows('homes'), ...rows('moves').filter((m) => !m.came)]) by.set(String(h.nest), (by.get(String(h.nest)) ?? new Set()).add(String(h.folk)));
+  for (const [nest, who] of by) if (who.size > 1 && [...who].some((f) => FIRST[f] !== nest)) return 'two in one house';
   return '';
 }

@@ -37,6 +37,12 @@ const nothing = () => { const db = new DatabaseSync(':memory:'), sql = { exec: (
   const spoil = (f) => { const c = structuredClone(d); f(c); return whole(c) !== ''; };
   ok('spoilt books are turned away', [(c) => c.homes.pop(), (c) => { c.homes = c.homes.slice(1); }, (c) => { c.isle = []; }, (c) => { delete c.isle; }, (c) => { c.isle[0].v = 'many'; }, (c) => { c.homes.at(-1).nest = 'prow'; }, (c) => { c.homes.at(-1).nest = '<b>'; }, (c) => { c.homes[0].day = '3'; }, (c) => { c.moves[0].came = 0; }, (c) => { c.moves[0].who = 'nobody'; },
     (c) => { c.moves[0].came = c.moves[0].day; }, (c) => { c.awake.push({ ...c.awake[0] }); }, (c) => { c.homes.push({ ...c.homes[0] }); }, (c) => { c.awake = 7; }, (c) => c.moves.push({ ...c.moves[0], id: 'other-one-1', folk: 'danchu', came: 0 }, { ...c.moves[0], id: 'other-one-2', folk: 'gwen', came: 0 })].every(spoil));
+  // whoever shares a house with somebody it is not theirs to share with, in whatever order the rows were written down
+  const turns = (c) => c.homes.map((_, i) => ({ ...c, homes: [...c.homes.slice(i), ...c.homes.slice(0, i)] })).flatMap((q) => [q, { ...q, homes: [...q.homes].reverse() }]);
+  ok('the order of the rows is nothing wrong', turns(d).every((c) => whole(c) === ''));
+  ok('a third in any house is found in every order', [...new Set(d.homes.map((h) => h.nest))].every((nest) => turns({ ...d, homes: [...d.homes, { folk: 'sample_x', nest, day: 1 }] }).every((c) => whole(c) !== '')));
+  ok('a house nobody built', d.homes.every((h, i) => spoil((c) => { c.homes[i].nest = 'not_a_house'; })) && spoil((c) => c.moves.push({ ...c.moves[0], id: 'other-one-3', folk: 'charong', nest: 'not_a_house', came: 0 })));
+  ok('asked to a house where somebody lives', spoil((c) => c.moves.push({ ...c.moves[0], id: 'other-one-4', folk: 'charong', nest: 'prow', came: 0 })) && !spoil((c) => c.moves.push({ ...c.moves[0], id: 'other-one-5', folk: 'charong', nest: 'pantry', came: 0 })));
   ok('whoever only lives here is nothing somebody has been to', bare(sql));
 }
 { // ---- three days with somebody here between the first four, a fortnight after
