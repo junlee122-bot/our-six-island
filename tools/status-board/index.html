@@ -80,7 +80,7 @@ Promise.all([get('board.json'),get('live.json')]).then(([B,L])=>{
  $('fig').innerHTML=[[all.length,'나눈 기능'],[cnt('done'),'계획한 만큼 됨'],[cnt('go'),'되지만 남은 것 있음'],[cnt('start')+cnt('none'),'일부이거나 아직']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
  $('code').innerHTML=`<span>코드 기준 <b>${E(L.head.h)}</b> · ${E(day(L.head.at))}</span><span>마지막으로 코드를 센 때 ${E(day(L.scanned))}</span><span>게임 코드 ${L.total.lines.toLocaleString()}줄, 자동 검사 파일 ${L.total.checks}개</span>${L.fresh?`<span>설명을 쓴 뒤 새 커밋 ${L.fresh}개</span>`:''}`;
  $('next').innerHTML=B.next.map(([a,b])=>`<li><b>${E(a)}</b>${E(b)}</li>`).join('');
- const qs=all.flatMap(c=>(c.q||[]).map(q=>[q,c]));qs.sort((a,b)=>(b[1].id=='test')-(a[1].id=='test'));let open=false;
+ const qs=all.flatMap(c=>(c.q||[]).map(q=>[q,c]));qs.sort((a,b)=>(b[1].id=='renew')-(a[1].id=='renew'));let open=false;
  const ask=()=>{$('ask').innerHTML=qs.slice(0,open?99:5).map(([q,c])=>`<li>${E(q)}<a href="#${c.id}">${E(c.n)}</a></li>`).join('');$('more').hidden=qs.length<6;$('more').textContent=open?'줄여 보기':`나머지 ${qs.length-5}개 보기`;};
  $('more').onclick=()=>{open=!open;ask()};ask();
  $('idx').innerHTML=B.groups.map(g=>`<div><h3>${E(g.n)}</h3>${g.c.map(c=>`<a href="#${c.id}"><i class="${state(c)}" role="img" aria-label="${NAME[state(c)]}"></i>${E(c.n)}</a>`).join('')}</div>`).join('');
