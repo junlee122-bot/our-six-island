@@ -321,6 +321,8 @@ func _things(p: Control) -> void:
 
 ## Written down first, all of it at once; only then the boat. If it cannot be, nothing has changed and it can be tried again.
 func go(what: Dictionary) -> void:
+	if page == "leave": # on the way already
+		return
 	var m: Dictionary = main.purse.mine()
 	var own: Array = m.own.duplicate()
 	var me_: Dictionary = main.me.duplicate()

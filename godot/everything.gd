@@ -33,7 +33,10 @@ func parcel(m: Node3D) -> void:
 		m.title._enter_code()
 		await _until(func():
 			if m.title.step == "look": # how to look comes before the first boat; here it stays as it is
-				m.title.boarding.go({})
+				if m.title.boarding.page == "leave": # and the crossing is not waited for
+					m.title.boarding.quay.hurry()
+				else:
+					m.title.boarding.go({})
 			return m.net.key and not m.title.visible, 90.)
 	if not m.started or m.title.visible:
 		m.begin()
