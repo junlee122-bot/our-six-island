@@ -17,7 +17,18 @@ var s: Story
 var hers := false # 나세라 is the one on the pier
 var stage := "" # boat, land, pier, wait, square; "" when it is over or has not begun
 var t := 0.
-const DECK := Vector3(.66, .62, .5) # beside the sail, on the side that is seen
+const BERTH := 41.05 # how near 민재's comes: with the face clear of the planks
+const DECK := Vector3(.66, .72, .5) # beside the sail, on the side that is seen
+## Ashore one walks: over the deck, up a board laid out from the pier, and along the planks. How fast, whatever the length of it:
+const PACE := 2.97
+const SPEED_UP := .24
+const SLOW_DOWN := .32
+const BOARD := [Vector2(.9, -.6), Vector2(13.8, 37.1)] # where it lies: on the step at the boat's side (from the boat), and on the pier
+const BOARD_ := [Vector2(1.14, -.52), Vector2(14.15, 37.1)] # 민재's: past the cheeks of it
+var landed := 0. # seconds on the way ashore; t goes on counting for the boat and for its camera
+var road: Curve2D # that way
+var ramp: Node3D # the board
+var out := 0. # 0 drawn in on the pier, 1 laid to the boat
 var eye := 0. # how much the camera is the boat's
 var boat: Node3D
 var carved: MeshInstance3D # the head on the bow of 민재's
@@ -61,7 +72,9 @@ func begin() -> void:
 	var her := Nests.spot(main, "fortune", "") # she brings you, whatever the hour
 	s._stand(one("fortune"), her[0], her[1])
 	_sail()
+	_lay_board()
 	main.P.act = "idle"
+	main.P.stride = 0.
 	main.go(DOCK)
 	main.P.a = PI
 	main.P.want = PI
@@ -182,14 +195,97 @@ func look(cam: Camera3D) -> void:
 	cam.transform = cam.transform.interpolate_with(mine, u)
 	cam.fov = lerpf(cam.fov, 42., u)
 	main.sky.cam_attr.dof_blur_amount *= 1. - .9 * u # the whole island is what you look at
-## After everybody has been placed for this picture: you are on the deck, and he holds his sign up.
+func berth() -> Vector3:
+	return Vector3(NEAR.x, 0., BERTH) if carved else NEAR
+## Where the board lies when it is out: its end on the boat, its end on the pier, both as they are this moment.
+func _ends() -> Array:
+	var q: Array = BOARD_ if carved else BOARD
+	return [boat.transform * Vector3(q[0].x, .8, q[0].y), Vector3(q[1].x, Place.walk_y(q[1].x, q[1].y) + .05, q[1].y)]
+func _lay_board() -> void:
+	out = 0.
+	var q: Array = BOARD_ if carved else BOARD
+	var at := berth()
+	var from := Vector2(at.x + q[0].x, at.z + q[0].y)
+	var long := Vector3(from.x, .76, from.y).distance_to(Vector3(q[1].x, 1.25, q[1].y))
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color("#b98350")
+	wood.roughness = .85
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color("#6d4630")
+	dark.roughness = .85
+	var box := func(into: Node3D, size: Vector3, p: Vector3, mt: Material) -> void:
+		var m := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = size
+		m.mesh = b
+		m.material_override = mt
+		m.position = p
+		into.add_child(m)
+	ramp = Node3D.new() # along its own z, from the boat (0) to the pier
+	main.add_child(ramp)
+	for i in 3:
+		box.call(ramp, Vector3(.21, .045, long + .12), Vector3((i - 1) * .222, -.024, long * .5), wood)
+	for s in [-1., 1.]:
+		box.call(ramp, Vector3(.045, .1, long), Vector3(.352 * s, .0, long * .5), dark)
+	for i in int(long / .36):
+		box.call(ramp, Vector3(.6, .02, .05), Vector3(0, .006, .22 + i * .36), dark)
+	# the step at the boat's side that it is hooked on
+	var step_ := Vector2(q[0].x - .22, q[0].y + .1)
+	box.call(boat, Vector3(1.02, .05, .5), Vector3(step_.x, .745, step_.y), wood)
+	box.call(boat, Vector3(1.02, .04, .05), Vector3(step_.x, .72, step_.y + .25), dark)
+	road = Curve2D.new()
+	var start := Vector2(at.x + DECK.x, at.z + DECK.z)
+	var to: Vector2 = q[1]
+	var up_ := (to - from).normalized() * .35
+	road.add_point(start, Vector2.ZERO, (from - start) * .3)
+	road.add_point(from, -up_, up_)
+	road.add_point(to + up_, -up_, up_ * 1.4)
+	road.add_point(DOCK, Vector2(0, .7), Vector2.ZERO)
+	road.bake_interval = .05
+func _board_step(dt: float) -> void:
+	if ramp == null or boat == null:
+		return
+	var there := boat.position.distance_to(Vector3(berth().x, boat.position.y, berth().z)) < .5
+	out = move_toward(out, 1. if there and (stage in ["boat", "land"] or main.P.p.distance_to(DOCK) < 14.) else 0., dt / 1.1)
+	var e := _ends()
+	var dir := Vector3(e[1].x - e[0].x, 0, e[1].z - e[0].z)
+	var back := dir * (1. - smoothstep(0., .8, out)) # first along the planks, over the edge, and then down on the boat
+	var a: Vector3 = e[0] + back
+	a.y = lerpf(e[1].y, e[0].y, smoothstep(.78, 1., out))
+	var b: Vector3 = e[1] + back
+	ramp.transform = Transform3D(Basis.looking_at(b - a, Vector3.UP, true), a)
+func _ashore() -> void:
+	stage = "land"
+	landed = 0.
+func _long() -> float: # seconds the walk takes
+	return road.get_baked_length() / PACE + (SPEED_UP + SLOW_DOWN) * .5
+## How far along after so many seconds, and how fast: setting off and coming to a stand, and one even pace between.
+func _gone(s: float) -> Array:
+	var all := _long()
+	var d := road.get_baked_length()
+	s = clampf(s, 0., all)
+	if s < SPEED_UP:
+		return [PACE * s * s * .5 / SPEED_UP, PACE * s / SPEED_UP]
+	if s < all - SLOW_DOWN:
+		return [PACE * (s - SPEED_UP * .5), PACE]
+	return [d - PACE * (all - s) * (all - s) * .5 / SLOW_DOWN, PACE * (all - s) / SLOW_DOWN]
+## After everybody has been placed for this picture: you are on the deck, or on the way ashore, and he holds his sign up.
 func settle() -> void:
-	if stage in ["boat", "land"] and boat:
-		var deck := boat.position + DECK
-		var pier := Vector3(DOCK.x, Place.walk_y(DOCK.x, DOCK.y), DOCK.y)
-		var u := smoothstep(0., 1., clampf(t / .9, 0., 1.)) if stage == "land" else 0.
-		main.P.fig.root.position = deck.lerp(pier, u) + Vector3(0, .75 * sin(u * PI), 0)
+	if stage == "boat" and boat:
+		main.P.fig.root.position = boat.position + DECK
 		main.P.fig.root.rotation.y = PI
+	elif stage == "land" and boat:
+		var d := road.get_baked_length()
+		var g: float = _gone(landed)[0]
+		var p := road.sample_baked(g, true)
+		var e := _ends()
+		var on := clampf((e[0].z - p.y) / (e[0].z - e[1].z), 0., 1.)
+		var y := lerpf(boat.position.y + DECK.y, e[0].y, smoothstep(.45, .1, p.y - e[0].z)) if p.y > e[0].z else lerpf(e[0].y, e[1].y, on)
+		if p.y < e[1].z: # off the end of it, onto the planks
+			y = maxf(Place.walk_y(p.x, p.y), e[1].y - (e[1].z - p.y) * .4)
+		main.P.fig.root.position = Vector3(p.x, y, p.y)
+		var q := road.sample_baked(minf(g + .25, d), true) - road.sample_baked(maxf(g - .25, 0.), true)
+		main.P.fig.root.rotation.y = lerp_angle(PI, atan2(q.x, q.y), smoothstep(0., .5, g) * (1. - smoothstep(d - .9, d - .1, g)))
 	if card:
 		var q := one("jjajang")
 		var f: Figure = q.fig
@@ -207,9 +303,13 @@ func step(dt: float) -> void:
 	match stage:
 		"boat":
 			var u := clampf(t / 8., 0., 1.)
-			boat.position = FAR_.lerp(NEAR, 1. - pow(1. - u, 2.2))
+			boat.position = FAR_.lerp(berth(), 1. - pow(1. - u, 2.2))
+			main.P.stride = 0.
 		"land":
-			if t > .95:
+			landed += dt
+			main.P.stride = _gone(landed)[1]
+			if landed >= _long():
+				main.P.stride = 0.
 				stage = "pier"
 				main.net.walk()
 				for b in main.hud.bars:
@@ -221,12 +321,11 @@ func step(dt: float) -> void:
 	if boat:
 		boat.position.y = .05 * sin(main.sky.clock * 1.3) - .04
 		boat.rotation = Vector3(.02 * sin(main.sky.clock * 1.1), 0, .03 * sin(main.sky.clock * .9))
-		if not stage in ["boat", "land"] and (boat.position.z > NEAR.z + .1 or main.P.p.distance_to(DOCK) > 14.): # it has other people to fetch
+		_board_step(dt)
+		if not stage in ["boat", "land"] and out <= 0. and (boat.position.z > berth().z + .1 or main.P.p.distance_to(DOCK) > 14.): # it has other people to fetch
 			boat.position.z += dt * 2.2
 			if boat.position.z > 82. or main.shop.inside():
-				boat.queue_free()
-				boat = null
-				carved = null
+				_gone_out()
 	if stage == "" and at() == 2 and not s.running() and not main.title.visible and not main.talking: # another day, or after a while by the sea
 		var d: float = main.P.p.distance_to(SQUARE)
 		hers = main.me.who == "hohyeon"
@@ -284,17 +383,29 @@ func _back(w: String) -> void:
 	q.erase("way")
 	old.erase(w)
 	off.erase(w)
-## Broken off: bed, the first page, another friend. Whoever was lent goes back.
-func stop() -> void:
-	stage = ""
-	eye = 0.
-	with_you = false
-	for n in [boat, card]:
+func _gone_out() -> void:
+	for n in [boat, ramp]:
 		if n:
 			n.queue_free()
 	boat = null
-	card = null
+	ramp = null
 	carved = null
+	road = null
+	out = 0.
+## Broken off: bed, the first page, another friend. Whoever was lent goes back.
+func stop() -> void:
+	if stage in ["boat", "land"]:
+		main.P.stride = 0.
+		for b in main.hud.bars:
+			b.visible = true
+	landed = 0.
+	stage = ""
+	eye = 0.
+	with_you = false
+	_gone_out()
+	if card:
+		card.queue_free()
+	card = null
 	for w in old.keys():
 		_back(w)
 func _end() -> void:
@@ -302,7 +413,7 @@ func _end() -> void:
 
 # ---- on the pier
 func _go(r: int) -> void:
-	await s.until(func(): return t > 8.2)
+	await s.until(func(): return t > 8.2 and out >= 1.)
 	_note(1)
 	if hers:
 		_hers(r)
@@ -312,8 +423,7 @@ func _go(r: int) -> void:
 	s.shut()
 	for b in main.hud.bars:
 		b.visible = false
-	stage = "land"
-	t = 0.
+	_ashore()
 	await s.until(func(): return stage == "pier")
 	s.who = "jjajang"
 	await s.wait(.35)
@@ -446,8 +556,7 @@ func _square(r: int) -> void:
 		main.toast("%s네 집이 우리 집이에요" % main.NAMES[main.me.who])
 # ---- 호현 and 나세라. Two who have never met make way for each other, twice, both times to the same side; and then she has to ask.
 func _hers(r: int) -> void:
-	stage = "land"
-	t = 0.
+	_ashore()
 	s.who = "nasera"
 	await s.until(func(): return stage == "pier")
 	await s.wait(.35)

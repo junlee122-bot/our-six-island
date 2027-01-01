@@ -76,6 +76,52 @@ func play(picks: Array, walks := true, until := "") -> Array:
 	if until != "square": # that one is meant to wait
 		ok("it goes on: %s %s %s, you %s, he %s to %s" % [ar.stage, st.mode, st.who, m.P.p, where("jjajang"), st.walk], false)
 	return read
+## Steps, not a leap: how fast, how high above whatever is under you, and how many feet are put down.
+func ashore(who: String, hurried: bool) -> void:
+	start(true, "day", "clear", who)
+	if hurried:
+		secs(.7)
+		key(KEY_W)
+	var cam_z := 99.
+	var back := 0.
+	var turns := 0
+	for i in 900:
+		if ar.stage != "boat":
+			break
+		m.tick(.05)
+		if st.mode == "talk":
+			m.next_line()
+	ok(who + " goes ashore only when the board is laid", ar.stage == "land" and ar.out >= 1.)
+	var was: Vector3 = m.P.fig.root.position
+	var phase: float = m.P.fig.phase
+	var top := 0.
+	var off := 0.
+	var n := 0
+	cam_z = m.cam.position.z
+	while ar.stage == "land" and n < 400:
+		m.tick(1. / 60.)
+		n += 1
+		var p: Vector3 = m.P.fig.root.position
+		top = maxf(top, Vector2(p.x - was.x, p.z - was.z).length() * 60.)
+		was = p
+		back = maxf(back, absf(m.cam.position.z - cam_z))
+		cam_z = m.cam.position.z
+		var e: Array = ar._ends()
+		var deck: float = ar.boat.position.y + Arrival.DECK.y
+		if p.z > e[0].z and p.z <= e[0].z + .46: # up onto the step at the side
+			off = maxf(off, maxf(deck - p.y, p.y - maxf(deck, e[0].y)))
+			continue
+		var on: float = ar.boat.position.y + Arrival.DECK.y if p.z > e[0].z + .46 else lerpf(e[0].y, e[1].y, clampf((e[0].z - p.z) / (e[0].z - e[1].z), 0., 1.)) if p.z > e[1].z else Place.walk_y(p.x, p.z)
+		off = maxf(off, absf(p.y - on))
+	ok("%s: %.2f s, %.2f m/s at the most, %.1f feet put down" % [who, n / 60., top, (m.P.fig.phase - phase) / PI], top < 3.4 and n < 192 and m.P.fig.phase - phase > 5.5 * PI and m.P.fig.phase - phase < 9. * PI)
+	ok("%s: never more than %.3f off the boards" % [who, off], off < .09)
+	ok("%s: the picture does not jump, %.2f m in a frame at the most" % [who, back], back < .15)
+	ok("%s ends where they always stood" % who, Vector2(was.x, was.z).distance_to(Arrival.DOCK) < .01 and m.P.p == Arrival.DOCK and m.P.stride == 0.)
+	for i in 30:
+		turns += int(ar.stage != "pier")
+		m.tick(.05)
+	ok("%s stays on the pier" % who, turns == 0)
+	st.stop()
 func at_home() -> bool:
 	return m.shop.id == m.homes.my_home()
 func settled(what: String) -> void: # everybody where they belong, everything of yours again
@@ -290,6 +336,21 @@ func _go() -> void:
 	start(true, "day", "rain")
 	said = play([0, 0, 1])
 	ok("rain on the sign", said.any(func(l): return l.contains("빗물")) and said.any(func(l): return l.contains("오래 산대요")))
+	# ---- the way ashore: over the deck, up the board, along the planks, with feet under you all the way
+	for q in [["gangjae", false], ["minjae", false], ["hohyeon", false], ["gangjae", true]]:
+		ashore(q[0], q[1])
+	# ---- broken off on the board itself
+	start(true)
+	play([0], true, "land")
+	secs(1.)
+	ok("half way up it", ar.stage == "land" and m.P.fig.root.position.z < 40. and m.P.fig.root.position.z > 36.)
+	st.stop()
+	m.tick(.05)
+	ok("broken off there: no board, no boat, no step taken without you", ar.ramp == null and ar.boat == null and ar.road == null and ar.landed == 0. and m.P.stride <= 0. and ar.eye == 0.)
+	settled("broken off on the board")
+	start(false)
+	ok("and the boat comes once more, from the start: %s" % ar.stage, ar.at() < 2 and ar.stage == "boat" and ar.landed == 0. and ar.out == 0.)
+	st.stop()
 	# ---- bed in the middle of it
 	start(true)
 	play([0], true, "pier")

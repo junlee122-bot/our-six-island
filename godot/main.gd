@@ -1753,7 +1753,7 @@ func paw(q: Vector2, a: float) -> void: # two at a time, as 요동이 puts them 
 		pi_ += 1
 	prints.multimesh.visible_instance_count = mini(pi_, 240)
 func footstep(o: Body, s: float) -> void:
-	if sky.lie < .55 or shop.inside():
+	if sky.lie < .55 or shop.inside() or o == P and story.arrival.stage == "land": # not on the pier while you are still on the board
 		return
 	var side := s * .11 * (1. if o.step % 2 else -1.)
 	var q := o.p + Vector2(cos(o.a), -sin(o.a)) * side
