@@ -43,7 +43,7 @@ try {
   const d = await game('d'); await d.gd('set_meta("no_boat", false)'); await letter(d, (await owner('invite', 'dowon')).code); await until(async () => (await d.look()).step === 'look'); await d.gd('title.boarding.go({})'); await nap(700); // how to look, and the landing across the water
   for (let i = 0; i < 2; i++) { await d.gd('title.boarding.quay.hurry()'); await nap(200); } await until(async () => (await d.look()).title === false); await nap(1500);
   ok('on the boat, not yet on the island', (await d.look()).state === '' && !(await c.look()).mates?.dowon && (await d.gd('story.arrival.stage')) === 'boat');
-  await d.gd('story.arrival.set("t", 8.5)'); await nap(600); for (let i = 0; i < 6; i++) await d.gd('next_line()'); s = await until(async () => { const e = (await c.look()).mates?.dowon; return e?.p[0] && e; }); ok(`on the pier, and seen there: ${s?.p}`, s && Math.hypot(s.p[0] - 13.5, s.p[1] - 34.1) < 1);
+  await d.gd('story.arrival.set("t", 8.5)'); await until(async () => (await d.gd('talking')) === true, 20000); /* down the gangplank first */ for (let i = 0; i < 6; i++) await d.gd('next_line()'); s = await until(async () => { const e = (await c.look()).mates?.dowon; return e?.p[0] && e; }); ok(`on the pier, and seen there: ${s?.p}`, s && Math.hypot(s.p[0] - 13.5, s.p[1] - 34.1) < 1);
   // each step waits for the one before it, not for a while; and says how long it took when something is amiss
   const steps = [], t0 = Date.now(), step = async (what, f) => { const yes = await until(f, 20000); steps.push(`${what} ${yes ? '' : 'NOT '}${Date.now() - t0}ms`); return yes; };
   await step('asked', async () => (await d.gd('hud.picks.visible')) || (await d.gd('next_line()'), false));

@@ -1,6 +1,7 @@
 // node moshi-server/mixed.mjs <godot> <folder of an older checkout> : friends do not all get the new game on the same day, nor on the day the server does.
 // The older game walks with today's on the older server; then the server is renewed over the same store, and everybody and everything is still there.
 //   git worktree add --detach <folder> <commit>, then copy godot/people/*.scn and godot/baked into it and open it once with --import
+import { existsSync } from 'node:fs';
 import { inside, kit, letter, nap, near, until } from './kit.mjs';
 const [godot, old] = process.argv.slice(2);
 if (!old) { console.error('node moshi-server/mixed.mjs <godot> <older checkout>'); process.exit(1); }
@@ -28,7 +29,7 @@ try {
   for (const g of [a, b]) { await g.gd('keep()'); await g.gd('net.page.changed()'); }
   const pages = async () => Object.fromEntries((await ask('/owner/export')).books.map((q) => [q.who, JSON.parse(q.page)]));
   ok('both pages are on the older server', await until(async () => { const p = await pages(); return p.minjae?.mine.beom === 4321 && p.jaemin?.mine.beom === 1234; }, 30000));
-  ok('the older server tells nothing of homes: the first bed, and nothing breaks', (await a.gd('homes.told')) === false && (await a.gd('homes.of("jaemin").put.size()')) === 1);
+  if (!existsSync(`${old}/moshi-server/src/homes.ts`)) ok('the older server tells nothing of homes: the first bed, and nothing breaks', (await a.gd('homes.told')) === false && (await a.gd('homes.of("jaemin").put.size()')) === 1);
   const was = JSON.stringify(await pages()), keys = (await ask('/owner/export')).keys.length;
   // the server is renewed: the same store, today's words
   k.kill(); await nap(1500); await k.serve();
