@@ -19,6 +19,7 @@ var body: Font = load("res://fonts/GothicA1-Bold.ttf")
 signal picked(k: String)
 
 func _ready() -> void:
+	get_window().title = "범타듀밸리2" # on the Mac the files inside are called otherwise (godot-forge/release/build.mjs)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT) # not the anchors alone: those keep the size it had, and that is nothing
 	keys.set_anchors_and_offsets_preset(PRESET_CENTER)
 	keys.grow_horizontal = GROW_DIRECTION_BOTH

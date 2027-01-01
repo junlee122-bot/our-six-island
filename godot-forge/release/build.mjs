@@ -17,13 +17,13 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { get } from 'node:https';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPublicKey } from 'node:crypto';
 import { sha } from './list.mjs';
 import { entries } from './pck.mjs';
-import { machines, unzip, zip } from './zip.mjs';
+import { called, machines, rewrite, unzip, zip } from './zip.mjs';
 import { twin, within } from './where.mjs';
 import { home } from './lan.mjs';
 
@@ -33,6 +33,9 @@ const SAVES = { test: 'MoshiIslandTest-0ac00fa', main: '', solo: '' }; // '' = G
 const NAMES = { test: ['MoshiIsland-Test.exe', '범타듀밸리2-시험섬'], main: ['범타듀밸리2.exe', '범타듀밸리2'], solo: ['범타듀밸리2.exe', '범타듀밸리2-혼자'] };
 // Drawn and baked by tools, not by the editor; a fresh checkout does not have them all.
 const DRILL = { saves: 'MoshiIslandPractice', names: ['MoshiIsland-Practice.exe', '범타듀밸리2-연습'] }; // never where the real test island keeps anything
+// A Mac takes an app for broken when the files inside it have Korean names: its paper of seals is written in one spelling and read in another. So inside it is
+// called this, for ever, and everything a friend sees (the app, the menu, the window) is Korean as before. Its saves lie where they always have: see MACHOME.
+const INSIDE = 'MoshiIsland', TITLE = '범타듀밸리2', MACHOME = `Godot/app_userdata/${TITLE}`;
 const PLATFORMS = { 'win-x64': 'Windows', 'mac-universal': 'macOS', 'linux-x64': 'Linux' }; // the last is handed to nobody: it is what the checks can really start here
 const BAKED = ['people/me.scn', 'people/gab.scn', 'shaders/water.res', 'baked/island.scn', 'baked/splat.res', 'baked/land.bin', 'baked/land.json', 'baked/leans.json', 'baked/rooms.json'];
 
@@ -95,10 +98,19 @@ try {
   if (!s.includes(at) || /custom_user_dir/.test(s)) throw Error('project.godot is not as this tool knows it');
   writeFileSync(p, s.replace(at, `${at}config/version="${name}"\n${SAVES[isle] ? `config/use_custom_user_dir=true\nconfig/custom_user_dir_name="${SAVES[isle]}"\n` : ''}`) + (drill ? '\n[network]\n\ntls/certificate_bundle_override="res://practice.crt"\n' : ''));
   if (drill) { if (/^\[network\]/m.test(s)) throw Error('project.godot already says something of the network'); writeFileSync(join(copy, 'practice.crt'), drill); const f = join(copy, 'export_presets.cfg'); writeFileSync(f, readFileSync(f, 'utf8').replaceAll('include_filter="', 'include_filter="practice.crt,')); }
+  if (mac) writeFileSync(p, readFileSync(p, 'utf8').replace(`config/name="${TITLE}"\n`, `config/name="${INSIDE}"\n${SAVES[isle] ? '' : `config/use_custom_user_dir=true\nconfig/custom_user_dir_name="${MACHOME}"\n`}`));
   if (platform === 'linux-x64') { const f = join(copy, 'export_presets.cfg'), t = readFileSync(f, 'utf8'), w = t.slice(0, t.indexOf('[preset.1]')); writeFileSync(f, `${t.trimEnd()}\n\n${w.replace('[preset.0]', '[preset.2]').replace('[preset.0.options]', '[preset.2.options]').replace('name="Windows"', 'name="Linux"').replace('platform="Windows Desktop"', 'platform="Linux"')}`); }
   if (mac) { // the Mac asks a program for its number too; the trial one is another program, so that both can lie side by side
     const f = join(copy, 'export_presets.cfg'), t = readFileSync(f, 'utf8'), u = t.replace('application/short_version="0.1"', `application/short_version="${show}"`).replace('application/version="0.1"', `application/version="${Math.max(1, seq)}"`).replace('io.github.junlee122bot.beomtadew.valley"', `io.github.junlee122bot.beomtadew.valley${id}"`);
     if (u.split('\n').filter((l, i) => l !== t.split('\n')[i]).length < (isle === 'main' ? 2 : 3)) throw Error('export_presets.cfg is not as this tool knows it'); writeFileSync(f, u);
+  }
+  const lay = Object.fromEntries(['project.godot', 'export_presets.cfg'].map((f) => [f, readFileSync(join(copy, f), 'utf8')]));
+  if (mac) { // the name a friend sees stands in the app's own paper, which is sealed: so it is Korean before the seal is set
+    const v = spawnSync(godot, ['--version'], { encoding: 'utf8' }).stdout.trim().split('.official')[0], home_ = { win32: join(process.env.APPDATA ?? '', 'Godot'), darwin: join(homedir(), 'Library/Application Support/Godot') }[process.platform] ?? join(process.env.XDG_DATA_HOME ?? join(homedir(), '.local/share'), 'godot');
+    const from = join(home_, 'export_templates', v, 'macos.zip'), to = join(work, 'macos.zip'); if (!existsSync(from)) stop(`맥용 내보내기 틀이 없어요: ${from}`);
+    let n = 0; writeFileSync(to, rewrite(readFileSync(from), (q) => (q.name.endsWith('/Contents/Info.plist') ? Buffer.from(q.read().toString('utf8').replace(/(<key>CFBundle(?:Display)?Name<\/key>\s*<string>)\$name/g, (_, h) => (n++, h + TITLE))) : null)));
+    if (n !== 2) stop('맥용 내보내기 틀이 이 도구가 아는 모양이 아니에요.');
+    const f = join(copy, 'export_presets.cfg'), t = readFileSync(f, 'utf8'), at_ = '[preset.1.options]\n'; if (!t.includes(at_)) throw Error('export_presets.cfg is not as this tool knows it'); writeFileSync(f, t.replace(at_, `${at_}custom_template/release=${JSON.stringify(to.replaceAll('\\', '/'))}\ncustom_template/debug=${JSON.stringify(to.replaceAll('\\', '/'))}\n`));
   }
   const im = run(['--import']); ok('everything is read in', im.code === 0 && !/SCRIPT ERROR|Parse Error|Failed loading/.test(im.out), `끝낸 번호 ${im.code}\n` + im.out.split('\n').filter((l) => /ERROR|Error|Failed/.test(l)).slice(0, 6).join('\n')); // what a fresh checkout has not read yet
   if (bad) stop('사본을 읽어 들이지 못해서 만들지 않아요.');
@@ -108,6 +120,7 @@ try {
   const kind = has('--debug') ? '--export-debug' : '--export-release', exe = join(out, mac ? `${NAMES[isle][1]}-맥.zip` : NAMES[isle][0]);
   const w = run([kind, PLATFORMS[platform], exe]); ok(`the ${PLATFORMS[platform]} game is made`, existsSync(exe) && !/SCRIPT ERROR|Parse Error|^ERROR/m.test(w.out), w.out.split('\n').filter((l) => /ERROR/.test(l)).slice(0, 6).join('\n'));
   if (bad) stop('만들지 못했어요.');
+  if (mac) writeFileSync(exe, called(readFileSync(exe), (f) => f.replace(/^[^/]+\.app(?=\/)/, `${TITLE}.app`))); // the folder itself is not in the seal
   mkdirSync(join(out, 'keep')); const pack = join(out, 'keep/base.pck'), whole = readFileSync(exe); let plist = '';
   if (mac) { // looked at from outside, as well as can be done away from a Mac
     const l = unzip(whole), f = (re) => l.find((q) => re.test(q.name)), prog = f(/\.app\/Contents\/MacOS\/[^/]+$/), pck = f(/\.app\/Contents\/Resources\/[^/]+\.pck$/), info = f(/\.app\/Contents\/Info\.plist$/);
@@ -116,6 +129,7 @@ try {
     ok(`the program may be started: ${prog.mode.toString(8)}`, (prog.mode & 0o111) === 0o111); const m = machines(prog.read()); ok(`for both kinds of Mac: ${m}`, m.includes('arm64') && m.includes('x86_64'));
     plist = info.read().toString('utf8'); const v = (k) => new RegExp(`<key>${k}</key>\\s*<string>([^<]*)</string>`).exec(plist)?.[1];
     ok(`its papers: ${v('CFBundleIdentifier')} ${v('CFBundleShortVersionString')} (${v('CFBundleVersion')}), from ${v('LSMinimumSystemVersion') ?? '?'}`, v('CFBundleIdentifier') === `io.github.junlee122bot.beomtadew.valley${id}` && v('CFBundleShortVersionString') === show && v('CFBundleVersion') === String(Math.max(1, seq)));
+    ok(`inside every name is plain, outside it is ${v('CFBundleDisplayName')}`, l.every((q) => q.name.startsWith(`${TITLE}.app/`) && /^[\x20-\x7e]+$/.test(q.name.slice(TITLE.length))) && v('CFBundleExecutable') === INSIDE && v('CFBundleName') === TITLE && v('CFBundleDisplayName') === TITLE);
     ok('sealed for trying out', !!f(/_CodeSignature\/CodeResources$/)); console.log('  --   애플의 배포 서명과 공증은 없어요. 받은 맥에서 실행이 막힐 수 있어요. 켜 보는 것은 맥에서만 할 수 있어요.');
     writeFileSync(pack, pck.read());
   } else if (process.env.ILL === undefined) writeFileSync(pack, whole.subarray(whole.length - 12 - Number(whole.readBigUInt64LE(whole.length - 12)), whole.length - 12));
@@ -149,7 +163,7 @@ func _init() -> void:
   // ---- wrapped up: the game and one page, nothing else
   const page = ['범타듀밸리2' + (drill ? ' 연습판 (집 안에서만 통해요. 다른 사람에게 주지 마세요)' : isle === 'test' ? ' 시험판' : ''), '', mac ? '1. 압축을 풀고 범타듀밸리2 앱을 응용 프로그램 폴더에 넣은 뒤 켜요. 시험판이라 애플의 확인이 없어서 막힐 수 있어요. 그때는 운영자에게 알려 주세요.' : `1. 압축을 풀고 ${NAMES[isle][0]}를 켜요. "Windows의 PC 보호"가 뜨면 추가 정보 → 실행을 눌러요.`, ...(isle === 'solo' ? [] : ['2. 받은 초대 코드를 한 번만 넣어요. 다음부터는 컴퓨터가 기억해요. 코드는 다른 사람에게 알려 주지 마세요.']), `${isle === 'solo' ? 2 : 3}. ${PATCH ? '다음부터는 켤 때 새 소식을 저절로 받아요. 파일을 다시 받을 일은 거의 없어요.' : '새 판을 받으면 예전 파일을 지우고 새 파일을 켜면 돼요.'} 기록은 따로 저장되어 그대로 있어요.`, '', `판 이름: ${name}`, ''].join('\r\n');
   if (mac) writeFileSync(join(out, '읽어 주세요.txt'), '\ufeff' + page); else zip(join(out, `${NAMES[isle][1]}-Windows.zip`), [[NAMES[isle][0], raw], ['읽어 주세요.txt', Buffer.from('\ufeff' + page)]]);
-  writeFileSync(join(out, 'made.json'), JSON.stringify({ name, isle, commit, platform, base, seq, show, host: Number(readFileSync(join(game, 'boot/patch.gd'), 'utf8').match(/^const HOST := (\d+)/m)?.[1]), keys: pubs, pack: existsSync(pack) ? sha(readFileSync(pack)) : '', files: Object.fromEntries(readdirSync(out).filter((f) => statSync(join(out, f)).isFile()).map((f) => [f, sha(readFileSync(join(out, f)))])), lay: Object.fromEntries(['project.godot', 'export_presets.cfg'].map((f) => [f, readFileSync(join(copy, f), 'utf8')])), // the address is only in the pack itself
+  writeFileSync(join(out, 'made.json'), JSON.stringify({ name, isle, commit, platform, base, seq, show, host: Number(readFileSync(join(game, 'boot/patch.gd'), 'utf8').match(/^const HOST := (\d+)/m)?.[1]), keys: pubs, pack: existsSync(pack) ? sha(readFileSync(pack)) : '', files: Object.fromEntries(readdirSync(out).filter((f) => statSync(join(out, f)).isFile()).map((f) => [f, sha(readFileSync(join(out, f)))])), lay, // the address is only in the pack itself
     saves: SAVES[isle] || 'app_userdata/범타듀밸리2', template: has('--debug') ? 'debug' : 'release', size: statSync(exe).size, at: new Date().toISOString() }, null, 1));
   if (!bad) renameSync(out, done); // only now, whole, under its own name: and from here on nobody touches it any more
   console.log(bad ? '문제가 있어요.' : `다 됐어요: ${done}\n이 폴더를 통째로 잘 두세요. 여기서 시작한 친구에게 보낼 꾸러미는 이 폴더가 있어야 만들 수 있어요.${isle === 'solo' || drill ? '' : `\n나눠 준 뒤에는 서버에 이 이름을 알려 주세요: node moshi-server/deploy.mjs ${isle} --go --build ${name}`}`);

@@ -24,6 +24,24 @@ export function unzip(b) {
   }
   return l;
 }
+/** The same zip with other names in it. What is packed is not touched, nor how each may be used. */
+export const called = (b, f) => again(b, f, () => null);
+/** The same zip, where `f` gives new content for a file, or null to leave it as it is. */
+export const rewrite = (b, f) => again(b, (n) => n, f);
+function again(b, f, fill) {
+  let e = b.length - 22; while (e >= 0 && b.readUInt32LE(e) !== 0x06054b50) e--; if (e < 0) throw Error('not a zip');
+  const all = unzip(b), n = all.length, parts = [], dir = []; let p = b.readUInt32LE(e + 16), at = 0;
+  for (let i = 0; i < n; i++) {
+    const nl = b.readUInt16LE(p + 28), xl = b.readUInt16LE(p + 30), cl = b.readUInt16LE(p + 32), from = b.readUInt32LE(p + 42), nm = Buffer.from(f(b.subarray(p + 46, p + 46 + nl).toString('utf8'))), size = b.readUInt32LE(p + 20), fresh = fill(all[i]);
+    const c = Buffer.from(b.subarray(p, p + 46)), h = Buffer.from(b.subarray(from, from + 30)), s = from + 30 + h.readUInt16LE(26) + h.readUInt16LE(28), how = (c.readUInt16LE(8) & ~8) | 0x800; // the lengths stand in front, not behind; the names are UTF-8
+    const z = fresh ? deflateRawSync(fresh) : b.subarray(s, s + size); if (fresh) { c.writeUInt16LE(8, 10); c.writeUInt32LE(crc32(fresh), 16); c.writeUInt32LE(z.length, 20); c.writeUInt32LE(fresh.length, 24); }
+    c.writeUInt16LE(how, 8); c.writeUInt16LE(nm.length, 28); c.writeUInt16LE(0, 30); c.writeUInt16LE(0, 32); c.writeUInt32LE(at, 42);
+    h.writeUInt16LE(how, 6); c.copy(h, 8, 10, 12); c.copy(h, 14, 16, 28); h.writeUInt16LE(nm.length, 26); h.writeUInt16LE(0, 28);
+    parts.push(h, nm, z); dir.push(c, nm); at += 30 + nm.length + z.length; p += 46 + nl + xl + cl;
+  }
+  const end = Buffer.from(b.subarray(e, e + 22)); end.writeUInt32LE(dir.reduce((q, x) => q + x.length, 0), 12); end.writeUInt32LE(at, 16); end.writeUInt16LE(0, 20);
+  return Buffer.concat([...parts, ...dir, end]);
+}
 /** What a Mac program was made for: ['x86_64', 'arm64'] */
 export function machines(b) {
   const K = { 0x01000007: 'x86_64', 0x0100000c: 'arm64' };
