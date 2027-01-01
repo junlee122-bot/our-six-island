@@ -8,7 +8,7 @@ export const U = {
   uSnow: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uTime: { value: 0 },
   uSky: { value: new T.Color('#bcd8e4') }, uRim: { value: 0.3 }, uWind: { value: 0.5 },
 };
-export const rnd = (() => { let s = 7; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
+export const rnd = (() => { let s = 7; const f = () => ((s = (s * 16807) % 2147483647) / 2147483647); f.at = (v = s) => (s = v); return f; })(); // rnd.at(): where the row of chances stands; rnd.at(s) puts it there
 export const rr = (a, b) => a + (b - a) * rnd();
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
