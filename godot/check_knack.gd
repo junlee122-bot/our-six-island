@@ -71,6 +71,7 @@ func same(on: bool) -> String: # one long day of it, landing three and letting o
 		took += 1
 		if took % 200 == 0:
 			await process_frame
+			seed(11 + took) # whatever is drawn meanwhile throws dice of its own
 		if m.sea.phase != last:
 			last = m.sea.phase
 			trail.append(last)

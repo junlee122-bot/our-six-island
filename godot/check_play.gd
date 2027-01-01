@@ -458,7 +458,10 @@ func swim() -> void:
 	m.P.p = Vector2(0, 40)
 	m.P.act = "swim"
 	run(1.5)
+	m.play.sea.map(func(q): q.n.queue_free())
+	m.play.sea.clear()
 	for k in Play.SEA:
+		m.play.sea_wait = 99. # only what is put there: a chance shell nearby is somebody else's
 		var n := Goods.make(k)
 		m.play.add_child(n)
 		m.play.sea.append({k = k, p = m.P.p + Vector2(.2, 0), n = n})
