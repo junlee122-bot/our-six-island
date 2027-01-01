@@ -1,0 +1,13 @@
+name: Mac quick
+# 맥에서 한 가지만 짧게 물어볼 때. 만든 앱은 mac-try가 남긴 것을 쓴다.
+on: { push: { branches: [claude/dazzling-volta-yqxca8], paths: ['tools/mac-quick/**'] } }
+permissions: { contents: read }
+jobs:
+  quick:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with: { path: "*.zip\ndrill.tar", key: "mac-apps4-3ff66d9-${{ hashFiles('tools/mac-try/variant.py', 'tools/mac-try/mac_walk.gd') }}", fail-on-cache-miss: true }
+      - run: bash tools/mac-quick/quick.sh
