@@ -1,94 +1,4087 @@
 {
-"reviewed": "86cedc0",
-"groups": [
-{"n": "섬과 풍경", "c": [
- {"id":"land","n":"섬 땅과 길","f":["godot/island.gd","godot/place.gd","godot/bake.gd","godot-forge/map.js"],"d":["초승달 모양 섬 66,400㎡","길 18갈래, 산·호수·밭·모래사장 구역","턱 넘기와 계단, 막히는 곳 자동 검사"],"p":[],"t":["구역마다 생활한 흔적 넣기","나눔 선반, 길과 다리에 이름 붙이기 (제안)"],"q":["동쪽 소원 돌탑을 언제부터 보이게 할지"]},
- {"id":"town","n":"건물과 거리","f":["godot/town.gd","godot-forge/roof.js","godot-forge/kit.js","godot-forge/props.js"],"d":["건물 47채와 빈터 7곳","구역별로 다른 집 모양과 나무"],"t":["가게 건물 모양을 더 다양하게","운세 천막, 관측소, 과수원의 안쪽 방"]},
- {"id":"water","n":"바다와 물","f":["godot/shaders/","godot/check_water.gd","godot/check_coast_walk.gd"],"d":["새로 짠 바다, 폭포, 개울","얕은 곳에서 헤엄, 깊은 곳에서 잠수","물을 밀고 땅을 디디며 걸어 나오기"]},
- {"id":"sky","n":"낮밤과 날씨","f":["godot/atmosphere.gd","godot/kst.gd","godot/check_sky.gd","godot/check_hours.gd","godot/damp.gd","godot/check_damp.gd"],"d":["60분에 한 바퀴 도는 하늘 (낮 33분, 노을 10분, 밤 17분)","비와 눈","서울 시각으로 맞춘 시계 하나","젖은 머리와 옷깃의 눈, 불 앞에서 마르기","이웃도 하늘을 따라 함께 젖고 눈이 얹히기"]},
- {"id":"season","n":"네 계절 풍경","f":["godot/atmosphere.gd","godot/town.gd","godot/season.gd","godot/check_season.gd"],"t":["회관의 철마다 바뀌는 장식"],"d":["나무 열 가지가 물들고, 지고, 앙상해지기","낙엽과 눈이 쌓였다 천천히 녹기. 모두에게 같게"]},
- {"id":"map","n":"지도와 길 찾기","f":["godot/hud.gd","godot/check_signs.gd"],"d":["손그림 섬 지도","공책에서 이웃을 고르면 지도에 표시"]},
- {"id":"isles","n":"다른 섬과 탈것","f":["godot/ride.gd","godot/yodongi.gd"],"d":["민재만 타는 이구아나 요동이"],"h":["아랫섬, 갈대섬, 귤섬","모두가 타는 탈것","오가는 배편"],"q":["등대 28만 범, 큰 배 52만 범 값이 맞는지"]}
-]},
-{"n": "친구들", "c": [
- {"id":"friends","n":"친구 캐릭터 9명","f":["godot/figure.gd","godot-forge/friends/","godot-forge/friends.mjs","godot-forge/figure.js"],"d":["승준, 도원, 강재, 민서, 민재, 유하, 호현, 유찬, 채린 3D 모습","모두 같은 뼈대로 움직임"],"t":["친구마다 철 따라 입는 옷"]},
- {"id":"moves","n":"움직임과 동작","f":["godot-forge/moves/","godot/look_moves.gd","godot/check_moves.gd","godot/check_sit.gd"],"d":["걷기, 앉기, 눕기, 기대기, 헤엄, 잠수","동작 다섯 묶음"],"p":["설계한 동작 85개 가운데 일부만 게임에 있음"],"t":["수확할 때 작물마다 다른 손동작"]},
- {"id":"feel","n":"마음 표현","f":["godot/feel.gd","godot/check_feel.gd"],"m":["feel"],"d":["기쁨, 웃음, 놀람 같은 표현 10가지 (F 키)","친구와 함께 치는 박수의 박자 맞추기"]},
- {"id":"arrival","n":"첫 입도","f":["godot/arrival.gd","godot/check_arrival.gd","godot/boarding.gd","godot/quay.gd","godot/check_boarding.gd"],"d":["배 타기 전 건너편 선착장: 배표, 걸어가 타기, 출항","첫 배 전에 내 모습 정하기","배를 타고 섬에 처음 오는 장면","배에서 경사판을 딛고 부두까지 걸어 내리기","친구마다 자기 집까지 안내"],"t":["진짜 새 친구가 처음 30분을 막힘없이 노는지 보기","선착장과 배의 소리"]},
- {"id":"clothes","n":"옷과 옷집","f":["godot-forge/clothes/","godot/book.gd","godot/purse.gd","godot/brolly.gd","godot/racks.gd","godot/check_racks.gd"],"d":["시작 옷 열네 벌 (차분한 4, 편안한 4, 거리 3, 일본 고스 3)","옷 35벌 (여름 13, 겨울 14, 사계절 8)","거울 앞에서 입어 보고 사기","새 옷 일곱 점: 가게 세 점, 이웃이 주는 네 점","날마다 바뀌는 진열표 (늘 있는 옷 8, 신발 2, 제철 4)와 코디북","잡화점 우산 열두 가지, 안경 벗고 쓰기","*산 우산 색과 벗은 안경이 친구 화면에도 보이기"],"t":["옷 120벌까지 늘리기","직접 무늬 그리기","안경 종류 늘리기"]},
- {"id":"hair","n":"머리와 미용실","f":["godot/salon.gd","godot-forge/salon/","godot/check_salon.gd"],"m":["hair"],"d":["그웬 미용실, 달마다 바뀌는 머리 목록","머리색 18가지와 끝 물들이기","꾸미지 않고 온 친구에게 그웬의 첫 손질 선물","*도원만의 미쿠색"]}
-]},
-{"n": "주민과 이야기", "c": [
- {"id":"cast","n":"주민 24명","f":["godot/cast.gd","godot/words/cast.json","godot/people/","godot-forge/people/","godot/faces.gd"],"m":["cast"],"d":["사는 이웃 22명과 손님 나루, 단추","여름옷과 겨울옷, 여섯 가지 얼굴","100명까지 견디는 명단 검사"],"t":["새 이웃 소담, 윤슬"],"h":["나머지 후보 8명"],"q":["새 주민을 정말 합류시킬지","모습이 없는 일곱 명(봇치, 츠나데, 야니네코, 나모, 하쿠, 잔나, 쿠도 신이치)을 어떻게 할지"]},
- {"id":"talk","n":"말 걸기와 대사","f":["godot/talk.gd","godot/words/lines.json","godot/words/climate.json","godot/check_talk.gd"],"m":["lines"],"d":["초상화가 뜨는 대화창과 골라 묻기","이웃의 날씨 한마디 144줄. 눈에 보일 때만"],"p":["설계한 대사 1,285줄 가운데 567줄 연결"],"t":["남은 대사 잇기","연인일 때의 말 (고백이 생긴 다음)"]},
- {"id":"bond","n":"정과 선물","f":["godot/bond.gd","godot/check_bond.gd","godot/bite.gd","godot/check_bite.gd","godot/presents.gd","godot/check_presents.gd"],"d":["친구와 주민마다 따로 쌓이는 정 0~100","선물 취향, 정은 줄지 않음","먹을 것을 선물하면 정말 한입 먹고 하는 말 24줄","힘멜, 미스 포츈, 차롱, 나세라가 주는 옷 선물. 입고 만나면 알아봄"],"t":["주민의 부탁 174가지","나머지 이웃의 선물"]},
- {"id":"letters","n":"편지와 우체국","f":["godot/letters.gd","godot/letter_page.gd","godot/words/letters.json","godot/check_letters.gd"],"m":["letters"],"d":["정이 오르면 오는 주민 편지","편지를 접고 답하는 화면"],"t":["남은 편지 잇기","나루의 편지"]},
- {"id":"days","n":"주민의 하루","f":["godot/days.gd","godot/bake_ways.gd","godot/words/ways.json","godot/check_days.gd"],"d":["때가 바뀌면 문을 나서 길로 걸어감","첫배로 오고 막배로 돌아가는 이웃","공책에서 지금 어디 있는지 보기"]},
- {"id":"across","n":"주민끼리의 사이","f":["godot/words/across.json","godot/ledger.gd","godot/check_across.gd","moshi-server/src/town.ts"],"m":["across"],"d":["*서로 불러내고, 거절하고, 기억하는 여가","어느 쪽 이웃 옆에서 봐도 내가 본 것으로 기억하기","*오해와 화해 두 편 (발키리와 뚜깡, 프리렌과 차롱). 곁에 있으면 거들기"],"p":["*세 이웃이 얽히는 '한 사람 건너' 여덟 편 중 세 편"],"t":["나머지 다섯 편과 후일담"]},
- {"id":"moments","n":"철마다 작은 장면","f":["godot/moments.gd","godot/words/moments.json","godot/words/before.json"],"m":["moments"],"d":["이웃마다 철에 한 번, 손으로 함께 하는 일"]},
- {"id":"tales","n":"다섯 장짜리 이야기","f":["godot/story.gd","godot/tales.gd","godot/beam.gd","godot/seeds.gd","godot/check_story.gd","godot/check_tales.gd","godot/check_beam.gd","godot/check_seeds.gd"],"d":["몽글, 뚜깡, 차롱, 가붕, 럭스 이야기 완결","나세라는 모두의 편과 호현 전용 편 둘","이야기하는 동안 다른 친구에게 안 보이기"],"t":["나머지 이웃 15명의 이야기 (지금은 줄거리만)","소담과 윤슬의 이야기"]},
- {"id":"move","n":"이사 오고 떠나기","f":["godot/stay.gd","godot/settle.gd","godot/ledger.gd","godot/check_stay.gd","godot/check_settle.gd","moshi-server/src/ledger.ts"],"d":["*새 섬은 여덟 이웃으로 시작","*나루, 차롱, 뚜깡의 이사"],"t":["단추와 몽글의 이사","나머지 이웃의 이사","떠나기와 돌아오기"]},
- {"id":"love","n":"연애와 고백","f":[],"t":["써 둔 연인 대사와 표정 그림 잇기","등불 두 개로 마음 전하기","한 섬에 한 쌍만 되게 하는 서버 장부","둘만의 약속(데이트)","헤어짐"],"q":["깊은 우정인 주민에게도 등불을 건넬 수 있게 할지"]},
- {"id":"wed","n":"결혼과 함께 살기","f":[],"t":["청혼과 둘만의 식","결혼식 '아홉 장의 돛'","주민이 내 집에 와서 살기"]}
-]},
-{"n": "채집과 살림", "c": [
- {"id":"fishing","n":"낚시","f":["godot/fishing.gd","godot/fish.gd","godot/fight.gd","godot/reel.gd","godot/check_fish.gd","godot/fish_page.gd","godot/check_waters.gd"],"m":["fish"],"d":["찌 보고 당기는 손맛, 가장 큰 기록 남기기","새 물고기 다섯: 메기, 금붕어, 둑중개, 연어, 광어","새 다섯은 물가, 철, 때를 가려서 나옴","공책의 물고기 쪽: 만난 것과 아직 못 만난 것"],"t":["물고기 50가지까지 늘리기","놓아주기","새 물고기 값 정하기 (지금은 시험값)"],"p":["낚시 기술 1~5단계 (시험용으로만 켜짐)"]},
- {"id":"bugs","n":"곤충 잡기","f":["godot/bug.gd"],"m":["bugs"],"d":["잠자리, 매미, 반딧불이 같은 곤충 채집"],"t":["곤충 늘리기","철 따라 다른 곤충"]},
- {"id":"dive","n":"잠수와 줍기","f":["godot/goods.gd","godot/play.gd"],"m":["pick"],"d":["소라, 성게, 전복 물질","길가의 조개, 꽃, 솔방울 줍기","화석 파기"],"t":["화석 종류와 큰 뼈대"]},
- {"id":"museum","n":"박물관과 도감","f":["godot/shop.gd","godot/play.gd","godot/hall.gd","godot/check_hall.gd","moshi-server/src/museum.ts"],"d":["24가지 기증, 처음 가져온 사람 이름 표시","*섬에 하나인 박물관. 동시에 맡기면 한 사람 것만 받고 나머지는 돌려주기"],"t":["새 물고기 다섯의 자리. 아직 맡길 수 없음","바닥 유리 연못과 수족관","물고기 말고 다른 도감 쪽"]},
- {"id":"farm","n":"밭과 작물","f":["godot/garden.gd","godot/play.gd","godot/check_play.gd","godot/field.gd","godot/check_farm.gd","moshi-server/src/homes.ts"],"m":["crops"],"d":["마당 아무 데나 심고 물 주고 거두기","첫 수확 뒤 나세라가 주는 괭이와 작은 밭. 여섯 칸에서 열두 칸까지","철 따라 심는 네 작물: 완두, 토마토, 고구마, 양배추","거름과 작물마다 하나씩인 특이한 품종 여덟","철마다 파는 씨앗이 바뀌는 씨앗 가게"],"t":["작물 20종까지"],"p":["친구 마당의 밭과 특이한 품종 보기 (만들었고, 시험 서버를 한 번 더 올려야 보임)"]},
- {"id":"cook","n":"요리와 부엌","f":["godot/play.gd","godot/meal.gd","godot/supper.gd","godot/check_supper.gd"],"m":["cook"],"d":["집마다 작은 부엌, 빵집 안에 함께 쓰는 부엌","당근 수프, 생선 맑은탕, 사과 꿀조림, 고등어 무조림","몽글과 함께 먹는 수프","*여럿이 재료를 보태 한 접시 만들어 먹기. 혼자서도 됨","한 마리뿐인 물고기는 넣기 전에 한 번 더 묻기"],"t":["요리 늘리기"],"p":["요리 기술 1~5단계 (시험용으로만 켜짐)"]},
- {"id":"craft","n":"만들기","f":["godot/play.gd","godot/goods.gd"],"m":["craft"],"d":["목공방에서 조개 풍경, 나무 오리, 리스"],"t":["만들 수 있는 물건 늘리기","가구 색 바꾸기"]},
- {"id":"beasts","n":"동물과 가축","f":["godot/flock.gd","godot-forge/beasts/","godot/look_beast.gd"],"d":["이름 있는 양 스무 마리"],"t":["내가 기르는 가축","우유, 털 같은 것으로 만들기"]}
-]},
-{"n": "집과 가게", "c": [
- {"id":"home","n":"내 집","f":["godot/homes.gd","godot/nap.gd","godot/quilt.gd","godot/room.gd","godot/check_home.gd"],"d":["친구마다 집 한 채","두 번 넓히기와 2층","침대에서 자고 일어나기"],"t":["집 겉모습과 딸린 방","집들이"]},
- {"id":"furn","n":"가구와 꾸미기","f":["godot/haul.gd","godot/homes.gd","godot-forge/goods/","godot/check_haul.gd"],"m":["furn"],"d":["들어 옮기고 밀어서 놓기","이불, 벽지, 바닥 바꾸기"],"t":["가구 120가지까지","바깥에도 가구 놓기","방 꾸밈 저장해 두기"]},
- {"id":"visit","n":"친구 집 놀러 가기","f":["godot/visit.gd","godot/check_visit.gd","moshi-server/src/homes.ts"],"p":["친구 집에 들어가 보기 (보기만 됨)"],"t":["함께 꾸미기","놀러 온 흔적 남기기"]},
- {"id":"nests","n":"주민 집","f":["godot/nests.gd","godot/nest_rooms.gd","godot/check_nests.gd"],"d":["주민 22명의 집 안","집마다 만져 볼 물건"],"t":["정이 쌓이면 달라지는 방"]},
- {"id":"shops","n":"가게 12곳","f":["godot/shop.gd","godot-forge/rooms/","godot/check_shop.gd","godot/check_rooms.gd"],"d":["모든 가게 안으로 들어가기","물건 팔기, 옷·씨앗·가구 사기"],"p":["골동품점은 구경만 되고 살 물건이 없음"],"t":["골동품점 물건","빵 값 정하기"]},
- {"id":"money","n":"돈과 값","f":["godot/purse.gd","moshi-server/src/books.ts"],"d":["돈 '범'과 가방 24칸"],"p":["돈과 물건을 서버가 심사하지 않고 사본만 보관"],"t":["돈과 물건의 서버 장부","버는 속도와 값 다시 맞추기"],"q":["바다에서 3분에 4,720범이 벌리는데, 값과 수입의 크기를 바꿀지"]},
- {"id":"build","n":"다 함께 짓는 공사","f":[],"t":["회관 벽의 보따리 셋 채우기","호숫길 다리부터 차례로 짓기","무엇을 지을지 투표"],"q":["공사 보따리를 친구별 칸으로 나눌지"]}
-]},
-{"n": "놀이와 행사", "c": [
- {"id":"cards","n":"허풍 카드","f":["godot/cards.gd","godot/liarsbar.gd","godot-forge/cards/","godot/check_cards.gd","godot/check_liarsbar.gd"],"d":["주점에서 주민 셋과 끝까지 한 판","순위와 설정"],"p":["친구가 모여 앉는 탁자 (모습만 있음)"],"t":["친구끼리 진짜 한 판","부르기 알림과 약속 칠판"]},
- {"id":"yut","n":"윷놀이","f":["godot/yut.gd","godot/yut_table.gd","godot/check_yut.gd","godot/check_yut_mat.gd"],"d":["놀이집에서 예림이와 윷 한 판"],"t":["친구끼리 두기와 편 먹기","다른 주민과 두기"]},
- {"id":"tables","n":"그 밖의 탁자 놀이","f":[],"t":["섯다와 고스톱","허풍 대회, 수수께끼 밤"],"h":["홀덤, 야추, 체스"]},
- {"id":"outdoor","n":"밖에서 뛰는 놀이","f":[],"t":["숨바꼭질, 섬 달리기","소포 대소동, 줄다리기, 씨름","눈싸움(겨울), 물풍선(여름)"]},
- {"id":"places","n":"회관과 등대","f":["godot/shop.gd","godot/lights.gd"],"d":["모시모시 회관, 놀이집, 소라 등대","종 치기, 등대 망원경과 불빛 신호"],"p":["*회관 종소리가 친구에게 뜨는 한마디"],"t":["회관 벽의 단체 사진과 쪽지"]},
- {"id":"calendar","n":"달력","f":["godot/year.gd","godot/year_page.gd","godot/check_year.gd"],"d":["회관 달력과 내 수첩","명절, 모임, 생일 표시"]},
- {"id":"birthday","n":"생일","f":["godot/feast.gd","godot/sign_page.gd","godot/check_feast.gd"],"m":["birth"],"d":["생일 케이크와 고깔, 다음 날 흔적","*친구들이 쓰는 생일 방명록"],"q":["유하, 유찬, 채린의 생일(월·일)"]},
- {"id":"spring","n":"봄 · 손수건 나비","f":["godot/spring.gd","godot/wing.gd","godot/fold_page.gd","godot/check_spring.gd"],"d":["*4월 8~14일, 꽃잎으로 나비 만들기"]},
- {"id":"summer","n":"여름 · 불꽃","f":["godot/lights.gd","godot/lights_page.gd","godot/check_lights.gd"],"d":["*8월 10~16일, 한 박자 늦는 바다"],"t":["불꽃 소리와 사진"]},
- {"id":"autumn","n":"가을 · 이름이 긴 채소","f":["godot/harvest.gd","godot/long_name.gd","godot/name_page.gd","godot/check_harvest.gd"],"d":["*10월 8~14일, 채소에 긴 이름 붙이기"]},
- {"id":"winter","n":"겨울 · 편지와 수프","f":["godot/hearth.gd","godot/fold_paper.gd","godot/morrow.gd","godot/check_hearth.gd","godot/check_morrow.gd"],"d":["*12월 19~25일, 모서리를 열어 보는 편지","*1월 14~17일, 화롯가 수프"]},
- {"id":"stage","n":"음악마당과 공연","f":[],"t":["음악마당 짓기","첫 공연"],"q":["공연에 쓸 음악"]}
-]},
-{"n": "함께 하기와 서버", "c": [
- {"id":"net","n":"같이 걷기와 채팅","f":["godot/net.gd","godot/mates.gd","moshi-server/src/island.ts","godot/check_net.gd","godot/check_mates.gd"],"d":["한 섬에서 서로 보이고 함께 걷기","채팅"],"p":["한 컴퓨터 안에서 게임 두 개로만 확인"],"t":["진짜 컴퓨터 두 대로 인터넷에서 만나기"]},
- {"id":"key","n":"초대와 로그인","f":["moshi-server/src/keys.ts","moshi-server/src/pass.ts","moshi-server/src/owner.ts","godot/check_invite.gd"],"d":["초대 코드로 자기 자리에 들어오기","컴퓨터 열쇠로 다음부터 바로 입장"],"t":["운영자용 웹 화면"]},
- {"id":"save","n":"저장과 되돌리기","f":["godot/shelf.gd","godot/pages.gd","godot/check_save.gd","godot/check_loss.gd","godot/check_safe.gd","moshi-server/src/copies.ts"],"d":["내 컴퓨터에 14일치 기록과 되돌리기","서버에 사본 보관, 깨진 기록 보호"]},
- {"id":"backup","n":"섬 백업","f":["moshi-server/backup.mjs","moshi-server/move.mjs"],"d":["섬 전체 백업과 새 섬으로 옮기기","시험 섬의 사본을 운영자 Windows에서 되살려 보기 (아직 친구 기록 0건)"],"t":["실제 이용 기록이 생긴 뒤 사본 되살려 보기","정식 섬을 열기 전 되살리기 연습 한 번 더"]},
- {"id":"test","n":"시험 서버 구축","f":["moshi-server/wrangler.jsonc","moshi-server/check.mjs"],"d":["Cloudflare 유료 요금 결제","시험 서버가 떠 있고 정상 응답. 2027년 1월 1일 운영자가 확인","백업 저장소(R2) 만들기"]},
- {"id":"renew","n":"최신 서버 배포","f":["moshi-server/deploy.mjs","moshi-server/check_deploy.mjs","moshi-server/backup.mjs"],"t":["밭이 바뀐 서버를 올릴지 정하고 올리기","실제 이용 기록이 생긴 뒤의 사본 복원 (지금 섬은 친구 기록 0건)","친구들이 새 게임 받기. 나눠 준 게임은 아직 test-0ac00fa"],"x":{"n":"사본으로 되살리기 (2027년 1월 1일, 운영자의 Windows)","say":"운영자가 실제 시험 섬의 사본을 받아 자기 컴퓨터 안의 임시 서버에 되살려 봤어요. 섬에는 읽기만 했고, 앞뒤로 받은 것도 같았어요. 다만 섬에 친구 기록이 아직 0건이라, 실제로 논 기록이 되살아나는지는 아직 몰라요. 그래서 꾸며 낸 기록으로도 따로 해 봤어요.","cols":["실제 시험 섬","꾸며 낸 자료"],"rows":[["모두 몇 가지를 봤나",["ok","11가지 모두 통과"],["ok","10가지 모두 통과"]],["친구들의 기록과 지난 기록",["no","0건이라 아직 확인할 것이 없어요"],["ok","기록 2, 지난 기록 1이 한 글자도 다르지 않아요"]],["쓰던 컴퓨터의 열쇠와 초대 코드",["no","0건이라 아직 확인할 것이 없어요"],["ok","열쇠 2, 초대 1이 한 글자도 다르지 않아요"]],["하나로 합친 박물관",["part","합쳤다는 표시 한 줄은 그대로예요. 전시는 아직 0가지예요"],["ok","친구마다 따로 있던 박물관의 겹친 기증까지 합쳐 전시 2가지가 됐어요"]],["운영자 화면과 새 백업",["ok","임시 서버에서 열리고, 백업한 뒤 다시 읽어 확인했어요"],["ok","같아요"]],["확인한 뒤의 진짜 섬",["ok","내보낸 시각 말고는 처음과 똑같아요"],["no","진짜 섬과 상관없는 자료예요"]]],"pics":[],"logs":[["올린 서버에 들어 있는 것","친구 집과 마당을 모두가 같게 보기, 이사\n섬에 하나인 박물관. 지금 친구마다 따로 있는 박물관은 처음 한 번 하나로 합침\n여럿이 한 접시 만들기\n봄 나비, 여름 불꽃, 가을 수확제, 겨울 편지, 화롯가 수프, 생일 방명록\n주민 사이의 이야기를 섬이 기억하기\n새 머리 색, 안경, 우산\n새 판 알림과 꼭 받아야 하는 최소 판\n백업 확인표, 실패 알림, 오래된 백업 정리"],["조심할 것","서버 장부는 새 표를 더하기만 하고, 있던 표는 바꾸지 않음\n이미 나눠 준 옛 게임(test-0ac00fa)은 새 물건을 몰라서, 새 물건을 쓰기 전에 모두 새 게임을 받아야 함\n옛 게임에는 저절로 새 판을 받는 기능이 없어 파일을 한 번 직접 받아야 함\n옛 서버로 되돌려 둔 동안의 밤 백업에는 새로 생긴 장부가 들어가지 않음"],["올리기 전에 해 둔 교체 연습","옛 서버(0ac00fa)에 꾸며 낸 기록을 넣고 새 서버로 바꾸기, 되돌리기, 다시 올리기: 20가지 모두 통과\n리눅스의 이 작업 컴퓨터 안에서만 한 연습"]],"src":"떠 있는 서버 06cbda2 · 복원에 쓴 소스 432bb00 (서버 부분은 같음) · 운영자가 Windows에서 하고 전해 준 결과 · 2027년 1월 1일 13:21 · 이때의 비교에는 그 뒤의 밭 변경이 들어 있지 않음"},"d":["시험 서버 06cbda2 배포 완료","실제 시험 섬 사본의 Windows 로컬 복원 11/11","가상 데이터의 Windows 로컬 복원 10/10"],"p":["그 뒤 게임에 작은 밭이 생기면서 서버도 한 곳(homes.ts)이 바뀜. 아직 안 올림. 안 올려도 지금 되는 것은 그대로이고, 친구 마당의 밭과 특이한 품종만 안 보임"],"q":["밭이 보이는 서버를 언제 올릴지. 급하지 않아 다음 변경과 묶어도 됨"]},
- {"id":"real","n":"실제 기기 시험 (윈도우, 인터넷)","f":[],"t":["집 윈도우 컴퓨터에서 새 게임 켜 보기","Windows와 Mac이 시험 섬에 동시에 접속하기","끊겼다가 돌아오기","진짜 시험 섬에서 자동 패치 받기"]},
- {"id":"open","n":"정식 섬 열기","f":[],"t":["두 사람 인터넷 시험","정식 서버와 주소 만들기","친구 9명 초대"]}
-]},
-{"n": "설치와 완성도", "c": [
- {"id":"win","n":"윈도우 판","f":["godot-forge/installer/","godot-forge/release/build.mjs","godot/export_presets.cfg"],"d":["윈도우 설치 파일 만들기","f67fa9b 판까지 GPT가 진짜 윈도우에서 확인"],"t":["그 뒤에 바뀐 최신 판 다시 확인"]},
- {"id":"mac","n":"맥 판 (가상 맥에서 확인)","f":["godot-forge/release/build.mjs","godot-forge/release/rehearse.mjs","godot/atmosphere.gd"],"d":["안쪽 파일 이름은 영문, 보이는 이름과 저장 자리는 그대로","장치가 못 하는 두 효과만 켤 때 빼기. 되는 장치의 화질은 그대로","가상 애플 칩 맥에서 놀기, 저장, 다시 켜기, 옛 기록 이어받기","가상 애플 칩 맥에서 자동 패치를 받고 저절로 다시 열기. 기록도 그대로"],"t":["가상 인텔 맥에서 창이 뜨기 전에 꺼지는 문제","맥에서 옛 판과 새 판이 한 섬에 함께 있는 것 보기","앱 그림. 지금은 고도 엔진의 기본 그림","애플 정식 서명과 공증"],"q":["애플 개발자 등록(해마다 유료)을 언제 할지"],"x":{"n":"맥 시험 결과 (GitHub의 가상 맥)","say":"GitHub가 빌려주는 가상 맥에서 실제 게임을 그대로 돌려 본 결과예요. 사람이 쓰는 실물 맥은 한 번도 켜 보지 않았어요. 실물 맥은 아래에 따로 적어요.","cols":["가상 맥 (애플 칩)","가상 맥 (인텔)"],"rows":[["앱의 서명이 온전한가",["ok","압축 푸는 방법 세 가지와 켠 뒤까지 모두 온전해요. 바로 앞의 게임은 똑같이 풀어도 손상으로 나왔어요"],["ok","애플 칩과 같아요"]],["보이는 이름",["ok","창, 메뉴, 앱 이름이 모두 범타듀밸리2예요. 안쪽 파일만 영문이에요"],["ok","애플 칩과 같아요"]],["애플 확인(공증)",["bad","애플 정식 서명이 없어서 거부돼요. 나중에 하기로 했어요"],["bad","같아요"]],["기본 그리기",["ok","높음으로 시작해 첫 배, 광장, 빵집, 낚시, 비, 정상 종료까지 두 번 다 끝냈어요. 이 가상 장치가 못 하는 빛 번짐과 입체 안개 두 가지만 빠졌어요"],["bad","창이 뜨기 전에 꺼져요. 그런데 고도 없이 그래픽 장치에 한 가지만 묻는 짧은 프로그램도 똑같은 자리에서 꺼졌고, 카메라 하나뿐인 빈 고도 프로젝트도 켜자마자 꺼졌어요. 게임보다는 이 가상 장치의 한계로 보여요. 실물 인텔 맥에서 어떨지는 몰라요"]],["간단한 그리기",["ok","같은 순서를 두 번 다 끝냈어요"],["part","켜지고 한글도 나오지만 너무 느려서 섬을 펼치는 데서 더 나아가지 못했고, 맥의 종료 부탁에도 25초 안에 꺼지지 않았어요"]],["저장하고 다시 켜기",["ok","같은 친구로 집에서 깨고, 더한 7범과 바꾼 설정이 남아 있어요"],["no","섬에 들어가지 못했어요"]],["고치기 전 게임의 기록을 새 게임이 읽는가",["ok","같은 자리의 기록을 그대로 읽고, 이어 적고, 다시 켜도 남아 있어요"],["no","안 해 봤어요"]],["자동 패치와 저절로 다시 켜기",["part","놀다가 새 판을 받고, 스스로 다시 열려 같은 친구와 지갑으로 돌아와요. 켤 때 바로 받기도 됐어요. 다만 가상 맥 한 대에서 게임 둘을 함께 돌렸을 때는 둘째가 새 판을 못 받고 옛 판으로 들어갔어요. 느려서 5초 안에 답을 못 받은 것으로 보여요"],["no","안 해 봤어요"]]],"pics":[["mac1.webp","애플 칩. 실제 게임을 손대지 않고 연 첫 화면. 메뉴와 창에 한글 이름"],["mac2.webp","애플 칩, 기본 그리기. 첫 모습 정하기"],["mac3.webp","애플 칩, 기본 그리기. 광장"],["mac4.webp","애플 칩, 기본 그리기. 고등어를 낚은 순간"],["mac5.webp","애플 칩. 다시 켜서 집에서 깨기, 위에 1,007범"],["mac6.webp","인텔. 섬을 펼치는 화면에서 더 나아가지 못함"]],"logs":[["서명 기록 (애플 칩)","before | 손상 | a sealed resource is missing or invalid\nnew-ditto | 온전함 | 서명 Signature=adhoc, 애플 판정 3: rejected exit 3 \nnew-unzip | 온전함 | 서명 Signature=adhoc, 애플 판정 3: rejected exit 3 \nnew-archive | 온전함 | 서명 Signature=adhoc, 애플 판정 3: rejected exit 3 \nopen | 켜짐 | 0 script errors\nquit | 꺼짐 | 맥의 종료 부탁으로\nnew-after | 온전함 | 서명 Signature=adhoc, 애플 판정 3: rejected exit 3 "],["서명 기록 (인텔)","before | 손상 | a sealed resource is missing or invalid\nnew-ditto | 온전함 | 서명 Signature=adhoc, 애플 판정 3: rejected exit 3 \nnew-unzip | 온전함 | 서명 Signature=adhoc, 애플 판정 3: rejected exit 3 \nnew-archive | 온전함 | 서명 Signature=adhoc, 애플 판정 3: rejected exit 3 \nopen | 켜짐 | 0 script errors\nquit | 안 꺼짐 | \nnew-after | 온전함 | 서명 Signature=adhoc, 애플 판정 3: rejected exit 3 "],["두 번 놀아 본 기록 (애플 칩, 기본 그리기)","1 | 정상 종료 | 마지막 단계: 끄기 시작\n    됨   창 {'device': 'Apple Paravirtual device (Apple5)', 'driver': 'metal', 'fps': 1.0, 'method': 'forward_plus', 'q': -1, 'screen': 'macOS', 'size': '(1024, 653)', 't': 20.35, 'user': '~/Library/Application Support/Godot/app_userdata/범타듀밸\n    됨   첫 화면 {'atomic': False, 'fog': False, 'fps': 45.0, 'hangul': True, 'q': 0, 'sdfgi': False, 't': 190.564, 'title': '범타듀밸리2'}\n    됨   친구 고르기 {'fps': 42.0, 'q': 0, 't': 193.508}\n    됨   첫 모습 정하기 {'fps': 31.0, 'q': 0, 't': 196.484}\n    됨   첫 배 {'fps': 39.0, 'q': 0, 'stage': 'boat', 't': 213.565}\n    됨   같은 친구 {'again': False, 'beom': 1000, 'fps': 39.0, 'q': 0, 't': 213.571, 'who': 'minjae'}\n    됨   광장 {'at': '(1.0, 6.5)', 'fps': 8.0, 'q': 1, 't': 227.094}\n    됨   자판으로 걷기 {'far': 0.6, 'fps': 1.0, 'q': 1, 't': 227.73}\n    됨   빵집 안 {'fps': 1.0, 'q': 1, 'room': 'bakery', 't': 234.363}\n    됨   물고기 낚기 {'cm': 43.3, 'fps': 14.0, 'kind': 'mackerel', 'q': 1, 't': 268.226}\n    됨   메뉴와 설정 {'fps': 7.0, 'q': 1, 't': 268.995}\n    됨   설정 적기 {'fps': 7.0, 'q': 1, 't': 269.016}\n    됨   비 오는 낮 {'fps': 2.0, 'q': 2, 't': 277.415}\n    됨   맑은 밤 {'fps': 7.0, 'q': 2, 't': 278.279}\n    됨   기록 적기 {'beom': 1007, 'fps': 7.0, 'q': 2, 't': 278.297}\n    됨   끄기 시작 {'fps': 7.0, 'q': 2, 't': 278.302}\n2 | 정상 종료 | 마지막 단계: 끄기 시작\n    됨   창 {'device': 'Apple Paravirtual device (Apple5)', 'driver': 'metal', 'fps': 1.0, 'method': 'forward_plus', 'q': -1, 'screen': 'macOS', 'size': '(1024, 656)', 't': 5.6, 'user': '~/Library/Application Support/Godot/app_userdata/범타듀밸리2\n    됨   첫 화면 {'atomic': False, 'fog': False, 'fps': 43.0, 'hangul': True, 'q': 0, 'sdfgi': False, 't': 31.384, 'title': '범타듀밸리2'}\n    됨   내 집에서 깨기 {'fps': 55.0, 'q': 0, 'room': 'home4', 't': 55.512}\n    됨   같은 친구 {'again': True, 'beom': 1007, 'fps': 55.0, 'q': 0, 't': 55.512, 'who': 'minjae'}\n    됨   지난번 설정이 그대로 {'fps': 55.0, 'q': 0, 't': 55.512}\n    됨   광장 {'at': '(1.0, 6.5)', 'fps': 31.0, 'q': 1, 't': 68.876}\n    됨   자판으로 걷기 {'far': 0.7, 'fps': 4.0, 'q': 1, 't': 69.486}\n    됨   빵집 안 {'fps': 31.0, 'q': 1, 'room': 'bakery', 't': 74.743}\n    됨   물고기 낚기 {'cm': 31.4, 'fps': 2.0, 'kind': 'mackerel', 'q': 2, 't': 118.701}\n    됨   메뉴와 설정 {'fps': 6.0, 'q': 2, 't': 118.914}\n    됨   설정 적기 {'fps': 6.0, 'q': 2, 't': 118.915}\n    됨   비 오는 낮 {'fps': 56.0, 'q': 2, 't': 121.094}\n    됨   맑은 밤 {'fps': 48.0, 'q': 2, 't': 123.073}\n    됨   기록 적기 {'beom': 1014, 'fps': 48.0, 'q': 2, 't': 123.076}\n    됨   끄기 시작 {'fps': 48.0, 'q': 2, 't': 123.076}"],["두 번 놀아 본 기록 (애플 칩, 간단한 그리기)","1 | 정상 종료 | 마지막 단계: 끄기 시작\n    됨   창 {'device': 'ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Version 15.8.3 (Build 24H241))', 'driver': 'opengl3', 'fps': 1.0, 'method': 'gl_compatibility', 'q': -1, 'screen': 'macOS', 'size': '(1024, 656)', 't': 7.36\n    됨   첫 화면 {'atomic': True, 'fog': True, 'fps': 53.0, 'hangul': True, 'q': 0, 'sdfgi': True, 't': 47.144, 'title': '범타듀밸리2'}\n    됨   친구 고르기 {'fps': 32.0, 'q': 0, 't': 50.103}\n    됨   첫 모습 정하기 {'fps': 36.0, 'q': 0, 't': 53.132}\n    됨   첫 배 {'fps': 30.0, 'q': 0, 'stage': 'boat', 't': 61.774}\n    됨   같은 친구 {'again': False, 'beom': 1000, 'fps': 30.0, 'q': 0, 't': 61.781, 'who': 'minjae'}\n    됨   광장 {'at': '(1.0, 6.5)', 'fps': 1.0, 'q': 0, 't': 66.507}\n    됨   자판으로 걷기 {'far': 0.7, 'fps': 5.0, 'q': 0, 't': 67.549}\n    됨   빵집 안 {'fps': 5.0, 'q': 0, 'room': 'bakery', 't': 75.473}\n    됨   물고기 낚기 {'cm': 46.8, 'fps': 8.0, 'kind': 'seabream', 'q': 2, 't': 102.321}\n    됨   메뉴와 설정 {'fps': 28.0, 'q': 2, 't': 103.195}\n    됨   설정 적기 {'fps': 28.0, 'q': 2, 't': 103.195}\n    됨   비 오는 낮 {'fps': 2.0, 'q': 2, 't': 105.246}\n    됨   맑은 밤 {'fps': 50.0, 'q': 2, 't': 107.279}\n    됨   기록 적기 {'beom': 1007, 'fps': 50.0, 'q': 2, 't': 107.281}\n    됨   끄기 시작 {'fps': 50.0, 'q': 2, 't': 107.281}\n2 | 정상 종료 | 마지막 단계: 끄기 시작\n    됨   창 {'device': 'ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Version 15.8.3 (Build 24H241))', 'driver': 'opengl3', 'fps': 1.0, 'method': 'gl_compatibility', 'q': -1, 'screen': 'macOS', 'size': '(1024, 656)', 't': 0.66\n    됨   첫 화면 {'atomic': True, 'fog': True, 'fps': 59.0, 'hangul': True, 'q': 0, 'sdfgi': True, 't': 15.229, 'title': '범타듀밸리2'}\n    됨   내 집에서 깨기 {'fps': 37.0, 'q': 0, 'room': 'home4', 't': 24.982}\n    됨   같은 친구 {'again': True, 'beom': 1007, 'fps': 37.0, 'q': 0, 't': 24.983, 'who': 'minjae'}\n    됨   지난번 설정이 그대로 {'fps': 37.0, 'q': 0, 't': 24.983}\n    됨   광장 {'at': '(1.0, 6.5)', 'fps': 2.0, 'q': 1, 't': 31.189}\n    됨   자판으로 걷기 {'far': 0.7, 'fps': 15.0, 'q': 1, 't': 32.01}\n    됨   빵집 안 {'fps': 1.0, 'q': 2, 'room': 'bakery', 't': 38.874}\n    됨   물고기 낚기 {'cm': 28.4, 'fps': 29.0, 'kind': 'mackerel', 'q': 2, 't': 54.162}\n    됨   메뉴와 설정 {'fps': 27.0, 'q': 2, 't': 55.128}\n    됨   설정 적기 {'fps': 27.0, 'q': 2, 't': 55.128}\n    됨   비 오는 낮 {'fps': 23.0, 'q': 2, 't': 57.262}\n    됨   맑은 밤 {'fps': 30.0, 'q': 2, 't': 59.287}\n    됨   기록 적기 {'beom': 1014, 'fps': 30.0, 'q': 2, 't': 59.289}\n    됨   끄기 시작 {'fps': 30.0, 'q': 2, 't': 59.289}"],["옛 기록 이어받기 (애플 칩)","1-before | 끝낸 번호 0 | {\"args\":0,\"at\":\"stands\",\"beom\":1007,\"kept\":true,\"key\":false,\"seq\":0,\"show\":\"\",\"stamps\":\"as it was\",\"state\":\"\",\"things\":[],\"who\":\"seungjun\"}\n2-new | 끝낸 번호 0 | {\"args\":0,\"at\":\"stands\",\"beom\":1007,\"kept\":true,\"key\":false,\"seq\":0,\"show\":\"\",\"stamps\":\"as it was\",\"state\":\"\",\"things\":[],\"who\":\"seungjun\"}\n3-new-default | 끝낸 번호 0 | {\"args\":0,\"at\":\"stands\",\"beom\":1007,\"kept\":true,\"key\":false,\"seq\":0,\"show\":\"\",\"stamps\":\"as it was\",\"state\":\"\",\"things\":[],\"who\":\"seungjun\"}\n4-new-writes | 끝낸 번호 0 | {\"args\":0,\"at\":\"stands\",\"beom\":1014,\"kept\":true,\"key\":false,\"seq\":0,\"show\":\"\",\"stamps\":\"as it was\",\"state\":\"\",\"things\":[],\"who\":\"seungjun\"}\n5-new-again | 끝낸 번호 0 | {\"args\":0,\"at\":\"stands\",\"beom\":1014,\"kept\":true,\"key\":false,\"seq\":0,\"show\":\"\",\"stamps\":\"as it was\",\"state\":\"\",\"things\":[],\"who\":\"seungjun\"}\n됨 옛 판의 기록을 새 판이 읽고, 이어 적고, 다시 켜도 그대로: {'seungjun'} [1007, 1007, 1007, 1014, 1014]"],["자동 패치 (애플 칩)","  ok    the pretended island is up\n    {\"args\":0,\"at\":\"stands\",\"beom\":1007,\"kept\":true,\"key\":true,\"seq\":41,\"show\":\"\",\"stamps\":\"as it was\",\"state\":\"on\",\"things\":[],\"who\":\"minjae\"}\n  ok    its saves lie in the folder of this rehearsal\n  ok    the game as it was handed out: 41, nothing by the post office\n  ok    what is on trial is for nobody else\n  ok    the one press: 모두에게 나갔어요: 42 (0.4.2) · win-x64, mac-universal\n  ok    the card comes while it is being played: 우체국 앞에 엽서 꽂이가 생겼어요\n    {\"args\":0,\"at\":\"stands\",\"beom\":1014,\"kept\":true,\"key\":true,\"seq\":42,\"show\":\"0.4.2\",\"stamps\":\"새 우표가 들어왔어요. 문 앞 엽서에 붙이면 꼭 맞는 크기예요.\",\"state\":\"on\",\"things\":[\"엽서 꽂이\"],\"who\":\"minjae\"}\n  ok    it begins anew by itself, with the box and the new words\n  ok    and is the same friend with the same purse: 1007 1014\n  ok    the one that began anew shuts too\n  ok    no errors\n  ok    the shelf is down: another friend plays 41 all the same\n  ok    no errors\n  ok    a third with the old one: 41\nPROBLEM the next start has it at once: 41, []\nPROBLEM the old one and the new one on one island: [{\"at\":\"met\",\"mates\":[\"dowon\"],\"seq\":41,\"who\":\"hohyeon\"},{\"at\":\"met\",\"mates\":[\"hohyeon\"],\"seq\":41,\"who\":\"dowon\"}]\n  ok    no errors in either\nasked 16 problems 2\n\n게임 하나만 켜서 다시 본 것\n창고에 물음 44.645 /test/all.json\n창고에 물음 45.046 /test/packs/626a597572e4325f5c83aab17529702c9dc6a3dedd35ad7558124b80b5f8fd19.pck 0-182091\n켜기 1 끝낸 번호 0\n{\"args\":0,\"at\":\"stands\",\"beom\":1000,\"kept\":false,\"key\":false,\"seq\":42,\"show\":\"0.4.2\",\"stamps\":\"새 우표가 들어왔어요. 문 앞 엽서에 붙이면 꼭 맞는 크기예요.\",\"state\":\"\",\"things\":[\"엽서 꽂이\"],\"who\":\"seungjun\"}\n창고에 물음 50.088 /test/all.json\n켜기 2 끝낸 번호 0\n{\"args\":0,\"at\":\"stands\",\"beom\":1000,\"kept\":false,\"key\":false,\"seq\":42,\"show\":\"0.4.2\",\"stamps\":\"새 우표가 들어왔어요. 문 앞 엽서에 붙이면 꼭 맞는 크기예요.\",\"state\":\"\",\"things\":[\"엽서 꽂이\"],\"who\":\"seungjun\"}\n창고에 물음 16.900 /test/all.json\n창으로 켜기 끝낸 번호 0\n{\"args\":0,\"at\":\"stands\",\"beom\":1000,\"kept\":true,\"key\":false,\"seq\":42,\"show\":\"0.4.2\",\"stamps\":\"새 우표가 들어왔어요. 문 앞 엽서에 붙이면 꼭 맞는 크기예요.\",\"state\":\"\",\"things\":[\"엽서 꽂이\"],\"who\":\"seungjun\"}\n창고에 물음 55.144 /test/all.json\n창고에 물음 55.144 /test/packs/626a597572e4325f5c83aab17529702c9dc6a3dedd35ad7558124b80b5f8fd19.pck 0-182091\n새 폴더, 창으로 켜기 끝낸 번호 0\n{\"args\":0,\"at\":\"stands\",\"beom\":1000,\"kept\":true,\"key\":false,\"seq\":42,\"show\":\"0.4.2\",\"stamps\":\"새 우표가 들어왔어요. 문 앞 엽서에 붙이면 꼭 맞는 크기예요.\",\"state\":\"\",\"things\":[\"엽서 꽂이\"],\"who\":\"seungjun\"}"],["인텔 꺼짐을 게임 없이 본 기록","짧은 프로그램 (게임도 고도도 없음)\n장치: Apple Paravirtual device | 저전력: false | 화면 없음: false | 클래스: AppleParavirtDevice\n기능 묶음: []\nargument buffer 단계: 1 | 읽고 쓰는 그림 단계: 1\natomic 그림 셰이더: 됨\nR32_UINT 그림: true\nargument encoder를 부탁한다\nAbort trap: 6           ask\n끝낸 번호 134\n\n빈 고도 프로젝트\n빈 고도 프로젝트, metal-forward | 끝낸 번호 1 |  | Unknown rendering driver 'metal', aborting.\n빈 고도 프로젝트, metal-mobile | 끝낸 번호 1 |  | Unknown rendering driver 'metal', aborting.\n빈 고도 프로젝트, vulkan-forward | 끝낸 번호 134 |  | \n빈 고도 프로젝트, opengl | 끝낸 번호 0 | OpenGL API 4.1 APPLE-21.1.1 - Compatibility - Using Device: Apple Inc. - Apple Software Renderer | \n\n짧은 프로그램이 꺼진 자리 (게임이 꺼진 자리와 같음)\n-[MTLIOAccelDevice newIndirectArgumentEncoderWithLayout:]\n-[_MTLDevice newArgumentEncoderWithArguments:structType:]"]],"src":"시험한 게임 3ff66d9 · 그 뒤 작업 브랜치에 선착장, 옷, 집 부엌이 더 들어와 그 판은 아직 안 봄 · 견준 앞의 게임 06cbda2 · 2027년 1월 1일 6차 시험"}},
- {"id":"macreal","n":"실물 맥 확인","f":[],"t":["실물 기기 확인 필요: 그림, 소리, 한글 입력, 조작","실물 애플 칩 맥에서 기본 그리기와 화질","실물 인텔 맥에서 켜지는지","진짜 맥과 윈도우가 함께 하기, 진짜 맥에서 패치 받기"]},
- {"id":"patch","n":"저절로 받는 새 판","f":["godot/boot/","godot/renew.gd","godot-forge/release/patch.mjs","godot-forge/release/check_patch.mjs","moshi-patch/","moshi-server/src/release.ts"],"d":["켜면 새 내용만 받기, 서명 확인"],"p":["비공개 꾸러미 창고 (만들었고 올린 적 없음)"],"t":["진짜 창고에서 한 번 받아 보기","게임 엔진까지 바꾸는 큰 업데이트"]},
- {"id":"speed","n":"성능","f":["godot/look_rooms.gd","godot/probe.gd"],"p":["계산 시간은 잼, 화면 그리는 시간은 아직"],"t":["친구 컴퓨터에서 초당 장수 재기","가구 개수 한도 정하기"]},
- {"id":"screen","n":"화면과 메뉴","f":["godot/hud.gd","godot/title.gd","godot/folk.gd","godot/book.gd"],"d":["첫 화면, 메뉴, 가방, 공책"]},
- {"id":"setting","n":"설정과 읽기 편함","f":["godot/prefs.gd","godot/hud.gd"],"d":["설정 화면"],"t":["글자를 130%로 키웠을 때 확인"]},
- {"id":"photo","n":"사진기","f":[],"t":["사진 찍기","친구와 함께 사진, 회관 벽에 걸기"]},
- {"id":"stamps","n":"수첩 도장","f":[],"t":["도장 60개와 열 개마다 선물"],"q":["함께해야 찍히는 30개를 따로 와도 되게 할지"]}
-]},
-{"n": "소리", "c": [
- {"id":"sfx","n":"효과음","f":["assets/sfx/"],"m":["sound"],"t":["모아 둔 무료 효과음 후보 659개에서 골라 넣기","발소리, 문, 낚시, 물소리 넣기","소리 크기 설정"],"q":["마음에 드는 효과음 고르기"]},
- {"id":"music","n":"배경 음악","f":[],"t":["낮과 밤 음악부터 6곡"],"q":["음악 고르기"]}
-]}
-],
-"next": [["집 윈도우에서 켜 보기", "연습 섬 점검 20가지예요. 맥은 가상 맥까지 봤고 실물은 나중이에요."], ["새 게임 나눠 주기", "시험 서버는 새 기능을 거의 다 알아요(친구 마당의 밭만 빼고). 친구들이 가진 게임은 아직 옛 판이에요. 나눠 줄 때는 따로 말씀해 주세요."], ["둘이 인터넷에서 만나기", "진짜 컴퓨터 두 대로 함께 걷고, 끊겼다 돌아오는지 봐요."], ["논 기록으로 되살려 보기", "친구 기록이 생기면 사본을 받아 다시 확인해요."], ["정식 섬 열기", "친구 9명을 초대해요."]]
+ "reviewed": "5f011afc",
+ "next": [
+  [
+   "옷 소품과 모자",
+   "바로 다음에 만들 차례예요. 그다음은 박물관 바닥 연못과 물고기 열다섯 종, 음악마당이에요."
+  ],
+  [
+   "집 윈도우에서 켜 보기",
+   "연습 섬 점검 목록으로 봐요. 맥은 가상 맥까지 봤고 실물은 나중이에요."
+  ],
+  [
+   "새 게임 나눠 주기",
+   "친구들이 가진 게임은 아직 옛 판이에요. 나눠 줄 때는 따로 말씀해 주세요."
+  ],
+  [
+   "둘이 인터넷에서 만나기",
+   "진짜 컴퓨터 두 대로 함께 걷고, 끊겼다 돌아오는지 봐요."
+  ],
+  [
+   "정식 섬 열기",
+   "실제로 논 기록을 사본으로 되살려 본 다음, 친구 9명을 초대해요."
+  ]
+ ],
+ "groups": [
+  {
+   "n": "섬의 땅",
+   "c": [
+    {
+     "id": "land",
+     "n": "섬 모양과 구역",
+     "f": [
+      "godot/island.gd",
+      "godot/bake.gd",
+      "godot-forge/map.js"
+     ],
+     "v": [
+      "walk",
+      "look"
+     ],
+     "d": [
+      "초승달 모양 섬 66,400㎡. 산, 호수, 밭, 모래사장 구역",
+      "섬 곳곳에서 하늘부터 발밑까지 둘러보기"
+     ]
+    },
+    {
+     "id": "roads",
+     "n": "길과 다리",
+     "f": [
+      "godot/place.gd",
+      "godot-forge/map.js"
+     ],
+     "v": [
+      "walk",
+      "snags"
+     ],
+     "d": [
+      "길 18갈래를 처음부터 끝까지 걸을 수 있음"
+     ],
+     "t": [
+      "길과 다리에 이름 붙이기 (제안)"
+     ]
+    },
+    {
+     "id": "steps",
+     "n": "계단과 턱 넘기",
+     "f": [
+      "godot/place.gd",
+      "godot/check_moves.gd"
+     ],
+     "v": [
+      "moves"
+     ],
+     "d": [
+      "모든 계단 오르내리기",
+      "30cm에서 1.05m 턱은 저절로 뛰어넘기. 내려갔다 못 올라오는 곳 없음"
+     ]
+    },
+    {
+     "id": "slope",
+     "n": "언덕과 비탈",
+     "f": [
+      "godot/check_hill.gd",
+      "godot/main.gd"
+     ],
+     "v": [
+      "hill"
+     ],
+     "d": [
+      "비탈에서 카메라가 몸을 가리지 않기",
+      "오를 수 없는 둑에 어깨가 파고들지 않기"
+     ]
+    },
+    {
+     "id": "traces",
+     "n": "구역마다 생활한 흔적",
+     "f": [],
+     "v": [],
+     "t": [
+      "구역의 흔적 넣기",
+      "나눔 선반 (제안)"
+     ],
+     "q": [
+      "동쪽 소원 돌탑을 언제부터 보이게 할지"
+     ]
+    },
+    {
+     "id": "terraform",
+     "n": "땅 모양 바꾸기",
+     "f": [],
+     "v": [],
+     "t": [
+      "흙 쌓기와 깎기, 개울과 연못, 길 깔기 (설계만)"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "건물과 거리",
+   "c": [
+    {
+     "id": "houses",
+     "n": "건물과 빈터",
+     "f": [
+      "godot-forge/kit.js",
+      "godot-forge/props.js"
+     ],
+     "v": [
+      "walk",
+      "snags"
+     ],
+     "d": [
+      "건물 47채와 빈터 7곳",
+      "구역별로 다른 집 모양과 나무"
+     ]
+    },
+    {
+     "id": "facades",
+     "n": "가게 겉모습",
+     "f": [
+      "godot-forge/roof.js",
+      "godot-forge/kit.js"
+     ],
+     "v": [
+      "pavilions",
+      "rooms"
+     ],
+     "d": [
+      "아홉 채의 새 지붕과 창: 우체국, 빵집, 잡화점, 옷집, 씨앗 가게, 목공방, 주점, 낚시 기록소, 온천"
+     ],
+     "t": [
+      "회관, 놀이집, 찻집, 대장간의 겉모습"
+     ]
+    },
+    {
+     "id": "springs",
+     "n": "온천",
+     "f": [
+      "godot-forge/roof.js"
+     ],
+     "v": [],
+     "d": [
+      "새 지붕과 고친 처마"
+     ]
+    },
+    {
+     "id": "bench",
+     "n": "벤치와 앉을 자리",
+     "f": [
+      "godot/check_sit.gd"
+     ],
+     "v": [
+      "sit"
+     ],
+     "d": [
+      "모든 벤치와 바닥에 앉아 보기"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "바다와 물",
+   "c": [
+    {
+     "id": "sea",
+     "n": "바다와 개울",
+     "f": [
+      "godot/shaders/",
+      "godot-forge/map.js"
+     ],
+     "v": [
+      "snags"
+     ],
+     "d": [
+      "새로 짠 바다, 폭포, 개울"
+     ]
+    },
+    {
+     "id": "swim",
+     "n": "헤엄",
+     "f": [
+      "godot/play.gd",
+      "godot/check_water.gd"
+     ],
+     "v": [
+      "water",
+      "play"
+     ],
+     "d": [
+      "얕은 곳에서는 걷고, 깊어지면 헤엄. 물가 일흔 곳 확인"
+     ]
+    },
+    {
+     "id": "dive",
+     "n": "잠수",
+     "f": [
+      "godot/play.gd",
+      "godot/check_water.gd"
+     ],
+     "v": [
+      "water"
+     ],
+     "d": [
+      "깊은 곳에서 자맥질"
+     ]
+    },
+    {
+     "id": "ashore",
+     "n": "물에서 걸어 나오기",
+     "f": [
+      "godot/check_coast_walk.gd",
+      "godot/play.gd"
+     ],
+     "v": [
+      "coast_walk"
+     ],
+     "d": [
+      "물을 밀고, 앞발과 뒷발로 모래를 딛고 나오기",
+      "멈추면 물을 털고, 걸으면 바로 걷기"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "하늘과 날씨",
+   "c": [
+    {
+     "id": "daynight",
+     "n": "낮과 밤",
+     "f": [
+      "godot/atmosphere.gd",
+      "godot/check_sky.gd"
+     ],
+     "v": [
+      "sky",
+      "hours"
+     ],
+     "d": [
+      "60분에 한 바퀴. 낮 33분, 노을 10분, 밤 17분",
+      "천천히 바뀌는 노을과 새벽빛"
+     ]
+    },
+    {
+     "id": "clock",
+     "n": "섬의 시계와 하루",
+     "f": [
+      "godot/kst.gd",
+      "godot/check_day.gd"
+     ],
+     "v": [
+      "day"
+     ],
+     "d": [
+      "누구에게나 서울 시각. 새벽 5시에 하루가 바뀜",
+      "다른 나라 시간대, 윤년, 빠른 컴퓨터 시계에서도 같음"
+     ]
+    },
+    {
+     "id": "rain",
+     "n": "비와 눈",
+     "f": [
+      "godot/atmosphere.gd"
+     ],
+     "v": [
+      "snags",
+      "damp"
+     ],
+     "d": [
+      "비와 눈 내리기, 처마 밑에서 그치기, 물웅덩이에 비치기"
+     ]
+    },
+    {
+     "id": "damp",
+     "n": "젖고 마르기",
+     "f": [
+      "godot/damp.gd",
+      "godot/check_damp.gd"
+     ],
+     "v": [
+      "damp"
+     ],
+     "d": [
+      "젖은 머리와 옷깃의 눈, 불 앞에서 마르기, 털고 떨기",
+      "이웃도 함께 젖고 눈이 얹히기"
+     ]
+    },
+    {
+     "id": "events",
+     "n": "무지개와 별똥별",
+     "f": [],
+     "v": [],
+     "t": [
+      "무지개, 별똥별 밤, 안개 낀 아침 (설계만)"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "계절",
+   "c": [
+    {
+     "id": "trees",
+     "n": "물드는 나무",
+     "f": [
+      "godot/season.gd",
+      "godot/check_season.gd"
+     ],
+     "v": [
+      "season"
+     ],
+     "d": [
+      "나무 열 가지가 물들고, 지고, 앙상해지기"
+     ]
+    },
+    {
+     "id": "ground",
+     "n": "낙엽과 쌓인 눈",
+     "f": [
+      "godot/season.gd",
+      "godot/check_season.gd"
+     ],
+     "v": [
+      "season"
+     ],
+     "d": [
+      "낙엽과 눈이 쌓였다 천천히 녹기. 모두의 화면에서 같음"
+     ]
+    },
+    {
+     "id": "decor",
+     "n": "철마다 바뀌는 장식",
+     "f": [],
+     "v": [],
+     "t": [
+      "회관의 철 장식",
+      "계절 가구와 마당 장식"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "지도와 길 찾기",
+   "c": [
+    {
+     "id": "map",
+     "n": "섬 지도",
+     "f": [
+      "godot/hud.gd"
+     ],
+     "v": [
+      "snags",
+      "safe"
+     ],
+     "d": [
+      "손그림 섬 지도"
+     ]
+    },
+    {
+     "id": "whereis",
+     "n": "이웃 찾기",
+     "f": [
+      "godot/folk.gd",
+      "godot/days.gd"
+     ],
+     "v": [
+      "days"
+     ],
+     "d": [
+      "공책에 이웃이 지금 있는 곳이 적힘",
+      "고르면 지도에 이름이 뜸"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "친구 캐릭터",
+   "c": [
+    {
+     "id": "friends",
+     "n": "친구 아홉 명의 모습",
+     "f": [
+      "godot/figure.gd",
+      "godot-forge/friends/",
+      "godot-forge/friends.mjs"
+     ],
+     "v": [
+      "salon"
+     ],
+     "d": [
+      "승준, 도원, 강재, 민서, 민재, 유하, 호현, 유찬, 채린 3D 모습"
+     ]
+    },
+    {
+     "id": "walkrun",
+     "n": "걷기와 뛰기",
+     "f": [
+      "godot/figure.gd",
+      "godot-forge/moves/"
+     ],
+     "v": [
+      "moves"
+     ],
+     "d": [
+      "걷기, 뛰기, 뒤돌아보기, 머리카락과 옷 따라오기"
+     ]
+    },
+    {
+     "id": "lean",
+     "n": "앉기, 눕기, 기대기",
+     "f": [
+      "godot/haul.gd",
+      "godot/check_haul.gd"
+     ],
+     "v": [
+      "haul",
+      "sit"
+     ],
+     "d": [
+      "모든 벽과 나무에 기대기, 바닥과 평상에 눕기"
+     ]
+    },
+    {
+     "id": "handover",
+     "n": "줍기와 건네기",
+     "f": [
+      "godot/carry.gd",
+      "godot/check_hands.gd"
+     ],
+     "v": [
+      "hands"
+     ],
+     "d": [
+      "허리 숙여 줍기, 가방에 넣기, 건네고 받기"
+     ]
+    },
+    {
+     "id": "handcraft",
+     "n": "일하는 손동작",
+     "f": [
+      "godot-forge/moves/"
+     ],
+     "v": [
+      "play"
+     ],
+     "p": [
+      "심기와 거두기, 만들기, 놀이 동작"
+     ],
+     "t": [
+      "수확할 때 작물마다 다른 손동작"
+     ]
+    },
+    {
+     "id": "seasonwear",
+     "n": "친구마다 철 따라 입는 옷",
+     "f": [],
+     "v": [],
+     "t": [
+      "친구별 철 옷 정하기"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "마음 표현",
+   "c": [
+    {
+     "id": "feel",
+     "n": "표현 열 가지",
+     "f": [
+      "godot/feel.gd",
+      "godot/check_feel.gd"
+     ],
+     "v": [
+      "feel"
+     ],
+     "m": [
+      "feel"
+     ],
+     "d": [
+      "기쁨, 웃음, 놀람, 부끄러움, 화남, 슬픔, 졸림, 생각, 만세, 박수 (F 키)"
+     ]
+    },
+    {
+     "id": "echo",
+     "n": "표현 옮아가기",
+     "f": [
+      "godot/feel.gd"
+     ],
+     "v": [
+      "feel"
+     ],
+     "d": [
+      "곁의 사람이 따라 웃거나 하품하기",
+      "친구와 박수 박자 맞추기"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "첫 입도",
+   "c": [
+    {
+     "id": "quay",
+     "n": "건너편 선착장",
+     "f": [
+      "godot/quay.gd",
+      "godot/boarding.gd",
+      "godot/check_boarding.gd"
+     ],
+     "v": [
+      "boarding"
+     ],
+     "d": [
+      "배표를 들고 걸어가 타고 떠나기"
+     ]
+    },
+    {
+     "id": "firstlook",
+     "n": "첫 배 전에 모습 정하기",
+     "f": [
+      "godot/boarding.gd"
+     ],
+     "v": [
+      "boarding"
+     ],
+     "d": [
+      "온 그대로 떠나거나, 옷과 머리를 입어 보고 떠나기",
+      "도중에 꺼도 이어짐"
+     ]
+    },
+    {
+     "id": "voyage",
+     "n": "배 타고 오기",
+     "f": [
+      "godot/arrival.gd",
+      "godot/check_arrival.gd"
+     ],
+     "v": [
+      "arrival"
+     ],
+     "d": [
+      "섬으로 들어오는 장면. 건너뛸 수도 있음",
+      "밤과 비, 도중에 끄기까지 확인"
+     ]
+    },
+    {
+     "id": "welcome",
+     "n": "부두의 마중",
+     "f": [
+      "godot/arrival.gd"
+     ],
+     "v": [
+      "arrival"
+     ],
+     "d": [
+      "부두에서 신짜장, 분수에서 신형만이 맞이함",
+      "호현은 나세라, 민재는 요동이와 따로 만남"
+     ]
+    },
+    {
+     "id": "guidehome",
+     "n": "내 집까지 안내",
+     "f": [
+      "godot/arrival.gd"
+     ],
+     "v": [
+      "arrival"
+     ],
+     "d": [
+      "친구마다 자기 집까지 안내"
+     ]
+    },
+    {
+     "id": "firstday",
+     "n": "처음 30분",
+     "f": [
+      "godot/arrival.gd"
+     ],
+     "v": [],
+     "t": [
+      "진짜 새 친구가 막히지 않고 노는지 보기",
+      "이레 동안 아침마다 한 가지씩 알려 주는 편지"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "옷",
+   "c": [
+    {
+     "id": "wardrobe",
+     "n": "옷",
+     "f": [
+      "godot-forge/clothes/",
+      "godot/figure.gd"
+     ],
+     "v": [
+      "shop",
+      "racks"
+     ],
+     "m": [
+      "clothes"
+     ],
+     "d": [
+      "모두 162점: 기본 42점, 모을 옷 120점"
+     ]
+    },
+    {
+     "id": "trying",
+     "n": "입어 보고 사기",
+     "f": [
+      "godot/book.gd",
+      "godot/shop.gd"
+     ],
+     "v": [
+      "shop"
+     ],
+     "d": [
+      "거울 앞에서 공짜로 입어 보기, 마음에 들면 사기"
+     ]
+    },
+    {
+     "id": "racks",
+     "n": "날마다 바뀌는 진열",
+     "f": [
+      "godot/racks.gd",
+      "godot/check_racks.gd"
+     ],
+     "v": [
+      "racks"
+     ],
+     "d": [
+      "늘 있는 옷 8점, 신발 2점, 제철 옷 4점. 모두에게 같음"
+     ]
+    },
+    {
+     "id": "looks",
+     "n": "코디북",
+     "f": [
+      "godot/words/looks.json",
+      "godot/book.gd"
+     ],
+     "v": [
+      "racks"
+     ],
+     "m": [
+      "looks"
+     ],
+     "p": [
+      "코디 136개 가운데 사진으로 입혀 본 것은 6개"
+     ],
+     "t": [
+      "나머지 코디를 눈으로 보고 어색한 곳 고치기"
+     ]
+    },
+    {
+     "id": "worngift",
+     "n": "이웃이 주는 옷",
+     "f": [
+      "godot/presents.gd",
+      "godot/words/gifts.json",
+      "godot/check_presents.gd"
+     ],
+     "v": [
+      "presents"
+     ],
+     "m": [
+      "gifts"
+     ],
+     "d": [
+      "이웃 24명이 한 벌씩. 하루에 한 벌만",
+      "입고 만나면 알아보고 인사하기"
+     ]
+    },
+    {
+     "id": "stitch",
+     "n": "자수",
+     "f": [
+      "godot/stitch.gd",
+      "godot/check_stitch.gd"
+     ],
+     "v": [
+      "stitch"
+     ],
+     "d": [
+      "그웬이 윗옷 가슴이나 소매에 공짜로 놓아 줌. 무늬 24가지"
+     ],
+     "p": [
+      "친구 화면에 자수 보이기. 만들었고, 시험 서버를 한 번 더 올려야 함"
+     ]
+    },
+    {
+     "id": "draw",
+     "n": "내 무늬 그리기",
+     "f": [],
+     "v": [],
+     "t": [
+      "직접 무늬 그려 옷에 넣기"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "머리와 소품",
+   "c": [
+    {
+     "id": "salon",
+     "n": "그웬 미용실",
+     "f": [
+      "godot/salon.gd",
+      "godot-forge/salon/",
+      "godot/check_salon.gd"
+     ],
+     "v": [
+      "salon"
+     ],
+     "m": [
+      "hair"
+     ],
+     "d": [
+      "달마다 걸리는 머리가 바뀜. 써 보기는 공짜",
+      "모든 머리를 모든 친구에게 씌워 확인"
+     ]
+    },
+    {
+     "id": "dye",
+     "n": "머리색",
+     "f": [
+      "godot/salon.gd"
+     ],
+     "v": [
+      "salon"
+     ],
+     "d": [
+      "머리색 18가지와 끝 물들이기",
+      "*도원만의 미쿠색"
+     ]
+    },
+    {
+     "id": "firstcut",
+     "n": "첫 손질 선물",
+     "f": [
+      "godot/salon.gd"
+     ],
+     "v": [
+      "salon"
+     ],
+     "d": [
+      "꾸미지 않고 온 친구에게 그웬이 한 번 공짜로"
+     ]
+    },
+    {
+     "id": "umbrella",
+     "n": "우산",
+     "f": [
+      "godot/brolly.gd",
+      "godot/check_brolly.gd"
+     ],
+     "v": [
+      "brolly"
+     ],
+     "d": [
+      "잡화점 우산 열두 가지",
+      "어떤 머리에서도 우산대가 뚫지 않음",
+      "*산 우산 색이 친구 화면에도 보이기"
+     ]
+    },
+    {
+     "id": "glasses",
+     "n": "안경",
+     "f": [
+      "godot/boarding.gd"
+     ],
+     "v": [
+      "boarding"
+     ],
+     "d": [
+      "안경 벗고 쓰기",
+      "*벗은 안경이 친구 화면에도 보이기"
+     ],
+     "t": [
+      "안경 종류 늘리기"
+     ]
+    },
+    {
+     "id": "hats",
+     "n": "모자와 소품",
+     "f": [],
+     "v": [],
+     "t": [
+      "모자, 가방 같은 소품. 바로 다음에 만들 차례"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "주민",
+   "c": [
+    {
+     "id": "cast",
+     "n": "주민 명단",
+     "f": [
+      "godot/cast.gd",
+      "godot/words/cast.json",
+      "godot/check_cast.gd"
+     ],
+     "v": [
+      "cast"
+     ],
+     "m": [
+      "cast"
+     ],
+     "d": [
+      "사는 이웃 22명과 손님 나루, 단추",
+      "100명까지 늘려도 견디는지 확인"
+     ]
+    },
+    {
+     "id": "body",
+     "n": "주민의 모습과 철 옷",
+     "f": [
+      "godot/people/",
+      "godot-forge/people/",
+      "godot/faces.gd"
+     ],
+     "v": [
+      "faces"
+     ],
+     "d": [
+      "24명의 3D 모습, 여름옷과 겨울옷"
+     ]
+    },
+    {
+     "id": "portraits",
+     "n": "얼굴 표정",
+     "f": [
+      "godot/faces.gd"
+     ],
+     "v": [
+      "faces"
+     ],
+     "d": [
+      "대화창 그림의 여섯 가지 얼굴"
+     ]
+    },
+    {
+     "id": "guests",
+     "n": "손님",
+     "f": [
+      "godot/guests.gd",
+      "godot/check_guests.gd"
+     ],
+     "v": [
+      "guests"
+     ],
+     "d": [
+      "나루와 단추가 첫배로 오고 막배로 돌아가기"
+     ]
+    },
+    {
+     "id": "newcomers",
+     "n": "새 이웃 소담과 윤슬",
+     "f": [],
+     "v": [],
+     "t": [
+      "모습, 대사, 이야기 만들기"
+     ],
+     "q": [
+      "두 사람을 정말 합류시킬지"
+     ]
+    },
+    {
+     "id": "candidates",
+     "n": "나머지 후보 여덟 명",
+     "f": [],
+     "v": [],
+     "h": [
+      "미래, 소루, 해원, 바대, 보름, 태오, 두리, 은도"
+     ]
+    },
+    {
+     "id": "bodiless",
+     "n": "모습이 없는 일곱 명",
+     "f": [],
+     "v": [],
+     "q": [
+      "봇치, 츠나데, 야니네코, 나모, 하쿠, 잔나, 신이치를 어떻게 할지"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "대화",
+   "c": [
+    {
+     "id": "talk",
+     "n": "말 걸기",
+     "f": [
+      "godot/talk.gd",
+      "godot/check_talk.gd"
+     ],
+     "v": [
+      "talk"
+     ],
+     "d": [
+      "초상화가 뜨는 대화창, 물을 말 고르기",
+      "이웃 모두의 모든 대답 단추 확인"
+     ]
+    },
+    {
+     "id": "lines",
+     "n": "평소 대사",
+     "f": [
+      "godot/words/lines.json"
+     ],
+     "v": [
+      "talk",
+      "bond"
+     ],
+     "m": [
+      "lines"
+     ],
+     "p": [
+      "설계한 대사 1,285줄 가운데 567줄 연결"
+     ],
+     "t": [
+      "남은 대사 잇기"
+     ]
+    },
+    {
+     "id": "weathertalk",
+     "n": "날씨 한마디",
+     "f": [
+      "godot/words/climate.json"
+     ],
+     "v": [
+      "damp",
+      "talk"
+     ],
+     "d": [
+      "이웃의 날씨 한마디 144줄. 눈에 보일 때만 말함"
+     ]
+    },
+    {
+     "id": "repeat",
+     "n": "대사가 바닥날 때",
+     "f": [],
+     "v": [],
+     "t": [
+      "어제 있었던 일로 말하는 틀"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "정과 선물",
+   "c": [
+    {
+     "id": "bond",
+     "n": "정",
+     "f": [
+      "godot/bond.gd",
+      "godot/check_bond.gd"
+     ],
+     "v": [
+      "bond"
+     ],
+     "d": [
+      "친구와 이웃마다 따로 쌓이는 0~100. 줄지 않음"
+     ]
+    },
+    {
+     "id": "giving",
+     "n": "선물 주기",
+     "f": [
+      "godot/goods.gd",
+      "godot/bond.gd"
+     ],
+     "v": [
+      "hands",
+      "bond"
+     ],
+     "d": [
+      "이웃마다 좋아하는 것과 싫어하는 것"
+     ]
+    },
+    {
+     "id": "bite",
+     "n": "먹을 것 선물하면 한입",
+     "f": [
+      "godot/bite.gd",
+      "godot/check_bite.gd"
+     ],
+     "v": [
+      "bite"
+     ],
+     "d": [
+      "이야기가 끝난 뒤 정말 먹고, 삼킨 다음 한마디. 24줄"
+     ]
+    },
+    {
+     "id": "requests",
+     "n": "이웃의 부탁",
+     "f": [],
+     "v": [],
+     "t": [
+      "부탁 174가지"
+     ]
+    },
+    {
+     "id": "wishes",
+     "n": "이번 주에 갖고 싶은 것",
+     "f": [],
+     "v": [],
+     "t": [
+      "월요일마다 다섯 이웃이 생각나는 물건 말하기"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "편지",
+   "c": [
+    {
+     "id": "mail",
+     "n": "이웃의 편지",
+     "f": [
+      "godot/words/letters.json",
+      "godot/bond.gd"
+     ],
+     "v": [
+      "bond"
+     ],
+     "m": [
+      "letters"
+     ],
+     "d": [
+      "정이 오르면 편지가 옴. 공책에 모아 보기"
+     ],
+     "t": [
+      "남은 편지 잇기, 나루의 편지"
+     ]
+    },
+    {
+     "id": "postoffice",
+     "n": "우체국",
+     "f": [
+      "godot/shop.gd"
+     ],
+     "v": [
+      "rooms"
+     ],
+     "d": [
+      "내 편지 칸, 우표, 깔개 들여다보기"
+     ]
+    },
+    {
+     "id": "welcomeback",
+     "n": "오랜만에 온 친구에게",
+     "f": [],
+     "v": [],
+     "t": [
+      "그동안의 일을 세 줄로 알려 주는 편지 (제안)"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "이웃의 하루",
+   "c": [
+    {
+     "id": "routine",
+     "n": "때마다 옮겨 다니기",
+     "f": [
+      "godot/days.gd",
+      "godot/bake_ways.gd",
+      "godot/words/ways.json",
+      "godot/check_days.gd"
+     ],
+     "v": [
+      "days"
+     ],
+     "d": [
+      "때가 바뀌면 문을 나서 길로 걸어감",
+      "모든 길과 모든 때를 확인"
+     ]
+    },
+    {
+     "id": "outing",
+     "n": "오늘의 나들이",
+     "f": [
+      "godot/days.gd"
+     ],
+     "v": [
+      "days"
+     ],
+     "d": [
+      "날마다 두세 명이 다른 곳에 들르기"
+     ]
+    },
+    {
+     "id": "ferry",
+     "n": "첫배와 막배",
+     "f": [
+      "godot/days.gd",
+      "godot/guests.gd"
+     ],
+     "v": [
+      "days",
+      "guests"
+     ],
+     "d": [
+      "아직 안 사는 이웃은 첫배로 와서 막배로 돌아감"
+     ]
+    },
+    {
+     "id": "moments",
+     "n": "철마다 한 번의 장면",
+     "f": [
+      "godot/moments.gd",
+      "godot/words/moments.json",
+      "godot/words/before.json"
+     ],
+     "v": [
+      "faces"
+     ],
+     "m": [
+      "moments"
+     ],
+     "d": [
+      "이웃마다 철에 한 번, 손으로 함께 하는 일"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "이웃끼리의 사이",
+   "c": [
+    {
+     "id": "leisure",
+     "n": "서로 불러내기",
+     "f": [
+      "godot/town.gd",
+      "moshi-server/src/town.ts",
+      "godot/check_across.gd"
+     ],
+     "v": [
+      "across",
+      "srv_town",
+      "two_town"
+     ],
+     "d": [
+      "*함께 가자고 하고, 거절하고, 기억하기",
+      "어느 쪽 이웃 옆에서 봐도 내가 본 것으로 기억"
+     ]
+    },
+    {
+     "id": "tidycloth",
+     "n": "오해 · 잘 치워 둔 헝겊",
+     "f": [
+      "godot/words/across.json"
+     ],
+     "v": [
+      "across"
+     ],
+     "d": [
+      "*발키리와 뚜깡. 곁에 있으면 거들기"
+     ]
+    },
+    {
+     "id": "teacup",
+     "n": "오해 · 다 마신 찻잔의 방향",
+     "f": [
+      "godot/words/across.json"
+     ],
+     "v": [
+      "across"
+     ],
+     "d": [
+      "*프리렌과 차롱. 곁에 있으면 거들기"
+     ]
+    },
+    {
+     "id": "smallorder",
+     "n": "세 이웃 · 가장 작은 주문",
+     "f": [
+      "godot/words/across.json"
+     ],
+     "v": [
+      "across"
+     ],
+     "d": [
+      "*차롱, 프리렌, 가붕"
+     ]
+    },
+    {
+     "id": "rattle",
+     "n": "세 이웃 · 덜컥이의 퇴근",
+     "f": [
+      "godot/words/across.json"
+     ],
+     "v": [
+      "across"
+     ],
+     "d": [
+      "*단추, 뚜깡, 발키리"
+     ]
+    },
+    {
+     "id": "lastboat",
+     "n": "세 이웃 · 마지막 배가 닿을 때까지",
+     "f": [
+      "godot/words/across.json"
+     ],
+     "v": [
+      "across"
+     ],
+     "d": [
+      "*나루, 베아트리스, 힘멜"
+     ]
+    },
+    {
+     "id": "fivemore",
+     "n": "세 이웃 이야기 나머지 다섯 편",
+     "f": [],
+     "v": [],
+     "m": [
+      "across"
+     ],
+     "t": [
+      "여덟 편 가운데 다섯 편과 후일담"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "다섯 장 이야기",
+   "c": [
+    {
+     "id": "mongeul",
+     "n": "몽글",
+     "f": [
+      "godot/story.gd",
+      "godot/flock.gd",
+      "godot/check_story.gd"
+     ],
+     "v": [
+      "story",
+      "apart"
+     ],
+     "d": [
+      "다섯 장을 두 가지 대답으로. 양 떼와 함께"
+     ]
+    },
+    {
+     "id": "ttukkang",
+     "n": "뚜깡",
+     "f": [
+      "godot/tales.gd",
+      "godot/check_tales.gd"
+     ],
+     "v": [
+      "tales",
+      "apart"
+     ],
+     "d": [
+      "다섯 장. 도중에 떠났다 다시 만나기까지"
+     ]
+    },
+    {
+     "id": "charong",
+     "n": "차롱",
+     "f": [
+      "godot/tales.gd",
+      "godot/check_tales.gd"
+     ],
+     "v": [
+      "tales",
+      "apart"
+     ],
+     "d": [
+      "다섯 장. 도중에 떠났다 다시 만나기까지"
+     ]
+    },
+    {
+     "id": "gabung",
+     "n": "가붕",
+     "f": [
+      "godot/beam.gd",
+      "godot/check_beam.gd"
+     ],
+     "v": [
+      "beam",
+      "apart"
+     ],
+     "d": [
+      "다섯 장. 등대가 밤마다 내 신호를 보냄"
+     ]
+    },
+    {
+     "id": "lux",
+     "n": "럭스",
+     "f": [
+      "godot/beam.gd",
+      "godot/check_beam.gd"
+     ],
+     "v": [
+      "beam",
+      "apart"
+     ],
+     "d": [
+      "다섯 장"
+     ]
+    },
+    {
+     "id": "nasera",
+     "n": "나세라",
+     "f": [
+      "godot/seeds.gd",
+      "godot/check_seeds.gd"
+     ],
+     "v": [
+      "seeds",
+      "apart"
+     ],
+     "d": [
+      "모두가 보는 다섯 장"
+     ]
+    },
+    {
+     "id": "hohyeon",
+     "n": "나세라와 호현",
+     "f": [
+      "godot/seeds.gd"
+     ],
+     "v": [
+      "seeds"
+     ],
+     "d": [
+      "호현만 보는 다섯 장. 다른 이야기와 섞이지 않음"
+     ]
+    },
+    {
+     "id": "hidden",
+     "n": "이야기 중에는 혼자만의 장면",
+     "f": [
+      "godot/story.gd",
+      "godot/check_apart.gd"
+     ],
+     "v": [
+      "apart"
+     ],
+     "d": [
+      "내 이야기 중에는 친구 화면에서 흐려지고, 자리와 동작도 안 보냄"
+     ]
+    },
+    {
+     "id": "window",
+     "n": "창틀을 넘는 양",
+     "f": [
+      "godot/visit.gd",
+      "godot/check_visit.gd"
+     ],
+     "v": [
+      "visit"
+     ],
+     "d": [
+      "몽글이 내 집에 구름 보러 오기. 거절해도 괜찮음"
+     ]
+    },
+    {
+     "id": "sixteen",
+     "n": "나머지 이웃 열여섯 명의 이야기",
+     "f": [],
+     "v": [],
+     "t": [
+      "신짜장, 신형만, 봉미선, 베아트리스, 샹크스, 프리렌, 힘멜, 쓰레쉬, 그웬, 마키마, 발키리, 무잔, 예림이, 볼리바스, 미쿠, 미스 포츈. 지금은 줄거리만"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "이사",
+   "c": [
+    {
+     "id": "eight",
+     "n": "여덟 이웃으로 시작하는 섬",
+     "f": [
+      "godot/ledger.gd",
+      "moshi-server/src/ledger.ts",
+      "godot/check_stay.gd"
+     ],
+     "v": [
+      "stay",
+      "srv_ledger"
+     ],
+     "d": [
+      "*새 섬에는 여덟 명만 살고, 나머지는 배로 드나듦"
+     ],
+     "t": [
+      "이 섬에서 며칠을 이어서 놀아 보기"
+     ]
+    },
+    {
+     "id": "naru",
+     "n": "나루의 이사",
+     "f": [
+      "godot/stay.gd",
+      "godot/check_stay.gd"
+     ],
+     "v": [
+      "stay",
+      "two_move"
+     ],
+     "d": [
+      "*종이배를 함께 띄우다 눌러앉기. 두 가지 대답"
+     ]
+    },
+    {
+     "id": "ttmove",
+     "n": "뚜깡의 이사",
+     "f": [
+      "godot/settle.gd",
+      "godot/check_settle.gd"
+     ],
+     "v": [
+      "settle",
+      "two_move"
+     ],
+     "d": [
+      "*불씨 옮기기, 깃발 뒤집기, 첫마디"
+     ]
+    },
+    {
+     "id": "chmove",
+     "n": "차롱의 이사",
+     "f": [
+      "godot/settle.gd",
+      "godot/check_settle.gd"
+     ],
+     "v": [
+      "settle",
+      "two_move"
+     ],
+     "d": [
+      "*우리는 차, 깃발 뒤집기, 첫마디"
+     ]
+    },
+    {
+     "id": "moremove",
+     "n": "단추와 몽글의 이사",
+     "f": [],
+     "v": [],
+     "t": [
+      "단추, 몽글 차례로. 그다음 나머지 이웃"
+     ]
+    },
+    {
+     "id": "leaving",
+     "n": "떠나기와 돌아오기",
+     "f": [],
+     "v": [],
+     "t": [
+      "송별과 다시 만남"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "연애와 결혼",
+   "c": [
+    {
+     "id": "lantern",
+     "n": "등불로 마음 전하기",
+     "f": [],
+     "v": [],
+     "t": [
+      "등불 두 개 가운데 하나를 건네기",
+      "써 둔 연인 대사와 표정 그림 잇기"
+     ],
+     "q": [
+      "깊은 우정인 주민에게도 건넬 수 있게 할지"
+     ]
+    },
+    {
+     "id": "onepair",
+     "n": "한 섬에 한 쌍만",
+     "f": [],
+     "v": [],
+     "t": [
+      "누가 누구와 사귀는지 서버 장부에 적기"
+     ]
+    },
+    {
+     "id": "date",
+     "n": "둘만의 약속",
+     "f": [],
+     "v": [],
+     "t": [
+      "데이트와 기억에 남는 말"
+     ]
+    },
+    {
+     "id": "breakup",
+     "n": "헤어짐",
+     "f": [],
+     "v": [],
+     "t": [
+      "정은 그대로 두고 호칭과 약속만 정리"
+     ]
+    },
+    {
+     "id": "wedding",
+     "n": "청혼과 결혼식",
+     "f": [],
+     "v": [],
+     "t": [
+      "청혼과 둘만의 식",
+      "결혼식 ‘아홉 장의 돛’"
+     ]
+    },
+    {
+     "id": "together",
+     "n": "주민과 함께 살기",
+     "f": [],
+     "v": [],
+     "t": [
+      "주민이 내 집에 와서 살기"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "낚시",
+   "c": [
+    {
+     "id": "casting",
+     "n": "던지고 낚아채기",
+     "f": [
+      "godot/fishing.gd",
+      "godot/check_fish.gd"
+     ],
+     "v": [
+      "fish"
+     ],
+     "d": [
+      "찌가 푹 잠길 때 당기기. 놓치면 엉덩방아"
+     ]
+    },
+    {
+     "id": "fight",
+     "n": "손맛 놀이",
+     "f": [
+      "godot/fight.gd",
+      "godot/reel.gd"
+     ],
+     "v": [
+      "fish"
+     ],
+     "d": [
+      "대나무 통 안에서 뜰채로 따라가기. 1편과 같은 규칙"
+     ]
+    },
+    {
+     "id": "fishkinds",
+     "n": "물고기 종류",
+     "f": [
+      "godot/fish.gd"
+     ],
+     "v": [
+      "fish",
+      "waters"
+     ],
+     "m": [
+      "fish"
+     ],
+     "d": [
+      "피라미, 붕어, 잉어, 고등어, 참돔, 메기, 금붕어, 둑중개, 연어, 광어"
+     ],
+     "t": [
+      "50종까지 늘리기. 앞으로 열다섯 종이 다음 차례"
+     ]
+    },
+    {
+     "id": "fishwhen",
+     "n": "물가, 철, 때 가리기",
+     "f": [
+      "godot/fish.gd",
+      "godot/check_waters.gd"
+     ],
+     "v": [
+      "waters"
+     ],
+     "d": [
+      "새로 넣은 다섯 종은 물가, 철, 때를 가려서 나옴"
+     ],
+     "t": [
+      "처음 다섯 종도 철을 가리게 할지 보기"
+     ]
+    },
+    {
+     "id": "fishpage",
+     "n": "공책의 물고기 쪽",
+     "f": [
+      "godot/fish_page.gd"
+     ],
+     "v": [
+      "waters"
+     ],
+     "d": [
+      "만난 것과 아직 못 만난 것, 가장 컸던 길이"
+     ]
+    },
+    {
+     "id": "fishvalue",
+     "n": "새 물고기 값",
+     "f": [
+      "godot/fish.gd"
+     ],
+     "v": [],
+     "p": [
+      "지금은 시험으로 정한 값"
+     ],
+     "t": [
+      "값 정하기"
+     ]
+    },
+    {
+     "id": "release",
+     "n": "놓아주기",
+     "f": [],
+     "v": [],
+     "t": [
+      "잡은 물고기 놓아주기"
+     ]
+    },
+    {
+     "id": "fishskill",
+     "n": "낚시 기술 1~5단계",
+     "f": [
+      "godot/knack.gd",
+      "godot/check_knack.gd"
+     ],
+     "v": [
+      "knack"
+     ],
+     "p": [
+      "시험용으로만 켜짐. 친구들 게임에는 없음"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "곤충과 줍기",
+   "c": [
+    {
+     "id": "bugs",
+     "n": "곤충 잡기",
+     "f": [
+      "godot/bug.gd",
+      "godot/play.gd"
+     ],
+     "v": [
+      "play",
+      "safe"
+     ],
+     "m": [
+      "bugs"
+     ],
+     "d": [
+      "호랑나비, 고추잠자리, 참매미, 방아깨비, 반딧불이, 장수풍뎅이"
+     ],
+     "t": [
+      "24종까지 늘리기, 철 따라 다른 곤충"
+     ]
+    },
+    {
+     "id": "picking",
+     "n": "길에서 줍기",
+     "f": [
+      "godot/goods.gd",
+      "godot/carry.gd"
+     ],
+     "v": [
+      "hands",
+      "loss"
+     ],
+     "m": [
+      "pick"
+     ],
+     "d": [
+      "조개, 바다 유리, 동백꽃, 솔방울 들. 날마다 새로, 친구마다 따로"
+     ]
+    },
+    {
+     "id": "seabed",
+     "n": "바다 밑 줍기",
+     "f": [
+      "godot/play.gd"
+     ],
+     "v": [
+      "play"
+     ],
+     "d": [
+      "소라, 성게, 전복"
+     ],
+     "t": [
+      "여름 바다 18종까지"
+     ]
+    },
+    {
+     "id": "fossil",
+     "n": "화석 파기",
+     "f": [
+      "godot/play.gd"
+     ],
+     "v": [
+      "play",
+      "loss"
+     ],
+     "p": [
+      "암모나이트 한 가지"
+     ],
+     "t": [
+      "화석 종류와 큰 뼈대 여섯 마리"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "박물관과 도감",
+   "c": [
+    {
+     "id": "donate",
+     "n": "기증하기",
+     "f": [
+      "godot/hall.gd",
+      "godot/shop.gd",
+      "godot/check_hall.gd"
+     ],
+     "v": [
+      "hall"
+     ],
+     "d": [
+      "24가지 맡기기. 처음 가져온 친구 이름이 남음"
+     ]
+    },
+    {
+     "id": "onemuseum",
+     "n": "섬에 하나인 박물관",
+     "f": [
+      "moshi-server/src/museum.ts",
+      "moshi-server/check_museum.mjs"
+     ],
+     "v": [
+      "srv_museum",
+      "two_museum"
+     ],
+     "d": [
+      "*동시에 맡기면 한 사람 것만 받고 나머지는 돌려줌"
+     ]
+    },
+    {
+     "id": "newstands",
+     "n": "새 물고기 다섯의 자리",
+     "f": [],
+     "v": [],
+     "t": [
+      "메기, 금붕어, 둑중개, 연어, 광어는 아직 맡길 수 없음"
+     ]
+    },
+    {
+     "id": "pond",
+     "n": "바닥 유리 연못과 수족관",
+     "f": [],
+     "v": [],
+     "t": [
+      "박물관 바닥의 연못. 옷 소품 다음 차례"
+     ]
+    },
+    {
+     "id": "otherpages",
+     "n": "곤충과 줍는 것의 도감",
+     "f": [],
+     "v": [],
+     "t": [
+      "공책에 물고기 말고 다른 쪽 만들기"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "밭과 마당",
+   "c": [
+    {
+     "id": "yard",
+     "n": "아무 데나 심기",
+     "f": [
+      "godot/play.gd",
+      "godot/check_play.gd"
+     ],
+     "v": [
+      "play",
+      "loss"
+     ],
+     "d": [
+      "마당 어디든 심고 물 주고 거두기. 밭까지 합쳐 16포기"
+     ]
+    },
+    {
+     "id": "field",
+     "n": "작은 밭",
+     "f": [
+      "godot/field.gd",
+      "godot/check_farm.gd"
+     ],
+     "v": [
+      "farm"
+     ],
+     "d": [
+      "첫 수확 뒤 나세라가 괭이를 줌. 여섯 칸에서 열두 칸"
+     ]
+    },
+    {
+     "id": "crops",
+     "n": "작물",
+     "f": [
+      "godot/play.gd"
+     ],
+     "v": [
+      "farm",
+      "play"
+     ],
+     "m": [
+      "crops"
+     ],
+     "d": [
+      "철 따라 심는 먹는 작물 20종"
+     ]
+    },
+    {
+     "id": "flowers",
+     "n": "꽃 기르기",
+     "f": [
+      "godot/play.gd"
+     ],
+     "v": [
+      "farm"
+     ],
+     "m": [
+      "flowers"
+     ],
+     "d": [
+      "튤립, 해바라기, 코스모스, 팬지"
+     ],
+     "t": [
+      "꽃 색 섞기 (설계만)"
+     ]
+    },
+    {
+     "id": "odd",
+     "n": "거름과 특이한 품종",
+     "f": [
+      "godot/field.gd"
+     ],
+     "v": [
+      "farm"
+     ],
+     "d": [
+      "작물마다 하나씩 있는 특이한 품종 24가지"
+     ]
+    },
+    {
+     "id": "yardseen",
+     "n": "친구 마당의 밭 보기",
+     "f": [
+      "godot/homes.gd",
+      "moshi-server/src/homes.ts"
+     ],
+     "v": [
+      "two_homes",
+      "share"
+     ],
+     "p": [
+      "만들었고, 시험 서버를 한 번 더 올려야 보임"
+     ]
+    },
+    {
+     "id": "giant",
+     "n": "함께 키우는 대왕 열매",
+     "f": [],
+     "v": [],
+     "t": [
+      "넷이 물을 주면 사람 키만 하게 (설계만)"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "요리",
+   "c": [
+    {
+     "id": "ownkitchen",
+     "n": "내 부엌",
+     "f": [
+      "godot/homes.gd",
+      "godot/stove.gd",
+      "godot/check_stove.gd"
+     ],
+     "v": [
+      "home",
+      "stove"
+     ],
+     "d": [
+      "아홉 집 모두 첫날부터 부엌이 있음"
+     ]
+    },
+    {
+     "id": "bakerykitchen",
+     "n": "함께 쓰는 부엌",
+     "f": [
+      "godot/meal.gd"
+     ],
+     "v": [
+      "meal",
+      "rooms"
+     ],
+     "d": [
+      "느긋한 빵집 안 창가 쪽"
+     ]
+    },
+    {
+     "id": "recipes",
+     "n": "요리 종류",
+     "f": [
+      "godot/play.gd"
+     ],
+     "v": [
+      "play",
+      "stove"
+     ],
+     "m": [
+      "cook"
+     ],
+     "d": [
+      "생선 맑은탕, 사과 꿀조림, 당근 수프, 고등어 무조림"
+     ],
+     "t": [
+      "새로 생긴 작물을 쓰는 요리"
+     ]
+    },
+    {
+     "id": "sharedish",
+     "n": "여럿이 한 접시",
+     "f": [
+      "godot/meal.gd",
+      "godot/check_meal.gd",
+      "moshi-server/src/shared.ts"
+     ],
+     "v": [
+      "meal",
+      "srv_meal",
+      "two_meal"
+     ],
+     "d": [
+      "*재료를 보태고, 썰고, 젓고, 나눠 먹기. 혼자서도 됨"
+     ]
+    },
+    {
+     "id": "soup",
+     "n": "몽글과 먹는 당근 수프",
+     "f": [
+      "godot/supper.gd",
+      "godot/check_supper.gd"
+     ],
+     "v": [
+      "supper"
+     ],
+     "d": [
+      "내 밭의 당근에서 목장 돗자리까지"
+     ]
+    },
+    {
+     "id": "lastfish",
+     "n": "한 마리뿐인 물고기 지키기",
+     "f": [
+      "godot/play.gd"
+     ],
+     "v": [
+      "waters"
+     ],
+     "d": [
+      "박물관에 없는 마지막 한 마리는 넣기 전에 한 번 더 물음"
+     ]
+    },
+    {
+     "id": "cookskill",
+     "n": "요리 기술 1~5단계",
+     "f": [
+      "godot/knack.gd"
+     ],
+     "v": [
+      "knack"
+     ],
+     "p": [
+      "시험용으로만 켜짐. 친구들 게임에는 없음"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "만들기와 동물",
+   "c": [
+    {
+     "id": "craft",
+     "n": "물건 만들기",
+     "f": [
+      "godot/play.gd"
+     ],
+     "v": [
+      "play"
+     ],
+     "m": [
+      "craft"
+     ],
+     "d": [
+      "목공방에서 조개 풍경, 나무 오리, 솔방울 리스"
+     ],
+     "t": [
+      "도안 늘리기 (설계는 120개)"
+     ]
+    },
+    {
+     "id": "recolor",
+     "n": "가구 색 바꾸기",
+     "f": [],
+     "v": [],
+     "t": [
+      "목공방에서 색 고르기. 지금은 색 견본만 구경"
+     ]
+    },
+    {
+     "id": "sheep",
+     "n": "몽글의 양 떼",
+     "f": [
+      "godot/flock.gd",
+      "godot-forge/beasts/"
+     ],
+     "v": [
+      "story"
+     ],
+     "d": [
+      "이름 있는 양 스무 마리. 부르면 옴"
+     ]
+    },
+    {
+     "id": "yodongi",
+     "n": "요동이",
+     "f": [
+      "godot/ride.gd",
+      "godot/yodongi.gd",
+      "godot/check_ride.gd"
+     ],
+     "v": [
+      "ride"
+     ],
+     "d": [
+      "민재만 타는 이구아나. 어디서 내려도 걸을 수 있음"
+     ]
+    },
+    {
+     "id": "livestock",
+     "n": "내가 기르는 가축",
+     "f": [],
+     "v": [],
+     "t": [
+      "가축, 우유와 털로 만들기"
+     ]
+    },
+    {
+     "id": "pet",
+     "n": "고양이나 강아지",
+     "f": [],
+     "v": [],
+     "t": [
+      "집에 한 마리 (설계만)"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "내 집",
+   "c": [
+    {
+     "id": "home",
+     "n": "친구마다 집 한 채",
+     "f": [
+      "godot/homes.gd",
+      "godot/room.gd",
+      "godot/check_home.gd"
+     ],
+     "v": [
+      "home"
+     ],
+     "d": [
+      "아홉 채 모두 안까지"
+     ]
+    },
+    {
+     "id": "bigger",
+     "n": "집 넓히기",
+     "f": [
+      "godot/homes.gd"
+     ],
+     "v": [
+      "home",
+      "safe"
+     ],
+     "d": [
+      "두 번 넓히기와 2층"
+     ],
+     "t": [
+      "딸린 방, 다락과 지하 (설계만)"
+     ]
+    },
+    {
+     "id": "sleep",
+     "n": "자고 일어나기",
+     "f": [
+      "godot/nap.gd",
+      "godot/quilt.gd"
+     ],
+     "v": [
+      "home",
+      "safe"
+     ],
+     "d": [
+      "이불 덮고 자며 끄고, 켜면 기지개 켜며 일어나기"
+     ]
+    },
+    {
+     "id": "outside",
+     "n": "집 겉모습",
+     "f": [],
+     "v": [],
+     "t": [
+      "지붕, 문, 벽 색 고르기"
+     ]
+    },
+    {
+     "id": "housewarming",
+     "n": "집들이",
+     "f": [],
+     "v": [],
+     "t": [
+      "셋이 한 마당에서"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "가구와 꾸미기",
+   "c": [
+    {
+     "id": "furn",
+     "n": "가구",
+     "f": [
+      "godot/haul.gd",
+      "godot-forge/goods/"
+     ],
+     "v": [
+      "home",
+      "haul"
+     ],
+     "m": [
+      "furn"
+     ],
+     "d": [
+      "목공방에서 사서 집에 놓기"
+     ],
+     "t": [
+      "120가지까지 늘리기"
+     ]
+    },
+    {
+     "id": "moving",
+     "n": "들고 밀어 옮기기",
+     "f": [
+      "godot/haul.gd",
+      "godot/check_haul.gd"
+     ],
+     "v": [
+      "haul",
+      "loss"
+     ],
+     "d": [
+      "가벼운 것은 들고, 무거운 것은 밀기. 놓은 자리 그대로"
+     ]
+    },
+    {
+     "id": "storage",
+     "n": "창고",
+     "f": [
+      "godot/homes.gd"
+     ],
+     "v": [
+      "loss"
+     ],
+     "d": [
+      "안 쓰는 가구를 넣어 두기. 백 번째 가구도 사라지지 않음"
+     ]
+    },
+    {
+     "id": "wallpaper",
+     "n": "벽지, 바닥, 이불",
+     "f": [
+      "godot/homes.gd",
+      "godot/quilt.gd"
+     ],
+     "v": [
+      "home"
+     ],
+     "d": [
+      "벽지 열 가지, 바닥 여덟 가지, 이불 바꾸기"
+     ]
+    },
+    {
+     "id": "outdoors",
+     "n": "바깥에 가구 놓기",
+     "f": [],
+     "v": [],
+     "t": [
+      "마당 밖과 공용 땅에도 놓기"
+     ]
+    },
+    {
+     "id": "presets",
+     "n": "꾸민 방 저장해 두기",
+     "f": [],
+     "v": [],
+     "t": [
+      "저장했다 되돌리기"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "친구 집",
+   "c": [
+    {
+     "id": "peek",
+     "n": "친구 집 구경",
+     "f": [
+      "godot/homes.gd",
+      "moshi-server/src/homes.ts",
+      "godot/check_share.gd"
+     ],
+     "v": [
+      "share",
+      "two_homes"
+     ],
+     "d": [
+      "친구 집과 마당이 그 친구가 꾸민 그대로 보임"
+     ],
+     "p": [
+      "구경만 됨. 물건은 못 만짐"
+     ]
+    },
+    {
+     "id": "asleep",
+     "n": "자는 친구",
+     "f": [
+      "godot/homes.gd"
+     ],
+     "v": [
+      "share"
+     ],
+     "d": [
+      "접속 안 한 친구는 이불 덮고 자고 있음"
+     ]
+    },
+    {
+     "id": "cowork",
+     "n": "함께 꾸미기",
+     "f": [],
+     "v": [],
+     "t": [
+      "허락하면 친구도 놓고 가꾸기"
+     ]
+    },
+    {
+     "id": "footprint",
+     "n": "다녀간 흔적",
+     "f": [],
+     "v": [],
+     "t": [
+      "물 주고 간 쪽지 같은 흔적"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "이웃의 집",
+   "c": [
+    {
+     "id": "nests",
+     "n": "이웃 스물두 명의 집",
+     "f": [
+      "godot/nests.gd",
+      "godot/nest_rooms.gd",
+      "godot/check_nests.gd"
+     ],
+     "v": [
+      "nests"
+     ],
+     "d": [
+      "집 안과 만져 볼 물건"
+     ]
+    },
+    {
+     "id": "knock",
+     "n": "문 두드리기",
+     "f": [
+      "godot/nests.gd"
+     ],
+     "v": [
+      "nests"
+     ],
+     "d": [
+      "친해지면 들여보내 줌. 집에 없으면 문에 쪽지"
+     ]
+    },
+    {
+     "id": "nesttask",
+     "n": "방에서 함께 하는 일",
+     "f": [
+      "godot/nest_rooms.gd"
+     ],
+     "v": [
+      "nests"
+     ],
+     "d": [
+      "집마다 한 가지. 다음 날 기억함"
+     ]
+    },
+    {
+     "id": "changing",
+     "n": "정이 쌓이면 달라지는 방",
+     "f": [],
+     "v": [],
+     "t": [
+      "내가 준 것과 함께한 일이 방에 남기"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "가게",
+   "c": [
+    {
+     "id": "tailor",
+     "n": "보송 옷집",
+     "f": [
+      "godot/shop.gd",
+      "godot-forge/rooms/"
+     ],
+     "v": [
+      "rooms",
+      "shop"
+     ],
+     "d": [
+      "마키마와 그웬. 옷과 머리"
+     ]
+    },
+    {
+     "id": "bakery",
+     "n": "느긋한 빵집",
+     "f": [
+      "godot/shop.gd",
+      "godot-forge/rooms/"
+     ],
+     "v": [
+      "rooms"
+     ],
+     "d": [
+      "힘멜과 프리렌. 빵, 화덕, 책"
+     ],
+     "t": [
+      "빵 값 정하기. 지금은 공짜"
+     ]
+    },
+    {
+     "id": "lampshop",
+     "n": "등불 잡화점",
+     "f": [
+      "godot/shop.gd",
+      "godot-forge/rooms/"
+     ],
+     "v": [
+      "rooms",
+      "shop"
+     ],
+     "d": [
+      "쓰레쉬. 주운 것 팔기, 우산, 오래된 서랍"
+     ]
+    },
+    {
+     "id": "seedshop",
+     "n": "씨앗 가게",
+     "f": [
+      "godot/shop.gd",
+      "godot/seed_page.gd"
+     ],
+     "v": [
+      "rooms",
+      "farm"
+     ],
+     "d": [
+      "나세라. 철마다 파는 씨앗이 바뀌고, 이달의 씨앗 책이 있음"
+     ]
+    },
+    {
+     "id": "woodshop",
+     "n": "목공방",
+     "f": [
+      "godot/shop.gd",
+      "godot-forge/rooms/"
+     ],
+     "v": [
+      "rooms",
+      "home"
+     ],
+     "d": [
+      "발키리. 가구와 만들기"
+     ]
+    },
+    {
+     "id": "teahouse",
+     "n": "날개 찻집",
+     "f": [
+      "godot/shop.gd",
+      "godot-forge/rooms/"
+     ],
+     "v": [
+      "rooms"
+     ],
+     "d": [
+      "차롱. 차 따르기, 찻잎 향기"
+     ]
+    },
+    {
+     "id": "harborhut",
+     "n": "낚시 기록소",
+     "f": [
+      "godot/shop.gd",
+      "godot-forge/rooms/"
+     ],
+     "v": [
+      "rooms"
+     ],
+     "d": [
+      "럭스. 기록판, 유리 바닥, 낚싯대"
+     ]
+    },
+    {
+     "id": "tavern",
+     "n": "허풍 주점",
+     "f": [
+      "godot/shop.gd",
+      "godot-forge/rooms/"
+     ],
+     "v": [
+      "rooms",
+      "cards"
+     ],
+     "d": [
+      "샹크스. 국물, 무대, 배 키, 카드 탁자"
+     ]
+    },
+    {
+     "id": "antique",
+     "n": "밤 골동품",
+     "f": [
+      "godot/shop.gd",
+      "godot-forge/rooms/"
+     ],
+     "v": [
+      "rooms"
+     ],
+     "p": [
+      "무잔. 시계와 지구본 구경만 되고 살 물건이 없음"
+     ],
+     "t": [
+      "골동품 물건 넣기"
+     ]
+    },
+    {
+     "id": "realty",
+     "n": "집 안내소",
+     "f": [
+      "godot/shop.gd",
+      "godot-forge/rooms/"
+     ],
+     "v": [
+      "rooms",
+      "home"
+     ],
+     "d": [
+      "신형만과 봉미선. 집 넓히기, 섬 모형"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "함께 쓰는 곳",
+   "c": [
+    {
+     "id": "hall",
+     "n": "모시모시 회관",
+     "f": [
+      "godot/shop.gd",
+      "godot-forge/rooms/"
+     ],
+     "v": [
+      "rooms"
+     ],
+     "d": [
+      "화롯불, 달력, 찻잔, 악보, 무대"
+     ],
+     "p": [
+      "보따리와 액자는 구경만"
+     ],
+     "t": [
+      "단체 사진과 쪽지 벽"
+     ]
+    },
+    {
+     "id": "bell",
+     "n": "회관 종",
+     "f": [
+      "godot/shop.gd",
+      "moshi-server/src/words.ts"
+     ],
+     "v": [
+      "rooms"
+     ],
+     "p": [
+      "*종을 치면 친구에게 한마디 뜨기"
+     ],
+     "t": [
+      "누르면 그 자리로 가기"
+     ]
+    },
+    {
+     "id": "lighthouse",
+     "n": "소라 등대",
+     "f": [
+      "godot/shop.gd"
+     ],
+     "v": [
+      "rooms",
+      "beam"
+     ],
+     "d": [
+      "꼭대기 오르기, 망원경, 세 번 깜빡이는 신호"
+     ]
+    },
+    {
+     "id": "playhouse",
+     "n": "놀이집",
+     "f": [
+      "godot/shop.gd"
+     ],
+     "v": [
+      "rooms",
+      "yut"
+     ],
+     "d": [
+      "윷판, 북, 놀이 상자"
+     ]
+    },
+    {
+     "id": "fortune",
+     "n": "운세 천막",
+     "f": [
+      "godot/pavilions.gd",
+      "godot/check_pavilions.gd"
+     ],
+     "v": [
+      "pavilions"
+     ],
+     "d": [
+      "쪽지 뽑기. 내 눈에만 보임"
+     ],
+     "q": [
+      "돌볼 이웃을 누구로 할지 (관측소, 과수원도)"
+     ]
+    },
+    {
+     "id": "windtower",
+     "n": "바람 관측소",
+     "f": [
+      "godot/pavilions.gd"
+     ],
+     "v": [
+      "pavilions"
+     ],
+     "d": [
+      "바람과 하늘 읽기, 망원경"
+     ]
+    },
+    {
+     "id": "orchard",
+     "n": "강물 과수원",
+     "f": [
+      "godot/pavilions.gd"
+     ],
+     "v": [
+      "pavilions"
+     ],
+     "d": [
+      "과일 고르기, 종이새 접기"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "돈과 가방",
+   "c": [
+    {
+     "id": "bag",
+     "n": "가방",
+     "f": [
+      "godot/purse.gd",
+      "godot/check_loss.gd"
+     ],
+     "v": [
+      "loss",
+      "shop"
+     ],
+     "d": [
+      "24칸. 다 안 들어가면 그대로 기다림"
+     ]
+    },
+    {
+     "id": "selling",
+     "n": "팔기",
+     "f": [
+      "godot/shop.gd",
+      "godot/purse.gd"
+     ],
+     "v": [
+      "shop",
+      "hands"
+     ],
+     "d": [
+      "잡화점 저울에 올려 팔기"
+     ]
+    },
+    {
+     "id": "prices",
+     "n": "버는 속도와 값",
+     "f": [
+      "godot/purse.gd"
+     ],
+     "v": [],
+     "p": [
+      "모두 임시로 정한 값"
+     ],
+     "t": [
+      "친구 두어 명이 한 시간 놀아 본 뒤 맞추기"
+     ],
+     "q": [
+      "바다에서 3분에 4,720범이 벌림. 값과 수입의 크기를 바꿀지"
+     ]
+    },
+    {
+     "id": "serverbook",
+     "n": "돈과 물건의 서버 장부",
+     "f": [
+      "moshi-server/src/books.ts"
+     ],
+     "v": [],
+     "p": [
+      "지금은 서버가 사본만 보관하고 심사하지 않음"
+     ],
+     "t": [
+      "선물과 거래가 한 번만 일어나게 서버가 적기"
+     ]
+    },
+    {
+     "id": "trade",
+     "n": "친구에게 물건 주기",
+     "f": [],
+     "v": [],
+     "t": [
+      "서버 장부가 생긴 다음"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "탁자 놀이",
+   "c": [
+    {
+     "id": "cards",
+     "n": "허풍 카드",
+     "f": [
+      "godot/cards.gd",
+      "godot/liarsbar.gd",
+      "godot-forge/cards/",
+      "godot/check_cards.gd",
+      "godot/check_liarsbar.gd"
+     ],
+     "v": [
+      "cards"
+     ],
+     "d": [
+      "주민 셋과 끝까지 한 판, 순위와 설정"
+     ]
+    },
+    {
+     "id": "friendcards",
+     "n": "친구끼리 허풍 카드",
+     "f": [
+      "godot/cards.gd"
+     ],
+     "v": [],
+     "p": [
+      "모여 앉는 탁자 모습만"
+     ],
+     "t": [
+      "친구끼리 진짜 한 판, 약속 칠판"
+     ]
+    },
+    {
+     "id": "yut",
+     "n": "윷놀이",
+     "f": [
+      "godot/yut.gd",
+      "godot/yut_table.gd",
+      "godot/check_yut.gd"
+     ],
+     "v": [
+      "yut"
+     ],
+     "d": [
+      "놀이집에서 예림이와 한 판"
+     ]
+    },
+    {
+     "id": "friendyut",
+     "n": "친구끼리 윷놀이",
+     "f": [],
+     "v": [],
+     "t": [
+      "편 먹기, 다른 이웃과 두기"
+     ]
+    },
+    {
+     "id": "hwatu",
+     "n": "섯다와 고스톱",
+     "f": [],
+     "v": [],
+     "t": [
+      "1편의 점수 계산을 가져와 새로 만들기"
+     ]
+    },
+    {
+     "id": "bluff",
+     "n": "허풍 대회와 수수께끼 밤",
+     "f": [],
+     "v": [],
+     "t": [
+      "오늘 섬에서 있었던 일로 허풍 겨루기",
+      "단서 다섯 개 찾기"
+     ]
+    },
+    {
+     "id": "othertable",
+     "n": "홀덤, 야추, 체스",
+     "f": [],
+     "v": [],
+     "h": [
+      "나중에"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "밖에서 하는 놀이",
+   "c": [
+    {
+     "id": "instrument",
+     "n": "악기",
+     "f": [
+      "godot/play.gd"
+     ],
+     "v": [
+      "play"
+     ],
+     "p": [
+      "기타, 장구, 피리로 여덟 음. 아직 소리가 안 남"
+     ]
+    },
+    {
+     "id": "hide",
+     "n": "숨바꼭질",
+     "f": [],
+     "v": [],
+     "t": [
+      "지금은 덤불 옆에 숨는 동작만 있음"
+     ]
+    },
+    {
+     "id": "race",
+     "n": "섬 달리기",
+     "f": [],
+     "v": [],
+     "t": [
+      "깃발로 길 만들기"
+     ]
+    },
+    {
+     "id": "parcel",
+     "n": "소포 대소동",
+     "f": [],
+     "v": [],
+     "t": [
+      "모두 한편으로 큰 소포 나르기"
+     ]
+    },
+    {
+     "id": "wrestle",
+     "n": "줄다리기와 씨름",
+     "f": [],
+     "v": [],
+     "t": [
+      "첫째 패치 놀이"
+     ]
+    },
+    {
+     "id": "seasonplay",
+     "n": "눈싸움과 물풍선",
+     "f": [],
+     "v": [],
+     "t": [
+      "겨울과 여름 놀이"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "달력과 생일",
+   "c": [
+    {
+     "id": "calendar",
+     "n": "달력",
+     "f": [
+      "godot/year.gd",
+      "godot/year_page.gd",
+      "godot/check_year.gd"
+     ],
+     "v": [
+      "year"
+     ],
+     "d": [
+      "회관 달력과 내 수첩. 명절, 모임, 생일"
+     ]
+    },
+    {
+     "id": "birthday",
+     "n": "친구 생일",
+     "f": [
+      "godot/feast.gd",
+      "godot/check_feast.gd"
+     ],
+     "v": [
+      "feast"
+     ],
+     "m": [
+      "birth"
+     ],
+     "d": [
+      "새벽 5시부터 광장에 케이크와 초"
+     ],
+     "q": [
+      "유하, 유찬, 채린의 생일 (월·일)"
+     ]
+    },
+    {
+     "id": "signbook",
+     "n": "생일 방명록",
+     "f": [
+      "godot/sign_page.gd",
+      "godot/check_signs.gd"
+     ],
+     "v": [
+      "signs",
+      "srv_shared"
+     ],
+     "d": [
+      "*친구들이 한 줄씩 골라 쓰기"
+     ]
+    },
+    {
+     "id": "residentbirth",
+     "n": "이웃의 생일",
+     "f": [],
+     "v": [],
+     "t": [
+      "이야기가 있는 이웃부터"
+     ]
+    },
+    {
+     "id": "morrow",
+     "n": "행사 다음 날",
+     "f": [
+      "godot/morrow.gd",
+      "godot/check_morrow.gd"
+     ],
+     "v": [
+      "morrow"
+     ],
+     "d": [
+      "남은 탁자와 물통, 기억하는 이웃"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "철마다 행사",
+   "c": [
+    {
+     "id": "spring",
+     "n": "봄 · 손수건 나비",
+     "f": [
+      "godot/spring.gd",
+      "godot/wing.gd",
+      "godot/fold_page.gd",
+      "godot/check_spring.gd"
+     ],
+     "v": [
+      "spring",
+      "two_spring"
+     ],
+     "d": [
+      "*4월 8~14일. 꽃잎을 놓고 접어 빨랫줄에 걸기"
+     ]
+    },
+    {
+     "id": "summer",
+     "n": "여름 · 한 박자 늦는 바다",
+     "f": [
+      "godot/lights.gd",
+      "godot/lights_page.gd",
+      "godot/check_lights.gd"
+     ],
+     "v": [
+      "lights",
+      "two_lights"
+     ],
+     "d": [
+      "*8월 10~16일. 하루 세 번, 90초 불꽃"
+     ],
+     "t": [
+      "불꽃 소리와 사진"
+     ]
+    },
+    {
+     "id": "autumn",
+     "n": "가을 · 이름이 긴 채소",
+     "f": [
+      "godot/harvest.gd",
+      "godot/long_name.gd",
+      "godot/name_page.gd",
+      "godot/check_harvest.gd"
+     ],
+     "v": [
+      "harvest",
+      "two_harvest"
+     ],
+     "d": [
+      "*10월 8~14일. 채소를 그리고 이름을 이어 짓기"
+     ]
+    },
+    {
+     "id": "winterletters",
+     "n": "겨울 · 모서리를 열어 봐",
+     "f": [
+      "godot/letters.gd",
+      "godot/letter_page.gd",
+      "godot/fold_paper.gd",
+      "godot/check_letters.gd"
+     ],
+     "v": [
+      "letters",
+      "srv_post",
+      "two_letters"
+     ],
+     "d": [
+      "*12월 19~25일. 이웃, 친구, 내년의 나에게 접는 편지"
+     ]
+    },
+    {
+     "id": "wintersoup",
+     "n": "겨울 · 화롯가 수프",
+     "f": [
+      "godot/hearth.gd",
+      "godot/check_hearth.gd"
+     ],
+     "v": [
+      "hearth",
+      "two_supper"
+     ],
+     "d": [
+      "*1월 14~17일. 저녁마다 재료를 보태 나눠 먹기"
+     ]
+    },
+    {
+     "id": "holidays",
+     "n": "명절 행사",
+     "f": [
+      "godot/year.gd"
+     ],
+     "v": [],
+     "p": [
+      "설, 대보름, 단오, 추석이 달력에 적히고 인사만 있음"
+     ],
+     "t": [
+      "윷놀이 대회, 송편 빚기 같은 놀거리"
+     ]
+    },
+    {
+     "id": "stage",
+     "n": "음악마당과 첫 공연",
+     "f": [],
+     "v": [],
+     "t": [
+      "음악마당 짓기, 첫 공연"
+     ],
+     "q": [
+      "공연에 쓸 음악"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "함께 이루기",
+   "c": [
+    {
+     "id": "works",
+     "n": "다 함께 짓는 공사",
+     "f": [],
+     "v": [],
+     "t": [
+      "회관 보따리 셋 채우기, 호숫길 다리부터 짓기",
+      "무엇을 지을지 투표"
+     ],
+     "q": [
+      "보따리를 친구별 칸으로 나눌지",
+      "등대 28만 범, 큰 배 52만 범 값이 맞는지"
+     ]
+    },
+    {
+     "id": "weekly",
+     "n": "이번 주의 섬",
+     "f": [],
+     "v": [],
+     "t": [
+      "월요일마다 모두 함께 채우는 목표"
+     ]
+    },
+    {
+     "id": "daily",
+     "n": "날마다 다른 일",
+     "f": [],
+     "v": [],
+     "t": [
+      "병 편지, 풍선 보따리, 장날, 물고기 떼, 보물 지도 들 열네 가지"
+     ]
+    },
+    {
+     "id": "stamps",
+     "n": "수첩 도장",
+     "f": [],
+     "v": [],
+     "t": [
+      "도장 60개와 열 개마다 선물"
+     ],
+     "q": [
+      "함께해야 찍히는 30개를 따로 와도 되게 할지"
+     ]
+    },
+    {
+     "id": "photo",
+     "n": "사진기",
+     "f": [],
+     "v": [],
+     "t": [
+      "사진 찍기, 표정과 액자, 회관 벽에 걸기"
+     ]
+    },
+    {
+     "id": "isles",
+     "n": "다른 섬과 배편",
+     "f": [],
+     "v": [],
+     "h": [
+      "아랫섬, 갈대섬, 귤섬",
+      "모두가 타는 탈것"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "같이 걷기",
+   "c": [
+    {
+     "id": "net",
+     "n": "한 섬에서 만나기",
+     "f": [
+      "godot/net.gd",
+      "moshi-server/src/island.ts"
+     ],
+     "v": [
+      "two_together",
+      "srv_check"
+     ],
+     "d": [
+      "서로 보이고 함께 걷기"
+     ],
+     "t": [
+      "진짜 컴퓨터 두 대로 인터넷에서"
+     ]
+    },
+    {
+     "id": "smooth",
+     "n": "거친 인터넷에서도 부드럽게",
+     "f": [
+      "godot/mates.gd",
+      "godot/check_mates.gd"
+     ],
+     "v": [
+      "mates",
+      "srv_crowd"
+     ],
+     "d": [
+      "친구가 튀지 않고 걷기",
+      "봇 아홉이 들락날락하고 서버가 쓰러져도 버팀"
+     ]
+    },
+    {
+     "id": "chat",
+     "n": "채팅",
+     "f": [
+      "godot/net.gd",
+      "moshi-server/src/words.ts"
+     ],
+     "v": [
+      "two_together",
+      "srv_check"
+     ],
+     "d": [
+      "머리 위로 뜨는 말"
+     ]
+    },
+    {
+     "id": "reconnect",
+     "n": "끊겼다 돌아오기",
+     "f": [
+      "godot/net.gd",
+      "godot/pages.gd"
+     ],
+     "v": [
+      "two_pages",
+      "srv_crowd"
+     ],
+     "d": [
+      "끊긴 사이 한 일도 나중에 올라감"
+     ],
+     "t": [
+      "진짜 인터넷에서 끊어 보기"
+     ]
+    },
+    {
+     "id": "oldnew",
+     "n": "옛 판과 새 판이 함께",
+     "f": [
+      "moshi-server/mixed.mjs",
+      "moshi-server/older.mjs"
+     ],
+     "v": [
+      "two_mixed",
+      "two_older"
+     ],
+     "d": [
+      "지금 떠 있는 서버와 새 게임, 옛 게임과 새 서버를 섞어 확인"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "초대와 내 자리",
+   "c": [
+    {
+     "id": "invite",
+     "n": "초대 코드",
+     "f": [
+      "moshi-server/src/keys.ts",
+      "godot/check_invite.gd"
+     ],
+     "v": [
+      "invite",
+      "srv_check"
+     ],
+     "d": [
+      "처음 한 번만 코드 넣기. 누구인지는 서버가 정함"
+     ]
+    },
+    {
+     "id": "devicekey",
+     "n": "컴퓨터 열쇠",
+     "f": [
+      "moshi-server/src/keys.ts",
+      "moshi-server/src/pass.ts"
+     ],
+     "v": [
+      "srv_check",
+      "two_older"
+     ],
+     "d": [
+      "다음부터는 바로 입장"
+     ]
+    },
+    {
+     "id": "ownerpage",
+     "n": "운영자 화면",
+     "f": [
+      "moshi-server/src/owner.ts"
+     ],
+     "v": [
+      "srv_check"
+     ],
+     "p": [
+      "섬 상태와 백업 수 보기"
+     ],
+     "t": [
+      "초대와 공지를 누르는 웹 화면"
+     ]
+    },
+    {
+     "id": "newpc",
+     "n": "다른 컴퓨터로 옮기기",
+     "f": [
+      "godot/pages.gd",
+      "moshi-server/pages.mjs"
+     ],
+     "v": [
+      "two_pages"
+     ],
+     "d": [
+      "기록이 갈라지면 첫 화면에서 고르기"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "저장",
+   "c": [
+    {
+     "id": "localsave",
+     "n": "내 컴퓨터의 기록",
+     "f": [
+      "godot/shelf.gd",
+      "godot/check_save.gd"
+     ],
+     "v": [
+      "save"
+     ],
+     "d": [
+      "14일치 보관, 깨진 기록은 덮지 않고 되살리기"
+     ]
+    },
+    {
+     "id": "cloudsave",
+     "n": "서버의 사본",
+     "f": [
+      "godot/pages.gd",
+      "moshi-server/src/copies.ts"
+     ],
+     "v": [
+      "srv_check",
+      "two_pages"
+     ],
+     "d": [
+      "내 컴퓨터에 먼저 적고 섬에도 보관"
+     ]
+    },
+    {
+     "id": "nolose",
+     "n": "물건이 새지 않기",
+     "f": [
+      "godot/check_loss.gd",
+      "godot/check_safe.gd"
+     ],
+     "v": [
+      "loss",
+      "safe"
+     ],
+     "d": [
+      "성급하게 눌러도 가방, 창고, 선물이 그대로"
+     ]
+    },
+    {
+     "id": "quit",
+     "n": "끄기",
+     "f": [
+      "godot/check_exit.gd",
+      "godot-forge/release/exit.mjs"
+     ],
+     "v": [
+      "exit"
+     ],
+     "d": [
+      "이것저것 하고 꺼도 남는 조각 없음"
+     ],
+     "r": "진짜 윈도우에서 f67fa9b 판까지 끄기 6가지 통과"
+    }
+   ]
+  },
+  {
+   "n": "서버와 백업",
+   "c": [
+    {
+     "id": "test",
+     "n": "시험 서버 구축",
+     "f": [
+      "moshi-server/wrangler.jsonc",
+      "moshi-server/check.mjs"
+     ],
+     "d": [
+      "Cloudflare 유료 요금 결제",
+      "시험 서버가 떠 있고 정상 응답. 2027년 1월 1일 운영자가 확인",
+      "백업 저장소(R2) 만들기"
+     ],
+     "v": [
+      "srv_check"
+     ],
+     "r": "운영자가 진짜 Cloudflare에서 확인"
+    },
+    {
+     "id": "renew",
+     "n": "최신 서버 올리기",
+     "f": [
+      "moshi-server/src/",
+      "moshi-server/wrangler.jsonc"
+     ],
+     "t": [
+      "밭, 특이한 품종, 자수를 아는 서버를 올릴지 정하기. 안 올려도 지금 되는 것은 그대로",
+      "친구들이 새 게임 받기. 나눠 준 게임은 아직 test-0ac00fa"
+     ],
+     "x": {
+      "n": "사본으로 되살리기 (2027년 1월 1일, 운영자의 Windows)",
+      "say": "운영자가 실제 시험 섬의 사본을 받아 자기 컴퓨터 안의 임시 서버에 되살려 봤어요. 섬에는 읽기만 했고, 앞뒤로 받은 것도 같았어요. 다만 섬에 친구 기록이 아직 0건이라, 실제로 논 기록이 되살아나는지는 아직 몰라요. 그래서 꾸며 낸 기록으로도 따로 해 봤어요.",
+      "cols": [
+       "실제 시험 섬",
+       "꾸며 낸 자료"
+      ],
+      "rows": [
+       [
+        "모두 몇 가지를 봤나",
+        [
+         "ok",
+         "11가지 모두 통과"
+        ],
+        [
+         "ok",
+         "10가지 모두 통과"
+        ]
+       ],
+       [
+        "친구들의 기록과 지난 기록",
+        [
+         "no",
+         "0건이라 아직 확인할 것이 없어요"
+        ],
+        [
+         "ok",
+         "기록 2, 지난 기록 1이 한 글자도 다르지 않아요"
+        ]
+       ],
+       [
+        "쓰던 컴퓨터의 열쇠와 초대 코드",
+        [
+         "no",
+         "0건이라 아직 확인할 것이 없어요"
+        ],
+        [
+         "ok",
+         "열쇠 2, 초대 1이 한 글자도 다르지 않아요"
+        ]
+       ],
+       [
+        "하나로 합친 박물관",
+        [
+         "part",
+         "합쳤다는 표시 한 줄은 그대로예요. 전시는 아직 0가지예요"
+        ],
+        [
+         "ok",
+         "친구마다 따로 있던 박물관의 겹친 기증까지 합쳐 전시 2가지가 됐어요"
+        ]
+       ],
+       [
+        "운영자 화면과 새 백업",
+        [
+         "ok",
+         "임시 서버에서 열리고, 백업한 뒤 다시 읽어 확인했어요"
+        ],
+        [
+         "ok",
+         "같아요"
+        ]
+       ],
+       [
+        "확인한 뒤의 진짜 섬",
+        [
+         "ok",
+         "내보낸 시각 말고는 처음과 똑같아요"
+        ],
+        [
+         "no",
+         "진짜 섬과 상관없는 자료예요"
+        ]
+       ]
+      ],
+      "pics": [],
+      "logs": [
+       [
+        "올린 서버에 들어 있는 것",
+        "친구 집과 마당을 모두가 같게 보기, 이사\n섬에 하나인 박물관. 지금 친구마다 따로 있는 박물관은 처음 한 번 하나로 합침\n여럿이 한 접시 만들기\n봄 나비, 여름 불꽃, 가을 수확제, 겨울 편지, 화롯가 수프, 생일 방명록\n주민 사이의 이야기를 섬이 기억하기\n새 머리 색, 안경, 우산\n새 판 알림과 꼭 받아야 하는 최소 판\n백업 확인표, 실패 알림, 오래된 백업 정리"
+       ],
+       [
+        "조심할 것",
+        "서버 장부는 새 표를 더하기만 하고, 있던 표는 바꾸지 않음\n이미 나눠 준 옛 게임(test-0ac00fa)은 새 물건을 몰라서, 새 물건을 쓰기 전에 모두 새 게임을 받아야 함\n옛 게임에는 저절로 새 판을 받는 기능이 없어 파일을 한 번 직접 받아야 함\n옛 서버로 되돌려 둔 동안의 밤 백업에는 새로 생긴 장부가 들어가지 않음"
+       ],
+       [
+        "올리기 전에 해 둔 교체 연습",
+        "옛 서버(0ac00fa)에 꾸며 낸 기록을 넣고 새 서버로 바꾸기, 되돌리기, 다시 올리기: 20가지 모두 통과\n리눅스의 이 작업 컴퓨터 안에서만 한 연습"
+       ]
+      ],
+      "src": "떠 있는 서버 06cbda2 · 복원에 쓴 소스 432bb00 (서버 부분은 같음) · 운영자가 Windows에서 하고 전해 준 결과 · 2027년 1월 1일 13:21 · 이때의 비교에는 그 뒤의 밭 변경이 들어 있지 않음"
+     },
+     "d": [
+      "시험 서버에 06cbda2가 올라가 있음. 지금 게임과 잘 맞음"
+     ],
+     "p": [
+      "그 뒤 게임에 작은 밭이 생기면서 서버도 한 곳(homes.ts)이 바뀜. 아직 안 올림. 안 올려도 지금 되는 것은 그대로이고, 친구 마당의 밭과 특이한 품종만 안 보임"
+     ],
+     "q": [
+      "밭과 자수가 보이는 서버를 언제 올릴지. 급하지 않아 다음 변경과 묶어도 됨"
+     ],
+     "v": [
+      "srv_deploy"
+     ],
+     "r": "운영자가 배포하고 정상 응답을 확인"
+    },
+    {
+     "id": "backup",
+     "n": "섬 백업",
+     "f": [
+      "moshi-server/backup.mjs"
+     ],
+     "v": [
+      "srv_check"
+     ],
+     "d": [
+      "섬 전체 사본, 읽어서 맞을 때만 백업으로 셈"
+     ]
+    },
+    {
+     "id": "restore",
+     "n": "사본으로 되살리기",
+     "f": [
+      "moshi-server/move.mjs",
+      "moshi-server/backup.mjs"
+     ],
+     "v": [
+      "srv_check"
+     ],
+     "d": [
+      "시험 섬의 사본을 운영자 Windows에서 되살리기. 아직 친구 기록 0건"
+     ],
+     "t": [
+      "실제 이용 기록이 생긴 뒤 다시 해 보기",
+      "정식 섬을 열기 전 한 번 더"
+     ],
+     "r": "운영자 Windows에서 시험 섬 사본 11/11, 꾸며 낸 자료 10/10"
+    },
+    {
+     "id": "deploytool",
+     "n": "서버 올리는 도구",
+     "f": [
+      "moshi-server/check_deploy.mjs",
+      "moshi-server/deploy.mjs"
+     ],
+     "v": [
+      "srv_deploy"
+     ],
+     "d": [
+      "백업이 안 되면 멈춤. 가짜 서버로 확인"
+     ]
+    },
+    {
+     "id": "open",
+     "n": "정식 섬 열기",
+     "f": [],
+     "v": [],
+     "t": [
+      "두 사람 인터넷 시험",
+      "정식 서버와 주소 만들기",
+      "친구 9명 초대"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "설치와 기기",
+   "c": [
+    {
+     "id": "win",
+     "n": "윈도우 판",
+     "f": [
+      "godot-forge/installer/",
+      "godot-forge/release/build.mjs",
+      "godot/export_presets.cfg"
+     ],
+     "v": [
+      "pack_build"
+     ],
+     "d": [
+      "설치 파일 만들기"
+     ],
+     "t": [
+      "그 뒤에 바뀐 최신 판 다시 확인"
+     ],
+     "r": "f67fa9b 판까지 GPT가 진짜 윈도우에서 확인"
+    },
+    {
+     "id": "mac",
+     "n": "맥 판 (가상 맥)",
+     "f": [
+      "godot-forge/release/build.mjs",
+      "godot-forge/release/rehearse.mjs",
+      "godot/atmosphere.gd"
+     ],
+     "d": [
+      "안쪽 파일 이름은 영문, 보이는 이름과 저장 자리는 그대로",
+      "장치가 못 하는 두 효과만 켤 때 빼기. 되는 장치의 화질은 그대로",
+      "가상 애플 칩 맥에서 놀기, 저장, 다시 켜기, 옛 기록 이어받기",
+      "가상 애플 칩 맥에서 자동 패치를 받고 저절로 다시 열기. 기록도 그대로"
+     ],
+     "t": [
+      "가상 인텔 맥에서 창이 뜨기 전에 꺼지는 문제",
+      "맥에서 옛 판과 새 판이 한 섬에 함께 있는 것 보기"
+     ],
+     "x": {
+      "n": "맥 시험 결과 (GitHub의 가상 맥)",
+      "say": "GitHub가 빌려주는 가상 맥에서 실제 게임을 그대로 돌려 본 결과예요. 사람이 쓰는 실물 맥은 한 번도 켜 보지 않았어요. 실물 맥은 아래에 따로 적어요.",
+      "cols": [
+       "가상 맥 (애플 칩)",
+       "가상 맥 (인텔)"
+      ],
+      "rows": [
+       [
+        "앱의 서명이 온전한가",
+        [
+         "ok",
+         "압축 푸는 방법 세 가지와 켠 뒤까지 모두 온전해요. 바로 앞의 게임은 똑같이 풀어도 손상으로 나왔어요"
+        ],
+        [
+         "ok",
+         "애플 칩과 같아요"
+        ]
+       ],
+       [
+        "보이는 이름",
+        [
+         "ok",
+         "창, 메뉴, 앱 이름이 모두 범타듀밸리2예요. 안쪽 파일만 영문이에요"
+        ],
+        [
+         "ok",
+         "애플 칩과 같아요"
+        ]
+       ],
+       [
+        "애플 확인(공증)",
+        [
+         "bad",
+         "애플 정식 서명이 없어서 거부돼요. 나중에 하기로 했어요"
+        ],
+        [
+         "bad",
+         "같아요"
+        ]
+       ],
+       [
+        "기본 그리기",
+        [
+         "ok",
+         "높음으로 시작해 첫 배, 광장, 빵집, 낚시, 비, 정상 종료까지 두 번 다 끝냈어요. 이 가상 장치가 못 하는 빛 번짐과 입체 안개 두 가지만 빠졌어요"
+        ],
+        [
+         "bad",
+         "창이 뜨기 전에 꺼져요. 그런데 고도 없이 그래픽 장치에 한 가지만 묻는 짧은 프로그램도 똑같은 자리에서 꺼졌고, 카메라 하나뿐인 빈 고도 프로젝트도 켜자마자 꺼졌어요. 게임보다는 이 가상 장치의 한계로 보여요. 실물 인텔 맥에서 어떨지는 몰라요"
+        ]
+       ],
+       [
+        "간단한 그리기",
+        [
+         "ok",
+         "같은 순서를 두 번 다 끝냈어요"
+        ],
+        [
+         "part",
+         "켜지고 한글도 나오지만 너무 느려서 섬을 펼치는 데서 더 나아가지 못했고, 맥의 종료 부탁에도 25초 안에 꺼지지 않았어요"
+        ]
+       ],
+       [
+        "저장하고 다시 켜기",
+        [
+         "ok",
+         "같은 친구로 집에서 깨고, 더한 7범과 바꾼 설정이 남아 있어요"
+        ],
+        [
+         "no",
+         "섬에 들어가지 못했어요"
+        ]
+       ],
+       [
+        "고치기 전 게임의 기록을 새 게임이 읽는가",
+        [
+         "ok",
+         "같은 자리의 기록을 그대로 읽고, 이어 적고, 다시 켜도 남아 있어요"
+        ],
+        [
+         "no",
+         "안 해 봤어요"
+        ]
+       ],
+       [
+        "자동 패치와 저절로 다시 켜기",
+        [
+         "part",
+         "놀다가 새 판을 받고, 스스로 다시 열려 같은 친구와 지갑으로 돌아와요. 켤 때 바로 받기도 됐어요. 다만 가상 맥 한 대에서 게임 둘을 함께 돌렸을 때는 둘째가 새 판을 못 받고 옛 판으로 들어갔어요. 느려서 5초 안에 답을 못 받은 것으로 보여요"
+        ],
+        [
+         "no",
+         "안 해 봤어요"
+        ]
+       ]
+      ],
+      "pics": [
+       [
+        "mac1.webp",
+        "애플 칩. 실제 게임을 손대지 않고 연 첫 화면. 메뉴와 창에 한글 이름"
+       ],
+       [
+        "mac2.webp",
+        "애플 칩, 기본 그리기. 첫 모습 정하기"
+       ],
+       [
+        "mac3.webp",
+        "애플 칩, 기본 그리기. 광장"
+       ],
+       [
+        "mac4.webp",
+        "애플 칩, 기본 그리기. 고등어를 낚은 순간"
+       ],
+       [
+        "mac5.webp",
+        "애플 칩. 다시 켜서 집에서 깨기, 위에 1,007범"
+       ],
+       [
+        "mac6.webp",
+        "인텔. 섬을 펼치는 화면에서 더 나아가지 못함"
+       ]
+      ],
+      "logs": [
+       [
+        "서명 기록 (애플 칩)",
+        "before | 손상 | a sealed resource is missing or invalid\nnew-ditto | 온전함 | 서명 Signature=adhoc, 애플 판정 3: rejected exit 3 \nnew-unzip | 온전함 | 서명 Signature=adhoc, 애플 판정 3: rejected exit 3 \nnew-archive | 온전함 | 서명 Signature=adhoc, 애플 판정 3: rejected exit 3 \nopen | 켜짐 | 0 script errors\nquit | 꺼짐 | 맥의 종료 부탁으로\nnew-after | 온전함 | 서명 Signature=adhoc, 애플 판정 3: rejected exit 3 "
+       ],
+       [
+        "서명 기록 (인텔)",
+        "before | 손상 | a sealed resource is missing or invalid\nnew-ditto | 온전함 | 서명 Signature=adhoc, 애플 판정 3: rejected exit 3 \nnew-unzip | 온전함 | 서명 Signature=adhoc, 애플 판정 3: rejected exit 3 \nnew-archive | 온전함 | 서명 Signature=adhoc, 애플 판정 3: rejected exit 3 \nopen | 켜짐 | 0 script errors\nquit | 안 꺼짐 | \nnew-after | 온전함 | 서명 Signature=adhoc, 애플 판정 3: rejected exit 3 "
+       ],
+       [
+        "두 번 놀아 본 기록 (애플 칩, 기본 그리기)",
+        "1 | 정상 종료 | 마지막 단계: 끄기 시작\n    됨   창 {'device': 'Apple Paravirtual device (Apple5)', 'driver': 'metal', 'fps': 1.0, 'method': 'forward_plus', 'q': -1, 'screen': 'macOS', 'size': '(1024, 653)', 't': 20.35, 'user': '~/Library/Application Support/Godot/app_userdata/범타듀밸\n    됨   첫 화면 {'atomic': False, 'fog': False, 'fps': 45.0, 'hangul': True, 'q': 0, 'sdfgi': False, 't': 190.564, 'title': '범타듀밸리2'}\n    됨   친구 고르기 {'fps': 42.0, 'q': 0, 't': 193.508}\n    됨   첫 모습 정하기 {'fps': 31.0, 'q': 0, 't': 196.484}\n    됨   첫 배 {'fps': 39.0, 'q': 0, 'stage': 'boat', 't': 213.565}\n    됨   같은 친구 {'again': False, 'beom': 1000, 'fps': 39.0, 'q': 0, 't': 213.571, 'who': 'minjae'}\n    됨   광장 {'at': '(1.0, 6.5)', 'fps': 8.0, 'q': 1, 't': 227.094}\n    됨   자판으로 걷기 {'far': 0.6, 'fps': 1.0, 'q': 1, 't': 227.73}\n    됨   빵집 안 {'fps': 1.0, 'q': 1, 'room': 'bakery', 't': 234.363}\n    됨   물고기 낚기 {'cm': 43.3, 'fps': 14.0, 'kind': 'mackerel', 'q': 1, 't': 268.226}\n    됨   메뉴와 설정 {'fps': 7.0, 'q': 1, 't': 268.995}\n    됨   설정 적기 {'fps': 7.0, 'q': 1, 't': 269.016}\n    됨   비 오는 낮 {'fps': 2.0, 'q': 2, 't': 277.415}\n    됨   맑은 밤 {'fps': 7.0, 'q': 2, 't': 278.279}\n    됨   기록 적기 {'beom': 1007, 'fps': 7.0, 'q': 2, 't': 278.297}\n    됨   끄기 시작 {'fps': 7.0, 'q': 2, 't': 278.302}\n2 | 정상 종료 | 마지막 단계: 끄기 시작\n    됨   창 {'device': 'Apple Paravirtual device (Apple5)', 'driver': 'metal', 'fps': 1.0, 'method': 'forward_plus', 'q': -1, 'screen': 'macOS', 'size': '(1024, 656)', 't': 5.6, 'user': '~/Library/Application Support/Godot/app_userdata/범타듀밸리2\n    됨   첫 화면 {'atomic': False, 'fog': False, 'fps': 43.0, 'hangul': True, 'q': 0, 'sdfgi': False, 't': 31.384, 'title': '범타듀밸리2'}\n    됨   내 집에서 깨기 {'fps': 55.0, 'q': 0, 'room': 'home4', 't': 55.512}\n    됨   같은 친구 {'again': True, 'beom': 1007, 'fps': 55.0, 'q': 0, 't': 55.512, 'who': 'minjae'}\n    됨   지난번 설정이 그대로 {'fps': 55.0, 'q': 0, 't': 55.512}\n    됨   광장 {'at': '(1.0, 6.5)', 'fps': 31.0, 'q': 1, 't': 68.876}\n    됨   자판으로 걷기 {'far': 0.7, 'fps': 4.0, 'q': 1, 't': 69.486}\n    됨   빵집 안 {'fps': 31.0, 'q': 1, 'room': 'bakery', 't': 74.743}\n    됨   물고기 낚기 {'cm': 31.4, 'fps': 2.0, 'kind': 'mackerel', 'q': 2, 't': 118.701}\n    됨   메뉴와 설정 {'fps': 6.0, 'q': 2, 't': 118.914}\n    됨   설정 적기 {'fps': 6.0, 'q': 2, 't': 118.915}\n    됨   비 오는 낮 {'fps': 56.0, 'q': 2, 't': 121.094}\n    됨   맑은 밤 {'fps': 48.0, 'q': 2, 't': 123.073}\n    됨   기록 적기 {'beom': 1014, 'fps': 48.0, 'q': 2, 't': 123.076}\n    됨   끄기 시작 {'fps': 48.0, 'q': 2, 't': 123.076}"
+       ],
+       [
+        "두 번 놀아 본 기록 (애플 칩, 간단한 그리기)",
+        "1 | 정상 종료 | 마지막 단계: 끄기 시작\n    됨   창 {'device': 'ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Version 15.8.3 (Build 24H241))', 'driver': 'opengl3', 'fps': 1.0, 'method': 'gl_compatibility', 'q': -1, 'screen': 'macOS', 'size': '(1024, 656)', 't': 7.36\n    됨   첫 화면 {'atomic': True, 'fog': True, 'fps': 53.0, 'hangul': True, 'q': 0, 'sdfgi': True, 't': 47.144, 'title': '범타듀밸리2'}\n    됨   친구 고르기 {'fps': 32.0, 'q': 0, 't': 50.103}\n    됨   첫 모습 정하기 {'fps': 36.0, 'q': 0, 't': 53.132}\n    됨   첫 배 {'fps': 30.0, 'q': 0, 'stage': 'boat', 't': 61.774}\n    됨   같은 친구 {'again': False, 'beom': 1000, 'fps': 30.0, 'q': 0, 't': 61.781, 'who': 'minjae'}\n    됨   광장 {'at': '(1.0, 6.5)', 'fps': 1.0, 'q': 0, 't': 66.507}\n    됨   자판으로 걷기 {'far': 0.7, 'fps': 5.0, 'q': 0, 't': 67.549}\n    됨   빵집 안 {'fps': 5.0, 'q': 0, 'room': 'bakery', 't': 75.473}\n    됨   물고기 낚기 {'cm': 46.8, 'fps': 8.0, 'kind': 'seabream', 'q': 2, 't': 102.321}\n    됨   메뉴와 설정 {'fps': 28.0, 'q': 2, 't': 103.195}\n    됨   설정 적기 {'fps': 28.0, 'q': 2, 't': 103.195}\n    됨   비 오는 낮 {'fps': 2.0, 'q': 2, 't': 105.246}\n    됨   맑은 밤 {'fps': 50.0, 'q': 2, 't': 107.279}\n    됨   기록 적기 {'beom': 1007, 'fps': 50.0, 'q': 2, 't': 107.281}\n    됨   끄기 시작 {'fps': 50.0, 'q': 2, 't': 107.281}\n2 | 정상 종료 | 마지막 단계: 끄기 시작\n    됨   창 {'device': 'ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Version 15.8.3 (Build 24H241))', 'driver': 'opengl3', 'fps': 1.0, 'method': 'gl_compatibility', 'q': -1, 'screen': 'macOS', 'size': '(1024, 656)', 't': 0.66\n    됨   첫 화면 {'atomic': True, 'fog': True, 'fps': 59.0, 'hangul': True, 'q': 0, 'sdfgi': True, 't': 15.229, 'title': '범타듀밸리2'}\n    됨   내 집에서 깨기 {'fps': 37.0, 'q': 0, 'room': 'home4', 't': 24.982}\n    됨   같은 친구 {'again': True, 'beom': 1007, 'fps': 37.0, 'q': 0, 't': 24.983, 'who': 'minjae'}\n    됨   지난번 설정이 그대로 {'fps': 37.0, 'q': 0, 't': 24.983}\n    됨   광장 {'at': '(1.0, 6.5)', 'fps': 2.0, 'q': 1, 't': 31.189}\n    됨   자판으로 걷기 {'far': 0.7, 'fps': 15.0, 'q': 1, 't': 32.01}\n    됨   빵집 안 {'fps': 1.0, 'q': 2, 'room': 'bakery', 't': 38.874}\n    됨   물고기 낚기 {'cm': 28.4, 'fps': 29.0, 'kind': 'mackerel', 'q': 2, 't': 54.162}\n    됨   메뉴와 설정 {'fps': 27.0, 'q': 2, 't': 55.128}\n    됨   설정 적기 {'fps': 27.0, 'q': 2, 't': 55.128}\n    됨   비 오는 낮 {'fps': 23.0, 'q': 2, 't': 57.262}\n    됨   맑은 밤 {'fps': 30.0, 'q': 2, 't': 59.287}\n    됨   기록 적기 {'beom': 1014, 'fps': 30.0, 'q': 2, 't': 59.289}\n    됨   끄기 시작 {'fps': 30.0, 'q': 2, 't': 59.289}"
+       ],
+       [
+        "옛 기록 이어받기 (애플 칩)",
+        "1-before | 끝낸 번호 0 | {\"args\":0,\"at\":\"stands\",\"beom\":1007,\"kept\":true,\"key\":false,\"seq\":0,\"show\":\"\",\"stamps\":\"as it was\",\"state\":\"\",\"things\":[],\"who\":\"seungjun\"}\n2-new | 끝낸 번호 0 | {\"args\":0,\"at\":\"stands\",\"beom\":1007,\"kept\":true,\"key\":false,\"seq\":0,\"show\":\"\",\"stamps\":\"as it was\",\"state\":\"\",\"things\":[],\"who\":\"seungjun\"}\n3-new-default | 끝낸 번호 0 | {\"args\":0,\"at\":\"stands\",\"beom\":1007,\"kept\":true,\"key\":false,\"seq\":0,\"show\":\"\",\"stamps\":\"as it was\",\"state\":\"\",\"things\":[],\"who\":\"seungjun\"}\n4-new-writes | 끝낸 번호 0 | {\"args\":0,\"at\":\"stands\",\"beom\":1014,\"kept\":true,\"key\":false,\"seq\":0,\"show\":\"\",\"stamps\":\"as it was\",\"state\":\"\",\"things\":[],\"who\":\"seungjun\"}\n5-new-again | 끝낸 번호 0 | {\"args\":0,\"at\":\"stands\",\"beom\":1014,\"kept\":true,\"key\":false,\"seq\":0,\"show\":\"\",\"stamps\":\"as it was\",\"state\":\"\",\"things\":[],\"who\":\"seungjun\"}\n됨 옛 판의 기록을 새 판이 읽고, 이어 적고, 다시 켜도 그대로: {'seungjun'} [1007, 1007, 1007, 1014, 1014]"
+       ],
+       [
+        "자동 패치 (애플 칩)",
+        "  ok    the pretended island is up\n    {\"args\":0,\"at\":\"stands\",\"beom\":1007,\"kept\":true,\"key\":true,\"seq\":41,\"show\":\"\",\"stamps\":\"as it was\",\"state\":\"on\",\"things\":[],\"who\":\"minjae\"}\n  ok    its saves lie in the folder of this rehearsal\n  ok    the game as it was handed out: 41, nothing by the post office\n  ok    what is on trial is for nobody else\n  ok    the one press: 모두에게 나갔어요: 42 (0.4.2) · win-x64, mac-universal\n  ok    the card comes while it is being played: 우체국 앞에 엽서 꽂이가 생겼어요\n    {\"args\":0,\"at\":\"stands\",\"beom\":1014,\"kept\":true,\"key\":true,\"seq\":42,\"show\":\"0.4.2\",\"stamps\":\"새 우표가 들어왔어요. 문 앞 엽서에 붙이면 꼭 맞는 크기예요.\",\"state\":\"on\",\"things\":[\"엽서 꽂이\"],\"who\":\"minjae\"}\n  ok    it begins anew by itself, with the box and the new words\n  ok    and is the same friend with the same purse: 1007 1014\n  ok    the one that began anew shuts too\n  ok    no errors\n  ok    the shelf is down: another friend plays 41 all the same\n  ok    no errors\n  ok    a third with the old one: 41\nPROBLEM the next start has it at once: 41, []\nPROBLEM the old one and the new one on one island: [{\"at\":\"met\",\"mates\":[\"dowon\"],\"seq\":41,\"who\":\"hohyeon\"},{\"at\":\"met\",\"mates\":[\"hohyeon\"],\"seq\":41,\"who\":\"dowon\"}]\n  ok    no errors in either\nasked 16 problems 2\n\n게임 하나만 켜서 다시 본 것\n창고에 물음 44.645 /test/all.json\n창고에 물음 45.046 /test/packs/626a597572e4325f5c83aab17529702c9dc6a3dedd35ad7558124b80b5f8fd19.pck 0-182091\n켜기 1 끝낸 번호 0\n{\"args\":0,\"at\":\"stands\",\"beom\":1000,\"kept\":false,\"key\":false,\"seq\":42,\"show\":\"0.4.2\",\"stamps\":\"새 우표가 들어왔어요. 문 앞 엽서에 붙이면 꼭 맞는 크기예요.\",\"state\":\"\",\"things\":[\"엽서 꽂이\"],\"who\":\"seungjun\"}\n창고에 물음 50.088 /test/all.json\n켜기 2 끝낸 번호 0\n{\"args\":0,\"at\":\"stands\",\"beom\":1000,\"kept\":false,\"key\":false,\"seq\":42,\"show\":\"0.4.2\",\"stamps\":\"새 우표가 들어왔어요. 문 앞 엽서에 붙이면 꼭 맞는 크기예요.\",\"state\":\"\",\"things\":[\"엽서 꽂이\"],\"who\":\"seungjun\"}\n창고에 물음 16.900 /test/all.json\n창으로 켜기 끝낸 번호 0\n{\"args\":0,\"at\":\"stands\",\"beom\":1000,\"kept\":true,\"key\":false,\"seq\":42,\"show\":\"0.4.2\",\"stamps\":\"새 우표가 들어왔어요. 문 앞 엽서에 붙이면 꼭 맞는 크기예요.\",\"state\":\"\",\"things\":[\"엽서 꽂이\"],\"who\":\"seungjun\"}\n창고에 물음 55.144 /test/all.json\n창고에 물음 55.144 /test/packs/626a597572e4325f5c83aab17529702c9dc6a3dedd35ad7558124b80b5f8fd19.pck 0-182091\n새 폴더, 창으로 켜기 끝낸 번호 0\n{\"args\":0,\"at\":\"stands\",\"beom\":1000,\"kept\":true,\"key\":false,\"seq\":42,\"show\":\"0.4.2\",\"stamps\":\"새 우표가 들어왔어요. 문 앞 엽서에 붙이면 꼭 맞는 크기예요.\",\"state\":\"\",\"things\":[\"엽서 꽂이\"],\"who\":\"seungjun\"}"
+       ],
+       [
+        "인텔 꺼짐을 게임 없이 본 기록",
+        "짧은 프로그램 (게임도 고도도 없음)\n장치: Apple Paravirtual device | 저전력: false | 화면 없음: false | 클래스: AppleParavirtDevice\n기능 묶음: []\nargument buffer 단계: 1 | 읽고 쓰는 그림 단계: 1\natomic 그림 셰이더: 됨\nR32_UINT 그림: true\nargument encoder를 부탁한다\nAbort trap: 6           ask\n끝낸 번호 134\n\n빈 고도 프로젝트\n빈 고도 프로젝트, metal-forward | 끝낸 번호 1 |  | Unknown rendering driver 'metal', aborting.\n빈 고도 프로젝트, metal-mobile | 끝낸 번호 1 |  | Unknown rendering driver 'metal', aborting.\n빈 고도 프로젝트, vulkan-forward | 끝낸 번호 134 |  | \n빈 고도 프로젝트, opengl | 끝낸 번호 0 | OpenGL API 4.1 APPLE-21.1.1 - Compatibility - Using Device: Apple Inc. - Apple Software Renderer | \n\n짧은 프로그램이 꺼진 자리 (게임이 꺼진 자리와 같음)\n-[MTLIOAccelDevice newIndirectArgumentEncoderWithLayout:]\n-[_MTLDevice newArgumentEncoderWithArguments:structType:]"
+       ]
+      ],
+      "src": "시험한 게임 3ff66d9 · 그 뒤 작업 브랜치에 선착장, 옷, 집 부엌이 더 들어와 그 판은 아직 안 봄 · 견준 앞의 게임 06cbda2 · 2027년 1월 1일 6차 시험"
+     },
+     "v": [
+      "pack_build"
+     ]
+    },
+    {
+     "id": "macreal",
+     "n": "실물 맥",
+     "f": [],
+     "t": [
+      "실물 기기 확인 필요: 그림, 소리, 한글 입력, 조작",
+      "실물 애플 칩 맥에서 기본 그리기와 화질",
+      "실물 인텔 맥에서 켜지는지",
+      "진짜 맥과 윈도우가 함께 하기, 진짜 맥에서 패치 받기"
+     ]
+    },
+    {
+     "id": "real",
+     "n": "진짜 윈도우와 인터넷 시험",
+     "f": [],
+     "t": [
+      "집 윈도우 컴퓨터에서 새 게임 켜 보기",
+      "Windows와 Mac이 시험 섬에 동시에 접속하기",
+      "끊겼다가 돌아오기",
+      "진짜 시험 섬에서 자동 패치 받기"
+     ]
+    },
+    {
+     "id": "signing",
+     "n": "애플과 윈도우의 정식 서명",
+     "f": [],
+     "v": [],
+     "t": [
+      "애플 정식 서명과 공증"
+     ],
+     "q": [
+      "애플 개발자 등록(해마다 유료)을 언제 할지"
+     ]
+    },
+    {
+     "id": "appicon",
+     "n": "앱 그림",
+     "f": [],
+     "v": [],
+     "t": [
+      "지금은 고도 엔진의 기본 그림"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "저절로 받는 새 판",
+   "c": [
+    {
+     "id": "patch",
+     "n": "켤 때 새 내용 받기",
+     "f": [
+      "godot/boot/",
+      "godot-forge/release/patch.mjs",
+      "godot-forge/release/check_patch.mjs"
+     ],
+     "v": [
+      "pack_patch"
+     ],
+     "d": [
+      "바뀐 것만 받고 서명을 확인. 이상하면 지금 판으로 시작"
+     ],
+     "r": "진짜 윈도우에서 f67fa9b 판까지 17/17, 89/89"
+    },
+    {
+     "id": "ingame",
+     "n": "노는 중에 새 판 알림",
+     "f": [
+      "godot/renew.gd",
+      "godot/check_renew.gd"
+     ],
+     "v": [
+      "renew"
+     ],
+     "d": [
+      "바쁠 때는 안 묻고, 자러 가면 다시 켜짐"
+     ]
+    },
+    {
+     "id": "notice",
+     "n": "공지와 작은 소식",
+     "f": [
+      "godot/news.gd",
+      "godot/content/"
+     ],
+     "v": [
+      "renew"
+     ],
+     "d": [
+      "새 게임 없이 공지, 모임, 작은 소품 바꾸기"
+     ]
+    },
+    {
+     "id": "gate",
+     "n": "너무 옛 판 막기",
+     "f": [
+      "moshi-server/src/release.ts"
+     ],
+     "v": [
+      "srv_release"
+     ],
+     "d": [
+      "30분 미리 알리고, 놀던 친구는 쫓아내지 않음"
+     ]
+    },
+    {
+     "id": "shelf",
+     "n": "비공개 꾸러미 창고",
+     "f": [
+      "moshi-patch/"
+     ],
+     "v": [
+      "srv_shelf"
+     ],
+     "p": [
+      "만들었고 올린 적 없음"
+     ],
+     "t": [
+      "진짜 창고에서 한 번 받아 보기"
+     ]
+    },
+    {
+     "id": "engine",
+     "n": "게임 엔진까지 바꾸는 큰 업데이트",
+     "f": [],
+     "v": [],
+     "t": [
+      "지금은 새 설치 파일이 필요하다고 알려 주기만 함"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "화면과 설정",
+   "c": [
+    {
+     "id": "titlepage",
+     "n": "첫 화면",
+     "f": [
+      "godot/title.gd"
+     ],
+     "v": [
+      "save"
+     ],
+     "d": [
+      "노을 벤치, 이어하기, 설정, 끝내기"
+     ]
+    },
+    {
+     "id": "buttons",
+     "n": "화면의 단추",
+     "f": [
+      "godot/hud.gd"
+     ],
+     "v": [
+      "snags",
+      "talk"
+     ],
+     "d": [
+      "그림 단추와 키 이름, 화면 크기 셋에서 확인"
+     ]
+    },
+    {
+     "id": "notebook",
+     "n": "공책",
+     "f": [
+      "godot/book.gd",
+      "godot/folk.gd"
+     ],
+     "v": [
+      "bond",
+      "waters"
+     ],
+     "d": [
+      "가방, 물고기, 이웃, 편지, 수첩"
+     ]
+    },
+    {
+     "id": "camera",
+     "n": "카메라",
+     "f": [
+      "godot/main.gd"
+     ],
+     "v": [
+      "look",
+      "hill"
+     ],
+     "d": [
+      "눈 돌리는 빠르기와 위아래 뒤집기"
+     ]
+    },
+    {
+     "id": "reading",
+     "n": "글자 크기",
+     "f": [
+      "godot/prefs.gd"
+     ],
+     "v": [],
+     "d": [
+      "세 단계로 키우기"
+     ],
+     "t": [
+      "130%로 키웠을 때 모든 화면 확인"
+     ]
+    },
+    {
+     "id": "gentle",
+     "n": "잔잔한 연출",
+     "f": [
+      "godot/prefs.gd"
+     ],
+     "v": [],
+     "d": [
+      "놀라는 연출 줄이기"
+     ]
+    },
+    {
+     "id": "quality",
+     "n": "화질 고르기",
+     "f": [
+      "godot/atmosphere.gd"
+     ],
+     "v": [
+      "snags"
+     ],
+     "d": [
+      "컴퓨터가 못 하는 효과는 켤 때 빼기"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "성능",
+   "c": [
+    {
+     "id": "calc",
+     "n": "계산하는 시간",
+     "f": [
+      "godot/probe.gd"
+     ],
+     "v": [],
+     "p": [
+      "계산 시간만 쟀음"
+     ]
+    },
+    {
+     "id": "fps",
+     "n": "부드럽게 그리기",
+     "f": [],
+     "v": [],
+     "t": [
+      "친구 컴퓨터에서 초당 장수 재기"
+     ]
+    },
+    {
+     "id": "limit",
+     "n": "가구 개수 한도",
+     "f": [],
+     "v": [],
+     "t": [
+      "얼마나 놓아도 되는지 정하기"
+     ]
+    },
+    {
+     "id": "size",
+     "n": "내려받는 크기",
+     "f": [],
+     "v": [],
+     "p": [
+      "새 옷으로 약 64MB 늘어남"
+     ],
+     "t": [
+      "친구 컴퓨터에서 받는 시간 재기"
+     ]
+    }
+   ]
+  },
+  {
+   "n": "소리",
+   "c": [
+    {
+     "id": "sfx",
+     "n": "효과음",
+     "f": [
+      "assets/sfx/"
+     ],
+     "v": [],
+     "m": [
+      "sound"
+     ],
+     "t": [
+      "모아 둔 무료 후보 659개에서 골라 넣기",
+      "발소리, 문, 낚시, 물소리"
+     ],
+     "q": [
+      "마음에 드는 효과음 고르기"
+     ]
+    },
+    {
+     "id": "ambience",
+     "n": "날씨와 파도 소리",
+     "f": [],
+     "v": [],
+     "t": [
+      "비, 파도, 벌레 소리"
+     ]
+    },
+    {
+     "id": "instsound",
+     "n": "악기 소리",
+     "f": [],
+     "v": [],
+     "t": [
+      "기타, 장구, 피리, 피아노"
+     ]
+    },
+    {
+     "id": "music",
+     "n": "배경 음악",
+     "f": [],
+     "v": [],
+     "t": [
+      "낮과 밤 음악부터 6곡"
+     ],
+     "q": [
+      "음악 고르기"
+     ]
+    },
+    {
+     "id": "volume",
+     "n": "소리 크기 설정",
+     "f": [],
+     "v": [],
+     "t": [
+      "음악과 효과음 따로"
+     ]
+    }
+   ]
+  }
+ ]
 }

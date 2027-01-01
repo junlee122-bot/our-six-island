@@ -39,12 +39,17 @@ furn = re.findall(r"price = \d+", re.search(r"const KINDS := \{.*?\n## ", text["
 def n(f):
     try: return f()
     except Exception as e: print("셀 수 없음:", e, file=sys.stderr); return None
+flowers = lambda: show("godot/play.gd").split("const CROPS := {")[1].split("\nconst")[0].count("flower = true")
 strings = lambda o: 1 if isinstance(o, str) else sum(map(strings, o.values() if isinstance(o, dict) else o)) if isinstance(o, (dict, list)) else 0
 meters = {k: dict(label=l, now=n(f), goal=g) for k, l, f, g in [
     ("fish", "물고기", lambda: len(keys("godot/fish.gd", "KINDS")), 50),
     ("bugs", "곤충", lambda: len(keys("godot/bug.gd", "KINDS")), 24),
     ("pick", "길에서 줍는 것", lambda: len(keys("godot/goods.gd", "KINDS")), None),
-    ("crops", "작물", lambda: len(keys("godot/play.gd", "CROPS")), 20),
+    ("crops", "작물", lambda: len(keys("godot/play.gd", "CROPS")) - flowers(), 20),
+    ("flowers", "꽃", lambda: flowers(), None),
+    ("clothes", "옷", lambda: len(json.loads(show("godot/people/clothes.json"))), 162),
+    ("looks", "코디", lambda: len(json.loads(show("godot/words/looks.json"))), 136),
+    ("gifts", "옷을 주는 이웃", lambda: len(json.loads(show("godot/words/gifts.json"))), 24),
     ("cook", "요리", lambda: len(keys("godot/play.gd", "COOK")), None),
     ("craft", "만들 수 있는 물건", lambda: len(keys("godot/play.gd", "CRAFT")), None),
     ("furn", "살 수 있는 가구", lambda: len(furn), 120),
