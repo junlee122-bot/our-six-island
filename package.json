@@ -2,32 +2,13 @@
   "name": "beomdew-valley",
   "version": "0.1.0",
   "private": true,
-  "description": "범타듀 밸리 · 여덟 친구의 마을 — 친구 8명이 함께 노는 브라우저 마을 게임",
+  "description": "범타듀밸리2 (모시모시 섬)의 도구와, 문을 닫은 범타듀 밸리의 작별 화면",
   "homepage": "https://junlee122-bot.github.io/our-six-island/",
   "engines": {
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "vinext dev",
-    "build": "vinext build",
-    "build:pages": "node scripts/build-standalone.mjs",
-    "build:desktop": "node scripts/build-standalone.mjs --out desktop/dist --site-url /",
-    "optimize:assets": "node scripts/optimize-assets.mjs",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "lint": "oxlint",
-    "typecheck": "tsc --noEmit",
-    "check": "tsc --noEmit && npm test && npm run lint",
-    "format": "oxfmt",
-    "start": "wrangler dev --config dist/server/wrangler.json",
-    "test:lounge-multiplayer": "node --experimental-strip-types scripts/verify-lounge-multiplayer.mjs",
-    "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build",
-    "tauri": "tauri",
-    "ui:shots": "node --experimental-strip-types --no-warnings scripts/ui-shots.mjs",
-    "lint:css": "node scripts/css-lint.mjs",
-    "fonts": "node scripts/build-fonts.mjs",
-    "server:dev": "wrangler dev --config server/wrangler.jsonc",
-    "server:smoke": "node --experimental-strip-types --no-warnings server/scripts/local-smoke.mjs"
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
     "@supabase/realtime-js": "2.116.0",

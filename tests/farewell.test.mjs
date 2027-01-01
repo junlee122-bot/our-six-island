@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { closed, NOTE } from '../farewell/closed.js';
-import { maintenanceOf } from '../app/lounge-maintenance.ts';
+
+// What the old pages look for in an answer (app/lounge-maintenance.ts of the old game).
+const maintenanceOf = (body) => (typeof body?.maintenance?.note === 'string' && body.maintenance.note.length <= 120 ? body.maintenance : null);
 
 const ask = (body, init = {}) => {
   const text = typeof body === 'string' ? body : JSON.stringify(body);
