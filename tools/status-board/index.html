@@ -50,7 +50,7 @@ footer{margin-top:48px;background:var(--dusk);color:#f3e4ee}footer .w{padding-bl
 @media(max-width:560px){.x table{min-width:0}.x table,.x tbody,.x tr,.x tbody th,.x td{display:block;width:auto}.x thead{display:none}.x tr{border-top:1px solid var(--line);padding:10px 0}.x tbody th,.x td{border:0;padding:2px 0}.x tbody th{font:400 16px/1.4 Jua,sans-serif;width:auto}.x td::before{content:attr(data-c) ' · ';color:var(--soft)}.cols{grid-template-columns:minmax(0,1fr)}.log li{grid-template-columns:1fr;gap:0}}
 </style></head><body>
 <header><div class="w"><div class="t"><h1>섬은 지었고, 아직 친구와 함께 놀아 보진 못했어요</h1>
-<p>혼자 걷고 줍고 이야기하는 섬은 거의 갖춰졌어요. 새 기능이 든 서버 올리기, 진짜 컴퓨터와 실물 맥에서 켜 보기, 소리 넣기가 가장 큰 빈칸이에요.</p>
+<p>혼자 걷고 줍고 이야기하는 섬은 거의 갖춰졌어요. 친구들에게 새 게임 나눠 주기, 진짜 컴퓨터와 실물 맥에서 켜 보기, 소리 넣기가 가장 큰 빈칸이에요.</p>
 <div class="fig" id="fig"></div></div><img src="title.webp" alt="범타듀밸리2 시작 화면. 노을 지는 바다 앞 벤치에 친구가 앉아 있다"></div></header>
 <div class="code"><div class="w" id="code">자료를 읽는 중이에요</div></div>
 <main class="w">
@@ -61,7 +61,7 @@ footer{margin-top:48px;background:var(--dusk);color:#f3e4ee}footer .w{padding-bl
 <main class="w"><div id="board"></div><p id="none" hidden>맞는 기능이 없어요. 다른 말로 찾아보세요.</p>
 <section><h2>최근 코드 변경</h2><ul class="log" id="log"></ul></section></main>
 <footer><div class="w"><p>‘된 것’은 만들었고 저장소 기록에 자동 검사까지 적혀 있다는 뜻이에요. 친구들 컴퓨터와 진짜 인터넷에서 확인했다는 뜻은 아니에요. 이 현황판을 만들면서 게임 검사를 다시 돌리지는 않았어요.</p>
-<p>‘새 서버 필요’는 만들어 두었지만 새 섬 서버를 올려야 친구들이 함께 볼 수 있는 기능이에요.</p>
+<p>‘새 게임 필요’는 시험 서버에는 올라갔지만, 친구들이 새 게임을 받아야 함께 볼 수 있는 기능이에요. 인터넷에서는 아직 안 봤어요.</p>
 <p>숫자와 최근 변경은 코드에서 바로 세고, 된 것과 추가할 것은 설계 문서와 코드를 읽고 적어요.</p>
 <p>지금 친구들이 노는 웹 1편은 운영 중이고, 고칠 일이 있을 때만 손봐요. 이 현황판에는 넣지 않았어요.</p></div></footer>
 <script>{
@@ -69,7 +69,7 @@ const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'
 const day=s=>new Date(s).toLocaleString('ko-KR',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit'});
 const state=c=>!c.d?.length?(c.p?.length?'start':'none'):(c.p?.length||c.t?.length||c.h?.length||c.d.some(x=>x[0]=='*')?'go':'done');
 const NAME={done:'계획한 만큼 됨',go:'되지만 남은 것 있음',start:'일부만 됨',none:'아직 없음'};
-const li=x=>`<li>${E(x.replace(/^\*/,''))}${x[0]=='*'?' <span class="srv">새 서버 필요</span>':''}</li>`;
+const li=x=>`<li>${E(x.replace(/^\*/,''))}${x[0]=='*'?' <span class="srv">새 게임 필요</span>':''}</li>`;
 const box=(k,h,a)=>a?.length?`<div class="${k}"><h4>${h}</h4><ul>${a.map(li).join('')}</ul></div>`:'';
 const WORD={ok:'됨',bad:'안 됨',part:'일부',no:'못 봄'};
 const cell=([k,w],c)=>`<td data-c="${E(c)}"><b class="r ${k}">${WORD[k]}</b> ${E(w)}</td>`;
