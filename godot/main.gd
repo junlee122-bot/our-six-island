@@ -1608,6 +1608,7 @@ func _steps(dt: float) -> void:
 			stop()
 		if P.fig.clip in ["sip", "set", "shake", "hide", "brush", "shiver"] and not play.wet:
 			P.fig.clip = ""
+			play.shaken()
 	if ride.step in ["up", "off"]:
 		if d != Vector2.ZERO:
 			ride.back_off()

@@ -763,8 +763,18 @@ func _dipping(dt: float) -> void:
 	var was: float = dip.t
 	dip.t += dt
 	var u := clampf((dip.t - (.0 if dip.out else .32)) / .5, 0., 1.)
+	if dip.out: # the three steps of it: a push of the water, the front foot down, the back foot out
+		if not dip.has("pit"):
+			dip.pit = P.fig.pit
+		P.fig.pit = dip.pit * (1. - smoothstep(0., .5, u)) # upright by the time there is weight on a foot
+		for b in LANDFALL:
+			if was < b[0] and dip.t >= b[0]:
+				_footing(b[1])
 	P.p = (dip.from as Vector2).lerp(dip.to, u)
-	y = lerpf(dip.y0, dip.y1, u) + (1.9 if not dip.out else 1.5) * u * (1. - u)
+	if dip.out and dip.wade: # the feet are on the bottom by the time the front one is put down, and it is the sand that lifts you
+		y = lerpf(dip.y0, Place.walk_y(P.p.x, P.p.y), smoothstep(0., .5, u))
+	else:
+		y = lerpf(dip.y0, dip.y1, u) + (1.9 if not dip.out else 1.5) * u * (1. - u)
 	if not dip.out:
 		if u >= 1. and not wet:
 			wet = true
@@ -778,17 +788,78 @@ func _dipping(dt: float) -> void:
 	elif u >= 1.:
 		wet = false
 		P.act = "idle"
-		P.fig.clip = "shake"
-		job = {clip = "shake", t = 0., then = Callable(), at = -1., len = 1.1, done = false, after = Callable()}
+		P.fig.phase = 0. # the back foot is the one that swings next
+		if not dip.get("on", false): # still standing there: the water is shaken off. Walking on, the step just runs out by itself
+			P.fig.clip = "shake"
+			job = {clip = "shake", t = 0., then = Callable(), at = -1., len = 1.1, done = false, after = Callable()}
 		dip = {}
 		for q in sea:
 			q.n.queue_free()
 		sea = []
 	if was < .32 and dip and dip.t >= .32 and not dip.out:
 		P.fig.phase = 0.
+## Whether one can walk up out of the water here; where the bank stands like a wall one still gets up onto it in one go.
+static func _slopes(p: Vector2, q: Vector2) -> bool:
+	var was := Place.walk_y(p.x, p.y)
+	for i in 12:
+		var r := p.lerp(q, (i + 1) / 12.)
+		var h := Place.walk_y(r.x, r.y)
+		if absf(h - was) > p.distance_to(q) / 12. * 1.1 + .02:
+			return false
+		was = h
+	return true
+## Walking off in the middle of a shake ends the whole of it, not only what is seen of it.
+func shaken() -> void:
+	if job.get("clip", "") == "shake":
+		job = {}
+const LANDFALL := [[.06, "push"], [.27, "front"], [.42, "back"]]
+func _footing(k: String) -> void:
+	var f: Figure = main.P.fig
+	var a: float = f.root.rotation.y
+	var ahead := Vector2(sin(a), cos(a))
+	var side := Vector2(cos(a), -sin(a))
+	var w := Place.water(dip.from.x, dip.from.y)
+	if k == "push":
+		for s in [-1., 1.]:
+			var q: Vector2 = main.P.p + side * .24 * s + ahead * .1
+			burst(Vector3(q.x, w + .02, q.y), 2, "#dff3f6", .9, .016)
+	elif k == "front":
+		var q: Vector2 = main.P.p + ahead * .24 + side * .09
+		burst(Vector3(q.x, maxf(w, Place.walk_y(q.x, q.y)) + .03, q.y), 4, "#dff3f6", 1.1, .016)
+	else:
+		for s in [[.2, .09], [-.06, -.09]]: # two wet soles that dry as you look
+			var q: Vector2 = main.P.p + ahead * s[0] + side * s[1]
+			if Place.walk_y(q.x, q.y) > Place.water(q.x, q.y) + .02:
+				_sole(q, a)
+func _sole(q: Vector2, a: float) -> void:
+	var n := MeshInstance3D.new()
+	var s := SphereMesh.new()
+	s.radius = .5
+	s.height = 1.
+	s.radial_segments = 14
+	s.rings = 5
+	n.mesh = s
+	var mt := StandardMaterial3D.new()
+	mt.albedo_color = Color(.2, .2, .2, .26)
+	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mt.roughness = .25
+	n.material_override = mt
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+	n.global_transform = Transform3D(Basis(Vector3.UP, a).scaled_local(Vector3(.085, .012, .17)), Vector3(q.x, Place.walk_y(q.x, q.y) + .005, q.y))
+	soles.append({n = n, t = .9})
+var soles: Array[Dictionary] = []
+func _drying(dt: float) -> void:
+	for q in soles.duplicate():
+		q.t -= dt
+		q.n.material_override.albedo_color.a = .26 * clampf(q.t / .6, 0., 1.)
+		if q.t <= 0.:
+			q.n.queue_free()
+			soles.erase(q)
 func paddle(d: Vector2, run: bool, dt: float) -> void:
 	var P = main.P
 	if not dip.is_empty():
+		dip.on = d != Vector2.ZERO
 		return
 	P.v = lerpf(P.v, (2.3 if run else 1.5) * (.7 if deep else 1.) if d != Vector2.ZERO else 0., 1. - exp(-dt * 5.))
 	if d == Vector2.ZERO:
@@ -805,9 +876,9 @@ func paddle(d: Vector2, run: bool, dt: float) -> void:
 		return
 	var q = ashore(P.p, d)
 	if q != null: # out you climb
-		dip = {t = 0., from = P.p, to = q, y0 = y, y1 = Place.walk_y(q.x, q.y), out = true}
+		dip = {t = 0., from = P.p, to = q, y0 = y, y1 = Place.walk_y(q.x, q.y), out = true, wade = _slopes(P.p, q)}
 		P.act = "work"
-		P.fig.clip = "hold_nose"
+		P.fig.clip = "shore_step"
 func _swimming(dt: float) -> void:
 	if not wet or not dip.is_empty():
 		return
@@ -884,6 +955,7 @@ func step(dt: float) -> void:
 	_flying(dt)
 	_dipping(dt)
 	_swimming(dt)
+	_drying(dt)
 	stove.step(dt)
 	if not job.is_empty():
 		var q := job

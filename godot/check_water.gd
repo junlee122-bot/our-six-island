@@ -63,9 +63,59 @@ func _go() -> void:
 			ok("ten seconds %s at %d: %.2f" % [["slow", "fast"][run], FPS[i], far], absf(far - FAR[run][i]) < .02)
 			await process_frame
 	await bottom()
+	for at in [[Vector2(-42.52919, 99.00771), Vector2(-.387062, -.922054)], [Vector2(72.61726, 94.89772), Vector2(-.853029, -.521864)]]:
+		for on in [false, true]:
+			for hz in [20, 60]:
+				out(at[0], at[1], on, hz)
+				await process_frame
+	wet(SEA)
+	m.play.wet = false
+	m.P.act = "idle"
 	print("problems ", bad)
 	quit(1 if bad else 0)
 
+## Up the beach, and up a steep bank; on over the sand, or standing there dripping. Nobody holds his nose on the way out.
+func out(at: Vector2, d: Vector2, on: bool, hz: int) -> void:
+	var name_ := "%s, %s, %d" % ["beach" if at.x < 0. else "bank", "walking on" if on else "standing", hz]
+	m.choose("day", "clear", true)
+	m.go(at + d * 3.)
+	wet(at, atan2(d.x, d.y))
+	m.P.v = 1.5
+	m.c.yaw = atan2(-d.x, -d.y)
+	m.c.tyaw = m.c.yaw
+	m.play.paddle(d, false, .05)
+	ok("out: " + name_, m.play.dip.get("out", false) and m.play.dip.wade == (at.x < 0.))
+	if m.play.dip.is_empty():
+		return
+	var end: Vector2 = m.play.dip.to
+	var seen := {}
+	var over := 0.
+	var t := 0.
+	key(KEY_W, on)
+	while not m.play.dip.is_empty() and t < 2.:
+		seen[m.P.fig.clip] = true
+		var u: float = m.play.dip.t / .5
+		if u > .52: # from the front foot on there is always sand under one of them
+			over = maxf(over, m.play.y - Place.walk_y(m.P.p.x, m.P.p.y))
+		m.tick(1. / hz, false)
+		t += 1. / hz
+	ok("half a second, %.2f: %s" % [t, name_], absf(t - .5) < 1.5 / hz)
+	ok("one movement, and not the one for going in, %s: %s" % [seen.keys(), name_], not seen.has("hold_nose") and seen.has("shore_step"))
+	ok("feet on the sand, %.3f above it: %s" % [over, name_], at.x > 0. or over < .02)
+	ok("dry, on the same spot as ever: " + name_, not m.play.wet and m.P.p.distance_to(end) < .2 and Place.stand(m.P.p, .25))
+	if on:
+		ok("walks straight on: " + name_, m.play.job.is_empty() and m.P.fig.clip != "shake" and m.P.act == "idle")
+		m.tick(1. / hz, false)
+		ok("and is moving: " + name_, m.P.v > .5)
+	else:
+		ok("shakes the water off, once: " + name_, m.P.fig.clip == "shake" and m.play.job.get("clip", "") == "shake")
+		key(KEY_W, true)
+		m.tick(1. / hz, false)
+		ok("until a step is taken, and then nothing of it is left: " + name_, m.P.fig.clip != "shake" and m.play.job.is_empty())
+	key(KEY_W, false)
+	for i in 30:
+		m.tick(.05, false)
+	ok("the wet soles have dried: " + name_, m.play.soles.is_empty() and m.P.fig.pit < .01)
 ## Diving, and what it brings: once, and never with a full bag.
 func bottom() -> void:
 	var deep := 0
