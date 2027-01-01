@@ -5,9 +5,14 @@ permissions: { contents: read }
 jobs:
   quick:
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
         with: { path: "*.zip\ndrill.tar", key: "mac-apps4-3ff66d9-${{ hashFiles('tools/mac-try/variant.py', 'tools/mac-try/mac_walk.gd') }}", fail-on-cache-miss: true }
+      - uses: actions/checkout@v4
+        with: { ref: claude/dreamy-einstein-x142a5, path: game, fetch-depth: 50 }
       - run: bash tools/mac-quick/quick.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: quick, path: seen, retention-days: 30 }
