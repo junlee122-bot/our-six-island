@@ -69,7 +69,7 @@ const TELLS := {
 	j_moon = ["달창", "peep", .6, [1.75, -3.4], ["창이 달처럼 둥글어요. 종이 너머로 나뭇가지가 흔들려요.", "낮에는 해가, 밤에는 달이 이 안에 들어앉는대요.", "창호지에 작은 구멍이 하나. 매화 모양으로 막아 놓았어요."]],
 	j_plum = ["매화 가지", "peep", .6, [.45, -2.7], ["머리에 꽂은 것과 같은 매화예요.", "꽃잎 하나가 항아리 옆에 떨어져 있어요. 치우지 않았어요.", "아직 안 핀 봉오리가 셋이에요."]],
 	sacks = ["다 함께 채울 보따리", "drawer", .95, [-5.4, .6], ["보따리 셋이 나란히 걸려 있어요. 아직 셋 다 비어 있어요.", "풀빛 보따리예요. 첫 공사가 정해지면 여기에 하나씩 담는대요.", "꼬리표에 이름 적는 칸이 아홉 개예요. 얼마나 넣었는지 적는 칸은 없어요."]],
-	photos = ["액자", "peep", .6, [5.4, .6], ["가운데 큰 액자는 비어 있어요. 아홉이 모이는 날 걸 거래요.", "작은 액자에는 바다와 달과 들판이 있어요. 다 창밖에서 본 그대로예요.", "빈 액자 모서리에 종이 삼각이 벌써 붙어 있어요. 사진만 오면 돼요."]],
+	photos = ["액자", "peep", .6, [5.4, .6], ["가운데 큰 액자는 비어 있어요. 첫 사진이 오기를 기다린대요.", "작은 액자에는 바다와 달과 들판이 있어요. 다 창밖에서 본 그대로예요.", "빈 액자 모서리에 종이 삼각이 벌써 붙어 있어요. 사진만 오면 돼요."]],
 	song = ["악보", "read", .7, [-.55, -3.75], ["'섬 노래'라고 적혀 있어요. 음표가 일곱 개뿐이에요.", "여덟째 음 자리에 물음표가 있어요. 다 같이 정하재요.", "위쪽 벽에 같은 노래가 놋쇠 줄로 걸려 있어요. 바람이 불면 떨릴 것 같아요."]],
 	boxes = ["놀이 상자", "drawer", .95, [-4.9, 2.2], ["제기, 주사위, 나무 말이 가지런해요. 쓰고 나면 제자리래요.", "맨 아래 상자는 텅 비었어요. '다음 놀이'라고 적혀 있어요.", "상자마다 닳은 모서리가 달라요. 분홍 상자를 제일 많이 열었나 봐요."]],
 	drum = ["북", "hammer", 1.1, [4.35, 2.25], ["둥. 멍석 위 윷가락이 조금 떨렸어요.", "두둥. 지고 있는 쪽이 던질 때 치는 북이래요.", "둥, 둥. 가죽이 따뜻해요. 방금까지 누가 기대고 있었나 봐요."]],
@@ -260,6 +260,8 @@ func offer() -> Array:
 		best[1] = "%s 씨앗 사기 · %d범" % [Goods.about(c).name, Play.CROPS[c].price]
 	elif best and best[0] == "craft":
 		best[1] = main.play._recipe(Play.CRAFT, "만들기")
+	elif best and best[0] == "photos" and main.album.up():
+		best[1] = main.album.label()
 	elif best and best[0] == "donate":
 		var l := fresh_ones()
 		best[1] = "%s%s 기증하기" % [Goods.about(l[0]).name, " 말고도 %d가지" % (l.size() - 1) if l.size() > 1 else ""] if l else "기증한 것 세어 보기"
@@ -417,6 +419,10 @@ func doing(k: String) -> bool:
 	var P = main.P
 	if k in Pavilions.TOUCH:
 		return pav.doing(k)
+	if k == "photos" and main.album.up():
+		look(Vector2(5.4, .6))
+		main.play._work("peep", func(): (func(): main.stop(); AlbumPage.open(main)).call_deferred(), .6) # one look up close is enough
+		return true
 	if TELL.has(k):
 		var o: Array = TELL[k]
 		look(Vector2(P.p.x - base(id).x if k in ["drawer", "stamps"] else o[3][0], o[3][1]))

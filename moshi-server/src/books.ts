@@ -6,6 +6,7 @@ import { COLUMNS as DEEDS, KEYS as DEED, TABLES as DID, wrong as odd } from './s
 import { COLUMNS as TOWNS, KEYS as TOWN, TABLES as MET, wrong as amiss } from './town.ts';
 import { COLUMNS as STANDS, KEYS as STAND, TABLES as GLASS, wrong as askew } from './museum.ts';
 import { COLUMNS as GOODS, KEYS as GOOD, TABLES as SENT, shut, wrong as lost } from './parcel.ts';
+import { COLUMNS as SHOTS, KEYS as SHOT, TABLES as FILM, sealed, wrong as blurred } from './photos.ts';
 import { COLUMNS as POSTS, KEYS as POST, TABLES as MAIL, wrong as torn } from './post.ts';
 import { isFriend, type Who } from './words.ts';
 
@@ -22,7 +23,8 @@ export const TABLES = `CREATE TABLE IF NOT EXISTS books (who TEXT PRIMARY KEY, r
   ${MET}
   ${MAIL}
   ${GLASS}
-  ${SENT}`;
+  ${SENT}
+  ${FILM}`;
 
 /** Only the shape: the game knows its own things best. But it must be this friend's own page. */
 export function sound(v: unknown, who: Who): v is Page {
@@ -70,13 +72,13 @@ export class Books {
 }
 
 /** Everything the island knows, as one text; and back again, all or nothing. */
-const KEEP: Record<string, string[]> = { invites: ['code', 'who', 'until'], keys: ['key', 'who', 'made', 'seen'], books: ['who', 'rev', 'at', 'id', 'page'], olds: ['who', 'rev', 'at', 'page'], days: ['day', 'k', 'n'], writes: ['id', 'who', 'rev'], ...COLUMNS, ...DEEDS, ...POSTS, ...TOWNS, ...STANDS, ...GOODS };
-const NEW: Record<string, string[]> = { ...COLUMNS, ...DEEDS, ...POSTS, ...TOWNS, ...STANDS, ...GOODS }; // what an island may well have nothing of
+const KEEP: Record<string, string[]> = { invites: ['code', 'who', 'until'], keys: ['key', 'who', 'made', 'seen'], books: ['who', 'rev', 'at', 'id', 'page'], olds: ['who', 'rev', 'at', 'page'], days: ['day', 'k', 'n'], writes: ['id', 'who', 'rev'], ...COLUMNS, ...DEEDS, ...POSTS, ...TOWNS, ...STANDS, ...GOODS, ...SHOTS };
+const NEW: Record<string, string[]> = { ...COLUMNS, ...DEEDS, ...POSTS, ...TOWNS, ...STANDS, ...GOODS, ...SHOTS }; // what an island may well have nothing of
 // Which of them are numbers is read from the tables themselves: `yes` is a count in one of them and words in another.
 const NUMBERS: Record<string, string[]> = { invites: ['until'], keys: ['made', 'seen'], days: ['n'], ...Object.fromEntries([...TABLES.matchAll(/TABLE IF NOT EXISTS (\w+) \((.*)\);/g)].map((m) => [m[1], [...m[2].matchAll(/(\w+) INTEGER/g)].map((c) => c[1])])) };
-const ONCE: Record<string, string[]> = { invites: ['code'], keys: ['key'], books: ['who'], olds: ['who', 'rev'], days: ['day', 'k'], writes: ['id'], ...KEYS, ...DEED, ...POST, ...TOWN, ...STAND, ...GOOD }; // as the tables have it: what is no number there, and what may not be there twice
+const ONCE: Record<string, string[]> = { invites: ['code'], keys: ['key'], books: ['who'], olds: ['who', 'rev'], days: ['day', 'k'], writes: ['id'], ...KEYS, ...DEED, ...POST, ...TOWN, ...STAND, ...GOOD, ...SHOT }; // as the tables have it: what is no number there, and what may not be there twice
 /** Who is just now being shown a letter lasts as long as they stand there: it is in no copy, and an old copy that has it brings back the letter and not that. */
-export const still = <R extends Record<string, unknown>>(t: string, r: R): R => (t === 'letters' ? { ...r, watch: '', aloud: 0 } : shut(t, r));
+export const still = <R extends Record<string, unknown>>(t: string, r: R): R => (t === 'letters' ? { ...r, watch: '', aloud: 0 } : sealed(t, shut(t, r)));
 export function dump(sql: SqlStorage, now = Date.now()): string {
   // An island without a book of homes says nothing of one: its copies are what they always were, and an older server can read them.
   return JSON.stringify({ moshi: 1, at: now, ...Object.fromEntries(Object.entries(KEEP).map(([t, c]) => [t, sql.exec(`SELECT ${c.join(', ')} FROM ${t}`).toArray().map((r) => still(t, r))] as const).filter(([t, l]) => l.length || !NEW[t])) });
@@ -101,7 +103,7 @@ export function whole(d: unknown): string {
       if (t === 'books' || t === 'olds') try { if (!sound(JSON.parse(String(r.page)), r.who as Who)) return `a broken page in ${t}`; } catch { return `a broken page in ${t}`; }
     }
   }
-  return wrong(o) || odd(o) || torn(o) || amiss(o) || askew(o) || lost(o);
+  return wrong(o) || odd(o) || torn(o) || amiss(o) || askew(o) || lost(o) || blurred(o);
 }
 export function putBack(sql: SqlStorage, d: Record<string, Record<string, SqlStorageValue>[]>): void {
   for (const [t, cols] of Object.entries(KEEP)) {

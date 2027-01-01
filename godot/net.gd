@@ -303,6 +303,7 @@ func _hear(raw: String) -> void:
 			main.hall.hear(m.get("museum"))
 			newer(m, "parcel", true)
 			main.parcel.hear(m.get("parcel"))
+			main.album.hear(m.get("photos"), true)
 			main.renew.heard(m.get("release"))
 			main.news.hear(m.get("live"))
 			ahead = float(m.now) - Time.get_unix_time_from_system() * 1000.
@@ -349,6 +350,8 @@ func _hear(raw: String) -> void:
 		"parcel":
 			if newer(m, "parcel"):
 				main.parcel.hear(m.get("parcel"))
+		"photos": # each says only what has changed, in the order it changed
+			main.album.hear(m.get("photos"))
 		"release":
 			main.renew.heard(m.get("release"))
 		"live":

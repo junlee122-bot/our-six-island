@@ -469,6 +469,7 @@ var meal: Meal
 var hall: Hall
 var welcome: Welcome
 var parcel: Parcel
+var album: Album
 var paint: Paint
 var knack: Knack # on trial, and off in every game that is handed out
 var spring: Spring
@@ -534,6 +535,8 @@ func _extras() -> void:
 	parcel = Parcel.new(self)
 	paint = Paint.new(self)
 	parcel.changed.connect(func(): ParcelPage.heard(book))
+	album = Album.new(self)
+	album.changed.connect(func(): AlbumPage.heard(book))
 	hearth = Hearth.new(self)
 	eaves = Eaves.new(self)
 	spring = Spring.new(self)
@@ -2198,6 +2201,8 @@ func tick(dt: float, now := false) -> void:
 	meal.step(dt)
 	hall.step(dt)
 	parcel.step(dt)
+	album.step(dt)
+	AlbumPage.step(book)
 	paint.step(dt)
 	spring.step(dt)
 	lights.step(dt)

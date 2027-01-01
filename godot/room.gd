@@ -15,6 +15,9 @@ func _init(id: String, isle: Island) -> void:
 		if k == "wall":
 			n.set_meta("k", "clay")
 			n.set_meta("wall", true)
+		elif k == "stand":
+			n.set_meta("k", "metal")
+			n.set_meta("stand", true)
 		elif k.begins_with("mirror"):
 			n.set_meta("k", "clay")
 			n.set_meta("mirror", int(k.trim_prefix("mirror")) - 1)

@@ -419,6 +419,8 @@ func open(path: String) -> String:
 		var gift_ := Hall.clean(o.get("gift")) # given to the museum, and the island has not yet said what became of it (hall.gd)
 		if gift_:
 			m.gift = gift_
+		if o.get("hush") is Array: # notes in the hall that this friend does not want to see (album.gd)
+			m.hush = o.hush.filter(func(q): return q is String).slice(-60)
 		if o.get("tab") is float or o.get("tab") is int: # to which line of the island this page has come, and what is on its way to a friend (parcel.gd)
 			m.tab = int(o.tab)
 		var out_ := Parcel.clean(o.get("out"))

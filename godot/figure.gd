@@ -537,6 +537,7 @@ var prop: Node3D # something between the two palms
 var prop_from := Vector3.ZERO
 var prop_t := INF # how long since it was lifted from there
 var clip_face := ["", ""]
+var posed: Array = [] # eyes and mouth for a picture (shoot.gd): nothing else has a say in them
 var hits := [0., 0.] # a note just struck, left and right; they die away
 var hop_w := 1.
 func take(k: String) -> void: # into the hands, or away with it
@@ -735,13 +736,18 @@ func _face(dt: float, act: String) -> void:
 		e = Vector4(1, 1, -1, 0)
 	elif lie_t > 14.: # and slowly the eyes fall shut
 		e = Vector4(1, 1, -1, 0) if lie_t > 18. else Vector4(.55, .55, -1, 0)
-	match clip_face[0]:
+	var set_: Array = posed if posed else clip_face
+	if posed:
+		e = Vector4(0, 0, -1, 0)
+		m = Vector4.ZERO
+		blink = 9.
+	match set_[0]:
 		"shut": e = Vector4(1, 1, -1, 0)
 		"doze": e = Vector4(1, 1, -1, .38)
 		"half": e = Vector4(.42, .42, -1, 0)
 		"glad": e = Vector4(1, 1, 1, .12)
 		"wink": e = Vector4(1, 0, -1, 0)
-	match clip_face[1]:
+	match set_[1]:
 		"o": m = Vector4(.011, -.008, .016, .005)
 		"open": m = Vector4(.036, .011, .032, .002)
 		"doze": m = Vector4(.015, .006, 0, 0) # hardly a smile
