@@ -433,6 +433,9 @@ func open(path: String) -> String:
 			m.gifts = Presents.clean(o.gifts)
 		if o.get("errand") is Dictionary: # what the neighbours asked of you (errand.gd)
 			m.errand = Errand.clean(o.errand)
+		var away_ := Welcome.clean(o.get("away")) # when you last walked about (welcome.gd)
+		if away_:
+			m.away = away_
 		if o.get("farm") is Dictionary: # the small field, its compost and the odd ones (field.gd)
 			m.farm = Field.clean(o.farm)
 		if o.get("paint") is Dictionary: # what your home is painted with (paint.gd)
@@ -469,6 +472,14 @@ static func _town(o) -> Dictionary:
 func only() -> String:
 	var l := all.keys().filter(touched)
 	return l[0] if l.size() == 1 else ""
+## Leaves that were laid in the book and never written on: which of them there are depends only on what the game has looked at. (Of those every page has,
+## none: they are always there.)
+static func empty(o: Dictionary) -> Array:
+	var always := fresh()
+	var bare := {errand = Errand.blank(), farm = Field.blank(), gifts = Presents.blank()}
+	return o.keys().filter(func(k): return not always.has(k) and o[k] is Dictionary and (o[k].is_empty() or bare.has(k) and _same(o[k], bare[k])))
+static func _same(a, b) -> bool: # 3 and 3.0 are one number, as in a page that has been written down
+	return JSON.stringify(JSON.parse_string(JSON.stringify(a, "", true)), "", true) == JSON.stringify(JSON.parse_string(JSON.stringify(b, "", true)), "", true)
 ## Whether anything has ever happened to them.
 func touched(w: String) -> bool:
 	if not all.has(w):
@@ -476,6 +487,9 @@ func touched(w: String) -> bool:
 	var o: Dictionary = all[w].duplicate()
 	var new_ := fresh()
 	o.merge({found = [0, o.found[1]], dug = [0, o.dug[1]], post = new_.post}, true) # what day it was looked at is nothing yet
+	o.erase("away")
+	for k in Purse.empty(o):
+		o.erase(k)
 	return JSON.stringify(o) != JSON.stringify(new_)
 
 ## 12,300

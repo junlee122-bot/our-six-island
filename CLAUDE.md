@@ -97,6 +97,7 @@ godot --headless --path godot --script check_tales.gd  # 뚜깡과 차롱의 다
 godot --headless --path godot --script check_seeds.gd  # 나세라의 일반편과 호현 전용편: 두 대답, 도중에 떠나기, 서로 섞이지 않기 (-- story, duet, leave, two로 나눠서)
 godot --headless --path godot --script check_beam.gd  # 가붕과 럭스의 다섯 장씩, 등대가 밤마다 보내는 내 신호 (-- tell gabung, tell lux, leave gabung, leave lux, light로 나눠서)
 godot --headless --path godot --script check_errand.gd  # 작은 부탁 열두 가지와 다음 날의 인사: 모든 대답, 도중에 떠나기, 거기 없던 친구, 새벽 5시 (-- rules, scenes, quits로 나눠서)
+godot --headless --path godot --script check_welcome.gd  # 오래 못 온 친구에게 세 줄: 168시간, 한 번만, 정말 있는 소식만
 godot --headless --path godot --script check_visit.gd  # 몽글의 집 방문: 거절, 문 앞, 도중에 나가기, 세 크기의 집
 node godot-forge/words.mjs                         # 설계 문서의 대사와 편지를 고친 뒤, 게임이 읽는 파일로
 godot --headless --path godot --script check_boarding.gd  # 첫 배 전: 모습 정하기, 선착장에서 걸어가 타고 떠나기, 건너뛰기, 도중에 끄기, 미쿠색, 안경
@@ -189,7 +190,7 @@ npm run check                                      # 웹 게임 검사 (예전 �
 - **저절로 받는 새 판**(`godot/boot/` 첫 화면, `renew.gd`, `news.gd`, `moshi-server/src/release.ts`, `37-auto-patch.md`): 만들었고 가짜 배포에서 자동 검사까지. GPT가 진짜 윈도우에서 찾은 문제(다 받고도 안 바뀜)를 고쳤고, GPT가 `f67fa9b`를 진짜 윈도우에서 다시 확인했다. 맥은 아직 한 번도 안 켜 봤다. **꾸러미 창고는 비공개**(`moshi-patch/`, 두 시간짜리 받기 표. 지었지만 올린 적 없다). 만든 판의 폴더(`<이름>-<번호>-<기기>`)는 덮어쓰지 않고 두 벌 지킨다. **첫 화면(`boot/`), 글꼴, 프로젝트 설정은 꾸러미로 못 바꾼다.** 바꾸면 새 설치 파일이 필요하니 되도록 건드리지 않는다. `everything.gd`는 점검용이다.
 - **함께하는 달력**(39장): 회관 달력과 내 수첩, 여섯 친구의 생일, 천천히 바뀌는 하늘, 화롯가 수프, 생일 방명록, 봄 손수건 나비, **여름 불꽃 "한 박자 늦는 바다"**, **가을 "이름이 긴 채소"**, **겨울 편지 "모서리를 열어 봐"**(`godot/shared.gd`, `lights.gd`, `harvest.gd`, `letters.gd`, `moshi-server/src/shared.ts`, `post.ts`. 친구 편지의 글은 받는 친구에게만 간다). 자동 검사와 게임 두 개로 확인. **새 서버가 올라가야 수프, 방명록, 나비, 불꽃, 채소, 편지가 산다.** 네 철의 행사를 모두 지었다. **주민 스물네 명의 여름·겨울옷과 여섯 얼굴, 철마다 한 번의 작은 장면**도 이었다(`winter.mjs`, `faces.gd`, `moments.gd`).
 - **섬의 계절**(43장, 44장): 나무가 물들고 지고 앙상해지고, 낙엽과 눈이 쌓였다 천천히 녹는다(`godot/season.gd`, 눈은 `Net.sky`에서 셈해 모두 같다). 비와 눈은 사람에게도 남고 불 앞에서 빨리 마른다(`damp.gd`). 이웃의 날씨 한마디 144줄과, 선물한 음식을 정말 먹고 하는 말 24줄(`bite.gd`).
-- **작은 부탁**(49장, `godot/errand.gd`): 이웃의 부탁 열두 가지, 다음 날 그 일을 꺼내는 인사. 친구마다 따로이고 거절해도 벌이 없다. 나머지는 사람이 해 본 뒤에 고르고, 아직 섬에 없는 이와 얽힌 47건은 보류.
+- **작은 부탁**(49장, `godot/errand.gd`): 이웃의 부탁 열두 가지, 다음 날 그 일을 꺼내는 인사. 친구마다 따로이고 거절해도 벌이 없다. 이레 넘게 못 온 친구에게는 신짜장이 사실만 세 줄 적는다(`welcome.gd`). 나머지는 사람이 해 본 뒤에 고르고, 아직 섬에 없는 이와 얽힌 47건은 보류.
 - **보송 옷집과 작은 밭**(46장): 옷집은 날마다 열네 점(`racks.gd`), 주민 선물 스물네 벌은 팔지 않고 하루에 하나만 건넨다(`presents.gd`). 첫 수확 뒤 괭이와 2×3에서 3×4칸 밭(`field.gd`, 아무 데나 심기는 그대로), 거름을 주면 특이한 품종, 그 무늬를 그웬이 수놓아 준다(`stitch.gd`). 옷 162점, 작물 20종과 꽃 4종, 무늬 24가지까지 모두 넣었다. **새 서버가 올라가야 친구 화면에 밭과 자수가 보인다.**
 - **바다를 드나드는 발, 가게 지붕 아홉, 새 방 셋**(45장): 물에서는 앞발과 뒷발로 나오고, 첫 배에서는 경사판을 걸어 내린다. 가게 아홉 곳은 지붕만 보고 알아본다(`godot-forge/moshi/street.js`). 운세 천막, 바람 관측소, 강물 과수원은 돌보는 이 없이 늘 열려 있다(`godot/pavilions.gd`, `godot-forge/rooms/wander.js`).
 - **주민끼리의 하루**(41장): 낮마다 한 번 누가 누구를 불러내고, 상대는 가거나 거절하고, 거절한 쪽이 다음에 먼저 부른다. 하루 한 막씩 ‘한 사람 건너’ 세 편(HK02, HK04, HK01)과 오해를 푸는 두 편(CF12, CF15. 곁에 있으면 거들 수 있다)이 번갈아 온다(`godot/town.gd`, `words/across.json`, `moshi-server/src/town.ts`). 자동 검사와 게임 두 개로 확인. **새 서버가 올라가야 여럿이 함께 본다**(그 전에는 부르기만 있고 기억과 막은 없다). 나머지 다섯 편, 후일담, 재회는 아직이다.

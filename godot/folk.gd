@@ -274,7 +274,7 @@ static func mail(b: Book) -> void:
 		else:
 			portrait(c, q.w, Rect2(12, 6, 72, 80))
 		b._words(c, b.main.hud.NAMES_.get(q.w, q.w) if not q.has("one") else "%d년의 나" % q.one.year if q.one.has("year") else b.main.NAMES[q.one.from], Rect2(100, 12, 300, 32), 23)
-		var s: String = q.one.s if q.has("one") else bond.letter(q)[0]
+		var s: String = q.one.s if q.has("one") else bond.letter(q)[0].get_slice("\n", 0)
 		var o := b._words(c, s if q.read else "아직 뜯지 않은 편지", Rect2(100, 48, 440, 28), 19, Book.SOFT if q.read else CORAL)
 		o.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		o.size = Vector2(440, 28)
@@ -336,7 +336,7 @@ static func paper(b: Book, p: Control, q: Dictionary) -> void:
 			rule.draw_line(Vector2(36, 126 + i * 42), Vector2(524, 126 + i * 42), Color("#e9dfc6"), 1.6))
 	s.add_child(rule)
 	b._words(s, b.main.NAMES[b.main.me.who] + "에게", Rect2(38, 30, 480, 40), 27, Book.BLUE, false, true)
-	var t := b._words(s, whole(it[0]), Rect2(38, 88, 488, 216), 25)
+	var t := b._words(s, "\n".join(Array(it[0].split("\n")).map(func(u): return whole(u))), Rect2(38, 88, 488, 216), 25)
 	t.add_theme_constant_override("line_spacing", 42 - int(b.main.hud.ui.get_height(25)))
 	b._words(s, b.main.hud.NAMES_.get(q.w, q.w), Rect2(38, 314, 400, 40), 27, Book.INK, false, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	portrait(s, q.w, Rect2(446, 292, 76, 76))
@@ -355,6 +355,14 @@ static func paper(b: Book, p: Control, q: Dictionary) -> void:
 					b.draw_all(), true)
 		else:
 			b._words(c, "함께 온 것   " + it[1] + ("   (집 창고에 있어요)" if cushion(q) else ""), Rect2(20, 16, 520, 32), 21)
+	if Welcome.is_news(str(q.k)):
+		var w: Array = b.main.welcome.way(q.k)
+		if w:
+			b._press(p, w[0], Rect2(716, 486, 270, 54), w[1], true)
+		b._press(p, "접어 두기", Rect2(1006 if w else 861, 486, 270, 54), func():
+			b.sel = -1
+			b.draw_all())
+		return
 	if str(q.k).begins_with("note") or str(q.k).begins_with("fold-"): # a note asks for nothing, and this is an answer itself
 		return
 	if int(q.re) >= 0:

@@ -46,12 +46,16 @@ func now() -> Dictionary:
 	if main.purse.later: # of a newer game
 		p.later = main.purse.later
 	return p
-## The same words for the same page, whoever wrote the numbers down. Which day somebody last looked at the letter box or the shore is no change by itself.
+## The same words for the same page, whoever wrote the numbers down. Which day somebody last looked at the letter box or the shore is no change by itself;
+## nor is when you were last here, and what stood in the museum then.
 static func fingerprint(p: Dictionary) -> String:
 	var j := JSON.new()
 	j.parse(JSON.stringify(p, "", true))
 	var o: Dictionary = j.data
 	if o.get("mine") is Dictionary:
+		o.mine.erase("away")
+		for k in Purse.empty(o.mine):
+			o.mine.erase(k)
 		if o.mine.get("post") is Dictionary:
 			o.mine.post.erase("day")
 		for k in ["found", "dug"]:
@@ -108,6 +112,9 @@ func meet(then: Callable) -> void:
 			mark = str(sent.get("mark", ""))
 		var here := fingerprint(now())
 		if fingerprint(p) == here:
+			var a := Welcome.clean(p.mine.get("away")) if p.get("mine") is Dictionary else {}
+			if a and float(a.at) > float(main.purse.mine().get("away", {}).get("at", 0.)): # you were here with the other computer meanwhile
+				main.purse.mine().away = a
 			_agreed(there, here)
 			owed = false
 			then.call("ok")

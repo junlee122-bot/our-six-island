@@ -466,6 +466,7 @@ var shared: Shared
 var hearth: Hearth
 var meal: Meal
 var hall: Hall
+var welcome: Welcome
 var parcel: Parcel
 var paint: Paint
 var knack: Knack # on trial, and off in every game that is handed out
@@ -528,6 +529,7 @@ func _extras() -> void:
 	knack = Knack.new(self)
 	meal = Meal.new(self)
 	hall = Hall.new(self)
+	welcome = Welcome.new(self)
 	parcel = Parcel.new(self)
 	paint = Paint.new(self)
 	parcel.changed.connect(func(): ParcelPage.heard(book))
@@ -659,6 +661,12 @@ func look_at_map(who: String, only := false) -> bool:
 	if not c.wide:
 		look_wide()
 	return true
+## A house on the map: where its door is.
+func look_at_door(id: String) -> void:
+	look_at_map("beatrice") # the same two words over the island
+	sought = "door:" + id
+	sought_tags[0].visible = false
+	sought_tags[1].text = Shop.SHOPS[id].name
 func _sought(map: bool) -> void:
 	if sought == "":
 		return
@@ -666,6 +674,12 @@ func _sought(map: bool) -> void:
 		sought = ""
 		for l in sought_tags:
 			l.visible = false
+		return
+	if sought.begins_with("door:"):
+		var h: Array = shop.doors.filter(func(o): return "door:" + o.id == sought)
+		if h:
+			_name(sought_tags[1], map, Vector3(h[0].p.x, 8., h[0].p.y), true)
+			sought_tags[1].modulate = Color.WHITE
 		return
 	var q := story.nests.body(sought) if sought != "gabung" else {p = G.p}
 	_name(sought_tags[0], map and q.p.y > Guests.AWAY.y * .5, shop.on_map(q.p), true)
@@ -2156,6 +2170,7 @@ func tick(dt: float, now := false) -> void:
 	lights.step(dt)
 	harvest.step(dt)
 	letters.step(dt)
+	welcome.step(dt)
 	morrow.step(dt)
 	Faces.step(self)
 	renew.step(dt)

@@ -297,7 +297,7 @@ func next_letter(who: String) -> String:
 		return ""
 	var own: bool = who == "nasera" and main.me.who == "hohyeon"
 	var l: Dictionary = wrote["nasera-hohyeon"] if own else wrote[who]
-	var had: Array = post().box.filter(func(q): return q.w == who and not str(q.k).begins_with("note"))
+	var had: Array = post().box.filter(func(q): return q.w == who and not str(q.k).begins_with("note") and not Welcome.is_news(str(q.k)))
 	if had and today - int(had.back().d) < (4 if own else 2):
 		return ""
 	for k in l:
@@ -332,6 +332,8 @@ func unread() -> int:
 func letter(q: Dictionary) -> Array: # [what it says, what is with it]
 	if str(q.k).begins_with("fold-"):
 		return [Letters.REPLY.get(q.w, ""), ""]
+	if Welcome.is_news(str(q.k)):
+		return ["\n".join(main.welcome.lines(q.k)), ""]
 	if str(q.k).begins_with("note"):
 		return [main.story.note(q.w, int(str(q.k).trim_prefix("note"))), ""]
 	var l: Dictionary = wrote["nasera-hohyeon"] if q.w == "nasera" and main.me.who == "hohyeon" and wrote["nasera-hohyeon"].has(q.k) else wrote[q.w]
@@ -340,7 +342,7 @@ func letter(q: Dictionary) -> Array: # [what it says, what is with it]
 	var v := int(q.get("v", -1))
 	return [str(other[v][2] if v >= 0 and v < other.size() else o[0]).replace("{me}", me()), str(o[1])]
 func inside(q: Dictionary) -> Array:
-	if str(q.k).begins_with("note"):
+	if str(q.k).begins_with("note") or Welcome.is_news(str(q.k)):
 		return []
 	return INSIDE.get("%s:%s" % [q.w, q.k], []) if not (q.w == "nasera" and main.me.who == "hohyeon") else []
 ## Takes out what is in the envelope. False when the bag has no room for it.
