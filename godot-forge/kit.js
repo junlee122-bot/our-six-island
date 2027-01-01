@@ -155,6 +155,7 @@ export class Builder {
   constructor() { this.parts = {}; }
   add(g, color, t = {}, bucket = 'clay', jitter = 0) {
     const h = clean(place(g, t)); tint(h, color, jitter);
+    if (color?.part) h.userData.part = color.part; // what it is of a home that can be painted (moshi/build.js, mark)
     (this.parts[bucket] ??= []).push(h);
     return this;
   }

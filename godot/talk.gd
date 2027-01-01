@@ -110,7 +110,7 @@ static func of(who: String) -> Dictionary:
 	var t: Dictionary = Cast.temper(who)
 	return Cast.row(who).get("talk", {open = {any = [t.get("offer", Cast.plain(who, "hello"))], night = [Cast.plain(who, "night")]}, asks = [["지금 뭐 해?", [t.get("offer", Cast.plain(who, "again"))]], ["또 봐", [Cast.plain(who, "bye")]]]})
 ## What a shopkeeper offers before the talk: [what you say, which page of the notebook opens].
-const COUNTER := {thresh = [["물건 팔기", "sell"], ["구경하기", "goods"], ["우산 보기", "brolly"]], makima = [["옷 입어 보기", "clothes"]], gwen = [["머리 하기", "salon"]], valkyrie = [["가구, 이불, 벽지 사기", "furniture"]], hyungman = [["집 넓히기", "house"]], bongmison = [["집 넓히기", "house"]]}
+const COUNTER := {thresh = [["물건 팔기", "sell"], ["구경하기", "goods"], ["우산 보기", "brolly"]], makima = [["옷 입어 보기", "clothes"]], gwen = [["머리 하기", "salon"]], valkyrie = [["가구, 이불, 벽지 사기", "furniture"], ["집 바깥 칠하기", "paint"]], hyungman = [["집 넓히기", "house"]], bongmison = [["집 넓히기", "house"]]}
 static func asks(who: String) -> Array:
 	var l: Array = of(who).asks
 	return COUNTER.get(who, []) + l.slice(0, -1) + [["선물하기", "gift"]] + l.slice(-1)

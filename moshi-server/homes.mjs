@@ -28,15 +28,19 @@ try {
   // the yard and what grows in it
   await a.gd('go(Vector2(1.0, 5.4))'); await until(async () => (await a.gd(HOME)) === ''); await a.gd('t_nudge()'); await a.gd('t_sow("radish")'); await soon(a);
   await same('the yard after something was moved', yard, [a, b, c]); await same('and what grows', crops, [a, b, c]);
+  // painted outside: everybody sees the three colours, nobody hears what else was ever bought
+  const coat = (g) => g.gd('paint.on("minjae")'); ok('painted', await a.gd('paint.put({"roof": "bay", "door": "honey", "wall": ""}, 3050)')); ok('and another roof, the first still owned', await a.gd('paint.put({"roof": "night", "door": "honey", "wall": ""}, 2800)')); await soon(a);
+  await same('one home, one paint', coat, [a, b, c]); ok('laid on for the others', !!(await until(async () => (await b.gd('paint.laid.get(4, {})')).roof === 'night' && (await c.gd('paint.laid.get(4, {})')).door === 'honey')));
+  ok('the other roof is the owner\'s own business', !JSON.stringify(await b.gd('homes.seen.get("minjae")')).includes('bay')); ok('and a visitor paints only their own', (await b.gd('paint.page().on.roof')) === '');
   // the owner goes; the visitor stays, and is not shut in
   await into(a); await into(b); await a.gd('title.open()'); ok('the owner is gone: asleep in bed', await until(async () => (await b.gd('homes.sleeper.get("who", "")')) === 'minjae')); await same('and all is as it was', room, [b]); const kept = await room(b);
   await b.gd('shop.doing("leave")'); ok('the visitor walks out of the door', await until(async () => (await b.gd(HOME)) === '')); await into(b); ok('and in again', JSON.stringify(await room(b)) === JSON.stringify(kept));
   await a.gd('title._knock()'); await inside(a); ok('the owner is back: nobody in the bed', await until(async () => (await b.gd('homes.sleeper.is_empty()')) === true));
   // the line is lost, and things have changed meanwhile
   await a.gd('stop()'); await into(a); k.kill(); await nap(800); ok('takes something away with nobody hearing it', await a.gd('t_store("stool")')); await serve();
-  await until(async () => (await a.look()).state === 'on' && (await b.look()).state === 'on' && (await c.look()).state === 'on', 40000); await soon(a); await same('when the line is back they agree again', room, [a, b]); ok('without the stool', !JSON.stringify(await room(b)).includes('stool'));
+  await until(async () => (await a.look()).state === 'on' && (await b.look()).state === 'on' && (await c.look()).state === 'on', 40000); await soon(a); await same('when the line is back they agree again', room, [a, b]); await same('and on the paint', coat, [a, b, c]); ok('without the stool', !JSON.stringify(await room(b)).includes('stool'));
   // whoever comes later, and at another computer
-  await c.quit(); await nap(300); const d = await game('c'); await d.gd('title._knock()'); await inside(d); await into(d); await same('whoever comes later sees the same', room, [a, b, d]);
+  await c.quit(); await nap(300); const d = await game('c'); await d.gd('title._knock()'); await inside(d); await into(d); await same('whoever comes later sees the same', room, [a, b, d]); await same('and the same paint', coat, [a, b, d]);
   // nothing of it is theirs
   const all = async () => (await k.ask('/owner/export')).books.map((q) => JSON.parse(q.page)); for (const g of [b, d]) { await g.gd('net.page.changed()'); await soon(g); } await until(async () => (await all()).length === 3, 30000); // each of the others has written a page of their own by now
   const pages = await all(), clean = pages.filter((p) => p.who !== 'minjae').map((p) => [p.who, p.mine.home.size, p.mine.home.up, p.mine.home.put.length, p.mine.yard.length, p.mine.crops.length]); ok(`and nobody else's page holds a word of it: ${JSON.stringify(clean)}`, clean.length === 2 && clean.every((q) => JSON.stringify(q.slice(1)) === '[0,false,2,0,0]')); ok('nor their own books', !(await b.gd('purse.all.has("minjae")')) && !(await d.gd('purse.all.has("minjae")')));

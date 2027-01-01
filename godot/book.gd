@@ -88,6 +88,7 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
+	PaintPage.leave(self)
 	if trial:
 		main.put_on(main.me)
 	trial = {}
@@ -171,6 +172,16 @@ func _cell(p: Control, r: Rect2, on: bool, act := Callable()) -> Button:
 		b.pressed.connect(act)
 	p.add_child(b)
 	return b
+func _dot(p: Control, c: Color, r: Rect2) -> void: # a round of paint
+	var d := Panel.new()
+	var s := _style(c, int(r.size.x / 2.))
+	s.set_border_width_all(2)
+	s.border_color = Color(c.darkened(.22), .8)
+	d.add_theme_stylebox_override("panel", s)
+	d.position = r.position
+	d.size = r.size
+	d.mouse_filter = MOUSE_FILTER_IGNORE
+	p.add_child(d)
 func _money(p: Control, r: Rect2) -> void:
 	_words(p, "%s범" % Purse.num(main.purse.mine().beom), r, 26, BLUE).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
@@ -223,22 +234,26 @@ func draw_all() -> void:
 
 ## Everything about your own home on one spread: what waits in the store room, what can be bought, how the house grows.
 ## Which pages there are: at home what is yours, at the carpenter's what can be had, at the office the plans. Nothing is bought at home.
-const PAGES := {store = ["store", "quilt", "wall", "floor"], furniture = ["furniture", "quilt", "wall", "floor"], house = ["house"]}
+const PAGES := {store = ["store", "quilt", "wall", "floor"], furniture = ["furniture", "quilt", "wall", "floor", "paint"], house = ["house", "paint"], paint = ["paint", "furniture", "quilt", "wall", "floor"]}
 var pages: Array = []
 func _buying() -> bool:
 	return not "store" in pages
-const ROOMS_ := {store = "창고", furniture = "가구", quilt = "이불", wall = "벽지", floor = "바닥", house = "넓히기"}
+const ROOMS_ := {store = "창고", furniture = "가구", quilt = "이불", wall = "벽지", floor = "바닥", house = "넓히기", paint = "집 바깥"}
 func _home() -> void:
 	var m: Dictionary = main.purse.mine()
 	var h: Dictionary = main.homes.of(main.me.who)
 	var p := _sheet(Rect2(130, 70, 1340, 760))
-	_words(p, "집 넓히기" if mode == "house" else "목공방" if _buying() else main.NAMES[main.me.who] + "네 집", Rect2(48, 34, 320, 60), 46, INK, false, true)
+	_words(p, "집 넓히기" if "house" in pages else "목공방" if _buying() else main.NAMES[main.me.who] + "네 집", Rect2(48, 34, 320, 60), 46, INK, false, true)
 	var x := 336.
 	for k in pages if pages.size() > 1 else []:
 		_press(p, ROOMS_[k], Rect2(x, 40, 136, 52), func(): mode = k; sel = 0; at = 0; scroll = null; draw_all(), k == mode)
 		x += 146.
 	_money(p, Rect2(1030, 52, 220, 40))
 	_press(p, "×", Rect2(1262, 24, 52, 52), close)
+	if mode == "paint":
+		PaintPage.draw(self, p)
+		return
+	PaintPage.leave(self)
 	if mode == "house":
 		_house(p, m, h)
 		return

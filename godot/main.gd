@@ -366,7 +366,7 @@ func open_book(mode: String) -> void:
 		return
 	if play.wet or not play.job.is_empty() or not play.dip.is_empty() or not P.hop.is_empty():
 		return
-	if sea.busy() or carry.busy() or talking and not mode in ["gift", "sell", "clothes", "goods", "brolly", "salon", "furniture", "house", "stitch"]:
+	if sea.busy() or carry.busy() or talking and not mode in ["gift", "sell", "clothes", "goods", "brolly", "salon", "furniture", "house", "paint", "stitch"]:
 		return
 	begin()
 	if book.visible:
@@ -467,6 +467,7 @@ var hearth: Hearth
 var meal: Meal
 var hall: Hall
 var parcel: Parcel
+var paint: Paint
 var knack: Knack # on trial, and off in every game that is handed out
 var spring: Spring
 var lights: Lights
@@ -528,6 +529,7 @@ func _extras() -> void:
 	meal = Meal.new(self)
 	hall = Hall.new(self)
 	parcel = Parcel.new(self)
+	paint = Paint.new(self)
 	parcel.changed.connect(func(): ParcelPage.heard(book))
 	hearth = Hearth.new(self)
 	spring = Spring.new(self)
@@ -2142,6 +2144,7 @@ func tick(dt: float, now := false) -> void:
 	meal.step(dt)
 	hall.step(dt)
 	parcel.step(dt)
+	paint.step(dt)
 	spring.step(dt)
 	lights.step(dt)
 	harvest.step(dt)

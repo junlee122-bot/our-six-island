@@ -4,7 +4,7 @@ import * as T from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder, box, cyl, ball, lathe, blob, sweep, rr, rnd, clamp, lerp, smooth, signTexture } from '../kit.js';
 import * as M from './map.js';
-import { BUILD, chorong } from './build.js';
+import { BUILD, PART, chorong } from './build.js';
 import { PROPS as OLD, SOLID as HARD } from '../props.js';
 import { MORE, MORE_SOLID } from './props.js';
 const PROPS = { ...OLD, ...MORE, bedA: MORE.tulipA, bedB: MORE.tulipB, bedC: MORE.tulipC }, SOLID = { ...HARD, ...MORE_SOLID };
@@ -14,11 +14,13 @@ const put = (a) => { const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLeng
 const srgb = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055);
 function mesh(g) {
   if (!g.index) g = mergeVertices(g, 1e-4); if (!g.attributes.normal) g.computeVertexNormals();
-  const m = { v: put(new Float32Array(g.attributes.position.array)), n: put(new Float32Array(g.attributes.normal.array)) }, c = g.attributes.color, u = g.attributes.uv;
-  if (c) { const o = new Float32Array(c.count * 4); for (let i = 0; i < c.count; i++) o.set([srgb(c.getX(i)), srgb(c.getY(i)), srgb(c.getZ(i)), 1], i * 4); m.c = put(o); } if (u) m.u = put(new Float32Array(u.array));
+  const m = { v: put(new Float32Array(g.attributes.position.array)), n: put(new Float32Array(g.attributes.normal.array)) }, c = g.attributes.color, u = g.attributes.uv, pt = g.attributes.part;
+  if (c) { const o = new Float32Array(c.count * 4); for (let i = 0; i < c.count; i++) o.set([srgb(c.getX(i)), srgb(c.getY(i)), srgb(c.getZ(i)), pt ? pt.getX(i) : 1], i * 4); m.c = put(o); } if (u) m.u = put(new Float32Array(u.array));
   const s = g.index.array, ix = new Int32Array(s.length); for (let i = 0; i < s.length; i += 3) { ix[i] = s[i]; ix[i + 1] = s[i + 2]; ix[i + 2] = s[i + 1]; } m.i = put(ix); meshes.push(m); return meshes.length - 1;
 }
-const parts = (b) => Object.fromEntries(Object.entries(b.parts).map(([k, l]) => [k, mesh(mergeGeometries(l))]));
+// Of a home that can be painted each corner knows whether it is roof, wall or door: in its alpha, which nothing draws.
+const named = (l) => { if (l.some((g) => g.userData.part)) for (const g of l) g.setAttribute('part', new T.BufferAttribute(new Float32Array(g.attributes.position.count).fill(PART[g.userData.part] ?? 1), 1)); return l; };
+const parts = (b) => Object.fromEntries(Object.entries(b.parts).map(([k, l]) => [k, mesh(mergeGeometries(named(l)))]));
 
 export async function run() {
   await Promise.all([document.fonts.load('40px "Yeon Sung"', '모시회관등불잡화점낚시기록소놀이집'), document.fonts.ready]);

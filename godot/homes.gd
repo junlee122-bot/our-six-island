@@ -132,6 +132,7 @@ func clean(who: String, o) -> Dictionary:
 	if o.get("farm") is Dictionary and o.farm.get("at") is Array and o.farm.at.size() == 2 and o.farm.at.all(n) and Vector2(o.farm.at[0] - h.x, o.farm.at[1] - h.z).length() < Haul.REACH + 1.:
 		var f := Field.clean(o.farm)
 		c.farm = {at = f.at, a = f.a, n = f.n, tilled = f.tilled}
+	c.paint = Paint.clean({on = o.get("paint")}).on
 	c.wear = Mate.known(main, o.wear, who) if o.get("wear") is Dictionary else {}
 	return c
 func _leaf() -> String:

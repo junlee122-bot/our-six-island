@@ -5,7 +5,7 @@ import { theirs, wear_, type Wear } from './words.ts';
 /** The small field in a yard: the middle of its first square, how it is turned, how large, which squares are turned over. */
 export type Field = { at: number[]; a: number; n: number; tilled: number[] };
 /** `put` [what, floor, x, z, turned], `yard` [what, x, z, turned], `crops` [what, x, z, day, watered], `odd` which of the crops had their compost */
-export type Home = { size: number; up: boolean; look: Record<string, string>; put: (string | number)[][]; yard: (string | number)[][]; crops: (string | number | boolean)[][]; odd?: number[]; farm?: Field; wear: Wear };
+export type Home = { size: number; up: boolean; look: Record<string, string>; put: (string | number)[][]; yard: (string | number)[][]; crops: (string | number | boolean)[][]; odd?: number[]; farm?: Field; paint?: Record<string, string>; wear: Wear };
 const MOST = { put: 240, yard: 24, crops: 40 }; // things in a home that are shown; so one home is never more than a small word on the line
 
 const is = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -24,9 +24,10 @@ function field(v: unknown): Field | null {
 export function home(page: string, who = ''): Home {
   const p = is(JSON.parse(page)), mine = is(p.mine), h = is(mine.home), look = is(h.look), me = is(p.me);
   const crops = rows(mine.crops, 5, MOST.crops), more = is(is(mine.farm).more), farm = field(mine.farm), odd = crops.flatMap((q, i) => (more[key(q)] ? [i] : []));
+  const coat = is(is(mine.paint).on), paint = Object.fromEntries(['roof', 'door', 'wall'].filter((k) => name(coat[k])).map((k) => [k, coat[k] as string])); // what it is painted with; what else they own of it is theirs to know
   const sew = is(mine.trim)[String(me.top ?? '')];
   return {
-    ...(farm && { farm }), ...(odd.length && { odd }), // only where there is something, so that a home without a field reads as it always did
+    ...(farm && { farm }), ...(Object.keys(paint).length && { paint }), ...(odd.length && { odd }), // only where there is something, so that a home without a field reads as it always did
     size: Math.min(2, Math.max(0, Math.trunc(Number(h.size)) || 0)), up: h.up === true,
     look: Object.fromEntries(['wall', 'floor', 'quilt'].map((k) => [k, name(look[k]) ? (look[k] as string) : ''])),
     put: rows(h.put, 5, MOST.put).filter((q) => num(q[4])).map((q) => [q[0] as string, q[1] === 1 ? 1 : 0, cut(q[2]), cut(q[3]), cut(q[4])]),
