@@ -554,7 +554,7 @@ func draw(dt: float) -> void:
 		else: # along both hands, its side to you
 			var big := sz > .8
 			fish.global_basis = (q * Basis(Vector3.BACK, .16 + .1 * sin(clock * 19.) * fl) * Basis(Vector3.UP, -PI * .5)).scaled(Vector3.ONE * sz)
-			p += Vector3(0, .085, 0) + q.z * (.05 if not big else .07)
+			p += Vector3(0, .085, 0) + q.z * (.07 if big else .1 if Fish.KINDS[kind].has("flat") else .05) # a flat one lies before your hands, not in them
 			var tall := 0.
 			for r in Fish.KINDS[kind].rows:
 				tall = maxf(tall, r[1] + r[3])
