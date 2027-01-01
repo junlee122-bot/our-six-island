@@ -1,7 +1,7 @@
 extends SceneTree
 ## What the residents have between themselves (town.gd): who asks whom, that it follows from what has been, that it is written only when they really stood there,
 ## and the nine chapters of the first three stories, one a day, with what is left of them.
-##   godot --headless --path godot --script check_across.gd      (-- plan, meet, nobody, tales, hand, page or late: one part of it)
+##   godot --headless --path godot --script check_across.gd      (-- plan, meet, nobody, tales, hand, page, late or same: one part of it)
 var bad := 0
 var asked := 0
 var m: Node3D
@@ -81,6 +81,8 @@ func _go() -> void:
 		await page()
 	if want("late"):
 		await late()
+	if want("same"):
+		await same()
 	print("asked %d problems %d" % [asked, bad])
 	quit(1 if bad else 0)
 
@@ -332,7 +334,7 @@ func tales() -> void:
 
 # ---- two who have misunderstood each other: with your hand, without it, and with you gone in the middle
 func hand() -> void:
-	for way in ["hand", "looks on", "leaves", "talks"]:
+	for way in ["hand", "looks on", "leaves", "talks", "hand and goes", "hand too short"]:
 		for s in Town.tales.filter(func(q): return q.id.begins_with("CF")):
 			Kst.pin = seoul(4, 20)
 			await start("yuchan")
@@ -370,10 +372,23 @@ func hand() -> void:
 			ok("%s: they look at it and at you after two lines: %s" % [s.id, m.nearest()], t.live() and heard.size() == 2 and m.nearest() == ["across", s.acts[0].help.word])
 			ok("and nothing is changed yet", t.props[s.id].id == s.id + ".0")
 			var want_: Array = s.acts[0].lines
-			if way == "hand":
+			if way.begins_with("hand"):
 				t.pressed()
 				ok("only once", not t.live())
-				want_ = want_.slice(0, 2) + s.acts[0].help.lines
+				if way == "hand too short": # called away before the hand was there
+					await secs(.3, .05)
+					m.stop()
+					m.play.job = {}
+				else:
+					want_ = want_.slice(0, 2) + s.acts[0].help.lines
+				if way == "hand and goes": # as one walks: out of hearing before the last line
+					while not m.play.job.is_empty():
+						await secs(.05, .05)
+					var from: Vector2 = m.P.p
+					var off: Vector2 = (from - (t._where(p.a) + t._where(p.b)) * .5).normalized()
+					for j in 110:
+						at(from + off * float(j + 1) * .16)
+						await secs(.05, .05)
 			elif way == "leaves":
 				at(Vector2(0, 12))
 			elif way == "talks":
@@ -393,10 +408,11 @@ func hand() -> void:
 				if t._written():
 					break
 			var l: Array = heard.filter(func(q): return q[0] in [p.a, p.b]).map(func(q): return [q[0], q[1]])
-			if way != "leaves":
+			if not way in ["leaves", "hand and goes"]:
 				ok("%s %s: %s" % [s.id, way, l], l == want_.map(func(q): return [q[0], q[1]]))
 			ok("%s %s: for the island it is the same: %s" % [s.id, way, t._written()], t._written() and t._written()[4] == s.id + ".1" and t.acts.has(s.id + ".1"))
-			ok("your own page has your hand, or not", t.page().get("helped", {}).has(s.id) == (way == "hand"))
+			ok("%s %s: your own page has your hand, or not" % [s.id, way], t.page().get("helped", {}).has(s.id) == (way in ["hand", "hand and goes"]))
+			ok("%s %s: and that you saw the end of it, or not" % [s.id, way], t.page().get("saw", {}).has(s.id + ".1") == (not way in ["leaves", "hand and goes"]))
 			if way == "leaves":
 				await secs(1.)
 			ok("and the thing stands right: %s" % t.props[s.id].id, t.props[s.id].id == s.id + ".1")
@@ -404,7 +420,7 @@ func hand() -> void:
 			Kst.pin += 2. * 86400.
 			t.turn += 48
 			await secs(.3)
-			ok("remembered as it was", t.opening(s.after.who)[1] == [s.after.recall if way == "hand" else s.after.ordinary])
+			ok("remembered as it was", t.opening(s.after.who)[1] == [s.after.recall if way in ["hand", "hand and goes"] else s.after.ordinary])
 # ---- on your own page
 func page() -> void:
 	Kst.pin = seoul(5, 3)
@@ -489,12 +505,15 @@ func late() -> void:
 	# from the side of the second; the answer takes its time
 	var p := await until_act(behind)
 	await secs(16.8)
-	ok("heard from the second one's side: %d lines, %s" % [lines(p), t.page().get("saw", {})], lines(p) == 4 and t.page().get("saw", {}).has(p.act.id))
+	ok("heard from the second one's side: %d lines, and it waits for the island's word: %s" % [lines(p), t.page()], lines(p) == 4 and not t.page().has("saw") and t.page().get("wait", {}).get("saw", false))
+	var left: Dictionary = Purse._town(JSON.parse_string(JSON.stringify(t.page())))
+	ok("also in what is saved, if you go to bed just now: %s" % left, left.get("wait", {}).get("id", "") == p.act.id and left.wait.r == t.r)
 	ok("told once, and what it leaves not before the island says so", calls.size() == 1 and not t.done(p.act.id))
 	await secs(30.)
 	ok("half a minute without a word: they do not begin again", lines(p) == 4 and t.play.is_empty() and calls.size() == 1)
 	answer(200, {town = told()})
 	await secs(8.)
+	ok("then it is on your page", t.page().get("saw", {}).has(p.act.id) and not t.page().has("wait"))
 	ok("then it stands", lines(p) == 4 and t.done(p.act.id) and calls.is_empty() and t.owed.is_empty())
 	var other := Town.new(d)
 	other.hear(told())
@@ -516,7 +535,42 @@ func late() -> void:
 	await secs(16.8)
 	answer(409, {error = "one a day"})
 	await secs(30.)
+	ok("refused: and not on your page either", not t.page().has("saw"))
 	ok("refused: neither told nor played again", calls.is_empty() and lines(p) == 4 and t.play.is_empty() and not t.done(p.act.id))
+	# the island has written something else for this hour
+	p = await until_act(beside)
+	await secs(16.8)
+	answer(409, {error = "something else is written", town = {r = t.r, ties = {}, acts = {"HK04.1": t.r}, now = [[2, "danchu", "ttukkang", "act", "HK04.1"]]}})
+	await secs(5.)
+	ok("then that is what has been, and yours is not on your page: %s" % t.page(), t.done("HK04.1") and not t.done(p.act.id) and not t.page().has("saw") and not t.page().has("wait") and calls.is_empty())
+	# the lines: out of hearing, behind the notebook, behind the map
+	for way in ["edge", "book", "map", "moment"]:
+		p = await until_act(beside)
+		await secs(.45, .05)
+		var a := t._where(p.a)
+		var b := t._where(p.b)
+		if way == "edge": # fourteen metres and a half from both: within what used to count
+			for j in 360:
+				var v := Place.free_near((a + b) * .5 + Vector2(14.4, 0).rotated(j * TAU / 360.))
+				if minf(v.distance_to(a), v.distance_to(b)) > 14.06 and maxf(v.distance_to(a), v.distance_to(b)) < 14.94:
+					at(v)
+					break
+			ok("there is such a place", minf(m.P.p.distance_to(a), m.P.p.distance_to(b)) > 14.)
+		elif way == "map":
+			m.c.wide = true
+		else:
+			m.open_book("folk")
+		if way == "moment": # a glance at it while they speak is no harm
+			await secs(1.)
+			m.book.shut() if m.book.has_method("shut") else m.open_book("folk")
+			ok("shut again", not m.book.visible)
+		await secs(19.)
+		if calls:
+			answer(200, {town = told()})
+		await secs(1.)
+		ok("%s: it has been, and you %s seen it: %s" % [way, "have" if way == "moment" else "have not", t.page()], t.done(p.act.id) and t.page().get("saw", {}).has(p.act.id) == (way == "moment"))
+		m.c.wide = false
+		m.book.visible = false
 	# the round is over before anybody answered
 	p = await until_act(beside)
 	await secs(16.8)
@@ -559,3 +613,59 @@ func late() -> void:
 		Cast.read(was)
 		differ += int([x.a, x.b, x.at, x.yes] != [y.a, y.b, y.at, y.yes])
 	ok("the list turned round, the same two: %d of 200 differ" % differ, differ == 0)
+
+# ---- one hour, one scene, whatever day your game is from (GPT's review of 12edc41): what is to be is settled by the island before it begins
+func same() -> void:
+	var all: Array = Town.tales
+	var old: Array = all.filter(func(s): return s.id.begins_with("HK"))
+	var seen := []
+	for who_first in ["new", "old"]:
+		var island := {} # what the server would have
+		for turn_ in [who_first, "old" if who_first == "new" else "new"]:
+			Town.tales = all
+			await until_act(func(_a, _b): return Vector2(0, 12))
+			calls.clear()
+			Town.tales = all if turn_ == "new" else old
+			Kst.pin = floorf(Kst.pin / 3600.) * 3600. + Days.START[2] - 200.
+			var n := t.round_()
+			if island.is_empty():
+				island = {r = n, ties = {}, now = [], acts = {"HK02.1": n - 96, "HK04.1": n - 72, "HK01.1": n - 48}, call = []}
+			t.hear(island)
+			t.tried = 0.
+			if island.call.is_empty():
+				ok("%s: long before, nothing is settled, and nothing asked" % turn_, t.plan().is_empty() and calls.is_empty())
+			await secs(80.)
+			if island.call.is_empty():
+				ok("the first one asks, once: %d" % calls.size(), calls.size() == 1)
+				var q: Dictionary = JSON.parse_string(calls[0][2])
+				ok("%s calls %s" % [turn_, q.v], q.call == 1 and q.v == ("CF12.1" if turn_ == "new" else "HK02.2"))
+				ok("and till it is answered nobody sets out", t.plan().is_empty())
+				island.call = [[2, q.a, q.b, q.k, q.v]]
+				answer(200, {town = island})
+			else:
+				ok("the second one has heard it already, and does not ask", calls.is_empty())
+			var p := t.plan()
+			print("first %s, now %s: %s" % [who_first, turn_, p.get("act", {}).get("id", "nothing")])
+			if turn_ == "old" and who_first == "new":
+				ok("an older game that has no such story sees nothing in its place: %s" % p, p.is_empty())
+				await secs(200.)
+				ok("neither later", t.play.is_empty() and t.plan().is_empty() and calls.is_empty() and d.stop("frieren") == "" and heard.is_empty())
+			else:
+				ok("they see the same: %s" % p, p.k == "act" and p.act.id == island.call[0][4])
+				seen.append(p.act.id)
+	Town.tales = all
+	ok("whoever was first: %s" % [seen], seen == ["CF12.1", "HK02.2", "HK02.2"])
+	# going out together: also where, and whether they come along
+	await until_act(func(_a, _b): return Vector2(0, 12))
+	var n := t.round_()
+	t.hear({r = n, ties = {}, now = [], acts = {}, call = [[2, "lumi", "gwen", "ask", "race:terrace:no:0"]]})
+	var p := t.plan()
+	ok("as it was settled: %s" % p, p == {k = "ask", a = "lumi", b = "gwen", at = "race", on = "terrace", good = Town.PLACES.race.good, back = false, yes = false})
+	for c in [["lumi", "nobody", "ask", "race:terrace:no:0"], ["lumi", "gwen", "ask", "moon:terrace:no:0"], ["lumi", "gwen", "act", "HK02.1"], ["lumi", "gwen", "act", "ZZ99.1"], ["lumi", "gwen", "ask", "x"]]:
+		t.hear({r = n, ties = {}, now = [], acts = {}, call = [[2] + c]})
+		ok("what this game does not know is nothing: %s" % [c], t.plan().is_empty())
+	t.hear({r = n, ties = {}, now = [], acts = {}, call = [3, [2, "lumi"]]})
+	ok("nonsense is left out", t.keeps and t.call.is_empty())
+	t.hear({r = n, ties = {}, now = [], acts = {}})
+	ok("a server of before: each by its own book, as ever", t.plan().get("k") == "act" and t.plan().act.id == "HK02.1")
+	m.net.url = ""

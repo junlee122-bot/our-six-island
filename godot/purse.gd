@@ -394,6 +394,9 @@ static func _town(o) -> Dictionary:
 			for i in o[k]:
 				if o[k][i] is float or o[k][i] is int:
 					q[k][str(i)] = int(o[k][i])
+	var w = o.get("wait")
+	if w is Dictionary and w.get("id") is String and ["r", "day"].all(func(k): return w.get(k) is float or w.get(k) is int) and ["saw", "helped"].all(func(k): return w.get(k) is bool):
+		q.wait = {id = w.id, r = int(w.r), day = int(w.day), saw = w.saw, helped = w.helped} # seen, and the island has not said yet that it was so
 	return q
 ## The only friend anything has ever happened to, or "".
 func only() -> String:

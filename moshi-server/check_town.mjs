@@ -19,10 +19,10 @@ const seoul = (y, m, d, h = 12, mi = 0, s = 0) => Date.UTC(y, m - 1, d, h - 9, m
 
 { // ---- hour by hour
   const sql = nothing(), s = new Town(sql), t0 = seoul(2027, 5, 3, 9), r = roundOf(t0), at = (n, i, x = 200) => (r + n) * ROUND + (START[i] + x) * 1000, say = (n, i, a, b, k, v, x) => s.do({ r: r + n, i, a, b, k, v }, at(n, i, x));
-  ok('nothing to begin with', JSON.stringify(s.state(t0)) === JSON.stringify({ r, ties: {}, now: [], acts: {} }));
+  ok('nothing to begin with', JSON.stringify(s.state(t0)) === JSON.stringify({ r, ties: {}, now: [], acts: {}, call: [] }));
   ok('the hour of it', say(0, 0, 'gabung', 'charong', 'ask', 'no', 44) === 'not the hour' && say(0, 0, 'gabung', 'charong', 'ask', 'no', LONG + 31) === 'not the hour' && s.do({ r: r - 1, i: 0, a: 'gabung', b: 'charong', k: 'ask', v: 'no' }, at(0, 0)) === 'not the hour' && s.do({ r: r + 1, i: 0, a: 'gabung', b: 'charong', k: 'ask', v: 'no' }, at(0, 0)) === 'not the hour');
   ok('nonsense', [['gabung', 'gabung', 'ask', 'yes'], ['Gabung', 'charong', 'ask', 'yes'], ['', 'charong', 'ask', 'yes'], [null, 'charong', 'ask', 'yes'], ['gabung', 'charong', 'hug', 'yes'], ['gabung', 'charong', 'pair', 'no'], ['gabung', 'charong', 'act', 'HK2.1'], ['gabung', 'charong', 'act', 'HK02.0'], ['gabung', 'charong', 'ask', 'maybe'], ['a'.repeat(25), 'charong', 'ask', 'yes']].every((q) => say(0, 0, ...q) !== '') && [-1, 3, 1.5, '0', undefined].every((i) => s.do({ r, i, a: 'gabung', b: 'charong', k: 'ask', v: 'yes' }, at(0, 0)) !== '') && !s.state(at(0, 0)).now.length);
-  ok('said', say(0, 0, 'gabung', 'charong', 'ask', 'no') === '' && say(0, 0, 'gabung', 'charong', 'ask', 'no') === ''); ok('the first word counts', say(0, 0, 'lumi', 'gwen', 'ask', 'yes') === '' && s.state(at(0, 0)).now.join() === '0,gabung,charong,ask,no');
+  ok('said', say(0, 0, 'gabung', 'charong', 'ask', 'no') === '' && say(0, 0, 'gabung', 'charong', 'ask', 'no') === ''); ok('the first word counts, and the second is told so', say(0, 0, 'lumi', 'gwen', 'ask', 'yes') === 'something else is written' && s.state(at(0, 0)).now.join() === '0,gabung,charong,ask,no');
   ok('until the round is over it is not yet a memory', !Object.keys(s.state(at(0, 2)).ties).length); ok('then it is', JSON.stringify(s.state(at(1, 0)).ties) === JSON.stringify({ 'charong:gabung': [0, 1, r, 'gabung', 'no'] }) && !s.state(at(1, 0)).now.length);
   ok('reading writes nothing', sql.exec('SELECT r FROM ties').toArray().length === 0);
   say(1, 1, 'charong', 'gabung', 'ask', 'yes'); say(2, 0, 'gabung', 'charong', 'pair', 'yes'); ok('laid together', sql.exec('SELECT r FROM met').toArray().length === 1 && JSON.stringify(s.state(at(3, 0)).ties['charong:gabung']) === JSON.stringify([2, 1, r + 2, 'gabung', 'yes']));
@@ -34,6 +34,21 @@ const seoul = (y, m, d, h = 12, mi = 0, s = 0) => Date.UTC(y, m - 1, d, h - 9, m
   ok('told twice, it has been once', say(5, 1, 'charong', 'frieren', 'act', 'HK02.1') === '' && !s.state(at(5, 1)).now.length);
   const five = [seoul(2027, 5, 4, 4, 13), seoul(2027, 5, 4, 5, 13)], two = five.map((t) => s.do({ r: roundOf(t), i: 1, a: 'frieren', b: 'gabung', k: 'act', v: 'HK02.2' }, t)); ok(`before five it is still the same day: ${two}`, two.join() === 'one a day,');
   ok('it counts between the two as well', s.state(five[1] + ROUND).ties['frieren:gabung'][0] === 1);
+  { // two games of different days (from GPT's review of 12edc41): what is to be is settled once, before it begins, whoever comes first
+    for (const [first, second] of [['CF12.1', 'HK02.2'], ['HK02.2', 'CF12.1']]) {
+      const two = nothing(), w = new Town(two), cast = { 'CF12.1': ['valkyrie', 'ttukkang'], 'HK02.2': ['frieren', 'gabung'], 'HK02.1': ['charong', 'frieren'] }, n = r + 90, T = (h, x) => (n + h) * ROUND + (START[2] + x) * 1000;
+      const go = (h, v, x, call) => w.do({ r: n + h, i: 2, a: cast[v][0], b: cast[v][1], k: 'act', v, ...(call ? { call: 1 } : {}) }, T(h, x));
+      ok('one before', go(0, 'HK02.1', 200) === ''); ok('not yet, and not for another hour', go(24, first, -151, 1) === 'not the hour' && go(25, first, 100, 1) === '' && w.state(T(24, 0)).call.length === 0);
+      ok(`called: ${first}`, go(48, first, -149, 1) === '' && go(48, first, -149, 1) === ''); const c = w.state(T(48, 0)).call;
+      ok('the second says something else, and hears what it is', go(48, second, -100, 1) === '' && JSON.stringify(w.state(T(48, 0)).call) === JSON.stringify(c) && c.length === 1 && c[0][4] === first);
+      ok('what was not called is not written, either', go(48, second, 145) === 'something else was called' && !w.state(T(48, 150)).now.length && !(second in w.state(T(48, 150)).acts));
+      ok('what was, is, however often it is said', go(48, first, 145) === '' && go(48, first, 146) === '' && w.state(T(48, 150)).acts[first] === n + 48); ok('and a third who has it wrong is told so', go(48, second, 150) === 'something else is written');
+      ok('an hour later nothing of it is left', w.state(T(49, 0)).call.length === 0 && go(49, second, -10, 1) === 'one a day' && !('called' in JSON.parse(dump(two, 7))) && whole(JSON.parse(dump(two, 7))) === '');
+    }
+    const two = nothing(), w = new Town(two), n = r + 90, T = (x) => n * ROUND + (START[2] + x) * 1000, go = (o, x = 0) => w.do({ r: n, i: 2, a: 'lumi', b: 'gwen', k: 'ask', ...o }, T(x));
+    ok('nonsense is not called', ['yes', 'race:track:maybe:0', 'race:track:yes:2', 'Race:track:yes:0', null, 3].every((v) => go({ v, call: 1 }) === 'nothing we know') && go({ k: 'pair', v: 'yes', call: 1 }) === 'nothing we know' && go({ k: 'act', v: 'HK02.2', call: 1 }) === 'not before the one before');
+    ok('two who go out', go({ v: 'race:terrace:no:0', call: 1 }) === '' && w.state(T(0)).call.join() === '2,lumi,gwen,ask,race:terrace:no:0'); ok('and as it was called, so it is', go({ v: 'yes' }, 100) === 'something else was called' && go({ a: 'naru', v: 'no' }, 100) === 'something else was called' && go({ v: 'no' }, 100) === '');
+  }
   // copies
   const c = JSON.parse(dump(sql, 7)), other = nothing(); ok('a copy has it', whole(c) === '' && c.acts.length === 2 && c.met.length >= 1); putBack(other, c); ok('and it comes back letter for letter', dump(other, 7) === dump(sql, 7));
   const old = JSON.parse(dump(nothing(), 7)); ok('one from before there was any is whole', whole(old) === '' && !('acts' in old));
@@ -69,7 +84,7 @@ try {
   // the same computer twice, and one who says it from the older line
   const again = await a.walk(keys.dowon); await nap(150); ok('one friend, one line', one.ws.readyState > 1);
   const l = await Promise.all([keys.dowon, keys.minseo, keys.dowon, keys.minseo].map((k, n) => a.call('/town', k, n % 2 ? { ...q, a: 'lumi', b: 'gwen', v: 'yes' } : q))); await nap(200);
-  ok('both say what they saw: one of them is written, and both hear which', l.every((x) => x.status === 200 && JSON.stringify(x.town) === JSON.stringify(l[0].town)) && l[0].town.now.length === 1 && two.got.filter((m) => m.t === 'town').length === 1);
+  ok('both say what they saw: one of them is written, and both hear which', l.every((x) => JSON.stringify(x.town) === JSON.stringify(l[0].town)) && l.filter((x) => x.status === 200).length === 2 && l.filter((x) => x.status === 409 && x.error === 'something else is written').length === 2 && l[0].town.now.length === 1 && two.got.filter((m) => m.t === 'town').length === 1);
   again.ws.close(); await nap(200); ok('while one is still here it goes on', (await a.call('/town', keys.minseo, q)).status === 200); ok('not for one who has gone', (await a.call('/town', keys.dowon, q)).error === 'not here'); two.ws.close(); await nap(200);
   const { status, ...before } = await a.call('/owner/export', OWNER); ok('it is in the copy', status === 200 && before.met.length === 1 && whole(before) === '');
   // the last one has gone and the server falls over; a month later two come at once

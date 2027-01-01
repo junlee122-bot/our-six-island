@@ -14,6 +14,7 @@ const ALONE := 390. # how long the other one stays where they are
 const NEAR := 9.
 const WAITS := 330. # a chapter waits so long for one of the friends to come by; then it is said without
 const LINE := 3.4
+const READ := 1. # seconds of a line before your eyes that make it a line you have seen
 const ACT := 1.9 # a breath after the last line of a chapter
 const HAND := 8. # how long they look at the thing, and a friend who stands by may lend a hand; then they put it right themselves
 const FACE := {calm = "", laugh = "laugh", gasp = "gasp", shy = "shy", sad = "sad"}
@@ -50,6 +51,9 @@ var props := {}
 var beat := 1.
 var asking := false
 var tried := 0.
+var keeps := false # the server settles beforehand what an hour is to see (an older one does not)
+var call := [] # what it said so far: [i, a, b, kind, v]
+const EARLY := 140. # seconds before the time of it that it is asked
 var owed := [] # what you have seen the end of and the island has not yet answered: [round, a, b, kind, v]
 
 func _init(d: Days) -> void:
@@ -66,6 +70,8 @@ static func clean(o) -> Dictionary: # the same from a server and from your own p
 	var q := {r = -1, ties = {}, now = [], acts = {}}
 	if not o is Dictionary:
 		return q
+	if o.get("call") is Array:
+		q.call = o.call.filter(func(c): return c is Array and c.size() == 5 and _whole(c[0]) and c.slice(1).all(func(v): return v is String))
 	if _whole(o.get("r")):
 		q.r = int(o.r)
 	for k in o.ties if o.get("ties") is Dictionary else {}:
@@ -88,7 +94,10 @@ func _take(q: Dictionary) -> void:
 	ties = q.ties
 	now = q.now
 	acts = q.acts
+	keeps = q.has("call")
+	call = q.get("call", [])
 	_for = []
+	_settle()
 func page() -> Dictionary:
 	return main.purse.mine().get("town", {})
 ## Your own page: with a server only what you have seen; without one all of it.
@@ -113,6 +122,7 @@ func _fold(n: int) -> void:
 		var no: bool = m[3] == "ask" and m[4] == "no"
 		ties[k] = [t[0] + int(not no), t[1] + int(no), r, m[1], "no" if no else "yes"]
 	now = []
+	call = []
 	r = n
 	_for = []
 	turned = ""
@@ -165,14 +175,52 @@ func plan() -> Dictionary: # {k: "act" | "ask", a, b, at, yes, on, act}
 	if key == _for:
 		return _plan
 	_for = key
-	_plan = {}
+	_plan = _called() if main.net.url and here and keeps else _guess()
+	return _plan
+## As it was settled for everybody. {} while nobody has yet, and if this game does not know it: then nothing is seen here, and never something else than at a friend's.
+func _called() -> Dictionary:
+	for c in call:
+		if int(c[0]) != I or not Cast.has(c[1]) or not Cast.has(c[2]):
+			continue
+		if c[3] == "act":
+			for s in tales:
+				for q in s.acts:
+					if q.id == c[4] and q.who == [c[1], c[2]] and PLACES.has(q.at):
+						return {k = "act", a = c[1], b = c[2], at = q.at, act = q}
+		elif c[3] == "ask":
+			var v: PackedStringArray = str(c[4]).split(":")
+			if v.size() == 4 and PLACES.has(v[0]) and PLACES.has(v[1]) and [c[1], c[2]].all(func(w): return Cast.temper(w).has("back")):
+				return {k = "ask", a = c[1], b = c[2], at = v[0], on = v[1], good = PLACES[v[0]].good, back = v[3] == "1", yes = v[2] == "yes"}
+	return {}
+## A while before it is time: what it would be by your own book. Whoever is the first to say so has said it for all.
+func _ask_ahead() -> void:
+	var t := u()
+	if not (main.net.url and here and keeps) or asking or tried > 0. or t < -EARLY or t > LATE or _written():
+		return
+	_fold(round_())
+	if call.any(func(c): return int(c[0]) == I):
+		return
+	var p := _guess()
+	if p.is_empty():
+		tried = 20.
+		return
+	asking = true
+	tried = 6.
+	main.net.ask("/town", HTTPClient.METHOD_POST, JSON.stringify({r = r, i = I, a = p.a, b = p.b, k = p.k, v = p.act.id if p.k == "act" else "%s:%s:%s:%d" % [p.at, p.on, "yes" if p.yes else "no", int(p.back)], call = 1}), func(st, o):
+		asking = false
+		if st >= 400 and st < 500:
+			tried = 60.
+		if o is Dictionary and o.has("town") and main.net.newer(o, "town"):
+			hear(o.town))
+func _guess() -> Dictionary:
+	var n := round_()
+	var out: Array = days.out_today()
 	var act := due()
 	if act:
-		_plan = {k = "act", a = act.who[0], b = act.who[1], at = act.at, act = act}
-		return _plan
+		return {k = "act", a = act.who[0], b = act.who[1], at = act.at, act = act}
 	var l := folk().filter(func(w): return not w in out and days.fair(w).is_empty())
 	if l.size() < 2:
-		return _plan
+		return {}
 	var a := ""
 	var b := ""
 	var back := ""
@@ -205,8 +253,7 @@ func plan() -> Dictionary: # {k: "act" | "ask", a, b, at, yes, on, act}
 	at = [at[_noise(n, "at") % at.size()]]
 	var on: Array = PLACES.keys().filter(func(q): return q != at[0] and Vector2(PLACES[q].at[0][0] - PLACES[at[0]].at[0][0], PLACES[q].at[0][1] - PLACES[at[0]].at[0][1]).length() < 75.)
 	on.sort_custom(func(p, q): return _noise(n, "on" + p) + PLACES[p].loud < _noise(n, "on" + q) + PLACES[q].loud)
-	_plan = {k = "ask", a = a, b = b, at = at[0], on = on[0] if on else at[0], good = good, back = back != "", yes = back != "" or fancy(a, b, at[0]) >= 58}
-	return _plan
+	return {k = "ask", a = a, b = b, at = at[0], on = on[0] if on else at[0], good = good, back = back != "", yes = back != "" or fancy(a, b, at[0]) >= 58}
 static func ready_for(m: Node3D, w: String) -> bool: # for your eyes they may have something else to do
 	var s: Story = m.story
 	return not (s.running() and s.who == w) and not (w == "mongeul" and (s.hung or s.visit.stage != "" or s.visit.wants()))
@@ -265,9 +312,10 @@ func _free() -> bool: # you, to look on
 	return not main.talking and not main.shop.inside() and not main.title.visible and not main.story.running()
 func _close(w: String, far := NEAR) -> bool:
 	return _free() and main.P.p.distance_to(_where(w)) < far
+const HEARD := 14. # from so far their words can be read
 func _say(w: String, s: String, mood := "", clip := "") -> void:
 	var f := _fig(w)
-	if _close(w, 14.):
+	if _close(w, HEARD):
 		main.hud.bubble(w, s)
 	if clip and f.clip == "":
 		f.clip = clip
@@ -282,6 +330,7 @@ func _still() -> void: # nobody goes on standing with a hand at their ear
 func step(dt: float) -> void:
 	var before := _u
 	_u = days.since()
+	_ask_ahead()
 	if not main.net.url: # rounds of your own
 		var hour := floori(Kst.now() / Net.DAYS)
 		if mine != main.me.who:
@@ -294,6 +343,7 @@ func step(dt: float) -> void:
 	beat += dt
 	if beat > 1.:
 		beat = fmod(beat, 1.)
+		_settle()
 		_props()
 	_errand(dt)
 	if main.sky.time != "day" or main.title.visible or not main.started:
@@ -352,9 +402,14 @@ func _on(dt: float) -> void: # line after line
 		play.hold += dt
 	else:
 		play.t += dt
-	play.near = play.near and (_close(p.a, 15.) or _close(p.b, 15.))
+	if play.get("hand", false) and not play.get("gave", false) and main.play.job.is_empty() and play.l != p.act.lines: # called away before it was done: they see to it themselves
+		play.l = p.act.lines
 	var i := floori(play.t / pace)
+	if i == play.i and i >= 0 and i < play.l.size() and _close(play.l[i][0], HEARD) and main.hud.sheets.has(play.l[i][0]) and main.c.o <= .25 and not main.book.visible:
+		play.read = play.get("read", 0.) + dt # it hangs there, and neither the map nor your notebook is over it
 	if i > play.i:
+		play.near = play.near and (play.i < 0 or play.get("read", 0.) >= READ)
+		play.read = 0.
 		play.i = i
 		_still()
 		if i < play.l.size():
@@ -366,17 +421,29 @@ func _on(dt: float) -> void: # line after line
 	if play.t < pace * play.l.size() + (ACT if play.id == "act" else 0.):
 		return
 	_still()
-	if play.id == "act" and play.near:
-		var o: Dictionary = main.purse.mine().get_or_add("town", {})
-		o.get_or_add("saw", {})[p.act.id] = Kst.day()
-		if play.hand:
-			o.get_or_add("helped", {})[p.act.id.get_slice(".", 0)] = Kst.day()
+	if play.id == "act" and (play.near or play.get("gave", false)):
+		main.purse.mine().get_or_add("town", {}).wait = {id = p.act.id, r = r, day = Kst.day(), saw = play.near, helped = play.get("gave", false)}
 	over = "%s%d" % [play.id, r]
 	var q := play
 	play = {}
 	_report(I, p.a, p.b, "act" if q.id == "act" else "ask", p.act.id if q.id == "act" else "yes" if p.yes else "no")
-	if q.id == "act" and q.near:
-		main.keep()
+	_settle()
+## What you saw and what you did stand apart: whoever lent a hand and went on has lent it all the same, and whoever heard only the first line does not know how it ended.
+## And it is on your page only when the island has the very chapter in its book for that hour. Till then it waits, also over a night.
+func _settle() -> void:
+	var o: Dictionary = page()
+	if not o.get("wait") is Dictionary or main.net.url and not here:
+		return
+	var w: Dictionary = o.wait
+	if acts.get(w.id, -1) == int(w.r):
+		if w.saw:
+			o.get_or_add("saw", {})[w.id] = int(w.day)
+		if w.helped:
+			o.get_or_add("helped", {})[str(w.id).get_slice(".", 0)] = int(w.day)
+	elif r <= int(w.r) and not (r == int(w.r) and _written()):
+		return
+	o.erase("wait")
+	main.keep()
 ## The two who chat by themselves get to know each other as well, once a day.
 func _pairs() -> void:
 	var l: Array = Days.today(days.day())
@@ -512,7 +579,10 @@ func pressed() -> void:
 		play.l = play.l.slice(0, 2) + play.p.act.help.lines
 		main.stop()
 		main.face(main.P, props[k].p if props.has(k) else _where(play.p.b))
-		main.play._work("pat", Callable(), .9)
+		var mine_ := play
+		main.play._work("pat", func(): # the hand is lent when it has touched the thing, not when it was offered; from there on you may go
+			if is_same(play, mine_):
+				play.gave = true, .9)
 		return
 	main.stop()
 	main.face(main.P, props[k].p)
