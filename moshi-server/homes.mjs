@@ -18,7 +18,7 @@ try {
   // the home is dressed and made larger while one of the others stands in it
   await a.gd('purse.mine().set("beom", 400000)'); await into(b); await into(a);
   for (const w of ['stool', 'piano', 'floorlamp', 'bigplant']) { ok(`buys ${w}`, await a.gd(`homes.buy("${w}")`)); ok(`and sets it down`, await a.gd(`homes.take_out("${w}")`)); }
-  await soon(a); ok('five things stand there', (await room(a)).length === 5); await same('the one who is visiting sees them come', room, [a, b]); await same('and the one outside knows of them', book, [a, b, c]);
+  await soon(a); ok('six things stand there', (await room(a)).length === 6); await same('the one who is visiting sees them come', room, [a, b]); await same('and the one outside knows of them', book, [a, b, c]);
   ok('nobody but the owner moves them', !(await b.gd('homes.mine()')) && (await b.gd('haul.near(P.p, P.a, 4.0).is_empty()')));
   ok('the walls move out', await a.gd('homes.build("size")')); ok('and there is an upstairs', await a.gd('homes.build("up")')); await soon(a);
   await same('as large for everybody', size, [a, b, c]); ok('the visitor is still in it, on their feet', (await b.gd(HOME)) === 'home4' && (await b.gd('homes.shell("home4")')) === 'home2' && (await b.gd('Place.stand(P.p, 0.15)')) !== false);
@@ -39,7 +39,7 @@ try {
   await c.quit(); await nap(300); const d = await game('c'); await d.gd('title._knock()'); await inside(d); await into(d); await same('whoever comes later sees the same', room, [a, b, d]);
   // nothing of it is theirs
   const all = async () => (await k.ask('/owner/export')).books.map((q) => JSON.parse(q.page)); for (const g of [b, d]) { await g.gd('net.page.changed()'); await soon(g); } await until(async () => (await all()).length === 3, 30000); // each of the others has written a page of their own by now
-  const pages = await all(), clean = pages.filter((p) => p.who !== 'minjae').map((p) => [p.who, p.mine.home.size, p.mine.home.up, p.mine.home.put.length, p.mine.yard.length, p.mine.crops.length]); ok(`and nobody else's page holds a word of it: ${JSON.stringify(clean)}`, clean.length === 2 && clean.every((q) => JSON.stringify(q.slice(1)) === '[0,false,1,0,0]')); ok('nor their own books', !(await b.gd('purse.all.has("minjae")')) && !(await d.gd('purse.all.has("minjae")')));
+  const pages = await all(), clean = pages.filter((p) => p.who !== 'minjae').map((p) => [p.who, p.mine.home.size, p.mine.home.up, p.mine.home.put.length, p.mine.yard.length, p.mine.crops.length]); ok(`and nobody else's page holds a word of it: ${JSON.stringify(clean)}`, clean.length === 2 && clean.every((q) => JSON.stringify(q.slice(1)) === '[0,false,2,0,0]')); ok('nor their own books', !(await b.gd('purse.all.has("minjae")')) && !(await d.gd('purse.all.has("minjae")')));
   for (const [i, g] of [a, b, c, d].entries()) ok(`no errors in ${'abcd'[i]}: ${g.errors.slice(0, 4).join(' | ')}`, !g.errors.length);
 } catch (x) { k.bad++; console.log('BAD it broke off:', x); console.log(k.log.slice(-800)); }
 await k.done();

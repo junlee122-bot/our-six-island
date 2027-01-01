@@ -56,7 +56,7 @@ func _go() -> void:
 	for who in m.FRIENDS:
 		m.become(who)
 		var h: Dictionary = m.haul.home(who)
-		for k in Haul.KINDS.keys().filter(func(q): return not Haul.KINDS[q].has("price") and not Haul.KINDS[q].has("gift")): # the furniture is for indoors: check_home
+		for k in Haul.KINDS.keys().filter(func(q): return not Haul.KINDS[q].has("price") and not Haul.KINDS[q].has("gift") and q != "kitchen"): # the furniture is for indoors: check_home
 			var it := thing(k)
 			ok("%s has a place for the %s" % [who, k], it.p != Vector2.ZERO and m.haul.fits(it, it.p, it.a))
 			if it.p == Vector2.ZERO:
