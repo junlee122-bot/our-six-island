@@ -88,7 +88,7 @@ func _go() -> void:
 		return m.isle.mats[k].get_shader_parameter(p)
 	ok("snow still lies under a clear sky %.2f" % m.sky.lie, m.sky.lie > .9 and m.sky.snow == 0. and absf(of.call("land", "lie") - Season.cover(m.sky.lie)) < .01)
 	ok("the trees are bare", of.call("tree cherry", "bare") > .9 and of.call("tree cherry", "k_tree") == 1. and of.call("land", "litter") > 0.)
-	ok("nobody wears it", not m.P.fig.parts.scarf.visible and m.isle.mats.keys().filter(func(k): return k.begins_with("c_") and of.call(k, "lie") != null).is_empty())
+	ok("nobody wears it", not m.P.fig.parts.scarf.visible and m.isle.mats.keys().filter(func(k): return k.begins_with("c_") and of.call(k, "lie") != null and of.call(k, "lie") > .21).is_empty())
 	ok("one can make a snowball of what lies there", m.play.offer_last()[0] == "snow")
 	# a story's own weather leaves everyone's ground alone
 	m.sky.scene_sky = "rain"

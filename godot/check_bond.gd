@@ -176,7 +176,7 @@ func _init() -> void:
 		for w in all:
 			for t in 2:
 				var q := b.opening(w)
-				ok("%s says something on day %d (%s)" % [w, d, q.key], not q.l.is_empty() and str(q.l[0]).length() > 1 and not "{" in str(q.l))
+				ok("%s says something on day %d (%s)" % [w, d, q.key], not q.l.is_empty() and str(q.l[0]).length() > 1 and q.l.all(func(s): return not "{" in Faces.named(s)[1]))
 				if q.key and not q.key in ["rain", "snow"]:
 					var at: String = w + q.key
 					if said.has(at) and d - said[at] < Bond.AGAIN:

@@ -36,6 +36,12 @@ const when = (t, n) => (t ? t.split(',').map((k) => WHEN[k.trim()] ?? (() => { t
 for (const [n, s, w, a, h1, b, h2, c] of rows(faces['철마다 한 번']).slice(1)) (moments.season[HERE[n] ?? GUESTS[n]] ??= {})[SEASON[s]] = { when: when(w, n), say: [a, b, c], hand: [h1, h2] };
 for (const [n, s, w, need, first, h, a, b, c] of rows(faces['손을 보탠 날']).slice(1)) (moments.help[HERE[n] ?? GUESTS[n]] ??= {})[SEASON[s]] = { when: when(w, n), need: +need, say: [first, a, b, c], hand: [h, '', ''] };
 for (const n of [...Object.values(HERE), ...Object.values(GUESTS)]) if (!moments.season[n]?.summer || !moments.season[n]?.winter) throw Error(`${n}: no scene for a season`);
-await mkdir(out, { recursive: true }); await writeFile(new URL('moments.json', out), JSON.stringify(moments)); await writeFile(new URL('before.json', out), JSON.stringify(before)); await writeFile(new URL('lines.json', out), JSON.stringify(lines)); await writeFile(new URL('letters.json', out), JSON.stringify(letters));
+/** What they say of the weather on you and of a mouthful (44-weather-and-a-bite.md). */
+const climate = {}, sky = parts(await md('44-weather-and-a-bite.md'), '##'), HOW = { 차분: 'calm', 웃음: 'laugh', 놀람: 'gasp' }, SKY = { '비 맞은 머리': 'rain_no_umbrella', '옷깃의 눈': 'snow_collar', '떨 때': 'shiver', '불 앞에서': 'hearth_melt', 낙엽: 'autumn_leaf', '비 갠 뒤': 'after_rain' }, BITE = { 끄덕: 'nod', 들썩: 'bounce', 권하기: 'offer', 안듯이: 'sip' };
+const known = (o, k, n) => o[k] ?? (() => { throw Error(`${n}: what is "${k}"?`); })();
+for (const [n, k, f, t] of rows(sky['날씨 한마디']).slice(1)) (climate[HERE[n] ?? GUESTS[n]] ??= {})[known(SKY, k, n)] = [t, known(HOW, f, n)];
+for (const [n, k, f, t] of rows(sky['맛있는 한입']).slice(1)) climate[HERE[n] ?? GUESTS[n]].taste = [t, known(HOW, f, n), known(BITE, k, n)];
+for (const n of [...Object.values(HERE), ...Object.values(GUESTS)]) if (Object.keys(climate[n] ?? {}).length !== 7) throw Error(`${n}: not all seven words about weather and food`);
+await mkdir(out, { recursive: true }); await writeFile(new URL('climate.json', out), JSON.stringify(climate)); await writeFile(new URL('moments.json', out), JSON.stringify(moments)); await writeFile(new URL('before.json', out), JSON.stringify(before)); await writeFile(new URL('lines.json', out), JSON.stringify(lines)); await writeFile(new URL('letters.json', out), JSON.stringify(letters));
 const n = (o) => Object.values(o).reduce((a, v) => a + Object.keys(v).length, 0); console.log(`residents ${Object.keys(lines).length}, lines ${n(lines)}, letters ${n(letters)}, chapters ${Object.values(stories).flat().length}, before ${n(before)}`); console.log(`waiting (${waits.length}):\n  ${waits.join('\n  ')}`);
 export { lines, letters, stories };

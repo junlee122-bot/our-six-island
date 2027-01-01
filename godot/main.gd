@@ -399,6 +399,7 @@ func give(i: int) -> void:
 		hud.box.visible = true
 		show_lines([Goods.thanks(mate.who, k, NAMES.get(me.who, ""))], func(): carry.drop(); choices())))
 	bond.gave(mate.who, k)
+	bite.owe(mate, k)
 	book.close()
 	hud.box.visible = false
 	keep()
@@ -440,6 +441,8 @@ var lights: Lights
 var harvest: Harvest
 var letters: Letters
 var moments: Moments
+var damp: Damp
+var bite: Bite
 var morrow: Morrow
 var news: News
 var tea := 0 # sips left in your cup
@@ -497,6 +500,8 @@ func _extras() -> void:
 	harvest = Harvest.new(self)
 	letters = Letters.new(self)
 	moments = Moments.new(self)
+	damp = Damp.new(self)
+	bite = Bite.new(self)
 	morrow = Morrow.new(self)
 	letters.changed.connect(func(): LetterPage.heard(book))
 	add_child(net)
@@ -902,7 +907,7 @@ func _catching(dt: float) -> void:
 	alone -= dt
 	if alone <= 0.:
 		alone = randf_range(7., 16.)
-		var l := crowd.filter(func(q): return q.p.distance_to(P.p) < 15. and q.p.distance_to(P.p) > 2.4 and q.act in ["idle", "sit"] and q.fig.feel == "" and not (talking and mate.who == q.who))
+		var l := crowd.filter(func(q): return q.p.distance_to(P.p) < 15. and q.p.distance_to(P.p) > 2.4 and q.act in ["idle", "sit"] and q.fig.feel == "" and not bite.at(q) and not (talking and mate.who == q.who))
 		if l:
 			var q: Dictionary = l.pick_random()
 			var own: Array = Feel.own(q.who)[3]
@@ -1599,7 +1604,7 @@ func _steps(dt: float) -> void:
 			d = Vector2.ZERO
 		elif P.act != "idle":
 			stop()
-		if P.fig.clip in ["sip", "set", "shake", "hide"] and not play.wet:
+		if P.fig.clip in ["sip", "set", "shake", "hide", "brush", "shiver"] and not play.wet:
 			P.fig.clip = ""
 	if ride.step in ["up", "off"]:
 		if d != Vector2.ZERO:
@@ -1975,7 +1980,7 @@ func tick(dt: float, now := false) -> void:
 	move_gab(dt)
 	var pt := P.fig.parts
 	pt.scarf.visible = cold
-	pt.umbrella.visible = pours and not story.seeds.cover and not P.act in ["fish", "eat", "dance", "sit", "lean", "push", "haul", "work", "tune", "swim", "ride"] and not haul.busy() and tea == 0 and P.fig.tool_k == "" and title.boarding.page == "" or book.under()
+	pt.umbrella.visible = pours and not story.seeds.cover and not damp.caught and not P.act in ["fish", "eat", "dance", "sit", "lean", "push", "haul", "work", "tune", "swim", "ride"] and not haul.busy() and tea == 0 and P.fig.tool_k == "" and title.boarding.page == "" or book.under()
 	pt.rod.visible = false
 	sea.step(dt)
 	_spin(dt)
@@ -2036,6 +2041,8 @@ func tick(dt: float, now := false) -> void:
 	net.step(dt)
 	news.step(dt)
 	feast.step(dt)
+	damp.step(dt)
+	bite.step(dt)
 	hearth.step(dt)
 	meal.step(dt)
 	hall.step(dt)

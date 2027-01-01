@@ -11,6 +11,8 @@ uniform sampler2D hang : filter_nearest, repeat_disable; uniform float hangs = 0
 // Eyes that close and mouths that open, laid over the painted face: the drawing under them never changes.
 // Every face is painted straight from the front, so a place on the picture is a place on the face, in metres.
 uniform float soot = 0.; uniform float face = 0.; instance uniform vec4 lids = vec4(0.); instance uniform vec4 lips = vec4(0.);
+instance uniform vec2 damp = vec2(-1.); // how wet this one is, and how much snow is on them (damp.gd); below nothing: as it rains and snows
+varying vec3 op;
 varying vec3 wn; varying vec3 wp;
 vec3 near_skin(vec2 at) { return textureLod(tex, vec2((at.x + .36) / .72, (1.54 - at.y) / .72), 4.).rgb; }
 // Soot: a thumb on the nose, a swipe on each cheek, one over the brow, two small spots. The skin between stays as clean as it was.
@@ -52,7 +54,7 @@ vec3 feel(vec3 c, vec2 q, vec3 brown) {
 	float blush = lids.w * (1. - smoothstep(.2, 1., length((vec2(abs(q.x) - .165, q.y - .955)) / vec2(.085, .05))));
 	return mix(c, c * vec3(1.02, .62, .6), blush * .75);
 }
-void vertex() { VERTEX -= NORMAL * slim;
+void vertex() { VERTEX -= NORMAL * slim; op = VERTEX;
 	if (hangs > .5) { float w = texelFetch(hang, ivec2(VERTEX_ID % 256, VERTEX_ID / 256), 0).r; VERTEX += swing * w; VERTEX.y += dot(swing.xz, swing.xz) * w * w * 1.6; }
  wn = normalize(mat3(MODEL_MATRIX) * NORMAL); wp = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; }
 void fragment() {
@@ -67,9 +69,10 @@ void fragment() {
 		float e = UV.x < .5 ? lids.x : lids.y; NORMAL = normalize(mix(NORMAL, TANGENT, e)); }
 	if (face > .5) { c = feel(c, vec2(UV.x * .72 - .36, 1.54 - UV.y * .72), vec3(.035, .012, .01)); }
 	if (soot > .01 && face > .5) { c = mix(c, vec3(.06, .052, .05), dabs(vec2(UV.x * .72 - .36, 1.54 - UV.y * .72)) * soot); }
-	c *= tint; c *= 1. - g_wet * .14;
-	float s = .55 * smoothstep(.55, .95, wn.y + (vn(wp * 14.) - .5) * .5) * smoothstep(.4, 1., g_snow);
-	ALBEDO = mix(c, vec3(.88, .92, .96), s * .5); ROUGHNESS = mix(rough, .3, g_wet * .5); SPECULAR = .35; SSS_STRENGTH = soft * (1. - face); // that softness is a blur over the finished picture: on a face it smears the eyes
+	float wet = damp.x < 0. ? g_wet : damp.x, lay = damp.y < 0. ? smoothstep(.4, 1., g_snow) * .5 : damp.y;
+	c *= tint; c *= 1. - wet * (.16 + .16 * smoothstep(.3, .7, vn(op * 9.)));
+	float s = smoothstep(0., .22, wn.y + (vn(op * 34.) * .55 + vn(op * 78.) * .45 - .5) * .9 - mix(1.3, .62, lay)) * step(.02, lay) * (1. - step(.5, face) * smoothstep(1.2, 1.1, op.y)); // small clumps where it can lie; never over the eyes
+	ALBEDO = mix(c, vec3(.88, .92, .96), s * .9); ROUGHNESS = mix(mix(rough, .22, wet * .75), .85, s); SPECULAR = .35; SSS_STRENGTH = soft * (1. - face); // that softness is a blur over the finished picture: on a face it smears the eyes
 	// Skin keeps a little of its own light, so noses and fringes never cut hard shadows across a face.
 	BACKLIGHT = c * lift; EMISSION = c * lift * (1. - .85 * g_glow);
 }

@@ -472,6 +472,9 @@ func _cup(act: String) -> void:
 
 ## Movements written down in people/clips.json: where the hands are and when. `tool` is what they hold meanwhile.
 static var CLIPS: Dictionary
+## Everything painted on this body: what rain and snow show on (damp.gd).
+func skins() -> Array:
+	return sk.get_children().filter(func(m): return m is MeshInstance3D and not m.is_queued_for_deletion())
 static func clips() -> Dictionary:
 	if CLIPS.is_empty():
 		CLIPS = JSON.parse_string(FileAccess.get_file_as_string("res://people/clips.json"))
@@ -521,7 +524,7 @@ func _tools() -> void:
 			tool2[i].position = lp if i == 0 else rp
 			tool2[i].basis = Basis.from_euler(Vector3(.5, 0, o * (.9 - 1.3 * hits[i])))
 	if prop:
-		prop.position = (lp + rp) * .5 + Vector3(0, -.02, .03)
+		prop.position = lp + Vector3(-.05, .0, .03) if clip == "dine" else (lp + rp) * .5 + Vector3(0, -.02, .03)
 ## One moment of a written movement.
 func _written(c: Dictionary, x: float) -> Dictionary:
 	var ks: Array = c.keys

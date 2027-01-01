@@ -90,8 +90,8 @@ func step(_dt: float) -> void:
 		for m in isle.copies:
 			_snow(m, "", s.lie)
 func _snow(m: Material, k: String, how: float) -> void:
-	if m is ShaderMaterial and not k.begins_with("c_"): # what people wear and carry has only what falls on it
-		m.set_shader_parameter("lie", cover(how))
+	if m is ShaderMaterial: # what people wear and carry is moved about and never thick with it
+		m.set_shader_parameter("lie", cover(how) * (.2 if k.begins_with("c_") else 1.))
 ## A material that came later is told where the year stands.
 func tell(m: Material, k := "") -> void:
 	if m is ShaderMaterial:

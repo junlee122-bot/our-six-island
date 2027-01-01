@@ -180,6 +180,10 @@ func opening(who: String) -> Dictionary:
 			var v: Array = main.moments.opening(who)
 			if v:
 				o = {key = v[0], l = v[1]}
+		if o.is_empty() and main.damp:
+			var v: Array = main.damp.opening(who)
+			if v:
+				o = {key = v[0], l = v[1]}
 		if o.is_empty() and sky.weather in ["rain", "snow"] and int(r.said.get(sky.weather, -99)) != Purse.day():
 			o = {key = sky.weather, l = [_line(who, sky.weather)]}
 		if o.is_empty():
@@ -224,6 +228,8 @@ func heard() -> void:
 	var r := of(told.who)
 	if told.key:
 		r.said[told.key] = Purse.day()
+		if told.key.begins_with("w-"): # one word about the weather a day
+			r.said.w = Purse.day()
 	if told.key == "reply":
 		r.erase("wrote")
 	greet(told.who)
