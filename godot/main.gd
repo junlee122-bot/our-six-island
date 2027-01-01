@@ -1873,8 +1873,11 @@ func move_cam(dt: float, now: bool) -> void:
 	at.y -= .55 * sky_
 	cam.fov = lerpf(34. if room else 27., 52., sky_)
 	# Rise over whatever roof or hill stands behind you.
-	var near_ := at + Vector3(sin(yaw), 0, cos(yaw)) * .5
-	var need := 0. if room else maxf(0., atan2(Place.ground(near_.x, near_.z) + .1 - (at.y - 1.05), .5)) # a bank right behind you
+	var need := 0.
+	if not room: # a bank right behind you: down to your shoes, over the grass on its edge
+		for i in range(1, 9):
+			var f := at + Vector3(sin(yaw), 0, cos(yaw)) * i * .5
+			need = maxf(need, atan2(Place.ground(f.x, f.z) + .16 - (at.y - 1.4), i * .5) - .06)
 	for i in range(2, int(c.dist * 2.)):
 		var f := at + Vector3(sin(yaw), 0, cos(yaw)) * i * .5
 		need = maxf(need, atan2(Place.top(f.x, f.z) + .1 - (at.y - 1.05), i * .5))
@@ -1900,8 +1903,8 @@ func move_cam(dt: float, now: bool) -> void:
 		for i in range(1, int(d * 4.) + 2):
 			var f: Vector3 = at + out * (i / 4.)
 			var far_ := Vector2(f.x - at.x, f.z - at.z).length()
-			brow = maxf(brow, (Place.ground(f.x, f.z) + .05 - (at.y - 1.1)) / far_)
-			if clear == d and i > 10 and sky_ < .5 and (f.y - at.y + 1.1) / far_ < brow: # from here on the hill would hide you
+			brow = maxf(brow, (Place.ground(f.x, f.z) + .05 - (at.y - 1.2)) / far_)
+			if clear == d and i > 10 and sky_ < .5 and (f.y - at.y + 1.2) / far_ < brow: # from here on the hill would hide you
 				clear = (i - 1) / 4.
 			if f.y < maxf(Place.top(f.x, f.z), Place.water(f.x, f.z)) + .22:
 				free = (i - 1) / 4.
