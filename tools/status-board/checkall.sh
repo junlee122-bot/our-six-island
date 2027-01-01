@@ -12,6 +12,7 @@ git -C "$TOP" worktree add -q --detach "$W/game" "$REF"; git -C "$TOP" worktree 
 if [ ! -x "$GD" ]; then mkdir -p "$W/gd"; curl -fsSL -o "$W/gd/g.zip" "https://github.com/godotengine/godot/releases/download/$V/Godot_v${V}_linux.x86_64.zip"; unzip -qo "$W/gd/g.zip" -d "$W/gd"; rm "$W/gd/g.zip"; fi
 if ! cmp -s "$W/game/package-lock.json" "$W/npm/done.json"; then mkdir -p "$W/npm"; cp "$W/game"/package.json "$W/game"/package-lock.json "$W/npm"; (cd "$W/npm" && npm ci --no-audit --no-fund > "$W/npm.log" 2>&1 && cp package-lock.json done.json); fi
 ln -s "$W/npm/node_modules" "$W/game/node_modules"; ln -s "$W/npm/node_modules" "$W/older/node_modules"
+if [ -n "$FIXUP" ]; then (cd "$W/game" && bash -c "$FIXUP" && git diff --stat); fi  # 꺼낸 판에만 하는 임시 고침. 쓰면 checks.json의 where에 적는다
 cd "$W/game"; mkdir -p godot/raw godot/baked; echo "굽기 $(git log -1 --format='%h %s')"
 node godot-forge/moshi/forge.mjs "$C" godot/raw > "$W/forge1.log" 2>&1 & a=$!
 node godot-forge/rooms/forge.mjs "$C" godot/raw > "$W/forge2.log" 2>&1 & b=$!

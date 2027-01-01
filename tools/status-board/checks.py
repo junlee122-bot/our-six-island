@@ -24,10 +24,10 @@ for p in sorted((G / "godot").glob("check*.gd")):
         w = [c for c in cast if re.search(rf"\b{c} = \{{14:", told)] + ["nasera"]; parts = ["friends"] + w
     jobs[k] = [([a.godot, "--headless", "--path", "godot", "--script", p.name] + (["--", *q.split()] if q else []), f"{k}-{q}".strip("-").replace(" ", "-")) for q in parts]
 ts = ["node", "--experimental-strip-types", "--no-warnings"]
-for f in ("check", "check_ledger", "check_shared", "check_meal", "check_museum", "check_parcel", "check_post", "check_release", "check_town"): jobs["srv_" + f.replace("check_", "")] = [(ts + [f"moshi-server/{f}.mjs"], "srv_" + f)]
+for f in ("check", "check_ledger", "check_shared", "check_meal", "check_museum", "check_parcel", "check_post", "check_release", "check_town", "check_photos"): jobs["srv_" + f.replace("check_", "")] = [(ts + [f"moshi-server/{f}.mjs"], "srv_" + f)]
 jobs |= {"srv_deploy": [(["node", "moshi-server/check_deploy.mjs"], "srv_deploy")], "srv_crowd": [(["node", "moshi-server/crowd.mjs"], "srv_crowd")], "srv_shelf": [(["node", "moshi-patch/check.mjs"], "srv_shelf")],
          "pack_build": [(["node", "godot-forge/release/check_build.mjs"], "pack_build")], "pack_patch": [(["node", "godot-forge/release/check_patch.mjs", a.godot], "pack_patch")]}
-for f in "together pages homes move older spring supper lights harvest letters meal museum town parcel".split(): jobs["two_" + f] = [(["node", f"moshi-server/{f}.mjs", a.godot], "two_" + f)]
+for f in "together pages homes move older spring supper lights harvest letters meal museum town parcel photos".split(): jobs["two_" + f] = [(["node", f"moshi-server/{f}.mjs", a.godot], "two_" + f)]
 if a.older: jobs["two_mixed"] = [(["node", "moshi-server/mixed.mjs", a.godot, a.older], "two_mixed")]
 only = [q for q in a.only.split(",") if q]
 if only: jobs = {k: v for k, v in jobs.items() if k in only}
@@ -65,5 +65,5 @@ res = old.get("list", {}) if only and old.get("h") == head else {}
 for k, v in out.items():
     asked = [r["asked"] for r in v if r["asked"]]
     res[k] = dict(say=say.get(k, ""), ok=all(r["ok"] for r in v), asked=sum(asked) if asked else None, bad=sum(r["bad"] or 0 for r in v), sec=sum(r["sec"] for r in v), **({"fail": [r["name"] for r in v if not r["ok"]]} if any(not r["ok"] for r in v) else {}))
-path.write_text(json.dumps(dict(h=head, at=datetime.now(timezone.utc).isoformat(timespec="seconds"), where="리눅스, 화면 없이", list=dict(sorted(res.items()))), ensure_ascii=False, indent=1) + "\n")
+path.write_text(json.dumps(dict(h=head, at=datetime.now(timezone.utc).isoformat(timespec="seconds"), where="리눅스, 화면 없이" + (f", {os.environ['FIXNOTE']}" if os.environ.get("FIXNOTE") else ""), list=dict(sorted(res.items()))), ensure_ascii=False, indent=1) + "\n")
 print(head, "검사", len(res), "통과", sum(r["ok"] for r in res.values()), "설명 없는 것", [k for k, r in res.items() if not r["say"]])
