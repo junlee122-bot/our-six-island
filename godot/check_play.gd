@@ -69,12 +69,13 @@ func _go() -> void:
 	# Seeds: bought, sown, watered, grown, taken in.
 	m.purse.mine().beom = 5000
 	beside("seedstand")
-	for i in 4:
+	var sold: Array = Play.on_sale().filter(func(k): return Play.CROPS.has(k)) # what is sown in these weeks
+	for i in sold.size():
 		m.play.pick_n = i
 		ok("the seed stand offers: %s" % [m.nearest()], m.nearest() and m.nearest()[0] == "buy_seed")
 		for j in 5:
 			m.doing("buy_seed")
-	ok("twenty packets", Play.CROPS.keys().all(func(k): return bag.call("seed_" + k) == 5) and m.purse.mine().beom == 5000 - 5 * 270)
+	ok("five packets of each", sold.size() >= 4 and sold.all(func(k): return bag.call("seed_" + k) == 5) and m.purse.mine().beom == 5000 - 5 * sold.reduce(func(a, k): return a + Play.CROPS[k].price, 0))
 	var h: Dictionary = m.haul.home(m.me.who)
 	var sown := 0
 	for i in 500:

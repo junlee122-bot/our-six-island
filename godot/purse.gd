@@ -368,6 +368,8 @@ func open(path: String) -> String:
 			m.fold = kept_
 		if o.get("gifts") is Dictionary: # from the neighbours: what was done, when it was put off, who has seen it on (presents.gd)
 			m.gifts = Presents.clean(o.gifts)
+		if o.get("farm") is Dictionary: # the small field, its compost and the odd ones (field.gd)
+			m.farm = Field.clean(o.farm)
 		var town_ := _town(o.get("town")) # what you saw between the residents, and, played alone, all that has been
 		if town_:
 			m.town = town_

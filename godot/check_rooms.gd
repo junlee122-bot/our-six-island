@@ -213,13 +213,16 @@ func _go() -> void:
 				if m.talking:
 					m.end_talk()
 			else:
-				ok("%s does it, %s" % [q[0], m.P.act], q[0] == "today" or m.P.act == {bread = "eat", stage = "tune"}.get(q[0], "work"))
+				ok("%s does it, %s" % [q[0], m.P.act], q[0] in ["today", "seedbook"] or m.P.act == {bread = "eat", stage = "tune"}.get(q[0], "work"))
 				if q[0] == "stage":
 					m.doing("rest")
 				run(m, 11.)
 				var has: int = m.purse.mine().bag.reduce(func(a, z): return a + z.n, 0)
 				if q[0].begins_with("seed_"):
 					ok("%s bought" % q[0], has == had + 1 and m.purse.mine().beom == beom - Play.CROPS[q[0].trim_prefix("seed_")].price)
+				if q[0] == "seedbook":
+					ok("this month's seeds", m.book.visible and m.book.mode == "seeds")
+					m.book.close()
 				if q[0] == "days":
 					ok("the calendar on the wall opens", m.book.visible and m.book.mode == "hall")
 					m.book.close()

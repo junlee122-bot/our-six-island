@@ -145,7 +145,7 @@ func fits(it: Dictionary, p: Vector2, a: float, ease_ := 0.) -> bool: # ease_: a
 	var k: Dictionary = KINDS[it.k]
 	if on_road(p, k.d - ease_):
 		return false
-	if main.play.main and main.play.crop_at(p, maxf(k.w, k.d) + .2) >= 0:
+	if main.play.main and (main.play.crop_at(p, maxf(k.w, k.d) + .2) >= 0 or it.who == main.me.who and main.play.field.under(p, minf(k.w, k.d))):
 		return false
 	var held: Array = Place.moving.get(it.n, [])
 	Place.drop_solid(it.n)

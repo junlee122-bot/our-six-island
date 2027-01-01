@@ -187,6 +187,8 @@ func draw_all() -> void:
 		FolkPages.folk(self)
 	elif mode == "fish":
 		FishPage.draw(self)
+	elif mode == "seeds":
+		SeedPage.draw(self)
 	elif mode == "mail":
 		FolkPages.mail(self)
 	elif mode in ["diary", "hall"]:

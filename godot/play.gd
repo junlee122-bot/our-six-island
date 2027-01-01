@@ -1,6 +1,9 @@
 class_name Play extends Node3D
 ## Things to do with your hands: the net, the sea, the soil, the bench and the pot, and games in the square.
-const CROPS := {strawberry = {days = 3, n = 4, again = 2, price = 40}, carrot = {days = 3, n = 3, again = 0, price = 30}, radish = {days = 3, n = 2, again = 0, price = 50}, pumpkin = {days = 5, n = 1, again = 0, price = 150}}
+## days until it is ripe, how many, in how many days again, what the seeds cost; `when` it is sown (racks.gd), or all the year round. What has been sown is always brought home once.
+const CROPS := {strawberry = {days = 3, n = 4, again = 2, price = 40}, carrot = {days = 3, n = 3, again = 0, price = 30}, radish = {days = 3, n = 2, again = 0, price = 50}, pumpkin = {days = 5, n = 1, again = 0, price = 150},
+	pea = {days = 3, n = 3, again = 0, price = 45, when = ["spring"]}, tomato = {days = 4, n = 2, again = 3, price = 70, when = ["summer"]},
+	sweetpotato = {days = 4, n = 3, again = 0, price = 55, when = ["autumn"]}, cabbage = {days = 5, n = 2, again = 0, price = 90, when = ["autumn", "winter"]}}
 const PLOTS := 16
 const CRAFT := {chime = {shell = 3}, duck = {wood = 2}, wreath = {cone = 2, daisy = 1}}
 const COOK := {stew = {fish = 1}, compote = {apple = 1, honey = 1}, soup = {carrot = 2}, braised = {radish = 1, mackerel = 1}}
@@ -14,6 +17,7 @@ const WORK := {valkyrie = "hammer", nasera = "water", lumi = "guitar", ttukkang 
 var main: Node3D
 var stove: Stove
 var bugs := Bug.new()
+var field := Field.new()
 var spots := {} # kind -> {p, a, n}
 var bits: Array = [] # what flies about for a moment: {n, v, t, spin}
 var sneaking := false
@@ -42,6 +46,8 @@ func setup(m: Node3D) -> void:
 	main = m
 	add_child(bugs)
 	bugs.setup(m)
+	add_child(field)
+	field.setup(m)
 	for q in PLACES:
 		var at := Vector2(q[1], q[2])
 		for i in 200: # the first free ground about where it was meant to stand
@@ -93,25 +99,28 @@ func offer() -> Array:
 		return ["throw", "눈 던지기"]
 	if P.fig.tool_k == "net":
 		return ["swing", "휘두르기   N 넣기"]
-	return []
+	return field.offer()
 func deep_here() -> bool:
 	return Place.water(main.P.p.x, main.P.p.y) - Place.ground(main.P.p.x, main.P.p.y) > 1.15
 func offer_near() -> Array:
 	var P = main.P
-	var c := crop_at(P.p, .85)
+	var c := target()
 	if c >= 0:
 		var q: Array = main.purse.mine().crops[c]
 		var name_: String = Goods.about(q[0]).name
 		if ripe(q):
-			return ["harvest", name_ + " 거두기"]
+			return ["harvest", name_ + " 거두기" + (" · 철이 지나 포기도 정리해요" if CROPS[q[0]].again and not Field.season(q[0]) else "")]
 		if not q[4]:
 			return ["water", name_ + "에 물 주기"]
+		if have("compost") and not field.fed(q) and Field.ODD.has(q[0]):
+			return ["feed", "거름 주기 · 이번엔 %s 열려요 (수와 값은 그대로)" % Talk.subject(Field.ODD[q[0]][0])]
 	for q in cracks:
 		if P.p.distance_to(q.p) < 1.1:
 			return ["dig", "파 보기" if not q.dug else "한 번 더 파기"]
 	if at_("seedstand"):
-		var k: String = CROPS.keys()[pick_n % 4]
-		return ["buy_seed", "%s 씨앗 사기 · %d범   R 다른 씨앗" % [Goods.about(k).name, CROPS[k].price]]
+		var l := on_sale()
+		var k: String = l[pick_n % l.size()]
+		return ["buy_seed", "%s 사기 · %d범   R 다른 것" % [Goods.about(packet(k)).name, cost(k)]]
 	if at_("workbench"):
 		return ["craft", _recipe(CRAFT, "만들기")]
 	if at_("kitchen"):
@@ -121,10 +130,38 @@ func offer_near() -> Array:
 		return ["take_tune", TUNES.values()[pick_n % 3] + " 들기   R 다른 악기"]
 	if at_("mat"):
 		return ["yut", "윷 던지기"]
-	var s := seeds()
-	if s and plot(_ahead(.5)):
+	if field.stand != Vector2.INF and P.p.distance_to(field.stand) < .95:
+		return ["f_hoe", "괭이 들기"]
+	var s := sowable()
+	var at := bare()
+	if at == Vector2.INF:
+		return []
+	if s:
 		return ["sow", "%s 심기%s" % [Goods.about(s[pick_n % s.size()]).name, "   R 다른 씨앗" if s.size() > 1 else ""]]
+	if seeds() and field.at(at) >= 0: # only where you have come to sow: when it will be time
+		var k: String = seeds()[0].trim_prefix("seed_")
+		return ["wait_seed", "%s %s부터 심어요" % [Talk.topic(Goods.about("seed_" + k).name), Field.date(Field.next(k))]]
 	return []
+## What lies on the stand and in the drawers today: what is sown now, and compost.
+static func on_sale(d := Purse.day()) -> Array:
+	return CROPS.keys().filter(func(k): return Field.season(k, d)) + ["compost"]
+static func packet(k: String) -> String:
+	return k if k == "compost" else "seed_" + k
+static func cost(k: String) -> int:
+	return Field.DUNG if k == "compost" else CROPS[k].price
+## Paid for and into the bag, if it is still to be had: by a button drawn before five in the morning nothing of yesterday's is sold.
+func buy(k: String) -> bool:
+	if not k in on_sale():
+		main.toast("%s 심는 철이 지났어요. 범은 그대로예요" % Talk.topic(Goods.about(packet(k)).name))
+	elif main.purse.mine().beom < cost(k):
+		main.toast("범이 모자라요")
+	elif not main.purse.fits(packet(k)):
+		main.toast("가방이 꽉 찼어요")
+	else:
+		main.purse.mine().beom -= cost(k)
+		gain(packet(k))
+		return true
+	return false
 func at_work() -> bool: # right at the bench or the pot: work comes before talk
 	return at_("workbench") or at_("kitchen")
 func offer_last() -> Array:
@@ -178,7 +215,9 @@ func other() -> bool:
 		pick_n += 1
 		return true
 	var o := offer_near()
-	if o and o[0] in ["buy_seed", "craft", "cook", "take_tune"] or o and o[0] == "sow" and seeds().size() > 1:
+	if field.on and field.offer():
+		return field.other()
+	if o and o[0] in ["buy_seed", "craft", "cook", "take_tune"] or o and o[0] == "sow" and sowable().size() > 1:
 		pick_n += 1
 		return true
 	return false
@@ -193,28 +232,13 @@ func doing(k: String) -> bool:
 		"swing":
 			_work("net_hit", _swung.bind(false), .31)
 		"sow": sow()
-		"water":
-			var c := crop_at(P.p, 1.1)
-			var q: Array = main.purse.mine().crops[c]
-			main.face(P, Vector2(q[1], q[2]))
-			_work("water", func():
-				var now := _still(q)
-				if now:
-					now[4] = true
-					main.keep()
-					lay(), 1.7)
-			job.pour = Vector2(q[1], q[2])
-		"harvest": harvest(crop_at(P.p, 1.1))
+		"water": water(target(1.1))
+		"feed": field.feed(target(1.1))
+		"harvest": harvest(target(1.1))
 		"dig": dig()
 		"buy_seed":
-			var c: String = CROPS.keys()[pick_n % 4]
-			if main.purse.mine().beom < CROPS[c].price:
-				main.toast("범이 모자라요")
-			elif not main.purse.fits("seed_" + c):
-				main.toast("가방이 꽉 찼어요")
-			else:
-				main.purse.mine().beom -= CROPS[c].price
-				gain("seed_" + c)
+			var l := on_sale()
+			buy(l[pick_n % l.size()])
 		"craft": make_(CRAFT, "workbench", ["hammer", "hammer"])
 		"cook":
 			if main.homes.pot().is_empty() and main.meal.choice():
@@ -249,7 +273,12 @@ func doing(k: String) -> bool:
 			under = 0.
 		"shallow": main.toast("여기는 발이 닿을 만큼 얕아요")
 		"up": deep = false
-		_: return false
+		_:
+			if k == "wait_seed":
+				return true
+			if not k.begins_with("f_"):
+				return false
+			field.doing(k)
 	return true
 func arm(yes: bool) -> void:
 	armed = yes
@@ -272,7 +301,7 @@ func leave() -> void:
 	var f: Figure = main.P.fig
 	if f.clip == "hide" or Figure.clips().has(f.clip):
 		f.clip = ""
-		if f.tool_k not in ["net", "snowball"]:
+		if f.tool_k not in ["net", "snowball", "hoe"]:
 			f.take("")
 	f.give_prop(null)
 ## At the keys of the piano at home. It is not picked up: you stand at it.
@@ -328,6 +357,9 @@ func learned() -> void:
 ## Whatever is over the shoulder or in the fist.
 func empty() -> bool:
 	var f: Figure = main.P.fig
+	if field.on:
+		field.away()
+		return true
 	if f.tool_k == "net":
 		f.take("")
 		return true
@@ -378,6 +410,19 @@ func _swung(_x := false) -> void:
 # ---- the soil
 func seeds() -> Array:
 	return main.purse.mine().bag.filter(func(q): return str(q.k).begins_with("seed_")).map(func(q): return q.k)
+func sowable() -> Array:
+	return seeds().filter(func(k): return CROPS.has(k.trim_prefix("seed_")) and Field.season(k.trim_prefix("seed_")))
+## The plant your hands would be at: in the field the one in the square before you and no other, elsewhere the nearest.
+func target(r := .85) -> int:
+	var i: int = field.ahead()
+	return field.plant(i) if i >= 0 else crop_at(main.P.p, r)
+## Where a seed would go now: the middle of the square before you, or the ground at your feet; Vector2.INF when nowhere.
+func bare() -> Vector2:
+	var i: int = field.ahead()
+	if i >= 0:
+		return Field.spot(field.page(), i) if field.soil(i) and main.purse.mine().crops.size() < PLOTS else Vector2.INF
+	var p := _ahead(.5)
+	return p if plot(p) else Vector2.INF
 func crop_at(p: Vector2, r: float) -> int:
 	var o := -1
 	var l: Array = main.purse.mine().crops
@@ -392,20 +437,55 @@ func age(q: Array) -> int:
 func ripe(q: Array) -> bool:
 	return age(q) >= CROPS[q[0]].days
 func plot(p: Vector2) -> bool:
-	return main.haul.in_yard(main.me.who, p) and Place.stand(p, .22) and crop_at(p, .55) < 0 and not Haul.clash(p, .16, .16, 0.) and not Haul.on_road(p, .1) and main.purse.mine().crops.size() < PLOTS
-func sow() -> void:
-	var s := seeds()
-	var at := _ahead(.5)
-	if s.is_empty() or not plot(at):
+	return main.haul.in_yard(main.me.who, p) and Place.stand(p, .22) and crop_at(p, .55) < 0 and not Haul.clash(p, .16, .16, 0.) and not Haul.on_road(p, .1) and main.purse.mine().crops.size() < PLOTS and field.at(p) < 0
+func sow(k := "") -> void:
+	var s := sowable()
+	var at := bare()
+	if s.is_empty() or at == Vector2.INF:
 		return
-	var k: String = s[pick_n % s.size()]
-	_work("plant", func():
-		if main.purse.use(k, 1):
+	k = k if k else s[pick_n % s.size()]
+	var c := k.trim_prefix("seed_")
+	_work("plant", func(): # looked at again with the seed in your fingers: a new day, or another page, may have come in between
+		if not Field.season(c):
+			main.toast("밤사이 철이 바뀌었어요. 씨앗은 그대로 있어요")
+		elif crop_at(at, .5) < 0 and main.purse.mine().crops.size() < PLOTS and main.purse.use(k, 1):
 			main.presents.did("sown")
-			main.purse.mine().crops.append([k.trim_prefix("seed_"), snappedf(at.x, .01), snappedf(at.y, .01), Purse.day(), false])
+			main.purse.mine().crops.append([c, snappedf(at.x, .01), snappedf(at.y, .01), Purse.day(), false])
 			main.keep()
 			lay(), .95)
 	job.clods = at
+	_row(at, func(i): return field.soil(i) and k in sowable() and main.purse.mine().crops.size() < PLOTS, func(_i): sow(k))
+func water(c: int) -> void:
+	if c < 0:
+		return
+	var q: Array = main.purse.mine().crops[c]
+	main.face(main.P, Vector2(q[1], q[2]))
+	_work("water", func():
+		var now := _still(q)
+		if now:
+			now[4] = true
+			main.keep()
+			lay(), 1.7)
+	job.pour = Vector2(q[1], q[2])
+	_row(job.pour, func(i): return field.plant(i) >= 0 and not main.purse.mine().crops[field.plant(i)][4] and not ripe(main.purse.mine().crops[field.plant(i)]), func(i): water(field.plant(i)))
+## In the field, while the key is kept down, the same goes on along the row: one square after the other, each of them done for good before the next is begun.
+func _row(p: Vector2, yes: Callable, go: Callable) -> void:
+	var i: int = field.at(p)
+	if i < 0:
+		return
+	job.onward = func() -> bool:
+		if not field.down():
+			return false
+		var n: int = field.beside(i, yes) if field.at(p) == i else -1
+		if n < 0:
+			return false
+		if main.P.fig.prop:
+			main.P.fig.give_prop(null)
+		field.step_to(i, n)
+		main.face(main.P, Field.spot(field.page(), n))
+		main.P.a = main.P.want
+		go.call(n)
+		return true
 ## The same plant on the page as it is now: another page may have come from the island while your hands were at work.
 func _still(q: Array) -> Array:
 	for o in main.purse.mine().crops:
@@ -413,6 +493,8 @@ func _still(q: Array) -> Array:
 			return o
 	return []
 func harvest(i: int) -> void:
+	if i < 0:
+		return
 	var P = main.P
 	var q: Array = main.purse.mine().crops[i]
 	var k: String = q[0]
@@ -434,23 +516,32 @@ func harvest(i: int) -> void:
 			return
 		for j in n:
 			main.purse.add(k, 0.)
-		if CROPS[k].again: # it bears again in a few days
+		var odd: Array = field.took(q)
+		if CROPS[k].again and Field.season(k): # it bears again in a few days
 			q[3] = Purse.day() - CROPS[k].days + CROPS[k].again
 			q[4] = false
 		else:
 			main.purse.mine().crops.erase(q)
 		main.hud.gain("+ %s %d개" % [Goods.about(k).name, n])
+		if odd[1]:
+			main.toast("%s 처음 만났어요! 모양을 그웬에게 보여 줘도 좋겠어요" % Talk.object(Field.ODD[k][0]))
+		field.reaped()
 		main.keep()
 		clods(at, 9)
-		show_(k, 1.25 if k != "pumpkin" else 1.7)
+		show_(held_(k, odd[0]), 1.25 if k != "pumpkin" else 1.7)
 		lay(), 1.18)
+	_row(at, func(j): return field.plant(j) >= 0 and ripe(main.purse.mine().crops[field.plant(j)]), func(j): harvest(field.plant(j)))
+## How it looks in your hands: the odd one as itself.
+static func held_(k: String, odd: bool) -> String:
+	return k if not odd else ("o_" if ResourceLoader.exists("res://goods/o_%s.scn" % k) else "v_") + k
 ## Puts out what grows in your yard and today's cracked ground.
 func lay() -> void:
 	for n in beds:
 		n.queue_free()
 	beds = []
 	for q in main.purse.mine().crops:
-		beds.append(_bed(q))
+		beds.append(_bed(q, field.fed(q)))
+	field.lay()
 	var tag := "%s %d" % [main.me.who, Purse.day()]
 	if tag == crack_of:
 		return
@@ -463,8 +554,10 @@ var others := {} # friend -> nodes
 func lay_for(w: String) -> void:
 	for n in others.get(w, []):
 		n.queue_free()
-	others[w] = main.homes.seen[w].get("crops", []).map(_bed) if w != main.me.who and main.homes.seen.has(w) else []
-func _bed(q: Array) -> Node3D:
+	var l: Array = main.homes.seen[w].get("crops", []) if w != main.me.who and main.homes.seen.has(w) else []
+	others[w] = range(l.size()).map(func(i): return _bed(l[i], i in main.homes.seen[w].get("odd", [])))
+	field.lay_for(w)
+func _bed(q: Array, odd := false) -> Node3D:
 	var hold := Node3D.new()
 	var bed := Goods.make("bed")
 	if q[4]:
@@ -477,20 +570,30 @@ func _bed(q: Array) -> Node3D:
 	hold.add_child(bed)
 	var a := age(q)
 	if a >= CROPS[q[0]].days or a > 0 and CROPS[q[0]].again and a >= CROPS[q[0]].days - 1:
-		var g := Goods.make("p_" + q[0])
-		g.position.y = .03
-		g.scale = Vector3.ONE * 1.25
-		hold.add_child(g)
-		if ripe(q) and q[0] in ["strawberry", "pumpkin"]:
-			var f := Goods.make(q[0])
-			f.scale = Vector3.ONE * (.62 if q[0] == "strawberry" else 1.15)
-			f.position = Vector3(.1, .03, .11)
+		var fruit: Array = Field.FRUIT[q[0]]
+		var b: String = fruit[int(odd)] if ripe(q) else ""
+		if not (b and q[0] == "cabbage"): # the whole of it is the odd one
+			var g := Goods.make("p_" + q[0])
+			g.position.y = .03
+			g.scale = Vector3.ONE * 1.25
+			hold.add_child(g)
+		if b:
+			var f := Goods.make(b)
+			f.scale = Vector3.ONE * float(fruit[2])
+			f.position = fruit[3]
 			hold.add_child(f)
 	elif a > 0:
 		var g := Goods.make("sprout")
 		g.position.y = .03
 		g.scale = Vector3.ONE * (.8 + .5 * a / CROPS[q[0]].days)
 		hold.add_child(g)
+	if odd:
+		var t := Goods.make("tag")
+		t.position = Vector3(.0, .0, .29)
+		t.scale = Vector3.ONE * 1.2
+		t.rotation.y = -float(q[1]) * 7. + .2 # it is read from the same side wherever it stands
+		t.position = t.position.rotated(Vector3.UP, t.rotation.y)
+		hold.add_child(t)
 	hold.position = Vector3(q[1], Place.walk_y(q[1], q[2]), q[2])
 	hold.rotation.y = float(q[1]) * 7.
 	add_child(hold)
@@ -969,6 +1072,7 @@ func step(dt: float) -> void:
 	_swimming(dt)
 	_drying(dt)
 	stove.step(dt)
+	field.step(dt)
 	if not job.is_empty():
 		var q := job
 		q.t += dt
@@ -988,6 +1092,16 @@ func step(dt: float) -> void:
 				clods(q.clods, 6)
 			if q.then.is_valid():
 				q.then.call()
+		if job == q and q.done and q.has("onward") and not q.has("asked") and q.t >= q.at + .32: # the same again in the next square, if the key is still down
+			q.asked = true
+			if q.onward.call():
+				return
+		if q.has("crumbs") and q.t > .5 and q.t < 1.25 and int(q.t * 22.) != int((q.t - dt) * 22.):
+			var b := Feel.ball(.011, "#6b4a33")
+			add_child(b)
+			b.global_position = P.fig.palm("R")
+			var to := Vector2(q.crumbs.x - b.global_position.x, q.crumbs.y - b.global_position.z)
+			bits.append({n = b, v = Vector3(to.x * 2. + randf_range(-.15, .15), .1, to.y * 2. + randf_range(-.15, .15)), t = .45, g = 6., spin = 0.})
 		if job == q and q.t >= q.len:
 			job = {}
 			if P.act == "work":

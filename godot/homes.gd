@@ -127,6 +127,11 @@ func clean(who: String, o) -> Dictionary:
 	c.put = rows.call("put", 5).filter(func(q): return Haul.KINDS.has(q[0]) and n.call(q[4]) and absf(q[2]) < HALF[2][0] + 1. and absf(q[3]) < HALF[2][1] + 1.).map(func(q): return [q[0], int(q[1]), float(q[2]), float(q[3]), float(q[4])])
 	c.yard = rows.call("yard", 4).filter(func(q): return Haul.KINDS.has(q[0]) and Vector2(q[1] - h.x, q[2] - h.z).length() < Haul.REACH + 1.).map(func(q): return [q[0], float(q[1]), float(q[2]), float(q[3])])
 	c.crops = rows.call("crops", 5).filter(func(q): return Play.CROPS.has(q[0]) and Vector2(q[1] - h.x, q[2] - h.z).length() < Haul.REACH + 1.).map(func(q): return [q[0], float(q[1]), float(q[2]), int(q[3]), is_same(q[4], true)])
+	var o_: Array = o.get("crops") if o.get("crops") is Array else []
+	c.odd = range(c.crops.size()).filter(func(i): return o.get("odd") is Array and o.odd.any(func(j): return n.call(j) and int(j) >= 0 and int(j) < o_.size() and o_[int(j)] is Array and o_[int(j)].slice(0, 4) == c.crops[i].slice(0, 4)))
+	if o.get("farm") is Dictionary and o.farm.get("at") is Array and o.farm.at.size() == 2 and o.farm.at.all(n) and Vector2(o.farm.at[0] - h.x, o.farm.at[1] - h.z).length() < Haul.REACH + 1.:
+		var f := Field.clean(o.farm)
+		c.farm = {at = f.at, a = f.a, n = f.n, tilled = f.tilled}
 	c.wear = Mate.known(main, o.wear, who) if o.get("wear") is Dictionary else {}
 	return c
 func _leaf() -> String:
@@ -201,7 +206,7 @@ func settle() -> void:
 	for who in late:
 		var c: Dictionary = late[who]
 		var was: Dictionary = before[who]
-		var yard: Array = [was.get("yard", []), was.get("crops", [])]
+		var yard: Array = [was.get("yard", []), was.get("crops", []), was.get("farm", {}), was.get("odd", [])]
 		var shape: Array = [int(was.size), was.up]
 		if c:
 			seen[who] = c
@@ -209,7 +214,7 @@ func settle() -> void:
 			seen.erase(who)
 		var now := of(who)
 		if who != main.me.who:
-			if yard != [now.get("yard", []), now.get("crops", [])]:
+			if yard != [now.get("yard", []), now.get("crops", []), now.get("farm", {}), now.get("odd", [])]:
 				main.haul.lay_for(who)
 				main.play.lay_for(who)
 			if shape != [int(now.size), now.up]:

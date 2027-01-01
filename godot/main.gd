@@ -395,7 +395,7 @@ func book_closed(mode: String, did: bool) -> void:
 			carry.deal("parcel", mate.fig, P.fig, "like", told)
 		return
 	if talking:
-		var l: Array = Book.SAID.sold if mode == "sell" and did else [] if mode == "sell" else Book.SAID["bought" if did else "left"][mate.who]
+		var l: Array = Book.SAID.sold if mode == "sell" and did else [] if mode == "sell" else Book.SAID["bought" if did else "left"].get(mate.who, [])
 		hud.box.visible = true
 		show_lines([l.pick_random()] if l else ["천천히 고르세요. 물건이 먼저 손님을 고르기도 하거든요."], choices)
 		return
@@ -1080,15 +1080,17 @@ func doing(k: String) -> void:
 		if bed:
 			homes.lie_down(bed)
 		return
-	if shop.inside() and not homes.here and (k in ["sell", "clothes", "brolly", "today", "warm", "bread", "seat", "box", "soup", "stage", "record", "pour", "craft", "donate", "case", "signal", "cards", "yut", "bell", "days", "mugs", "hearth", "knock"] or Shop.TELL.has(k) or k.begins_with("seed_")) or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
+	if shop.inside() and not homes.here and (k in ["sell", "clothes", "brolly", "today", "warm", "bread", "seat", "box", "soup", "stage", "record", "pour", "craft", "donate", "case", "signal", "cards", "yut", "bell", "days", "mugs", "hearth", "knock", "seedbook"] or Shop.TELL.has(k) or k.begins_with("seed_")) or shop.inside() and k == "wardrobe" and nearest() and nearest()[0] == k:
 		if play.job.is_empty() and not haul.busy():
 			play.empty()
 			stop()
 			shop.doing(k)
 		return
-	if not haul.busy() and k in ["net", "swing", "sow", "water", "harvest", "dig", "buy_seed", "craft", "cook", "take_tune", "drop_tune", "yut", "snow", "throw"]:
+	if not haul.busy() and k in ["net", "swing", "sow", "water", "harvest", "dig", "buy_seed", "craft", "cook", "take_tune", "drop_tune", "yut", "snow", "throw", "feed", "wait_seed"] or k.begins_with("f_") and not haul.busy():
 		if play.job.is_empty():
-			if not k in ["swing", "throw", "drop_tune"]:
+			if k == "f_no" or k == "wait_seed": # it only says why
+				return
+			if not k in ["swing", "throw", "drop_tune"] and not k.begins_with("f_"):
 				play.empty()
 				stop()
 			play.doing(k)
@@ -1315,6 +1317,8 @@ func asks_of(who: String) -> Array:
 		return moments.asks(who)
 	if presents.asks(who):
 		return presents.asks(who)
+	if play.field.asks(who):
+		return play.field.asks(who)
 	return story.asks(who) + harvest.asks(who) + letters.asks(who) + Talk.asks(who)
 func pick(i: int) -> void:
 	if story.picked(i):
@@ -1356,6 +1360,9 @@ func pick(i: int) -> void:
 		return
 	if ask[1] is String and str(ask[1]).begins_with("gift_"):
 		presents.answer(ask[1])
+		return
+	if ask[1] is String and str(ask[1]).begins_with("hoe_"):
+		play.field.answer(ask[1])
 		return
 	if ask[1] is String and str(ask[1]).begins_with("name_"):
 		harvest.answer(ask[1])
@@ -1418,6 +1425,7 @@ func talk_to(n: Dictionary) -> void:
 		bond.instead()
 		moments.drop()
 		presents.drop()
+		play.field.asking = false
 		story.visit.shown = false # that can wait
 		offer()
 	if cards.soot > 0. and not mate.who in cards.told: # one word about your face, once from each
@@ -1436,6 +1444,7 @@ func talk_to(n: Dictionary) -> void:
 func end_talk() -> void:
 	moments.drop()
 	presents.drop()
+	play.field.asking = false
 	talking = false
 	carry.drop()
 	hud.box.visible = false

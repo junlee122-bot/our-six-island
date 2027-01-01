@@ -178,6 +178,10 @@ func opening(who: String) -> Dictionary:
 			o = {key = "long", l = [_line(who, "long")]}
 		if o.is_empty() and r.get("wrote", false):
 			o = {key = "reply", l = [_line(who, "reply")]}
+		if o.is_empty() and main.play: # 나세라 has heard of a first harvest
+			var v: Array = main.play.field.opening(who)
+			if v:
+				o = {key = v[0], l = v[1]}
 		if o.is_empty() and main.presents: # something they have for you, or that they see you in it
 			var v: Array = main.presents.opening(who)
 			if v:

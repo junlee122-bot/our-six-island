@@ -133,7 +133,7 @@ func garden() -> void:
 			if left < n:
 				ok("%s, room for %d of %d: nothing is taken and nothing is lost" % [k, left, n], bag() == was and m.purse.mine().crops.size() == 1)
 			else:
-				ok("%s, room for all %d: all of them" % [k, n], count(k) == Purse.PILE and m.purse.mine().bag.size() == Purse.POCKETS and (m.purse.mine().crops.size() == 1) == (Play.CROPS[k].again > 0))
+				ok("%s, room for all %d: all of them" % [k, n], count(k) == Purse.PILE and m.purse.mine().bag.size() == Purse.POCKETS and (m.purse.mine().crops.size() == 1) == (Play.CROPS[k].again > 0 and Field.season(k)))
 	m.purse.mine().crops = []
 	m.play.lay()
 	parts += 1

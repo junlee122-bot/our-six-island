@@ -1098,7 +1098,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		tool_at = cl.hand if cl.tool else tool_at
 		if not cl.loop and clip_t >= cl.t:
 			clip = ""
-			if cl.tool and cl.tool != "net" and not (grip and cl.tool == "hammer"): # the net stays in hand
+			if cl.tool and not cl.tool in ["net", "hoe"] and not (grip and cl.tool == "hammer"): # the net stays in hand
 				take("")
 		else:
 			var o := _written(cl, fposmod(clip_t, cl.t) if cl.loop else clip_t)
@@ -1141,11 +1141,11 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 			elif clip == "flute":
 				bz += .05 * sin(t * 1.9)
 				hy += .02 * maxf(hits[0], hits[1])
-	elif tool_k and clip == "" and tool_k != "net" and tool_k != "snowball" and not (grip and tool_k == "hammer"):
+	elif tool_k and clip == "" and tool_k != "net" and tool_k != "hoe" and tool_k != "snowball" and not (grip and tool_k == "hammer"):
 		take("")
 	for i in 2:
 		hits[i] = maxf(0., hits[i] - dt / .22)
-	if tool_k == "net" and clip == "": # over the shoulder, and it sways with the step
+	if tool_k in ["net", "hoe"] and clip == "": # over the shoulder, and it sways with the step
 		var cl: Dictionary = CLIPS.net_up
 		var r0: Array = cl.keys[0].r
 		aR = aR.lerp(Vector3(r0[0], -r0[1], -r0[2]), .9)

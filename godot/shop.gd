@@ -20,7 +20,7 @@ const SHOPS := {
 	harbor = {door = "harbor", name = "낚시 기록소", mat = [.0, 2.95], folk = {lux = [2.95, -2.95, -.3]}, touch = [
 		["record", -.3, -3.3, 1.2, "기록판 보기"], ["pool", -.4, .55, 1.5, "유리 바닥 들여다보기"], ["rods", -3.7, .6, .9, "낚싯대 구경하기"]]},
 	seed = {door = "seed", name = "씨앗 가게", mat = [0., 2.95], folk = {nasera = [4.35, -1.35, -.75]}, touch = [
-		["seed_strawberry", -1.74, -2.15, .7, ""], ["seed_carrot", -.58, -2.15, .7, ""], ["seed_radish", .58, -2.15, .7, ""], ["seed_pumpkin", 1.74, -2.15, .7, ""], ["lemon", -3.4, -.85, .9, "레몬나무 향기 맡기"]]},
+		["seed_strawberry", -1.74, -2.15, .7, ""], ["seed_carrot", -.58, -2.15, .7, ""], ["seed_radish", .58, -2.15, .7, ""], ["seed_pumpkin", 1.74, -2.15, .7, ""], ["lemon", -3.4, -.85, .9, "레몬나무 향기 맡기"], ["seedbook", 3.25, 1.5, .85, "이달의 씨앗 보기"]]},
 	wood = {door = "wood", name = "목공방", mat = [.2, 2.95], folk = {valkyrie = [-3.0, -3.0, .05]}, touch = [
 		["craft", -2.6, -1.35, 1.0, ""], ["bigchair", -4.7, -1.45, .8, "커다란 의자 올려다보기"], ["colors", 3.5, -1.0, 1.0, "색 견본 보기"]]},
 	tea = {door = "tea", name = "날개 찻집", mat = [0., 2.95], folk = {charong = [1.55, -1.75, -.35]}, touch = [
@@ -251,7 +251,9 @@ func offer() -> Array:
 		if Nests.INNER[k][0] == id and P.p.distance_to(Nests.before(k)) < .8 and P.p.distance_to(Nests.before(k)) / .8 < least:
 			least = P.p.distance_to(Nests.before(k)) / .8
 			best = ["knock", main.story.nests.label(k)]
-	if best and Play.CROPS.has(best[0].trim_prefix("seed_")):
+	if best and best[0] == "seedbook":
+		best[1] = "이달의 씨앗 보기"
+	elif best and Play.CROPS.has(best[0].trim_prefix("seed_")):
 		var c: String = best[0].trim_prefix("seed_")
 		best[1] = "%s 씨앗 사기 · %d범" % [Goods.about(c).name, Play.CROPS[c].price]
 	elif best and best[0] == "craft":
@@ -423,20 +425,19 @@ func doing(k: String) -> bool:
 		return true
 	if k.begins_with("seed_"):
 		var c := k.trim_prefix("seed_")
-		if main.purse.mine().beom < Play.CROPS[c].price:
+		if main.purse.mine().beom < Play.cost(c):
 			main.toast("범이 모자라요")
 		elif not main.purse.fits(k):
 			main.toast("가방이 꽉 찼어요")
 		else:
 			look(Vector2(P.p.x - base(id).x, -2.95))
 			main.play._work("drawer", func(): # looked at once more: a page from the island may have come in between
-				if main.purse.mine().beom < Play.CROPS[c].price or not main.purse.fits(k):
-					main.toast("범이 모자라요" if main.purse.fits(k) else "가방이 꽉 찼어요")
-					return
-				main.purse.mine().beom -= Play.CROPS[c].price
-				main.play.gain(k), .95)
+				main.play.buy(c), .95)
 		return true
 	match k:
+		"seedbook":
+			look(Vector2(3.95, 1.5))
+			main.open_book("seeds")
 		"enter":
 			var d := door_near(P.p, 2.2)
 			if not d.is_empty():
@@ -751,6 +752,12 @@ func _move(to: String) -> void:
 			var rug := Goods.make("doormat")
 			rug.position = Vector3(about(id).mat[0], .014, about(id).mat[1])
 			made[id].add_child(rug)
+		if id == "seed": # this month's seeds lie open on a low stand by the window
+			var desk := Goods.make("seedbook")
+			desk.position = Vector3(3.95, 0., 1.5)
+			desk.rotation.y = -PI / 2.
+			made[id].add_child(desk)
+			Place.put_solid(desk, [base(id).x + 3.95, base(id).y + 1.5, .36, .21, -PI / 2.])
 		if is_home(id):
 			main.homes.enter(id, made[id])
 			main.homes.greet(id)

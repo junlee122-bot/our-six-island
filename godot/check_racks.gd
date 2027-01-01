@@ -127,7 +127,7 @@ func _init() -> void:
 				p.mine().crops = []
 			go.call(3.)
 			var want: int = 0 if how == "gone from the other page" else Play.CROPS[k].n + 1
-			ok("%s, %s: %d taken" % [k, how, n.call(k)], n.call(k) == want and p.mine().crops.size() == (1 if k == "strawberry" and want else 0) and not p.mine().crops.any(func(q): return m.play.ripe(q)))
+			ok("%s, %s: %d taken" % [k, how, n.call(k)], n.call(k) == want and p.mine().crops.size() == (1 if Play.CROPS[k].again and Field.season(k) and want else 0) and not p.mine().crops.any(func(q): return m.play.ripe(q)))
 	print("what an older game cannot make")
 	m.me.hung = {}
 	p.mine().own = ["top:t_marine"]
