@@ -39,7 +39,7 @@ func _go() -> void:
 	m.title.visible = false
 	var part: Array = OS.get_cmdline_user_args()
 	var all: Array = Words.keys()
-	ok("two dozen of them", all.size() == 24)
+	ok("everybody on the list", all.size() == Cast.ids().size())
 	if part.is_empty() or "clothes" in part:
 		clothes(all)
 	if part.is_empty() or "scenes" in part:

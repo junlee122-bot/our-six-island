@@ -8,6 +8,7 @@ const KINDS := { # how wide the picture in it is; the bar round it; what it cost
 	ink = {name = "먹색 액자", w = .5, bar = .03, c = "#3b3a40", price = 700},
 	shell = {name = "조개 액자", w = .5, bar = .06, c = "#dfe7e2", price = 1500},
 	big = {name = "큰 나무 액자", w = .9, bar = .06, c = "#8d6242", price = 1600}}
+const SELLER := "사진사 담이가 낮에는 회관 앞, 노을에는 꽃 언덕에서 팔아요"
 const CAMERA := 1200
 const MAT := .03 # of paper between the picture and the wood
 const MOST := 24 # on the walls of one home

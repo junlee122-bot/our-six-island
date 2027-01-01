@@ -1419,7 +1419,7 @@ func pick(i: int) -> void:
 		return
 	if ask[1] is String and ask[1] == "snap":
 		if not frames.mine().cam:
-			show_lines(["사진기가 있으면 같이 찍을 수 있어요. 등불 잡화점에서 팔아요."], choices)
+			show_lines(["사진기가 있으면 같이 찍을 수 있어요. " + Frames.SELLER + "."], choices)
 			return
 		show_lines([Snap.words(mate.who).yes], func(): snap.begin(mate.who))
 		return

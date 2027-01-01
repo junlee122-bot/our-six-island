@@ -47,7 +47,7 @@ func step(dt: float, now := false) -> void:
 		put(q, to, want[2] if want else 0.)
 	if not told and main.started and not main.title.visible and main.kept() and main.sky.time == "day" and not main.shop.inside() and ALL.all(func(g): return not main.bond.met(g[0])):
 		told = true
-		main.toast("부두에 손님이 왔어요. 옷집 앞에도 한 분 계세요")
+		main.toast("부두에 손님이 왔어요. 옷집 앞과 회관 앞에도 한 분씩 계세요")
 func put(q: Dictionary, to: Vector2, a: float) -> void:
 	Place.drop_solid(q.who)
 	q.p = to

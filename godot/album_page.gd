@@ -261,7 +261,7 @@ static func _snaps(b: Book) -> void:
 	if l.is_empty():
 		whose = ""
 		_say(b, p, "아직 한 장도 없어요", Rect2(48, 300, 572, 44), 32, Book.INK)
-		_say(b, p, "P를 누르면 어디서나 찍어요. 편해진 이웃에게 말을 걸면 같이 찍어요." if main.frames.mine().cam else "등불 잡화점에서 사진기를 팔아요.", Rect2(48, 352, 572, 32))
+		_say(b, p, "P를 누르면 어디서나 찍어요. 편해진 이웃에게 말을 걸면 같이 찍어요." if main.frames.mine().cam else Frames.SELLER + ".", Rect2(48, 352, 572, 32))
 		return
 	var q: Dictionary = l[0]
 	for x in l:

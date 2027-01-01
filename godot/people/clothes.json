@@ -859,6 +859,16 @@
   "note": "톰보이·매니시",
   "sold": "shoes"
  },
+ "t_dami": {
+  "slot": "top",
+  "season": "always",
+  "rail": "bosong",
+  "name": "셋 세기 조끼",
+  "price": 0,
+  "note": "워크웨어",
+  "sold": "gift",
+  "from": "dami"
+ },
  "t_sail": {
   "slot": "top",
   "season": "always",

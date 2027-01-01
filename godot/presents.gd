@@ -52,7 +52,7 @@ func met(w: String) -> void:
 		did(k)
 func done(what: String) -> bool: # also what the page tells from before there was anything to write down
 	var m: Dictionary = main.purse.mine()
-	return mine().did.has(what) or what == "anvil" and int(main.bond.of("ttukkang").get(main.story.route("ttukkang"), {}).get("done", 0)) > 0 or what == "ashore" and int(m.get("arrive", 3)) >= 3 or what == "sown" and not m.crops.is_empty()
+	return mine().did.has(what) or what == "anvil" and int(main.bond.of("ttukkang").get(main.story.route("ttukkang"), {}).get("done", 0)) > 0 or what == "ashore" and int(m.get("arrive", 3)) >= 3 or what == "sown" and not m.crops.is_empty() or what == "snap" and not m.get("snaps", []).is_empty()
 func has(w: String) -> bool:
 	return main.purse.has("top", words()[w].id)
 func known_well(w: String) -> bool:

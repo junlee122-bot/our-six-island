@@ -261,7 +261,7 @@ func bye(who: String) -> Array:
 func _at(who: String) -> Vector2:
 	var p: Vector3 = main.body_of(who).root.position
 	return Vector2(p.x, p.z)
-const FROM_AFAR := ["naru", "danchu"] # they speak of your yard as of a place they came past. All the others say "here", so only there
+const FROM_AFAR := ["naru", "danchu", "dami"] # they speak of your yard as of a place they came past. All the others say "here", so only there
 ## Nobody writes or speaks of what you have not been through with them. "5" is their fifth chapter seen, "1B" the second answer in the first, "-" never yet.
 func lived(who: String, need: String) -> bool:
 	if need == "":

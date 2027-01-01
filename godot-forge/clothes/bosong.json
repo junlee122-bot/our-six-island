@@ -83,5 +83,6 @@
 {"id": "t_vb17b", "name": "밤 기차 셔츠", "style": "톰보이·매니시", "cut": "shirt", "pattern": "pin", "base": "#ebe9e2", "trim": "#687587", "sold": "summer", "price": 1900},
 {"id": "t_vb17c", "name": "잿빛 조끼 니트", "style": "톰보이·매니시", "cut": "card", "pattern": "vest", "base": "#52534e", "trim": "#d7cab2", "sold": "autumn", "price": 1600},
 {"id": "b_vb17d", "name": "두 줄 턱 와이드", "style": "톰보이·매니시", "cut": "wide", "pattern": "pin", "base": "#373944", "trim": "#a4a2a5", "sold": "winter", "price": 1800},
-{"id": "s_vb17e", "name": "서가 더비화", "style": "톰보이·매니시", "cut": "lace", "pattern": "sole", "base": "#433a34", "trim": "#ccbd9a", "sold": "shoes", "price": 1400}
+{"id": "s_vb17e", "name": "서가 더비화", "style": "톰보이·매니시", "cut": "lace", "pattern": "sole", "base": "#433a34", "trim": "#ccbd9a", "sold": "shoes", "price": 1400},
+{"id": "t_dami", "name": "셋 세기 조끼", "style": "워크웨어", "cut": "utility", "pattern": "vest", "base": "#3d5a66", "trim": "#e6dcc8", "sold": "gift", "from": "dami"}
 ]

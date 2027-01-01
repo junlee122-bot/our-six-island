@@ -59,7 +59,7 @@ static func store(b: Book, p: Control) -> void:
 	var up: int = f.hang.size()
 	if l.is_empty():
 		b._words(p, "걸린 액자 %d개" % up if up else "아직 액자가 없어요", Rect2(48, 300, 1240, 60), 38, Book.INK, true, true)
-		_say(b, p, "벽 앞에서 E를 누르거나 아래에서 고르면 사진을 바꿔요." if up else "등불 잡화점에서 사진기와 액자를 팔아요.", Rect2(48, 372, 1240, 40), 23)
+		_say(b, p, "벽 앞에서 E를 누르거나 아래에서 고르면 사진을 바꿔요." if up else Frames.SELLER + ".", Rect2(48, 372, 1240, 40), 23)
 	for i in l.size():
 		_card(b, p, l[i], Rect2(48 + i * 250, 150, 236, 282), false, "창고에 %d개" % f.have[l[i]], true, func(): pass)
 	for i in up: # those on the walls already, also one behind a cupboard
@@ -89,7 +89,7 @@ static func choose(b: Book) -> void:
 	l.reverse()
 	if l.is_empty():
 		b._words(p, "아직 찍은 사진이 없어요", Rect2(48, 300, 1240, 60), 38, Book.INK, true, true)
-		_say(b, p, "사진기가 있으면 어디서나 P를 눌러 찍어요." if f.cam else "등불 잡화점에서 사진기를 팔아요.", Rect2(48, 372, 1240, 40), 23)
+		_say(b, p, "사진기가 있으면 어디서나 P를 눌러 찍어요." if f.cam else Frames.SELLER + ".", Rect2(48, 372, 1240, 40), 23)
 		if now:
 			b._press(p, "벽에서 떼기", Rect2(560, 470, 220, 56), func(): F.take_down(F.which); b.close()).name = "Down"
 		return

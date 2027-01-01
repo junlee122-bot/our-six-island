@@ -35,7 +35,7 @@ const TEMPER := {
 	jeong = [.8, .92, {laugh = "joy", hooray = "clap"}, ["joy", "think"]], valkyrie = [1.35, 1.1, {shy = "laugh"}, ["hooray", "laugh"]],
 	volibas = [.85, .88, {hooray = "clap"}, ["think", "laugh"]], himmel = [1., 1., {angry = "think"}, ["joy", "clap"]],
 	charong = [.75, .9, {laugh = "joy", hooray = "clap"}, ["joy", "think"]], ttukkang = [.9, .95, {shy = "think"}, ["think", "joy"]], mongeul = [.8, .72, {hooray = "joy", gasp = "think"}, ["sleepy", "joy"]],
-	naru = [1.2, 1.12, {shy = "laugh"}, ["hooray", "think"]], danchu = [.85, .95, {hooray = "clap"}, ["joy", "think"]]}
+	naru = [1.2, 1.12, {shy = "laugh"}, ["hooray", "think"]], danchu = [.85, .95, {hooray = "clap"}, ["joy", "think"]], dami = [1.1, 1.08, {shy = "laugh"}, ["laugh", "think"]]}
 ## Who has a cup of tea now and then where they stand.
 const DRINK := ["shanks", "frieren", "beatrice", "jeong", "thresh", "makima", "himmel", "volibas", "muzan", "nasera", "fortune", "hyungman", "dowon", "hohyeon", "minseo", "charong"]
 static func own(who: String) -> Array:

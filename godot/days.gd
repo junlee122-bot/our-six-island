@@ -92,7 +92,7 @@ static func _fair(k: String) -> Dictionary: # by the name of the place
 	return {}
 ## How long it has been day, in seconds.
 func since() -> float:
-	return fposmod(main.net.now(), Net.DAYS) if main.net.url else fposmod(beat, LAST)
+	return fposmod(main.net.now(), Net.DAYS) if main.net.url else 0. if main.sky.time != was else fposmod(beat, LAST) # the hour has just turned: what beat still says is the night's
 ## Which stop they are at, or on the way to, now; "" when they are at work like every day.
 func stop(who: String) -> String:
 	if main.sky.time != "day" or main.harvest == null:

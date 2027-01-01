@@ -102,7 +102,7 @@ func alone() -> void:
 		stop()
 		return
 	if not main.frames.mine().cam:
-		main.toast("사진기가 있으면 찍을 수 있어요. 등불 잡화점에서 팔아요")
+		main.toast("사진기가 있으면 찍을 수 있어요. " + Frames.SELLER)
 		return
 	if mine().size() >= MOST:
 		main.toast("사진첩이 가득해요. 한 장 빼고 찍어요")

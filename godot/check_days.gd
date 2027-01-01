@@ -85,7 +85,7 @@ func go() -> void:
 			m.choose("day", "clear", true)
 			at(Vector2(0, 12))
 			m.shop.hours(true)
-			call(part)
+			await call(part)
 	print("asked ", asked, " problems ", bad)
 	quit(1 if bad else 0)
 
@@ -135,6 +135,7 @@ func turns() -> void:
 			for t in ["dusk", "night", "day"]:
 				m.choose(t, "clear", true)
 				turn("%s, %s, %s" % ["eight" if way else "all", from, t])
+				await process_frame # what was put off for a frame must not pile up for a whole day
 	few(false)
 func rooms() -> void:
 	# in a room while its people leave and come back
@@ -147,6 +148,7 @@ func rooms() -> void:
 		for t in ["night", "day"]:
 			m.choose(t, "clear", true)
 			turn("in the %s, %s" % [k, t])
+			await process_frame
 	# their own room, and you their guest: they stay
 	at(Vector2(0, 12))
 	m.choose("night", "clear", true)

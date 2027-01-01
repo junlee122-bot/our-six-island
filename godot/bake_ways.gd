@@ -81,7 +81,7 @@ func go() -> void:
 				want[o[x] + ">" + o[y]] = true
 	for v in m.VILLAGERS:
 		if Cast.temper(v[0]).has("back") and not Cast.row(v[0]).get("counter", false):
-			for k in {Days.node(v[0], "", "day"): 1, Days.node(v[0], Nests.WORK.get(v[0], "")): 1}.merged({charong = {"door:tea": 1}, shanks = {"door:tavern": 1}, ttukkang = {"door:mend": 1}, danchu = {"pier": 1}, naru = {"pier": 1}}.get(v[0], {})):
+			for k in {Days.node(v[0], "", "day"): 1, Days.node(v[0], Nests.WORK.get(v[0], "")): 1}.merged({charong = {"door:tea": 1}, shanks = {"door:tavern": 1}, ttukkang = {"door:mend": 1}, danchu = {"pier": 1}, naru = {"pier": 1}, dami = {"pier": 1}}.get(v[0], {})):
 				for q in Town.PLACES:
 					for j in 2:
 						want[k + ">out:@%s.%d" % [q, j]] = true

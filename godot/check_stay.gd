@@ -183,7 +183,7 @@ func go() -> void:
 				ok("friends are nobody's neighbours: " + q.who, q.p == before[t + q.who])
 			elif q.who in FIRST:
 				ok("%s %s as ever" % [q.who, t], q.p.distance_to(before[t + q.who]) < .01)
-			elif q.who in ["naru", "danchu"]:
+			elif Guests.is_guest(q.who):
 				ok("the guests as ever", away(q) == (t == "night"))
 			elif t != "night":
 				ok("%s is here by %s" % [q.who, t], not away(q) and Nests.room_of(q.who) != Shop.inside_at(q.p))

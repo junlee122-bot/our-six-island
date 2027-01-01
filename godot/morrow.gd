@@ -101,6 +101,9 @@ func _was(who: String) -> Array: # the lines, if you were there yesterday
 			var r: Dictionary = _deeds().get(FoldPage.id(), {})
 			if int(r.get("day", -1)) == y:
 				return ["빨랫줄 손수건, 어제 새로 걸린 거 봤어요!", "바늘구멍이 하나도 없던데요? 세 번 봤어요, 세 번!"]
+		"dami":
+			if main.purse.mine().get("snaps", []).any(func(s): return s is Dictionary and int(s.get("d", -1)) == y):
+				return ["어제 찍었죠? 손가락에 셔터 자국이 있어요.", "그게 지워지기 전에 또 찍으면 그때부터 사진사예요."]
 		"gabung":
 			if _lights():
 				return ["어젯밤 바다를 봤나? 등대보다 밝은 게 떴네!", "자네가 올려다보는 것도 여기서 다 보였지! 경례까지 할 뻔했네!"]

@@ -6,7 +6,7 @@ const at = new URL('../handover/design/island-3d/', import.meta.url), out = new 
 /** Those who live on the island now. The others wait in the papers. */
 export const HERE = { 가붕: 'gabung', '미스 포츈': 'fortune', 미쿠: 'lumi', 예림이: 'jeong', 볼리바스: 'volibas', 뚜깡: 'ttukkang', 몽글: 'mongeul', 무잔: 'muzan', 럭스: 'lux', 나세라: 'nasera', 신짜장: 'jjajang', 신형만: 'hyungman', 봉미선: 'bongmison', 베아트리스: 'beatrice', 샹크스: 'shanks', 프리렌: 'frieren', 힘멜: 'himmel', 쓰레쉬: 'thresh', 그웬: 'gwen', 마키마: 'makima', 발키리: 'valkyrie', 차롱: 'charong' };
 /** Guests who go home by boat at night (29-newcomers.md). They write no letters until they settle. */
-export const GUESTS = { 나루: 'naru', 단추: 'danchu' };
+export const GUESTS = { 나루: 'naru', 단추: 'danchu', 담이: 'dami' };
 /** Named in a line, not on the island yet: that line waits too. */
 const AWAY = ['봇치', '츠나데', '야니네코', '나모', '하쿠', '잔나', '신이치', '닐라', '메르시'];
 const KEY = { 아침: 'morning', 낮: 'day', 저녁: 'dusk', 밤: 'night', 비: 'rain', 눈: 'snow', 봄: 'spring', 여름: 'summer', 가을: 'autumn', '꾸민 것을 보고': 'yard', '낚시 이야기': 'fish', '아주 좋은 선물': 'love', '보통 선물': 'like', '싫은 선물': 'hate', 오랜만에: 'long', '다른 주민 이야기': 'other', 속마음: 'heart', 농담: 'joke', '아는 사이(14)': '14', '친한 사이(30)': '30', '단짝(60)': '60', '가족 같은 사이(100)': '100', '놀이 자리': 'play', '헤어질 때': 'bye' };

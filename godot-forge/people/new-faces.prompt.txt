@@ -1,0 +1,9 @@
+Two sheets for a new resident, each with model auto (seedream_5_5), use_case edit, 3:2, 2k. Reference: the drawing on magenta (new-portraits.prompt.txt). Then sheets.mjs and cuts.mjs.
+Every new resident needs both before coming to the island (41-growing-island.md, check_cast.gd).
+
+Expression sheet for the talk window of a cozy village game: a 3 by 2 grid of six equal square panels with no gaps, no borders, no lines. Plain flat magenta #F318DD background in every panel. {WHO: the same adult as in the reference, hair, eyes, marks}. {CLOTHES: what they always wear, or WINTER clothes instead}. NO hands, nothing held: the arms hang down out of the picture. Every panel is the identical bust portrait from the chest up, same head tilt, same size, same position, whole hair inside the panel with a little room on every side, shoulders not touching the panel sides, clothes running down to the lower edge of the panel. Both eyes open unless said otherwise. ONLY the face changes. Top row, left to right: 1 calm, a friendly closed-mouth smile, looking at the viewer. 2 surprised, eyes wide, brows raised, small round open mouth. 3 laughing happily, eyes closed in happy upward arcs, open smile. Bottom row: 4 flustered, eyes wide, soft blush on the cheeks, lips slightly parted. 5 shy, looking down and aside, blush across cheeks and nose, small wavy smile. 6 tender, soft half-lidded gaze at the viewer, warm gentle smile, faint blush. Clean linework, same colours and soft shading as the reference. No text, no numbers, no watermark.
+
+== dami (담이)
+WHO: the same adult man, about thirty-one: sandy-brown half-up hair with the small bun behind and loose strands, grey-green eyes, freckles.
+CLOTHES, always: cream band-collar shirt, dark teal waistcoat, brown leather strap with a buckle across the chest.
+CLOTHES, winter: a moss-olive wool field jacket with a soft cream shearling collar, a chunky rust-brown ribbed knitted scarf wound once round the neck, the same strap.

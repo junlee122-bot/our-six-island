@@ -71,13 +71,13 @@ func _go() -> void:
 	var can: int = m.shown.find_custom(func(a): return a[1] is String and a[1] == "snap")
 	if can >= 0:
 		m.pick(can)
-		ok("no camera: where to get one, and the talk goes on", N.stage == "" and m.full.contains("등불 잡화점"))
+		ok("no camera: where to get one, and the talk goes on", N.stage == "" and m.full.contains("담이"))
 		m.typed = m.full.length()
 		m.next_line()
 		ok("back at what you can answer", m.hud.picks.visible)
 	m.end_talk()
 	# ---- at the counter
-	ok("he sells them", Talk.COUNTER.thresh.any(func(q): return q[1] == "photo"))
+	ok("he sells them", Talk.COUNTER.dami.any(func(q): return q[1] == "photo"))
 	me.beom = Frames.CAMERA - 1
 	m.book.open("photo")
 	await process_frame

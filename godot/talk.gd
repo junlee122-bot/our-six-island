@@ -102,7 +102,11 @@ const WORDS := {
 	danchu = {open = {
 		rain = ["저기 빨간 반달 지나가요! 제가 기운 우산이에요."], snow = ["우산님 어깨 좀 털어 드릴게요. 톡톡."],
 		dusk = ["그늘이 길어졌어요. 들어오세요, 자리 많아요."], night = ["이제 마지막 배로 가야 해요. 조심히 들어가세요."], any = ["제 소매 끝 좀 잡아 주실래요? 우산에 딸려 가게 생겨서요."]},
-	asks = [["지금 뭐 해?", {dusk = ["벤치님께 그늘을 놔 드리는 중이에요. 이쪽이 좋을까요, 저쪽이 좋을까요?"], night = ["남은 실을 재우고 있어요. 내일 또 일하셔야 하니까요."], any = ["우산살을 하나씩 튕겨 봐요. 소리가 낮은 분이 아프신 분이에요."]}], ["우산 좀 봐 줘", ["살 하나가 살짝 삐치셨네요. 톡.", "됐어요. 이제 기분 푸셨대요."]], ["낚시 좋아해?", ["낚싯대님은 우산이 되다 만 분 같아요. 앗, 이건 비밀이에요."]], ["또 봐", ["네, 또 봬요. 우산님도 인사하셨어요. 보셨어요?"]]]}}
+	asks = [["지금 뭐 해?", {dusk = ["벤치님께 그늘을 놔 드리는 중이에요. 이쪽이 좋을까요, 저쪽이 좋을까요?"], night = ["남은 실을 재우고 있어요. 내일 또 일하셔야 하니까요."], any = ["우산살을 하나씩 튕겨 봐요. 소리가 낮은 분이 아프신 분이에요."]}], ["우산 좀 봐 줘", ["살 하나가 살짝 삐치셨네요. 톡.", "됐어요. 이제 기분 푸셨대요."]], ["낚시 좋아해?", ["낚싯대님은 우산이 되다 만 분 같아요. 앗, 이건 비밀이에요."]], ["또 봐", ["네, 또 봬요. 우산님도 인사하셨어요. 보셨어요?"]]]},
+	dami = {open = {
+		rain = ["물웅덩이 봐요. 하늘이 한 장 더 있어요. 밟기 전에 찍을게요!"], snow = ["눈밭은 공짜 조명이에요. 다들 얼굴이 환하게 나와요."],
+		dusk = ["이 빛이 길어야 이십 분이에요. 벌써 말하느라 일 분 썼네요."], night = ["마지막 배 시간이에요. 사진도 저도 이제 눈을 감아야죠."], any = ["거기, 빛이 딱 좋아요! 움직이지 마요. 아니, 움직여도 예뻐요."]},
+	asks = [["지금 뭐 해?", {dusk = ["해가 몇 걸음 남았나 재고 있어요. 손가락 두 개쯤이요."], night = ["필름을 세고 있어요. 하나, 둘… 어디까지 셌죠?"], any = ["빛을 기다려요. 말하면서 기다리면 덜 지루하거든요."]}], ["잘 찍는 법 알려 줘", ["한 걸음만 더 가까이 가요. 대부분은 그걸로 끝이에요.", "그리고 셋을 다 세지 마요. 둘에서 웃는 얼굴이 진짜거든요."]], ["낚시 좋아해?", ["찌를 보고 있으면 셔터를 누르고 싶어져요. 그러다 늘 놓쳐요, 둘 다."]], ["또 봐", ["네! 다음엔 눈 뜨고 인사할게요. 지금 감았죠, 저?"]]]}}
 ## Whoever has no page of their own here yet: how they are gives them something to say.
 static func of(who: String) -> Dictionary:
 	if WORDS.has(who):
@@ -110,7 +114,7 @@ static func of(who: String) -> Dictionary:
 	var t: Dictionary = Cast.temper(who)
 	return Cast.row(who).get("talk", {open = {any = [t.get("offer", Cast.plain(who, "hello"))], night = [Cast.plain(who, "night")]}, asks = [["지금 뭐 해?", [t.get("offer", Cast.plain(who, "again"))]], ["또 봐", [Cast.plain(who, "bye")]]]})
 ## What a shopkeeper offers before the talk: [what you say, which page of the notebook opens].
-const COUNTER := {thresh = [["물건 팔기", "sell"], ["구경하기", "goods"], ["우산 보기", "brolly"], ["사진기와 액자 보기", "photo"]], makima = [["옷 입어 보기", "clothes"]], gwen = [["머리 하기", "salon"]], valkyrie = [["가구, 이불, 벽지 사기", "furniture"], ["집 바깥 칠하기", "paint"]], hyungman = [["집 넓히기", "house"]], bongmison = [["집 넓히기", "house"]]}
+const COUNTER := {thresh = [["물건 팔기", "sell"], ["구경하기", "goods"], ["우산 보기", "brolly"]], dami = [["사진기와 액자 보기", "photo"]], makima = [["옷 입어 보기", "clothes"]], gwen = [["머리 하기", "salon"]], valkyrie = [["가구, 이불, 벽지 사기", "furniture"], ["집 바깥 칠하기", "paint"]], hyungman = [["집 넓히기", "house"]], bongmison = [["집 넓히기", "house"]]}
 static func asks(who: String) -> Array:
 	var l: Array = of(who).asks
 	return COUNTER.get(who, []) + l.slice(0, -1) + [["선물하기", "gift"]] + l.slice(-1)

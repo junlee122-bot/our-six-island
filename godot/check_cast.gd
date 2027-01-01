@@ -42,6 +42,39 @@ func where() -> Dictionary:
 	for v in m.VILLAGERS:
 		o[v[0]] = [v[1], v[2], v[3], v[4]]
 	return o
+## What they still lack of what everybody has: body, winter clothes, twelve drawings, and words for every place where somebody may be asked for some.
+const DRESSED := "volibas" # wears his own fur all winter
+func words_of(f: String, k := "") -> Dictionary:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(f))
+	return d[k] if k else d
+func lacks(w: String) -> Array:
+	var l := []
+	if not Figure.kit.people.has(w):
+		l.append("body")
+	if not Figure.kit.people.has(w + "_w") and w != DRESSED:
+		l.append("winter clothes")
+	if not ResourceLoader.exists("res://people/portrait-%s.webp" % w):
+		l.append("portrait")
+	for c in ["day", "winter"]:
+		for f in Faces.OPEN + Faces.CLOSE:
+			if not ResourceLoader.exists("res://people/face-%s-%s-%s.webp" % [w, c, f]):
+				l.append("face %s %s" % [c, f])
+	var line: Dictionary = words_of("res://words/lines.json").get(w, {})
+	if not ["hello", "again", "long", "bye", "morning", "day", "dusk", "night", "rain", "snow", "14", "30", "60", "100", "fish", "play", "joke", "yard", "heart"].all(func(k): return line.has(k)):
+		l.append("lines")
+	if words_of("res://words/climate.json").get(w, {}).size() < 7:
+		l.append("weather")
+	if not words_of("res://words/moments.json", "season").has(w):
+		l.append("a moment of each season")
+	if not words_of("res://goods/said.json").get(w, {}).has_all(["love", "like", "hate"]):
+		l.append("thanks")
+	if not words_of("res://words/gifts.json").has(w):
+		l.append("a gift")
+	var said := {"talk": Talk.WORDS, "yodongi": RideWords.ALL, "soot": CardTable.SEEN, "letter": Letters.REPLY, "temper": Feel.TEMPER}
+	for q in said:
+		if not said[q].has(w):
+			l.append(q)
+	return l
 func _go() -> void:
 	seed(5)
 	Kst.pin = Time.get_unix_time_from_datetime_dict({year = 2027, month = 3, day = 2, hour = 12, minute = 8, second = 0}) - 9. * 3600.
@@ -49,16 +82,24 @@ func _go() -> void:
 	var text := JSON.stringify(own)
 	# ---- who there is
 	ok("the list is read", Cast.read(own) == "")
-	ok("22 neighbours and two guests, each once", own.filter(func(r): return r.kind == "neighbour").size() == 22 and own.filter(func(r): return r.kind == "guest").map(func(r): return r.id) == ["naru", "danchu"])
+	var homes: int = own.filter(func(r): return r.kind == "neighbour").size()
+	var guests: int = own.size() - homes
+	ok("22 neighbours and three guests, each once", homes == 22 and own.filter(func(r): return r.kind == "guest").map(func(r): return r.id) == ["naru", "danchu", "dami"])
+	# ---- what belongs to somebody new (design paper 41): nobody comes to live in the game without all of it
+	Figure._kit()
+	for r in own:
+		var less := lacks(r.id)
+		ok("%s has everything of their own: %s" % [r.id, less], less.is_empty())
+	ok("somebody who has nothing yet is told so: %d things" % lacks(NEW).size(), lacks(NEW).size() == 25)
 	for w in ["소담", "윤슬", "미래", "소루", "해원", "바대", "보름", "태오", "두리", "은도"]:
 		ok(w + " is not in the game yet", not text.contains('"%s"' % w))
 	for r in own:
 		var t: Dictionary = r.get("temper", {})
 		ok(r.id + " is somebody of their own", t.get("likes", []).size() == 3 and t.get("say", {}).size() == 5 and [t.first, t.yes, t.crowd].all(func(v): return v >= 1 and v <= 5) and t.offer != "" and t.no != "" and t.ask in t.say)
-	ok("no two ask alike", {}.merged(own.reduce(func(o, r): o[r.temper.offer] = 1; return o, {})).size() == 24)
+	ok("no two ask alike", {}.merged(own.reduce(func(o, r): o[r.temper.offer] = 1; return o, {})).size() == own.size())
 	# ---- a list with a mistake in it changes nothing
 	for l in [null, {}, [], own + [own[3]], own + [{id = "x"}], own + [one({id = "Big"})], own + [one({kind = "candidate"})], own + [one({at = [1, 2]})], own + [one({name = ""})], own + ["who"]]:
-		ok("refused: " + str(l).right(60), Cast.read(l) != "" and Cast.ids().size() == 24 and Cast.has("danchu"))
+		ok("refused: " + str(l).right(60), Cast.read(l) != "" and Cast.ids().size() == own.size() and Cast.has("danchu"))
 	# ---- as it is
 	await fresh_game()
 	var home := where()
@@ -66,10 +107,10 @@ func _go() -> void:
 	for q in m.crowd:
 		spots[q.who] = q.p
 	var n := Cast.count(m)
-	ok("known, living, visiting: %s" % n, n.known == 24 and n.live == 22 and n.visiting == 2 and n.seen <= 24)
+	ok("known, living, visiting: %s" % n, n.known == own.size() and n.live == homes and n.visiting == guests and n.seen <= own.size())
 	m.choose("night", "clear", true)
 	m.guests.step(0., true)
-	ok("at night nobody visits", Cast.count(m).visiting == 0 and Cast.count(m).live == 22)
+	ok("at night nobody visits", Cast.count(m).visiting == 0 and Cast.count(m).live == homes)
 	# ---- the other way round
 	var back := own.duplicate()
 	back.reverse()
@@ -78,7 +119,7 @@ func _go() -> void:
 	ok("everybody stands where they stood, under their own name", where() == home and m.crowd.all(func(q): return q.p.distance_to(spots[q.who]) < .01))
 	# ---- one more, without a picture, a house or a word of their own
 	var path := OS.get_cache_dir().path_join("cast-check-%d.json" % OS.get_process_id())
-	ok("a twenty-fifth", Cast.read(own + [one()]) == "")
+	ok("one more", Cast.read(own + [one()]) == "")
 	await fresh_game()
 	ok("without a body they stay away, and have a name", body(NEW).is_empty() and m.hud.NAMES_[NEW] == "검사용 손님")
 	Figure.kit.people[NEW] = Figure.kit.people["chaerin"] # only here, to have somebody to talk to
@@ -86,9 +127,9 @@ func _go() -> void:
 	await fresh_game()
 	var q := body(NEW)
 	ok("they come", not q.is_empty() and q.p.distance_to(Vector2(4.6, 8.2)) < .1)
-	ok("nobody else has moved", m.crowd.all(func(v): return v.who == NEW or v.p.distance_to(spots[v.who]) < .01) and where().size() == 24)
+	ok("nobody else has moved", m.crowd.all(func(v): return v.who == NEW or v.p.distance_to(spots[v.who]) < .01) and where().size() == own.size())
 	n = Cast.count(m)
-	ok("one more is known and visits, and no more live here: %s" % n, n.known == 25 and n.live == 22 and n.visiting == 3)
+	ok("one more is known and visits, and no more live here: %s" % n, n.known == own.size() + 1 and n.live == homes and n.visiting == guests + 1)
 	m.P.p = q.p + Vector2(0, 1.2)
 	m.talk_to(q)
 	ok("a first word, and no face that is not theirs: %s" % [m.say], m.talking and m.say.size() + 1 >= 1 and m.hud.pic.texture == null)
@@ -167,7 +208,7 @@ func _go() -> void:
 		for i in 60:
 			m._process(.016)
 		print("%d names: a sheet of the notebook %.1f ms, a frame of the game (without drawing) %.2f ms, bodies %d" % [many, (t1 - t0) / 1000. / ceili(many / 24.), (Time.get_ticks_usec() - t1) / 60000., m.crowd.size()])
-		ok("as many bodies as before", m.crowd.filter(func(v): return Cast.has(v.who)).size() == 23)
+		ok("as many bodies as before", m.crowd.filter(func(v): return Cast.has(v.who)).size() == own.size() - 1)
 		var d := {}
 		for i in 60:
 			for o in Days.today(20600 + i):

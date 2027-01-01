@@ -171,7 +171,7 @@ func _go() -> void:
 		for k in Damp.book[w]:
 			var q: Array = Damp.book[w][k]
 			ok("%s %s: one line, a face that exists" % [w, k], q[0].length() > 3 and q[0].length() < 46 and q[1] in ["calm", "laugh", "gasp"])
-	ok("24 of them, all on the island's list", Damp.book.size() == 24 and Damp.book.keys().all(func(w): return w in Cast.ids()))
+	ok("everybody on the island's list", Damp.book.size() == Cast.ids().size() and Damp.book.keys().all(func(w): return w in Cast.ids()))
 	ok("somebody new has nothing of the sort and talks on as ever", m.damp.opening("nobody").is_empty())
 	var yes := 0
 	for d in 400:
