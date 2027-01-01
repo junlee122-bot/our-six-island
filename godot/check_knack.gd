@@ -87,8 +87,25 @@ func same(on: bool) -> String: # one long day of it, landing three and letting o
 		await cook(k)
 	var p: Dictionary = m.purse.mine().duplicate(true)
 	p.erase("knack")
-	var bag: Array = p.bag.map(func(g): return [g.k, g.n])
+	var fish := 0 # which fish it is hangs on the dice, and everything drawn meanwhile throws them too: how many, here; which ones, in `bites`
+	var bag := []
+	for g in p.bag:
+		if Fish.KINDS.has(g.k):
+			fish += g.n
+		else:
+			bag.append([g.k, g.n])
+	bag.append(["fish", fish])
 	return JSON.stringify([took, trail, bag, p.beom, Goods.about("braised").sell])
+func bites(on: bool) -> Array: # with the same dice: who comes, and how long they are
+	Knack.on = on
+	var l := []
+	m.P.p = Vector2(0, 14)
+	for i in 60:
+		seed(900 + i)
+		m.sea.start(m.P.p, float(Place.shore(m.P.p, 0.)))
+		l.append([m.sea.kind, m.sea.cm])
+		m.sea.stop()
+	return l
 func rest_of() -> String: # everything of theirs but what the hands have learnt
 	var p: Dictionary = m.purse.mine().duplicate(true)
 	p.erase("knack")
@@ -103,6 +120,8 @@ func _go() -> void:
 	var a: String = await same(false)
 	ok("nothing, after a whole day", not m.purse.mine().has("knack"))
 	var b: String = await same(true)
+	var plain := bites(false)
+	ok("and with the same dice the same fish come: %d kinds" % plain.reduce(func(s, q): s[q[0]] = true; return s, {}).size(), plain == bites(true))
 	ok("a day with it and a day without: as many fish, as many dishes, the same prices", JSON.parse_string(a).slice(2) == JSON.parse_string(b).slice(2))
 	ok("and it was counted", q("fish").xp > 0 and q("cook").xp == (3 * 12) * 10)
 	# what decides a bite and a fish are the dice, the clock and the bag: it touches none of them, on any step
