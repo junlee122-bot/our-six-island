@@ -159,6 +159,7 @@ export class Parcels {
     const laid = (i: number): Side | null => { const o = out(page(all[i])), s = o.id === name && o.t === 'swap' ? side(o) : null; return s && alike(s, j[i]) ? s : null; };
     const yes = JSON.parse(w.yes) as Record<string, number>, mine = all.indexOf(who);
     if (!laid(mine)) return 'wait';
+    if (yes[who] && !yes[all[1 - mine]]) return ''; // said before: saying it again does not keep the other waiting any longer
     yes[who] = 1;
     if (yes[all[1 - mine]]) {
       const a = laid(0), b = laid(1);
@@ -208,23 +209,29 @@ export class Parcels {
 export const shut = <R extends Record<string, unknown>>(t: string, r: R): R => (t === 'swaps' && r.state === 'open' ? { ...r, state: 'shut', yes: '{}' } : r);
 /** What is wrong with it in a copy, or "". */
 export function wrong(o: Record<string, unknown>): string {
-  const lines = (o.lines ?? []) as { who: string; no: number; id: string; j: string }[], parcels = (o.parcels ?? []) as Parcel[], swaps = (o.swaps ?? []) as Swap[], names = new Set<string>();
+  const lines = (o.lines ?? []) as { who: string; no: number; id: string; j: string }[], parcels = (o.parcels ?? []) as Parcel[], swaps = (o.swaps ?? []) as Swap[], names = new Map<string, string>();
   const signed = (v: unknown): boolean => Array.isArray(v) && v.every((t) => Array.isArray(t) && typeof t[1] === 'number' && !!thing([t[0], Math.abs(t[1]), t[2]]));
   for (const r of lines) {
     const j = parse(r.j) as Side | null, name = `${r.who} ${r.id}`;
     if (r.no < 1 || !/^[\w./-]{8,64}$/.test(r.id) || names.has(name) || !j || !signed(j.i) || !whole(Math.abs(j.b), 0, RICH)) return 'a line that does not fit';
-    names.add(name);
+    names.set(name, JSON.stringify([j.i, j.b]));
   }
   for (const p of parcels) {
     if (!ID.test(p.id) || !isFriend(p.dest) || !['sent', 'taken', 'back', 'home', 'no'].includes(p.state) || p.at < 0) return 'a parcel that does not fit';
     if (p.state === 'no') { if (typeof parse(p.j) !== 'string') return 'a parcel that does not fit'; continue; }
     // whoever gave it or got it has a line of it, and nobody else has
-    if (!thing(parse(p.j)) || p.dest === p.who || !names.has(`${p.who} ${p.id}`) || names.has(`${p.dest} ${p.id}`) !== (p.state === 'taken') || names.has(`${p.who} ${p.id}/home`) !== (p.state === 'home')) return 'a parcel that does not fit';
+    const t = thing(parse(p.j)), says = (name: string, i: Thing[]): boolean => !names.has(name) || names.get(name) === JSON.stringify([i, 0]);
+    if (!t || p.dest === p.who || !names.has(`${p.who} ${p.id}`) || names.has(`${p.dest} ${p.id}`) !== (p.state === 'taken') || names.has(`${p.who} ${p.id}/home`) !== (p.state === 'home')) return 'a parcel that does not fit';
+    if (!says(`${p.who} ${p.id}`, less([t])) || !says(`${p.dest} ${p.id}`, [t]) || !says(`${p.who} ${p.id}/home`, [t])) return 'a parcel that does not add up'; // what, how many and how long, on both sides
   }
   for (const w of swaps) {
     const j = parse(w.j) as unknown[] | null, name = `${w.id}.${w.rev}`;
     if (!ID.test(w.id) || !isFriend(w.dest) || w.dest === w.who || w.rev < 1 || w.at < 0 || !['open', 'done', 'shut'].includes(w.state) || !Array.isArray(j) || j.length !== 2 || !j.every(side) || !parse(w.yes)) return 'a swap that does not fit';
     if (w.state === 'done' ? !names.has(`${w.who} ${name}`) || !names.has(`${w.dest} ${name}`) : names.has(`${w.who} ${name}`) || names.has(`${w.dest} ${name}`)) return 'a swap that does not fit';
+    if (w.state === 'done') {
+      const [a, b] = j as [Side, Side];
+      if (names.get(`${w.who} ${name}`) !== JSON.stringify([[...less(a.i), ...b.i], b.b - a.b]) || names.get(`${w.dest} ${name}`) !== JSON.stringify([[...less(b.i), ...a.i], a.b - b.b])) return 'a swap that does not add up';
+    }
   }
   return '';
 }

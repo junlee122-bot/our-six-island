@@ -134,6 +134,7 @@ godot --headless --path godot --script check_harvest.gd  # 이름이 긴 채소:
 godot --headless --path godot --script check_letters.gd  # 겨울 편지: 접고 펴기, 이웃의 답장, 내년의 나, 친구와 바꾸는 화면, 가려야 할 글, 다음 해
 godot --headless --path godot --script check_season.gd  # 섬의 계절: 나무 열 가지, 낙엽, 눈이 쌓이고 녹는 때, 모두에게 같은지 (나무를 고치면 먼저 bake.gd -- season)
 godot --headless --path godot --script check_damp.gd  # 젖은 머리와 옷깃의 눈: 우산, 처마, 불 앞, 털기와 떨기, 이웃의 날씨 한마디
+godot --headless --path godot --script check_price.gd  # 물고기 값: 지금 값 그대로인지, 물가마다 한 번 물 때 얼마인지 (-- proposal 은 받은 제안가와 견주기)
 godot --headless --path godot --script check_waters.gd  # 물고기가 나오는 물가, 철, 때: 모든 물가, 던진 뒤 밤이 낮이 될 때, 공책의 물고기 쪽, 냄비와 박물관
 godot --headless --path godot --script check_pavilions.gd  # 운세 천막, 바람 관측소, 강물 과수원: 모든 단추와 쪽지와 하늘, 저장에 아무것도 안 남는지
 godot --headless --path godot --script check_water.gd  # 헤엄과 자맥질이 그대로인지 (check_coast_walk.gd -- target 은 받은 설계의 목표)

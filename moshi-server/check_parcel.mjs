@@ -78,6 +78,17 @@ const give = (...i) => ({ i: i.filter((q) => q[0] !== 'beom').map(([k, n]) => [k
   a.put('minjae', { bag: [{ k: 'apple', n: 1, cm: 0 }] }); put(a, 'dowon', 3, give(['carp', 1]), 'swap-0009'); // he has said yes, and then there is another page of his
   ok('what was laid by is gone from his page: neither side is touched', a.ask('dowon', { op: 'yes', ...T, rev: 3 }) === 'changed' && moved(a, 'dowon').length === 1 && moved(a, 'minjae').length === 1 && a.p.state('dowon').swap.rev === 4);
   ok('idle', same(a.p.quiet(1000 + IDLE), []) && same(a.p.quiet(1001 + IDLE), ['minjae', 'dowon']) && a.p.state('minjae').swap === undefined && a.ask('dowon', { op: 'yes', ...T, rev: 4 }) === 'shut' && a.ask('dowon', { op: 'no', ...T, rev: 3 }) === '');
+  { const U = { id: 'swap-0012' }; a.ask('minjae', { op: 'begin', ...U, to: 'hohyeon' }); a.ask('minjae', { op: 'lay', ...U, rev: 1, give: give(['apple', 1]) }); a.ask('hohyeon', { op: 'lay', ...U, rev: 2, give: give(['carp', 1]) }); put(a, 'minjae', 3, give(['apple', 1]), 'swap-0012');
+    for (const t of [1000, 60_000, 110_000]) a.ask('minjae', { op: 'yes', ...U, rev: 3 }, t);
+    ok('a yes said again and again keeps nobody waiting any longer', same(a.p.quiet(1001 + IDLE), ['minjae', 'hohyeon'])); }
+  { // ---- a copy in which the two sides do not add up is not put back
+    const b = isle(), c = () => JSON.parse(dump(b.sql, 5)); b.put('minjae', gift('gift-0001', 'dowon', 'carp', 2, [41.2, 30])); b.ask('minjae', { op: 'send', id: 'gift-0001' }); b.ask('dowon', { op: 'take', id: 'gift-0001' });
+    b.put('minjae', gift('gift-0002', 'dowon', 'apple', 3)); b.ask('minjae', { op: 'send', id: 'gift-0002' }); b.ask('minjae', { op: 'home', id: 'gift-0002' });
+    b.ask('minjae', { op: 'begin', ...S, to: 'dowon' }); b.ask('minjae', { op: 'lay', ...S, rev: 1, give: A }); b.ask('dowon', { op: 'lay', ...S, rev: 2, give: B }); put(b, 'minjae', 3, A); put(b, 'dowon', 3, B); b.ask('minjae', { op: 'yes', ...S, rev: 3 }); b.ask('dowon', { op: 'yes', ...S, rev: 3 });
+    ok('a good copy', whole(c()) === '' && c().lines.length === 6);
+    const wry = { 'one fewer': (j) => { j.i[0][1] -= Math.sign(j.i[0][1]); if (j.i[0][2].length) j.i[0][2].pop(); }, 'another thing': (j) => { j.i[0][0] = 'mackerel'; }, 'the other way': (j) => { j.i[0][1] *= -1; }, '범 out of nowhere': (j) => { j.b += 7; } };
+    for (const [what, f] of Object.entries(wry)) for (const i of c().lines.keys()) { const d = c(), j = JSON.parse(d.lines[i].j); f(j); d.lines[i].j = JSON.stringify(j); ok(`line ${i}, ${what}: ${whole(d)}`, /add up|fit/.test(whole(d))); }
+    const d = c(), j = JSON.parse(d.lines[0].j); j.i[0][2][0] = 99; d.lines[0].j = JSON.stringify(j); ok('a longer fish', /add up/.test(whole(d))); }
   a.ask('hohyeon', { op: 'begin', id: 'swap-0010', to: 'dowon' }); ok('gone', same(a.p.quiet(1000, 'minjae'), []) && same(a.p.quiet(1000, 'dowon'), ['hohyeon', 'dowon']) && a.ask('dowon', { op: 'begin', id: 'swap-0011', to: 'hohyeon' }) === '');
   ok('left', a.ask('hohyeon', { op: 'leave', id: 'swap-0011', rev: 1 }) === '' && a.p.state('dowon').swap === undefined && a.ask('hohyeon', { op: 'no', id: 'swap-none', rev: 1 }) === '');
   // ---- copies

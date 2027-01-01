@@ -177,6 +177,19 @@ func _go() -> void:
 	ok("it can be had back: " + word(), turn("올려 둔 고등어 도로 담기"))
 	press("cook")
 	ok("there it is, as long as it was", count("mackerel") == 1 and M.lent().is_empty() and m.purse.mine().bag[0].cm == 30. and M.there.is_empty() and not m.purse.mine().has("lent"))
+	# a friend's fish that comes back from the shelf is no catch of one's own
+	for best: float in [0., 20.]:
+		m.purse.mine().bag = [{k = "mackerel", n = 1, cm = 40.}]
+		m.purse.mine().best = {"mackerel": best} if best else {}
+		turn("고등어 먼저 올려 두기")
+		press("cook")
+		var e: Dictionary = M.lent()[0]
+		M._home(e)
+		M._home(e) # and the answer once more
+		ok("the longest one caught is still %s: %s" % [best, m.purse.mine().best], float(m.purse.mine().best.get("mackerel", 0.)) == best and count("mackerel") == 1 and m.purse.mine().bag[0].cm == 40. and M.lent().is_empty())
+		F.deeds = {}
+		F.hear(F.state(), true)
+	bag({mackerel = 1})
 	ok("again", turn("고등어 먼저 올려 두기"))
 	press("cook")
 	ok("laid by a second time", Meal.holder(M.find(id("braised")), 1) == "dowon" and count("mackerel") == 0)

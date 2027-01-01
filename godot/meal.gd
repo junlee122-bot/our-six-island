@@ -194,7 +194,7 @@ func _home(e: Dictionary) -> void:
 			main.toast("올려 둔 %s, 가방에 자리가 나면 돌려 드릴게요" % Goods.about(e.k).name)
 		return
 	lent().erase(e)
-	main.purse.add(e.k, e.cm)
+	main.purse.lay(e.k, e.cm) # as it was: coming back from a shelf is no catch
 	main.hud.gain("+ " + Goods.about(e.k).name)
 	_kept()
 func _kept() -> void:
