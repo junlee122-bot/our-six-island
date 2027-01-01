@@ -128,7 +128,7 @@ func offer_near() -> Array:
 func at_work() -> bool: # right at the bench or the pot: work comes before talk
 	return at_("workbench") or at_("kitchen")
 func offer_last() -> Array:
-	return ["snow", "눈 뭉치기"] if main.sky.snow > .4 and Place.region(main.P.p) != "" else []
+	return ["snow", "눈 뭉치기"] if main.sky.lie > .4 and Place.region(main.P.p) != "" else []
 func at_(k: String) -> bool:
 	return main.P.p.distance_to(spots[k].p) < {mat = 1.5, workbench = 1.12, kitchen = 1.12}.get(k, 1.45)
 func _ahead(d: float) -> Vector2:

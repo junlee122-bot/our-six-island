@@ -84,9 +84,10 @@ func _init(i: Island) -> void:
 var coats := {}
 func _own(n: GeometryInstance3D) -> void:
 	isle.dress(n)
-	var k: String = n.get_meta("k")
-	if not coats.has(k) and n.material_override is ShaderMaterial:
-		coats[k] = n.material_override.duplicate()
+	var k := n.material_override # one coat for each of the island's stuffs
+	if not coats.has(k) and k is ShaderMaterial:
+		coats[k] = k.duplicate()
+		isle.copies.append(coats[k])
 	if coats.has(k):
 		n.material_override = coats[k]
 func hour(night: float, rain: float) -> void:

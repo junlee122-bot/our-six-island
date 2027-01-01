@@ -708,5 +708,5 @@ func _stars(dt: float) -> void:
 		s[0].scale = Vector3.ONE * maxf(.001, s[2] * sin(sqrt(u) * PI))
 		s[0].position.y += dt * .12
 func _print(q: Vector3) -> void:
-	if step in ["on", "halt", "come"] and main.sky.snow >= .55 and not Place.span(q.x, q.z):
+	if step in ["on", "halt", "come"] and main.sky.lie >= .55 and not Place.span(q.x, q.z):
 		main.paw(Vector2(q.x, q.z), a)

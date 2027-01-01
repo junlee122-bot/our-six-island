@@ -18,6 +18,7 @@ var mist := 0. # one morning at the pasture: story.gd
 var rain := 0.
 var snowing := 0.
 var snow := 0.
+var lie := 0. # and how much of it lies on the island, now or still (season.gd)
 var wet := 0.
 var glow := 0.
 var clock := 0.
@@ -314,6 +315,7 @@ func choose(t: String, wt: String, now := false) -> void:
 		rain = 1. if weather == "rain" else 0.
 		snowing = 1. if weather == "snow" else 0.
 		snow = snowing
+		lie = snow
 		wet = rain
 
 func _mix(k: String) -> float:
@@ -385,7 +387,7 @@ func step(dt: float, focus: Vector3, far := 0.) -> void:
 	sky_mat.set_shader_parameter("cover", lerpf(.22, .95, dull))
 	sky_mat.set_shader_parameter("now", clock)
 	sky_mat.set_shader_parameter("cheap", 1. if quality > 1 else 0.)
-	env.tonemap_exposure = _mix("ex") * (1. - .1 * snow * lit)
+	env.tonemap_exposure = _mix("ex") * (1. - .2 * lie * lit)
 	env.volumetric_fog_density = (_mix("fog") + .005 * rain + .003 * snowing) * (1. - .85 * far) + .075 * mist
 	env.fog_enabled = mist > .004 # what lies further off than the soft kind reaches
 	env.fog_light_color = Color(.86, .9, .93) * (.35 + .65 * _mix("lit"))
@@ -401,7 +403,7 @@ func step(dt: float, focus: Vector3, far := 0.) -> void:
 		if on:
 			l.set_meta("on", minf(1., float(l.get_meta("on", 0.)) + dt * 2.5))
 			var late := fposmod(l.get_meta("i") * .618, 1.) * .36
-			l.light_energy = l.get_meta("e") * 1.9 * glow * glow * smoothstep(late, late + .12, glow) * (1. - .35 * snow) * l.get_meta("on")
+			l.light_energy = l.get_meta("e") * 1.9 * glow * glow * smoothstep(late, late + .12, glow) * (1. - .35 * lie) * l.get_meta("on")
 			l.light_specular = lerpf(.15, .012, wet) # in a puddle it is a shimmer, not a fire standing in the grass
 		l.visible = on and glow > .02
 	beam.rotation = Vector3(-.045, clock * .35, 0)
@@ -418,7 +420,7 @@ func step(dt: float, focus: Vector3, far := 0.) -> void:
 	for k in {g_snow = snow, g_wet = wet, g_rain = rain, g_time = clock, g_wind = .5 + rain * .7, g_glow = glow, g_lit = lit}.keys():
 		RenderingServer.global_shader_parameter_set(k, {g_snow = snow, g_wet = wet, g_rain = rain, g_time = clock, g_wind = .5 + rain * .7, g_glow = glow, g_lit = lit}[k])
 	fill.position = focus + Vector3(1.2, 3.1, 3.8)
-	fill.light_energy = .5 * w.night * (1. - .6 * snow)
+	fill.light_energy = .5 * w.night * (1. - .6 * lie)
 	fill.visible = w.night > .02
 	flakes.emitting = snowing > .05
 	drops.emitting = rain > .05

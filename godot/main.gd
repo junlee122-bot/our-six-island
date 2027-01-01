@@ -31,6 +31,7 @@ var sky := Atmosphere.new()
 var hud := Hud.new()
 var cam := Camera3D.new()
 var isle: Island
+var season: Season
 var area := ""
 var c := {yaw = 0., tyaw = 0., pitch = .36, dist = 13.5, zoom = 13.5, x = 0., y = 1., z = 0., over = 1., talk = 0., fish = 0., show = 0., mirror = 0., lift = 0., near = 0., up = 0., free = 13.5, sky = 0., wide = false, d = 60., o = 1.}
 var started := false
@@ -53,6 +54,7 @@ var held := false
 
 func _ready() -> void:
 	isle = Island.new()
+	season = Season.new(self)
 	Goods.isle = isle # the first friend already has an umbrella in hand
 	Place.setup(isle.info)
 	add_child(isle.root)
@@ -1743,7 +1745,7 @@ func paw(q: Vector2, a: float) -> void: # two at a time, as 요동이 puts them 
 		pi_ += 1
 	prints.multimesh.visible_instance_count = mini(pi_, 240)
 func footstep(o: Body, s: float) -> void:
-	if sky.snow < .55 or shop.inside():
+	if sky.lie < .55 or shop.inside():
 		return
 	var side := s * .11 * (1. if o.step % 2 else -1.)
 	var q := o.p + Vector2(cos(o.a), -sin(o.a)) * side
@@ -1960,6 +1962,7 @@ func tick(dt: float, now := false) -> void:
 		P.v = 0.
 		turn(P, dt, 12.)
 	shop.step(dt)
+	season.step(dt)
 	post_round(dt)
 	guests.step(dt)
 	flock.step(dt)
@@ -2072,7 +2075,7 @@ func tick(dt: float, now := false) -> void:
 		G.step = b
 		if G.v > .7:
 			footstep(G, 1.25)
-	if sky.snow < .4:
+	if sky.lie < .4:
 		prints.multimesh.visible_instance_count = 0
 		pi_ = 0
 	sea.draw(dt)

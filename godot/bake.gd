@@ -76,6 +76,10 @@ func _init() -> void:
 		goods()
 		quit()
 		return
+	if "season" in OS.get_cmdline_user_args(): # only the trees that know the year, and what lies under them: `-- season`
+		season()
+		quit()
+		return
 	if "leans" in OS.get_cmdline_user_args(): # only where you can rest your back: `-- leans`
 		leans()
 		quit()
@@ -453,6 +457,152 @@ func sway() -> void:
 	var r := Resource.new()
 	r.set_meta("of", of)
 	print("sway ", of.size(), " ", ResourceSaver.save(r, "res://people/sway.res", ResourceSaver.FLAG_COMPRESS))
+
+## The trees that lose their leaves, taken apart: trunk, leaf by leaf, the soft middle of each puff, and the twigs one only sees in winter. And a map of whose leaves lie where.
+func season() -> void:
+	load_raw("island")
+	DirAccess.make_dir_recursive_absolute("res://season")
+	for kind in Season.KINDS:
+		_bare(kind)
+	var w := 832
+	var h := 704
+	var sum := PackedColorArray()
+	sum.resize(w * h)
+	sum.fill(Color(0, 0, 0, 0))
+	for g in j.groups:
+		if not Season.KINDS.has(g.n):
+			continue
+		var tone := Color(Season.KINDS[g.n][1][0]).lerp(Color(Season.KINDS[g.n][1][1]), .6)
+		var b := part(g.d).to_float32_array()
+		for i in int(g.c):
+			var o := i * (b.size() / int(g.c))
+			var at := Vector2(b[o + 3] + j.hx, b[o + 11] + j.hz) * 2.
+			var r := (3.1 if g.n != "giant" else 6.5) * Vector3(b[o], b[o + 4], b[o + 8]).length() * 2.
+			for y in range(maxi(0, int(at.y - r * 1.5)), mini(h, int(at.y + r * 1.5) + 1)):
+				for x in range(maxi(0, int(at.x - r * 1.5)), mini(w, int(at.x + r * 1.5) + 1)):
+					var d := Vector2(x + .5, y + .5).distance_to(at) / r
+					var k := exp(-d * d * 1.9)
+					if k > .015:
+						var q := sum[y * w + x]
+						sum[y * w + x] = Color(q.r + tone.r * k, q.g + tone.g * k, q.b + tone.b * k, q.a + k)
+	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for i in sum.size():
+		var q := sum[i]
+		im.set_pixel(i % w, i / w, Color(q.r / q.a, q.g / q.a, q.b / q.a, minf(1., q.a * 1.7)) if q.a > .01 else Color(.6, .4, .2, 0.))
+	print("litter ", ResourceSaver.save(ImageTexture.create_from_image(im), "res://season/litter.res", ResourceSaver.FLAG_COMPRESS))
+
+func _bare(kind: String) -> void:
+	var m: Dictionary = j.meshes[int(j.lib[kind].tree)]
+	var v := part(m.v).to_vector3_array()
+	var n := part(m.n).to_vector3_array()
+	var c := part(m.c).to_color_array()
+	var ix := part(m.i).to_int32_array()
+	var p := range(v.size())
+	var find := func(a: int) -> int:
+		while p[a] != a:
+			p[a] = p[p[a]]
+			a = p[a]
+		return a
+	for i in range(0, ix.size(), 3):
+		var a: int = find.call(ix[i])
+		p[find.call(ix[i + 1])] = a
+		p[find.call(ix[i + 2])] = a
+	var of := {}
+	for i in v.size():
+		var r: int = find.call(i)
+		if not of.has(r):
+			of[r] = []
+		of[r].append(i)
+	var at := PackedFloat32Array()
+	at.resize(v.size() * 4)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var puffs := []
+	var wood: Array[Vector3] = []
+	var bark := Color.BLACK
+	for r in of:
+		var l: Array = of[r]
+		var mid := Vector3.ZERO
+		for i in l:
+			mid += v[i] / l.size()
+		var what := 1. if l.size() == 4 else 2. if l.size() == 26 else 0.
+		if what == 2.:
+			var far := 0.
+			for i in l:
+				far += v[i].distance_to(mid) / l.size()
+			puffs.append([mid, far])
+		elif what == 0.:
+			bark = c[l[0]]
+			for i in l:
+				wood.append(v[i])
+		var own := what * 2. + rng.randf() * .98
+		for i in l:
+			for k in 3:
+				at[i * 4 + k] = mid[k]
+			at[i * 4 + 3] = own
+	# the trunk, as the middle of its rings; a branch starts from it below each puff
+	var stem := func(y: float) -> Vector3:
+		var s := Vector3.ZERO
+		var k := 0.
+		for q in wood:
+			if Vector2(q.x, q.z).length() < .6:
+				var near := exp(-pow((q.y - y) * 3.5, 2.))
+				s += q * near
+				k += near
+		return Vector3(s.x / k, y, s.z / k) if k > .01 else Vector3(0, y, 0)
+	var tip := 0.
+	for q in wood:
+		if Vector2(q.x, q.z).length() < .5:
+			tip = maxf(tip, q.y)
+	var tube := func(a: Vector3, b: Vector3, ra: float, rb: float, root: Vector3, sides := 3) -> void:
+		var d := (b - a).normalized()
+		var s := d.cross(Vector3.UP if absf(d.y) < .9 else Vector3.RIGHT).normalized()
+		var t := d.cross(s)
+		var o := v.size()
+		for e in 2:
+			for i in sides:
+				var q := (s * cos(i * TAU / sides) + t * sin(i * TAU / sides))
+				v.append((b if e else a) + q * (rb if e else ra))
+				n.append(q)
+				c.append(bark)
+				at.append_array([root.x, root.y, root.z, 6. + .5])
+		for i in sides:
+			var k := (i + 1) % sides
+			ix.append_array([o + i, o + k, o + sides + i, o + k, o + sides + k, o + sides + i])
+	var big := 2.2 if kind == "giant" else 1.
+	for q in puffs:
+		var mid: Vector3 = q[0]
+		var r: float = q[1] * 1.12
+		var from: Vector3 = stem.call(minf(mid.y - r * .75, tip * .9))
+		var out := mid - from
+		var knee := from + out * .5 + Vector3(out.x * .12, -absf(out.y) * .04, out.z * .12)
+		var end := mid + out.normalized() * r * .35
+		tube.call(from, knee, .062 * big, .045 * big, from, 5)
+		tube.call(knee, end, .045 * big, .02 * big, from, 5)
+		var many := 9 if kind != "giant" else 13
+		for i in many:
+			var u := (i + .5) / many
+			var a := i * 2.39996 + rng.randf() * .6
+			var base := knee.lerp(end, .15 + .85 * u)
+			var dir := (Vector3(cos(a), .35 + .8 * u, sin(a)) + out.normalized() * .35).normalized()
+			var b1: Vector3 = base + dir * r * rng.randf_range(.55, .8)
+			tube.call(base, b1, .019 * big, .011 * big, base)
+			for s in 3:
+				var w2 := (dir + Vector3(rng.randf_range(-.75, .75), rng.randf_range(-.1, .7), rng.randf_range(-.75, .75))).normalized()
+				var b0 := base.lerp(b1, .45 + .27 * s)
+				tube.call(b0, b0 + w2 * r * rng.randf_range(.26, .46), .0095 * big, .0035 * big, b0)
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_COLOR] = c
+	a[Mesh.ARRAY_CUSTOM0] = at
+	a[Mesh.ARRAY_INDEX] = ix
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, null, "", Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	im.generate_lods(60., 25., [])
+	var o := im.get_mesh()
+	print(kind, " ", part(m.v).size() / 12, " -> ", v.size(), " ", ResourceSaver.save(o, "res://season/%s.res" % kind, ResourceSaver.FLAG_COMPRESS))
 
 ## Things to pick up and to carry, one small scene each; and what everyone says to a present.
 func goods() -> void:

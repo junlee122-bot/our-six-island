@@ -129,6 +129,7 @@ func _scenery() -> void:
 				var m := MeshInstance3D.new()
 				m.mesh = n.multimesh.mesh
 				m.set_meta("k", n.get_meta("k"))
+				m.set_meta("n", "cherry")
 				main.isle.dress(m)
 				var at := Vector2(-124., 63.) + Vector2(q[0])
 				m.position = Vector3(at.x, Place.walk_y(at.x, at.y) - .04, at.y)
