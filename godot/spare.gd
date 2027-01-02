@@ -313,7 +313,7 @@ func step(dt: float) -> void:
 		room = ""
 		near = {}
 		for w in now.keys():
-			release(w)
+			_out_of_sight(w)
 		return
 	var at := clock()
 	var asked := false # one search a frame
@@ -448,7 +448,7 @@ func _on(who: String, q: Dictionary, o: Dictionary, at: Array, dt: float) -> voi
 		release(who)
 		return
 	if o.k != main.shop.id or o.k == "" and q.p.distance_to(main.P.p) > 50. or not at_home(who, _place(who)): # you are elsewhere, or they are wanted elsewhere
-		release(who)
+		_out_of_sight(who)
 		return
 	if main.talking and main.mate.get("who") == who or q.fig.feel_on or main.care.has(who) and o.stage != "back":
 		if o.stage == "go":
@@ -548,6 +548,11 @@ func _back(who: String, q: Dictionary, o: Dictionary) -> void:
 	if o.way.is_empty():
 		release(who)
 ## They are nobody's again. Out of sight they are at their place; before your eyes they stay where they stand.
+## The door closes behind you. They go on with it, as whoever stayed can see; so if you come back to them in the same moment, they are still at it.
+func _out_of_sight(who: String) -> void:
+	if now.get(who, {}).get("stage", "back") != "back":
+		over.erase(who)
+	release(who)
 func release(who: String) -> void:
 	if not now.has(who):
 		return

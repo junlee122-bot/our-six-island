@@ -185,8 +185,8 @@ func shop() -> void:
 			if c.src in ["see", "own", "free", "sit", "taught"] and c.secs > 30. and range(0, 130, 10).all(func(x): return d.stop(w, s * 180. + x) == ""):
 				s0 = s
 				break
-		if s0 < 0:
-			print("  %s: a quiet day" % w)
+		if s0 < 0 or Nests.where(m, w) != P_._usual(w, P_.clock()[0], s0): # a quiet day, or one that they keep for you
+			print("  %s: nothing to see today" % w)
 			continue
 		var k: String = Nests.where(m, w)
 		print("  %s at the %d. moment: %s (%s), %.0f seconds" % [w, s0, c.it, c.src, c.secs])
@@ -202,7 +202,7 @@ func shop() -> void:
 			door(k, false)
 			ok(P_.now.is_empty() or not P_.now.has(w), w + " is still at it behind a closed door")
 		print("   ", at) if not at.all(func(a): return a == at[0]) else null
-		ok(at.all(func(a): return a == at[0]), "%s: another thing at another opening of the door %s" % [w, at])
+		ok(at[0][0] == c.id and at.all(func(a): return a == at[0]), "%s: another thing at another opening of the door %s" % [w, at])
 		# customers: they speak for so long, and what is left is done afterwards, and only that
 		for secs in [0., 4., 12., 45.]:
 			P_.clear()
