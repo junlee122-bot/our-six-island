@@ -83,6 +83,7 @@ func begin(w: String) -> void:
 		main.toast("사진첩이 가득해요. 한 장 빼고 찍어요")
 		main.choices()
 		return
+	put_away()
 	main.carry.drop()
 	own = false
 	bare = false
@@ -116,6 +117,7 @@ func alone() -> void:
 	if not spare():
 		main.toast("지금은 손이 바빠요")
 		return
+	put_away()
 	main.P.goal = null
 	own = true
 	bare = false

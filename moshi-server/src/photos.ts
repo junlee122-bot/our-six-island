@@ -92,7 +92,8 @@ export class Photos {
 
   // ---- standing together
   private call(who: Who, id: string, with_: unknown, now: number, near: (w: Who) => boolean): string {
-    const all = this.sittings(), at = (w: Who) => all.find((s) => s.seats.some((q) => q.who === w && !q.no)), mine = at(who);
+    // Asked and not answered in time, one is free again, for the next who asks and for one's own.
+    const all = this.sittings(), at = (w: Who) => all.find((s) => s.seats.some((q) => q.who === w && !q.no && (q.in || s.until > now))), mine = at(who);
     if (mine) return mine.id === id ? '' : 'you are at one';
     if (!Array.isArray(with_) || with_.length > 8 || !with_.every(isFriend) || new Set([who, ...with_]).size !== with_.length + 1) return 'not like this';
     if (this.shots().some((s) => s.id === id)) return 'taken already';

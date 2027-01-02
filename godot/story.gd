@@ -349,8 +349,28 @@ func go_home() -> void: # on their feet when it is a step away
 		return
 	mode = "home"
 	var to_: Vector2 = HOME if who == "mongeul" else tales.home(who)[0][0]
-	if her().p.distance_to(to_) < 1. or her().p.distance_to(to_) > 30.:
+	if her().p.distance_to(to_) < 1.:
 		_home()
+	elif her().p.distance_to(to_) > 30.: # while you talked it grew late, or it was a long way out: by the road, like on any other day, and never gone from before your eyes
+		var q := her()
+		q.erase("secret")
+		q.v = 0.
+		if q.act != "sit":
+			q.act = "idle"
+			q.home = q.fig.root.rotation.y
+			Place.put_solid(q.who, [q.p.x, q.p.y, .3, 0., 0.])
+		if who == "mongeul":
+			_hat(true)
+			for s in flock.all:
+				if s.act == "stay":
+					s.act = "graze"
+		who = ""
+		mode = ""
+		if main.P.p.distance_to(q.p) > 40. and main.P.p.distance_to(to_) > 40.:
+			main.shop.hours()
+		else:
+			var h: Array = tales.home(q.who)
+			days.send(q, h[0], h[1]) # no road from there: then it is settled when you have gone (shop.gd, hours)
 	else:
 		her().act = "idle"
 		walk = to_

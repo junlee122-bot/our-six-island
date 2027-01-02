@@ -205,7 +205,7 @@ static func _ok(p: Vector2, q: Vector2, y: float, r: float) -> bool:
 			return false
 		if steep(q, ny) and (p == q or ny < y or not steep(p, y)): # nobody stands on the face of a bank. Whoever is on one may only go up it
 			return false
-	return not solid(q, r)
+	return not solid(q, r) or _away(p, q, r)
 ## Where the land is no place to stand: a bank that would reach into your shoulder, and by the water any slope too steep for a beach.
 ## So a shore is one of two things. On sand you walk in and out; on a bank you are on top of it, or you swim (play.gd, ashore).
 const BANK := .45
@@ -246,6 +246,24 @@ static func solid(q: Vector2, r: float) -> bool:
 			return true
 	return false
 
+## Somebody came to stand where you are, or a thing was put there: you walk out of it, and not further in.
+static func _away(p: Vector2, q: Vector2, r: float) -> bool:
+	for c in hash.get(Vector2i(floori(q.x / 4.), floori(q.y / 4.)), []):
+		var o := Vector2(c[0], c[1])
+		if c[3]:
+			if solid_one(c, q, r):
+				return false
+		elif q.distance_to(o) < c[2] + r and not (p.distance_to(o) < c[2] + r and q.distance_to(o) > p.distance_to(o) + .0001 and moving.values().any(func(m): return is_same(m, c))):
+			return false
+	return true
+static func solid_one(c: Array, q: Vector2, r: float) -> bool:
+	var dx: float = q.x - c[0]
+	var dz: float = q.y - c[1]
+	if not c[3]:
+		return dx * dx + dz * dz < (c[2] + r) * (c[2] + r)
+	var cs := cos(c[4])
+	var sn := sin(c[4])
+	return absf(dx * cs - dz * sn) < c[2] + r and absf(dx * sn + dz * cs) < c[3] + r
 static func slide(p: Vector2, q: Vector2, y: float, r := .3) -> Vector2:
 	if _ok(p, q, y, r):
 		return q

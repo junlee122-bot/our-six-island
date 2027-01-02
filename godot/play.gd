@@ -34,7 +34,7 @@ var job := {} # work in hand: {clip, t, at, then}
 var beds: Array = [] # nodes of what grows, beside mine().crops
 var cracks: Array = [] # {i, p, n, dug}
 var crack_of := ""
-var ball := {} # a snowball in the air: {n, v, by}
+var balls: Array = [] # snowballs in the air: {n, v, by}; yours and theirs may cross
 var armed := false
 var yut: Array = []
 var yut_t := -1.
@@ -795,11 +795,13 @@ func _throw(by: Figure, to: Vector2, who: String) -> void:
 	n.global_position = by.palm("R") + Vector3(0, .05, 0)
 	var at := Vector2(n.global_position.x, n.global_position.z)
 	var way := (to - at).normalized()
-	ball = {n = n, v = Vector3(way.x * 8.5, 2.4, way.y * 8.5), by = who}
+	balls.append({n = n, v = Vector3(way.x * 8.5, 2.4, way.y * 8.5), by = who, t = 0.})
 func _flying(dt: float) -> void:
-	if ball.is_empty():
-		return
+	for b in balls.duplicate():
+		_fly(b, dt)
+func _fly(ball: Dictionary, dt: float) -> void:
 	var n: Node3D = ball.n
+	ball.t += dt
 	ball.v.y -= 9.5 * dt
 	n.position += ball.v * dt
 	var at := Vector2(n.position.x, n.position.z)
@@ -810,12 +812,12 @@ func _flying(dt: float) -> void:
 				hit = q.who
 	elif at.distance_to(main.P.p) < .5:
 		hit = "me"
-	if hit == "" and n.position.y > Place.walk_y(at.x, at.y) + .03:
+	if hit == "" and n.position.y > Place.walk_y(at.x, at.y) + .03 and ball.t < 4.:
 		return
 	burst(n.position, 12, "#f7fbff")
 	n.queue_free()
 	var by: String = ball.by
-	ball = {}
+	balls.erase(ball)
 	if hit == "me":
 		main.P.fig.show_feel("gasp" if randf() < .5 else "laugh")
 	elif hit:

@@ -52,9 +52,10 @@ void fragment() {
 	if (g_cut > .5 && k_thin < .5 && !IN_SHADOW_PASS) {
 		vec3 p = (VIEW_MATRIX * vec4(g_player, 1.)).xyz;
 		float by = leaf > 0. ? .1 : 1.1; // a branch may hang right before your face; a wall beside you stays whole
-		if (VERTEX.z > p.z + by && wp.y > g_player.y - .35) {
+		float low = g_player.y - .35 - wp.y; // below your knees the screen closes little by little: a trunk cut straight through would stand there like a black plate
+		if (VERTEX.z > p.z + by && low < 1.3) {
 			vec2 at = VERTEX.xy * (p.z / VERTEX.z) - p.xy;
-			float d = length(at * vec2(1., .8)), close = smoothstep(1.4, .4, VERTEX.z - p.z), keep = smoothstep(mix(2., .75, close), mix(4.2, 1.5, close), d);
+			float d = length(at * vec2(1., .8)), close = smoothstep(1.4, .4, VERTEX.z - p.z), keep = smoothstep(mix(2., .75, close), mix(4.2, 1.5, close), d); keep = max(keep, max(smoothstep(0., 1.3, low), smoothstep(by + (leaf > 0. ? .2 : .8), by, VERTEX.z - p.z))); // and no cut across a trunk that leans towards you
 			vec2 q = floor(mod(FRAGCOORD.xy, 4.)); float b = fract(dot(q, vec2(.5, .25)) + dot(floor(q * .5), vec2(.125, .3125)));
 			if (keep < .14 + .86 * b && keep < .999) discard;
 		}

@@ -49,6 +49,8 @@ func _ride(dt: float, yes: bool) -> void:
 	beast.fade(1. - on)
 	beast.position = Vector3(p.x, Place.walk_y(p.x, p.y), p.y) if yes else beast.position
 	beast.rotation.y = a if yes else beast.rotation.y
+	if yes:
+		beast.tilt = beast.tilt.lerp(Ride.slope(p, a), 1. - exp(-dt * 9.))
 	beast.step(dt, v if yes else 0.)
 	if yes:
 		fig.pose = "ride"

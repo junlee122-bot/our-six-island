@@ -401,6 +401,8 @@ func _come(dt: float) -> void:
 				main.toast("예림이가 등을 켜러 왔어요")
 		return
 	var q: Dictionary = coming.q
+	if coming.way.size() == 1: # somebody stands there already: then beside them, nobody is asked to make room
+		coming.way[0] = _spare()
 	var to: Vector2 = base("playhouse") + coming.way[0]
 	var d: Vector2 = to - q.p
 	q.v = 1.35
@@ -414,6 +416,14 @@ func _come(dt: float) -> void:
 			Place.put_solid(q.who, [q.p.x, q.p.y, .3, 0., 0.])
 			coming = {}
 	q.fig.root.position = Vector3(q.p.x, Place.walk_y(q.p.x, q.p.y), q.p.y)
+static func _taken(m: Node3D, at: Vector2) -> bool:
+	return m.P.p.distance_to(at) < .75 or m.net.mates.values().any(func(f): return f.here and not f.off and f.p.distance_to(at) < .75)
+func _spare() -> Vector2:
+	var b := base("playhouse")
+	for o: Vector2 in [Vector2.ZERO, Vector2(0, .8), Vector2(0, -.8), Vector2(-.8, .3), Vector2(0, 1.5), Vector2(-.8, 1.1)]:
+		if not _taken(main, b + YutTable.STAND + o) and Place.stand(b + YutTable.STAND + o, .3):
+			return YutTable.STAND + o
+	return YutTable.STAND + Vector2(0, .8)
 func open_now(k: String) -> bool:
 	return k != "antique" or main.sky.time != "day"
 

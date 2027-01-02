@@ -276,7 +276,7 @@ func _go() -> void:
 	m.P.a = PI
 	m.doing("act")
 	run(1.)
-	ok("it flew, and it hit", m.play.ball.is_empty() and not m.play.armed and m.care.has("hohyeon"))
+	ok("it flew, and it hit", m.play.balls.is_empty() and not m.play.armed and m.care.has("hohyeon"))
 	run(2.)
 	m.sky.choose("day", "clear", true)
 	run(.5)

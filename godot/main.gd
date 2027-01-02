@@ -213,10 +213,14 @@ func worn() -> Dictionary:
 	o.sew = Stitch.on(purse.mine(), me.top) if me.who in purse.all else ""
 	return o
 
-## A turn before the mirror; the clothes change while your back is to it.
 var spin := 0.
 var change := Callable()
 var turned := 0 # before the mirror: front, side, back
+## What is yours, at once, without waiting for the turn: what was chosen is on, and what was only tried on is off.
+func as_is() -> void:
+	change = Callable()
+	put_on(me)
+## A turn before the mirror; the clothes change while your back is to it.
 func twirl(then: Callable) -> void:
 	if change.is_valid():
 		change.call()

@@ -224,7 +224,7 @@ func step(dt: float, speed: float) -> void:
 		var ground := 0.
 		if under.is_valid():
 			var q := to_global(p)
-			ground = clampf(under.call(q.x, q.z) - global_position.y, -.3, .3)
+			ground = clampf(under.call(q.x, q.z) - global_position.y, -.5, .5)
 		p.y += ground
 		_leg(f, p, Basis.from_euler(Vector3(toe * (1. if front else .9) - tilt.x * .8, (.1 if f.ends_with("L") else -.1) * run, 0)))
 	var now := int(floor(beat * 2.))

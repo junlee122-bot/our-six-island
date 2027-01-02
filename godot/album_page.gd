@@ -337,7 +337,7 @@ static func _camera(b: Book) -> void:
 		b._press(p, "나중에", Rect2(440, 420, 220, 64), func(): A.ask("no", A.sit.id, {}, func(_w): b.turn("frames")), false, able).name = "No"
 		b._press(p, "같이 찍기", Rect2(680, 420, 220, 64), func(): A.ask("in", A.sit.id), true, able).name = "In"
 		return
-	if not A.sit:
+	if not A.sit or not A.sit.in: # nobody asks, or it has run out
 		_who(b, p)
 		return
 	# ---- everybody stands there

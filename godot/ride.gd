@@ -24,6 +24,8 @@ var from_a := 0.
 var to := Vector2.ZERO # where feet will land
 var then := Callable()
 var ground := 0.
+var stood := 0. # the land under it a moment ago
+var jolt := 0. # what is left of the last step it went up or down
 var tilt := Vector2.ZERO
 var hi := -1. # seconds into the greeting of the two
 var seen := {} # who saw it answer, and how long that is fresh
@@ -312,10 +314,23 @@ func _open(q: Vector2, e: Vector2, way: Vector2) -> bool:
 			return false
 	if e.distance_to(main.G.p) < 1. and e.distance_to(main.G.p) < q.distance_to(main.G.p):
 		return false
-	return _nose(e + way * NOSE, h) or not _nose(q + way * NOSE, h) # with its nose already against something it may still get away
+	return _nose(e, way, h) or not _nose(q, way, h) # with its nose already against something it may still get away
 ## Its head may hang over water, and not go into a wall or a bank.
-func _nose(q: Vector2, h: float) -> bool:
-	return not Place.solid(q, .22) and Place.walk_y(q.x, q.y) - h < .8
+## A hill that goes up evenly is no wall, however much higher it is under the nose: then it goes up it with its head raised.
+func _nose(q: Vector2, way: Vector2, h: float) -> bool:
+	var e := q + way * NOSE
+	if Place.solid(e, .22):
+		return false
+	if Place.walk_y(e.x, e.y) - h < .8:
+		return true
+	var was := Place.walk_y(q.x, q.y)
+	for i in range(1, 7):
+		var g := q + way * NOSE * i / 6.
+		var y_ := Place.walk_y(g.x, g.y)
+		if y_ - was > .2:
+			return false
+		was = y_
+	return true
 
 # ---- every tick, before the bodies are drawn
 func run(dt: float) -> void:
@@ -408,15 +423,27 @@ func run(dt: float) -> void:
 	eyes = maxf(0., eyes - dt)
 	y.doze_to = 1. if eyes > 0. and not down_ else 0.
 	_hello(dt)
-func _put(q: Vector2, b: float, speed: float, now: bool, dt := 0.) -> void:
+## How the ground lies under it: nose up, leaning. The same in a friend's game (mates.gd).
+static func slope(q: Vector2, b: float) -> Vector2:
 	var way := Vector2(sin(b), cos(b))
-	var h := Place.walk_y(q.x, q.y)
-	ground = h if now else lerpf(ground, h, 1. - exp(-dt * 16.))
 	var f0 := Place.walk_y(q.x + way.x * .7, q.y + way.y * .7)
 	var f1 := Place.walk_y(q.x - way.x * .7, q.y - way.y * .7)
 	var s0 := Place.walk_y(q.x + way.y * .35, q.y - way.x * .35)
 	var s1 := Place.walk_y(q.x - way.y * .35, q.y + way.x * .35)
-	var lean := Vector2(clampf(atan2(f0 - f1, 1.4), -.38, .38), clampf(atan2(s0 - s1, .7), -.16, .16) if not Place.span(q.x, q.y) else 0.)
+	return Vector2(clampf(atan2(f0 - f1, 1.4), -.55, .55), clampf(atan2(s0 - s1, .7), -.16, .16) if not Place.span(q.x, q.y) else 0.)
+func _put(q: Vector2, b: float, speed: float, now: bool, dt := 0.) -> void:
+	var way := Vector2(sin(b), cos(b))
+	var h := Place.walk_y(q.x, q.y)
+	# Up and down a hill it is on the hill, at any pace; only what comes all at once, a step or the edge of a deck, is taken up softly.
+	var leap := h - stood
+	if now:
+		jolt = 0.
+	elif absf(leap) > .06 + speed * dt * 1.5:
+		jolt -= leap
+	stood = h
+	jolt = clampf(lerpf(jolt, 0., 1. - exp(-dt * 16.)), -1.2, 1.2)
+	ground = h + jolt
+	var lean := slope(q, b)
 	tilt = lean if now else tilt.lerp(lean, 1. - exp(-dt * 9.))
 	y.tilt = tilt
 	y.position = Vector3(q.x, ground, q.y)

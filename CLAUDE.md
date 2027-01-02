@@ -119,6 +119,7 @@ godot --headless --path godot --script bake_ways.gd  # 주민이 걷는 길 다�
 godot --headless --path godot --script check_settle.gd  # 뚜깡과 차롱의 이사: 모두 사는 섬에는 없는지, 불씨와 우리는 차, 깃발, 네 가지 첫마디, 방의 장
 godot --headless --path godot --script check_supper.gd  # 당근 수프: 밭에서 돗자리까지, 도중에 떠나기, 다음 날, 돗자리 둘레
 godot --headless --path godot --script check_ride.gd  # 요동이: 민재만, 어디서 내려도 걸을 수 있는지 (-- tight: 좁은 자리만)
+godot --headless --path godot --script check_odds.gd  # 서로 걸리던 작은 일들: 서 있는 자리에 오는 주인, 이야기 중에 저문 날, 지난 사진, 눈덩이 둘, 옷장 닫기, 답 없는 초대, 요동이의 비탈
 godot --headless --path godot --script check_look.gd  # 섬 곳곳에서 하늘부터 발밑까지 둘러보기
 godot --headless --path godot --script check_hill.gd  # 비탈에서 언덕이 몸을 가리지 않는지, 둑에 어깨가 파고들지 않는지
 godot --headless --path godot --script check_shore.gd  # 물가 규칙: 모래는 걸어서, 둑은 위에 서거나 헤엄, 들어간 곳은 모두 나올 수 있는지

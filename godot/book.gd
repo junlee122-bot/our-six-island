@@ -90,8 +90,8 @@ func close() -> void:
 	visible = false
 	PaintPage.leave(self)
 	PondPage.leave(self)
-	if trial:
-		main.put_on(main.me)
+	if trial or main.change.is_valid(): # closed in the middle of the turn: what you chose is on, what you only tried is off
+		main.as_is()
 	trial = {}
 	main.purse.last = []
 	main.keep()
@@ -877,7 +877,7 @@ func _pay() -> void:
 	for s in got: # you walk out in what you bought
 		main.me[s] = got[s]
 	if got.size() < trial.size():
-		main.put_on(main.me)
+		main.as_is()
 	trial = {}
 	done = done or sum > 0 or mode == "salon" # what was yours needs no parcel
 	main.hud.gain("-%s범" % Purse.num(sum) if sum else "바꿨어요")

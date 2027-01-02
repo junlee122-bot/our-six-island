@@ -28,6 +28,14 @@ const A = 'minjae', B = 'dowon', C = 'hohyeon', D = 'yuchan';
   ok('not in the great frame', a.ask(A, 'hang', { id, slot: 1, frame: 'oak' }) === 'not like this'); ok('in a small one, at once', a.ask(A, 'hang', { id, slot: 3, frame: 'oak' }) === '' && a.see(B).wall[0].slot === 3 && a.see(B).wall[0].frame === 'oak' && a.ask(A, 'hang', { id, slot: 3, frame: 'oak' }) === '');
   ok('and down', a.ask(A, 'down', { id }) === '' && a.see(B).wall.length === 0 && a.see(A).mine.length === 1 && a.ask(A, 'down', { id }) === ''); ok('and gone', a.ask(A, 'gone', { id }) === '' && a.see(A).mine.length === 0 && a.ask(A, 'gone', { id }) === '');
 }
+{ // ---- asked, and never answered: nobody is held by a question they did not see
+  const a = isle();
+  ok('called', a.ask(A, 'call', { id: 'shot-0101', with: [B, C] }) === '' && a.ask(C, 'in', { id: 'shot-0101' }) === ''); ok('held while it is open', a.ask(D, 'call', { id: 'shot-0102', with: [B] }) === 'they are at one');
+  a.t += CALL; ok('not a moment longer', a.see(B).sit === null && a.ask(B, 'call', { id: 'shot-0103', with: [] }) === '' && a.see(B).sit.id === 'shot-0103'); ok('whoever came still stands there', a.ask(D, 'call', { id: 'shot-0104', with: [C] }) === 'they are at one' && a.see(C).sit.id === 'shot-0101');
+  ok('a late no to the old one leaves the new one be', a.ask(B, 'no', { id: 'shot-0101' }) === '' && a.see(B).sit.id === 'shot-0103'); ok('a late yes is over', a.ask(B, 'in', { id: 'shot-0101' }) === 'over');
+  ok('stopping', a.ask(B, 'out', { id: 'shot-0103' }) === '' && a.ask(B, 'out', { id: 'shot-0103' }) === '' && a.see(B).sit === null); ok('asked once more', a.ask(D, 'call', { id: 'shot-0105', with: [B] }) === '' && a.see(B).sit.id === 'shot-0105');
+  a.p.quiet(a.t, D); ok('whoever asked has gone: free at once', a.see(B).sit === null && a.ask(B, 'call', { id: 'shot-0106', with: [] }) === '');
+}
 { // ---- three, one of whom would rather not
   const a = isle(), id = 'shot-0002';
   a.here.delete(D); ok('only who is in the room', a.ask(A, 'call', { id, with: [B, D] }) === 'not here'); for (const w of [[A], [B, B], ['nobody'], 'dowon', [...FRIENDS]]) ok('not like this', a.ask(A, 'call', { id, with: w }) === 'not like this');
