@@ -63,6 +63,10 @@ export const SPANS = [
   { id: 'jetty', kind: 'deck', a: [58.5, 57], b: [45, 60], w: 1.2, y0: 1.2, y1: 1.2 },
   { id: 'lakedock', kind: 'deck', a: [57.6, -26], b: [67, -27], w: 1.0, y0: 2.75, y1: 2.55 },
 ];
+/** Decks added after the trees were planted: built last of all, so that no number drawn before them changes (the island keeps every tree and rock). */
+export const LATE = [
+  { id: 'jettyramp', kind: 'deck', a: [63.7, 57.74], b: [58.2, 56.97], w: 1.2, y0: 0.26, y1: 1.2 }, // from the sand of the eastern bay up to the small jetty
+];
 export const ISLE = { x: -14.4, z: 47, r: 8.2 };
 
 const FRIENDS = ['승준', '도원', '강재', '민서', '민재', '유하', '호현', '유찬', '채린'];

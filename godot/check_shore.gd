@@ -121,6 +121,23 @@ func _go() -> void:
 		up += int(Place.stand(p))
 		if not Place.stand(p):
 			print("stuck at ", q)
+	# the small jetty of the eastern bay: from the sand up to its far end and back, in the middle and along both edges, and nothing in between to jump
+	for lane in [0., .5, -.5, .8, -.8]:
+		for back in [false, true]:
+			var way: Array = [Vector2(66., 58.1), Vector2(63.7, 57.74), Vector2(58.4, 57.0), Vector2(45.6, 59.87)]
+			var off: Array = []
+			for i in way.size():
+				var v: Vector2 = way[mini(i + 1, 3)] - way[maxi(i - 1, 0)]
+				off.append(way[i] + v.normalized().orthogonal() * lane)
+			if back:
+				off.reverse()
+			var at: Vector2 = off[0]
+			for g: Vector2 in off.slice(1):
+				for k_ in 800:
+					if at.distance_to(g) < .06:
+						break
+					at = Place.slide(at, at.move_toward(g, .05), Place.walk_y(at.x, at.y))
+			ok("the small jetty, %.1f to the side, %s: got to %s" % [lane, "ashore" if back else "out", at], at.distance_to(off[-1]) < .3)
 	print("faces %d, walked up out of %d" % [faces, up])
 	ok("nobody is stuck on a face", faces >= 60 and up == faces)
 	print("asked %d problems %d" % [asked, bad])
