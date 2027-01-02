@@ -149,6 +149,11 @@ func play(pick: int, gaps := [1., .4], quit := -1, how := "walk") -> Array:
 	return l
 func resting(w: String) -> void:
 	secs(14.)
+	for i in 900: # in the rain 차롱 may have gone to the window to listen (life.gd): she too comes back by herself
+		if not st.days.life.has(w):
+			break
+		m.tick(.05)
+	ok("%s has nothing else in hand" % w, not st.days.life.has(w))
 	var h: Array = st.tales.home(w)
 	ok("%s is back at work: %s" % [w, body(w).p - h[0][0]], body(w).p.distance_to(h[0][0]) < .3 and not body(w).get("secret", false) and body(w).act == "idle" and body(w).fig.clip in ["", "hammer"])
 	ok("your hands are free", not st.running() and not m.talking and m.P.act == "idle" and m.P.fig.tool_k == "" and m.P.fig.cup == null and st.tales.ring.is_empty() and m.hud.bars[0].visible)

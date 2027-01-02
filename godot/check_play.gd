@@ -298,8 +298,15 @@ func _go() -> void:
 		var q: Dictionary = m.crowd.filter(func(v): return v.who == w)[0]
 		q.fig.clip = Play.WORK[w]
 		q.busy = 7.
-	run(9.)
-	ok("they finish", m.crowd.all(func(q): return q.fig.tool == null and not q.has("busy")))
+	var ended := {} # each is asked for by name: one who is done may take it up again of its own accord a moment later, and that is no fault
+	for i in 180:
+		run(.05)
+		for w in Play.WORK:
+			var q: Dictionary = m.crowd.filter(func(v): return v.who == w)[0]
+			if q.fig.tool == null and not q.has("busy") and not ended.has(w):
+				ended[w] = i * .05
+	for w in Play.WORK:
+		ok("%s finishes after seven seconds: %s" % [w, ended.get(w, "never")], ended.has(w) and absf(ended[w] - 7.) < 1.2)
 	print("problems ", bad)
 	quit(1 if bad else 0)
 
