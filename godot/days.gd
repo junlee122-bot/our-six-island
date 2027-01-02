@@ -65,6 +65,7 @@ var main: Node3D
 var s: Story
 var going := {} # who -> {k, to, legs, i, u, wait}: on their way
 var town: Town
+var life: Life # what they do for their own sake
 var beat := 0. # since the day began, when there is no island's clock
 var was := "" # the hour a moment ago
 var boat: Node3D
@@ -79,6 +80,7 @@ func _init(story: Story) -> void:
 	s = story
 	main = s.main
 	town = Town.new(self)
+	life = Life.new(self)
 	if WAYS.is_empty() and FileAccess.file_exists("res://words/ways.json"):
 		WAYS = JSON.parse_string(FileAccess.get_file_as_string("res://words/ways.json"))
 
@@ -458,6 +460,7 @@ func _boat(dt: float) -> void:
 		boat = null
 
 func clear() -> void: # everybody simply is where the hour has them
+	life.clear()
 	going = {}
 	full = false
 	for q in main.crowd:
@@ -498,6 +501,7 @@ func step(dt: float) -> void:
 			gate[k].n.queue_free()
 			gate.erase(k)
 	town.step(dt)
+	life.step(dt)
 	_overhear()
 ## What you hear when you come by.
 func _overhear() -> void:

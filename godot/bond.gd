@@ -195,6 +195,10 @@ func opening(who: String) -> Dictionary:
 			var v: Array = main.moments.opening(who)
 			if v:
 				o = {key = v[0], l = v[1]}
+		if o.is_empty() and main.story: # what they were at when you spoke to them
+			var v: Array = main.story.days.life.opening(who)
+			if v:
+				o = {key = v[0], l = v[1]}
 		if o.is_empty() and main.damp:
 			var v: Array = main.damp.opening(who)
 			if v:

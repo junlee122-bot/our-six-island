@@ -352,6 +352,8 @@ func hours(now := false) -> void:
 			k = "" if due else Nests.BOAT
 		if k == null or q.has("deck") or q.get("secret", false) or is_same(coming.get("q"), q) or main.yut.on and q.who == YutTable.HOST or main.talking and main.mate.get("who") == q.who or main.story and (main.story.nests.stays(q) or main.story.running() and main.story.who == q.who):
 			continue
+		if not now and days and days.life.has(q.who) and k == Life.WANTS[q.who].room: # a few steps from the counter, for her own sake (life.gd)
+			continue
 		var to: Array = Nests.spot(main, q.who, k)
 		if q.p.distance_to(to[0]) < 1. and (q.act != "sit" or to[2] >= 0) or not now and days and days.going.has(q.who):
 			if now and k != Nests.BOAT: # they stand there already: say so, or nobody would know what they are out for
@@ -821,6 +823,9 @@ func _light(dt: float) -> void:
 	if id == "lens":
 		return # out there it rains and snows as it does
 	garden.hour(night, main.sky.rain)
+	if Room.pane: # the window shows the weather there is
+		Room.pane.set_shader_parameter("wet", main.sky.rain)
+		Room.pane.set_shader_parameter("white", main.sky.snowing)
 	for k in {g_snow = 0., g_wet = 0., g_rain = 0.}:
 		RenderingServer.global_shader_parameter_set(k, 0.)
 	RenderingServer.global_shader_parameter_set("g_glow", maxf(.25, night) * (1. - still))

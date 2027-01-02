@@ -1004,7 +1004,7 @@ func _catching(dt: float) -> void:
 	alone -= dt
 	if alone <= 0.:
 		alone = randf_range(7., 16.)
-		var l := crowd.filter(func(q): return q.p.distance_to(P.p) < 15. and q.p.distance_to(P.p) > 2.4 and q.act in ["idle", "sit"] and q.fig.feel == "" and not bite.at(q) and not q.get("secret", false) and not (talking and mate.who == q.who))
+		var l := crowd.filter(func(q): return q.p.distance_to(P.p) < 15. and q.p.distance_to(P.p) > 2.4 and q.act in ["idle", "sit"] and q.fig.feel == "" and not bite.at(q) and not q.get("secret", false) and not story.days.life.has(q.who) and not (talking and mate.who == q.who))
 		if l:
 			var q: Dictionary = l.pick_random()
 			var own: Array = Feel.own(q.who)[3]
@@ -1418,7 +1418,7 @@ func asks_of(who: String) -> Array:
 	var l := Talk.asks(who)
 	if who == "gwen" and play.field.page().odd: # she would like to sew it
 		l.insert(1, ["내가 찾은 무늬", "stitch"])
-	return story.asks(who) + story.errand.asks(who) + harvest.asks(who) + letters.asks(who) + l.slice(0, -1) + snap.asks(who) + l.slice(-1)
+	return story.asks(who) + story.days.life.asks(who) + story.errand.asks(who) + harvest.asks(who) + letters.asks(who) + l.slice(0, -1) + snap.asks(who) + l.slice(-1)
 func pick(i: int) -> void:
 	if story.picked(i):
 		return
@@ -1462,6 +1462,9 @@ func pick(i: int) -> void:
 		return
 	if ask[1] is String and str(ask[1]).begins_with("err_"):
 		story.errand.answer(ask[1])
+		return
+	if ask[1] is String and ask[1] == "life_with":
+		story.days.life.answer(mate.who)
 		return
 	if ask[1] is String and str(ask[1]).begins_with("moment_"):
 		moments.answer(ask[1])
