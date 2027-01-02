@@ -26,6 +26,8 @@ func _init() -> void:
 	sun.light_energy = .72
 	add_child(sun)
 
+static func plan_side(k: String) -> float:
+	return maxf(Haul.KINDS[k].w, Haul.KINDS[k].d) * 2.3
 ## "fish:carp" or "top:t_rib".
 func icon(key: String) -> ImageTexture:
 	if not kept.has(key):
@@ -77,6 +79,13 @@ func _next() -> void:
 			turn.add_child(g)
 			stage.add_child(turn)
 			box = turn.transform * Room._size(g)
+		elif p[0] == "plan": # furniture from straight above, its front toward you, on a square as wide as plan_side() (room_page.gd)
+			var g := Goods.make(p[1])
+			var turn := Node3D.new()
+			turn.rotation.x = PI / 2.
+			turn.add_child(g)
+			stage.add_child(turn)
+			box = AABB(Vector3(-.5, -.5, 1.) * plan_side(p[1]) / 1.08, Vector3(1., 1., .1) * plan_side(p[1]) / 1.08)
 		elif p[0] == "brolly": # open, seen a little from the side
 			var g := Brolly.make(p[1])
 			g.rotation = Vector3(.42, .2, -.3)
@@ -143,7 +152,7 @@ func _next() -> void:
 			box = m.transform * m.mesh.get_aabb()
 		var c := box.get_center()
 		eye.size = maxf(box.size.x, box.size.y) * 1.08
-		eye.position = c + Vector3(0, .35, 3.)
+		eye.position = c + Vector3(0, 0. if p[0] == "plan" else .35, 3.)
 		eye.look_at(c)
 		render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw

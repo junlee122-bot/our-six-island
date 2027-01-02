@@ -25,6 +25,12 @@ try {
   await a.gd('homes.dress("wall", "mint")'); await a.gd('homes.buy("bigplant")'); await a.gd('shop.climb(true)'); await until(async () => (await a.gd(HOME)) === 'up4'); await a.gd('homes.take_out("bigplant")'); await soon(a);
   await into(c, 'up4'); ok('two are upstairs', (await a.gd(HOME)) === 'up4' && (await c.gd(HOME)) === 'up4'); await same('and see the same there', room, [a, c]);
   await same('and downstairs', room, [b]); await into(a); await same('down again', room, [a, b]);
+  // the room as it was kept (room_looks.gd): the others see it change once, whole, and hear nothing of the slots, their names or the stamp
+  const L = 'homes.looks', put = (q, undo) => a.gd(`${L}.put(${q}, ${L}.plan(${q}), false, ${undo})`), full = (await room(a)).length; await a.gd('go(shop.mats["home4"])');
+  ok('free to, once the door has shut', await until(async () => (await a.gd(`${L}.wait_()`)) === '')); ok('kept, and called something', await a.gd(`${L}.keep(0)`) && await a.gd(`${L}.call_it(0, "비밀 이름")`)); for (const w of ['piano', 'bigplant']) ok(`${w} put away`, await a.gd(`t_store("${w}")`)); await soon(a); await same('two fewer', room, [a, b]);
+  ok('set up again in one go', await put(`${L}.slot(0)`, false)); await soon(a); ok('all of it', (await same('for the visitor too', room, [a, b])).length === full); ok('and turned back', await put(`${L}.back()`, true)); await soon(a); ok('once', (await same('for both', room, [a, b])).length === full - 2 && await a.gd(`${L}.back().is_empty()`));
+  ok('no word of what was kept goes to a friend', !/비밀|slots|rooms|S39/.test(JSON.stringify(await b.gd('homes.seen')) + JSON.stringify(await c.gd('homes.seen')))); ok('a visitor can keep nothing here', !(await b.gd(`${L}.keep(0)`)));
+  ok('the piano comes back', await put(`${L}.slot(0)`, false)); await soon(a); await same('as before', room, [a, b]);
   // the yard and what grows in it
   await a.gd('go(Vector2(1.0, 5.4))'); await until(async () => (await a.gd(HOME)) === ''); await a.gd('t_nudge()'); await a.gd('t_sow("radish")'); await soon(a);
   await same('the yard after something was moved', yard, [a, b, c]); await same('and what grows', crops, [a, b, c]);

@@ -116,6 +116,7 @@ func _words(p: Control, t: String, r: Rect2, px: int, c := INK, center := false,
 	l.mouse_filter = MOUSE_FILTER_IGNORE
 	p.add_child(l)
 	l.size = r.size # again: before it knew to wrap it had grown
+	l.set_meta("high", r.size.y)
 	l.set_meta("room", r.size.x) # a line too long for it makes the label wider, so what it was given has to be kept for whoever checks
 	return l
 func _style(c: Color, rad: int, edge := Color.TRANSPARENT, w := 0) -> StyleBoxFlat:
@@ -244,6 +245,8 @@ func draw_all() -> void:
 		_bag()
 	elif mode == "salon":
 		_salon()
+	elif mode == "rooms":
+		RoomPage.draw(self)
 	elif ROOMS_.has(mode):
 		_home()
 	else:
@@ -277,7 +280,10 @@ func _home() -> void:
 		_house(p, m, h)
 		return
 	if not _buying():
-		_press(p, "가구 옮기기", Rect2(958, 676, 240, 50), func(): close(); main.homes.toggle(), true)
+		var here: bool = main.homes.mine()
+		_press(p, "가구 옮기기", Rect2(1084 if here else 958, 676, 206 if here else 240, 50), func(): close(); main.homes.toggle(), true)
+		if here: # how this room stands, kept (room_page.gd)
+			_press(p, "방 모습", Rect2(866, 676, 206, 50), func(): RoomPage.fresh(); turn("rooms")).name = "Rooms"
 	if mode == "framed":
 		FramesPage.store(self, p)
 		return

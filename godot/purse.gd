@@ -445,6 +445,9 @@ func open(path: String) -> String:
 			m.away = away_
 		if o.get("farm") is Dictionary: # the small field, its compost and the odd ones (field.gd)
 			m.farm = Field.clean(o.farm)
+		var rooms_ := RoomLooks.clean(o.get("rooms")) # how your rooms stood (room_looks.gd)
+		if rooms_:
+			m.rooms = rooms_
 		if o.get("paint") is Dictionary: # what your home is painted with (paint.gd)
 			m.paint = Paint.clean(o.paint)
 		if o.get("trim") is Dictionary: # what 그웬 has sewn on (stitch.gd)

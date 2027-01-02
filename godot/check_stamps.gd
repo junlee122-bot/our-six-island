@@ -3,7 +3,7 @@ extends SceneTree
 ## once whatever one does, where it may lie, 나세라, and the page as it is written down and read again.
 ##   godot --headless --path godot --script check_stamps.gd [-- ten | rest | pages | gifts]
 var DIR := "user://check_stamps" + "-".join(OS.get_cmdline_user_args()) # several parts may run beside each other
-const NOT := ["S06", "S08", "S19", "S30", "S39", "S45", "S46", "S47", "S48", "S49", "S51", "S52", "S53", "S54", "S55", "S56", "S57", "S59", "S60"] # what the island does not have yet
+const NOT := ["S06", "S08", "S19", "S30", "S45", "S46", "S47", "S48", "S49", "S51", "S52", "S53", "S54", "S55", "S56", "S57", "S59", "S60"] # what the island does not have yet
 const TEN := ["S02", "S04", "S12", "S13", "S15", "S16", "S21", "S22", "S40", "S41"]
 var bad := 0
 var asked := 0
@@ -104,7 +104,7 @@ func table() -> void:
 	ok("sixty of them, each its own", l.size() == 60 and ids.size() == 60)
 	ok("six leaves of ten", range(6).all(func(g): return l.filter(func(q): return q.g == g).size() == 10))
 	var open_ := Stamps.open_()
-	ok("forty-one can be had, and all the words for them are there", open_.size() == 41 and TEN.all(func(i): return i in open_) and NOT.all(func(i): return not i in open_) and l.filter(func(q): return q.has("how")).all(func(q): return q.how and q.did and q["or"]))
+	ok("forty-two can be had, and all the words for them are there", open_.size() == 42 and TEN.all(func(i): return i in open_) and NOT.all(func(i): return not i in open_) and l.filter(func(q): return q.has("how")).all(func(q): return q.how and q.did and q["or"]))
 	ok("and both pictures", open_.all(func(i): return ResourceLoader.exists("res://stamps/%s.png" % i) and ResourceLoader.exists("res://stamps/%s-dots.png" % i)))
 
 func before() -> void:
@@ -419,6 +419,8 @@ func older() -> void:
 		["S17", {met = {fossil = d - 3}}, [d - 3, 1]], ["S24", {farm = {land = [], more = {"1:2": 1}, odd = []}}, [-1, 1]], ["S25", {farm = {land = [], more = {}, odd = ["carrot"]}}, [-1, 1]],
 		["S31", {first = "plain"}, [-1, 1]], ["S31", {first = "done"}, [-1, 1]], ["S31", {first = ""}, null],
 		["S38", {snaps = [{id = "a", w = "", d = d - 8}, {id = "b", w = "", o = true, d = d - 4}]}, [d - 4, 1]], ["S38", {snaps = [{id = "a", w = "lux", d = d - 8}]}, null],
+		["S39", {rooms = {"hohyeon/home/main/0": {slots = {"0": {v = 1, st = [0, 0], name = "", day = d - 7, rows = Homes.FIRST.duplicate(true)}}}}}, null],
+		["S39", {rooms = {"hohyeon/home/main/0": {slots = {"0": {v = 1, st = [0, 0], name = "", day = d - 7, rows = [["chair", 0, 0., 0., 0.]]}}}}}, [d - 7, 1]],
 		["S42", {post = {day = -1, box = [{w = "lux", k = "0", d = 1, read = false, re = -1, out = false}]}}, null], ["S42", {post = {day = -1, box = [{w = "lux", k = "0", d = 1, read = true, re = -1, out = false}]}}, [-1, 1]],
 		["S43", {errand = Errand.blank().merged({on = {"ER26_1": {day = d, part = 0, seen = [], pick = 0}}}, true)}, [-1, 1]], ["S44", {errand = Errand.blank().merged({on = {"ER26_1": {day = d, part = 0, seen = [], pick = 0}}}, true)}, null],
 		["S44", {errand = Errand.blank().merged({done = {"ER26_1": [d - 6, d - 2, 2, 0, 0.]}}, true)}, [d - 6, 1]], ["S25", {bag = [{k = "carrot", n = 9, cm = 0.}]}, null], ["S34", {home = Homes.new_home().merged({box = {"chair": 2}}, true)}, null]]:
@@ -642,6 +644,12 @@ func rest() -> void:
 	H.spawn()
 	pass_(1.2)
 	tried("S35", "the room laid anew", false)
+	var L: RoomLooks = H.looks
+	ok("the room is looked at", L.plan(L.now()).same)
+	tried("S39", "looked at", false)
+	ok("and kept", L.keep(0))
+	tried("S39", "kept as it stands")
+	me().erase("rooms")
 	m.open_book("wall")
 	pass_(.1)
 	m.book.sel = 1

@@ -108,6 +108,13 @@ func proof(id: String):
 		"S38":
 			var d: Array = m.get("snaps", []).filter(func(q): return q.get("o", false)).map(func(q): return int(q.d))
 			return d.min() if d else null
+		"S39": # a room kept as you set it up
+			var d := []
+			for k in m.get("rooms", {}):
+				for q in m.rooms[k].get("slots", {}).values():
+					if RoomLooks.yours(q.rows):
+						d.append(int(q.day))
+			return d.min() if d else null
 		"S42":
 			return -1 if m.post.box.any(func(q): return q.get("read", false)) else null
 		"S43":

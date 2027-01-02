@@ -104,8 +104,10 @@ var deco := false # moving things about
 var here := "" # whose room this is, and which: "home3", "up3"
 var lights: Array = []
 
+var looks: RoomLooks # how your rooms stood (room_looks.gd)
 func setup(m: Node3D) -> void:
 	main = m
+	looks = RoomLooks.new(m)
 
 static func new_home() -> Dictionary:
 	return {size = 0, up = false, box = {}, put = FIRST.duplicate(true), look = {wall = "", floor = "", quilt = ""}, own = {wall = [], floor = [], quilt = []}}
@@ -524,11 +526,7 @@ func plan(what: String) -> Dictionary:
 	var o := {size = int(h.size), up = h.up or what == "up", put = h.put.duplicate(true), away = [], bed = false}
 	if what != "up" and next_size() > 0: # the walls move out; what stood along them goes with them
 		o.size = next_size()
-		var was: Array = HALF[o.size - 1]
-		for q in o.put:
-			if int(q[1]) == 0:
-				q[2] = signf(q[2]) * (HALF[o.size][0] - was[0] + absf(q[2])) if q[0] == "kitchen" and absf(q[2]) > was[0] - .9 else float(q[2]) * HALF[o.size][0] / was[0]
-				q[3] = -HALF[o.size][1] + .14 + (float(q[3]) + was[1]) if q[3] < 0. else q[3]
+		o.put = grown(o.put, o.size - 1, o.size)
 	if o.up:
 		for q in o.put.filter(func(q): return int(q[1]) == 0 and _under_stair(q, o.size)):
 			if Haul.KINDS[q[0]].has("lie"):
@@ -537,6 +535,17 @@ func plan(what: String) -> Dictionary:
 				o.away.append(q[0])
 			o.put.erase(q)
 	return o
+## Where things stand once the walls have moved out, from one size of house to another.
+static func grown(put: Array, from: int, to: int) -> Array:
+	var l := put.duplicate(true)
+	for n in range(from, to):
+		var was: Array = HALF[n]
+		var now: Array = HALF[n + 1]
+		for q in l:
+			if int(q[1]) == 0:
+				q[2] = signf(q[2]) * (now[0] - was[0] + absf(q[2])) if q[0] == "kitchen" and absf(q[2]) > was[0] - .9 else float(q[2]) * now[0] / was[0]
+				q[3] = -now[1] + .14 + (float(q[3]) + was[1]) if q[3] < 0. else q[3]
+	return l
 func _under_stair(q: Array, size: int) -> bool: # or on the floor before it
 	var k: Dictionary = Haul.KINDS[q[0]]
 	if k.has("flat"):
