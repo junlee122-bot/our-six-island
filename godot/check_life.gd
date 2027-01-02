@@ -131,7 +131,7 @@ func _go() -> void:
 	for i in 3: # one after the other, in a hurry
 		talk()
 		run(.05)
-		ok("there at once, hands free", m.talking and m.mate.who == W and body().fig.clip == "" and stage() == "held")
+		ok("there at once, and her hand stays at her ear", m.talking and m.mate.who == W and body().fig.clip == "listen" and body().fig.still and stage() == "held")
 		ok("with the same things to buy and to ask", m.shown.size() >= 3)
 		run(.4)
 		done_talk()

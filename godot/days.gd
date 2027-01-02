@@ -544,6 +544,9 @@ func _overhear() -> void:
 				main.hud.bubble(q.who, (_fair(k) if _fair(k) else SOLO[q.who]).say[(int(n[1]) + h.i) % 2])
 				h.i += 1
 				h.t = now + 17.
+## Somebody is spoken to in the middle of something: does it stay in their hands?
+func keeps(q: Dictionary) -> bool:
+	return q.fig.clip != "" and (spare.keeps(q.who) or life.keeps(q.who) or q.get("busy", 0.) > 0.)
 ## For Bond.opening: what they are out for, once.
 func opening(who: String) -> Array:
 	var k: String = s.nests.body(who).get("node", "") if main.crowd.any(func(q): return q.who == who) else ""
@@ -559,11 +562,17 @@ func tell(who: String) -> String:
 		return "섬에 없어요"
 	if going.has(who) and going[who].stage != "wait":
 		var g: Dictionary = going[who]
-		return "부두로 가는 길이에요" if g.k == Nests.BOAT else "집에 가는 길이에요" if g.k == Nests.room_of(who) and g.k else "%s 가는 길이에요" % _to(Shop.ROOMS[g.k].name) if Shop.ROOMS.has(g.k) else "%s 가는 길이에요" % _to(Place.region(g.to[0]))
+		return "%s 가는 길이에요" % toward(who).replace("집으로", "집에")
 	var k: String = Shop.inside_at(q.p)
 	if k:
 		return "집에 있어요" if k == Nests.room_of(who) else "%s 안에 있어요" % Shop.ROOMS[k].name
 	return "막배로 돌아갔어요. 아침 첫배로 와요" if q.p.y < Guests.AWAY.y * .5 or q.has("deck") else "%s에 있어요" % Place.region(q.p)
+## Where somebody who is on the road goes: 부두로, 집으로, 찻집으로, 호수로.
+func toward(who: String) -> String:
+	var g: Dictionary = going.get(who, {})
+	if g.is_empty():
+		return ""
+	return "부두로" if g.k == Nests.BOAT else "집으로" if g.k == Nests.room_of(who) and g.k else _to(Shop.ROOMS[g.k].name) if Shop.ROOMS.has(g.k) else _to(Place.region(g.to[0]))
 static func _to(n: String) -> String: # 찻집으로, 우체국으로, 호수로
 	var c := (n.unicode_at(n.length() - 1) - 0xAC00) % 28
 	return n + ("로" if c in [0, 8] else "으로")

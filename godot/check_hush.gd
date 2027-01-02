@@ -246,7 +246,7 @@ func steps() -> void:
 	m.P.p = body("charong").p + Vector2(-.3, 1.1)
 	m.talk_to(body("charong"))
 	run(.5)
-	ok("for you at once: her hands are free, the cup stands there", m.talking and body("charong").fig.tool_k == "" and H.props.cup.visible)
+	ok("for you at once: her hands wait where they are, with the one cup in them", m.talking and body("charong").fig.still and body("charong").fig.tool_k == "cup" and not H.props.cup.visible)
 	var n: int = said.size()
 	run(6.)
 	ok("they wait while you speak", H.play.hold and said.size() == n)

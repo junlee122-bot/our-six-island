@@ -984,7 +984,11 @@ func _catching(dt: float) -> void:
 		if care[w] <= 0.:
 			care.erase(w)
 	for q in crowd:
-		if q.has("busy"): # a tune does not end by itself
+		if q.has("busy") and talking and mate.who == q.who and q.fig.still: # the hands wait, and so does the tune
+			pass
+		elif q.has("busy"): # a tune does not end by itself
+			if q.fig.still:
+				q.fig.go_on()
 			q.busy -= dt
 			if q.fig.clip == "guitar" and int(q.busy * 3.) != int((q.busy + dt) * 3.):
 				q.fig.hits[int(q.busy * 3.) % 2] = 1.
@@ -1396,10 +1400,10 @@ func next_line() -> void:
 	hud.face(mate.who, asked[0] if asked[0] else k if k in ["laugh", "gasp"] else kept_face if kept_face else Faces.hear(full), asked[0] != "")
 	if asked[0]:
 		k = {gasp = "gasp", laugh = "laugh", flutter = "joy", shy = "shy", tender = "joy"}.get(asked[0], "")
-	if k:
+	if k and not mate.fig.still:
 		Feel.on(mate.who, mate.fig, k, true)
-	else:
-		mate.fig.smile = .6
+	else: # with full hands it is only in the face
+		mate.fig.smile = 1.4 if k in ["laugh", "joy"] else .6
 func choices() -> void:
 	kept_face = ""
 	hud.more.visible = false
@@ -1445,6 +1449,8 @@ func pick(i: int) -> void:
 			choices()
 			pick(shown.find(ask)))
 		return
+	if mate and mate.fig.still and not (ask[1] is String and ask[1] in ["spare_with", "life_with"]) and (ask[1] is String or ask.size() > 2): # this takes both their hands
+		mate.fig.clip = ""
 	if ask[1] is String and ask[1] == "story":
 		story.begin(mate.who)
 		return
@@ -1527,10 +1533,13 @@ func talk_to(n: Dictionary) -> void:
 		return
 	play.empty()
 	mate = n
+	story.days.spare.meet(mate.who) # before anything is put down: what are they at?
 	talking = true
 	chat += 1
 	kept_face = ""
-	if Figure.clips().has(mate.fig.clip): # they put down what they were doing
+	if story.days.keeps(mate): # their hands stay on it
+		mate.fig.halt()
+	elif Figure.clips().has(mate.fig.clip): # they put down what they were doing
 		mate.fig.clip = ""
 		mate.fig.take("")
 	hud.moods.visible = false
@@ -1565,6 +1574,17 @@ func talk_to(n: Dictionary) -> void:
 		first = [CardTable.SEEN.get(mate.who, "…얼굴에 뭐 묻었어요. 이마랑, 볼이랑, 음, 전부요.")] + first
 	if story.nests.word.get("who") == mate.who: # they came out to you
 		first = [story.nests.word.l] + first
+	if first.is_empty(): # only a look, and what one could ask
+		mate.fig.nod = 1.
+		say = []
+		laid = story.days.spare.nods(mate.who)
+		full = laid
+		typed = full.length()
+		hud.line.text = laid
+		after = choices
+		bond.heard()
+		choices()
+		return
 	show_lines(first, func():
 		if seen:
 			ride.heard()

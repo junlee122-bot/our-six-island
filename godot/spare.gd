@@ -6,7 +6,8 @@ class_name Spare extends RefCounted
 ##   look at in the room, a chair, a few steps outside, the thing that is theirs alone (life.gd), something for two who are together anyway, and doing nothing at all.
 ## A new movement, a new thing in a room, a new line, a new resident is in it by being there. Nobody is named in here.
 ## It is drawn by the island's clock and by nothing that is yours, so all friends see the same, a door opened six times opens on the same moment, and nothing is written down for it.
-## What is yours is only what you have had of it: bond.said, i: how often heard, j: the day you did it with them, t: the day they spoke of that, d: the day they told you they had given it up.
+## What is yours is only what you have had of it, in bond.said, each a day or a number (design paper 57): i: how often you heard of it; a: you said you would join in; y: your own hands did it; f: the two of you were at it until it was done;
+## w: you saw what came of it; t: they spoke of that; d: they told you they had given it up. j: is from before all this and says no more than a:.
 const SLOT := 180. # seconds
 const DAY := 20 # so many of them in a day of the island
 const ALL_PATH := "res://words/spare.json"
@@ -27,6 +28,9 @@ var mine := {} # what you do along with them
 var room := ""
 var near := {} # who was within your sight a moment ago
 var turned := {} # who has just been spoken to, and for how long yet they stay with you
+var scene := {} # what you walked in on when you spoke to them, taken down before a hand moves: see look()
+var times := {} # who -> [what they were at, how often you have spoken to them over it]
+var texts := {} # who -> the last words of theirs you heard, so that they are not said again at once
 
 func _init(d: Days) -> void:
 	days = d
@@ -292,6 +296,7 @@ func _course(who: String, k: String, r: String, o: Dictionary) -> void:
 	o.long = 0.
 	if o.clips.is_empty():
 		o.secs = 34. + 40. * rnd(r + "long")
+		o.gaze = .5 * o.secs # only looked at: after so long they have seen it
 		return
 	o.beats = _beats(str(o.d.act).split(" ") if o.d.has("act") else o.clips, k, r, not o.d.has("act"))
 	var core: Array = range(o.beats.size()).filter(func(i): return o.beats[i].core)
@@ -425,7 +430,7 @@ func step(dt: float) -> void:
 			continue
 		_begin(q.who, q, c, at, not near.has(q.who) or room != here_)
 		near[q.who] = true
-	_gab(at)
+	_gab(at, dt)
 	room = here_
 ## Whoever does nothing is not a statue: now and then the weight goes to the other leg, or the eyes to somewhere else. That is no deed, and nobody has a word about it.
 var easy := {} # who -> the movement
@@ -572,11 +577,16 @@ func _on(who: String, q: Dictionary, o: Dictionary, at: Array, dt: float) -> voi
 		if o.stage == "go":
 			days.life._stand(q, q.p, q.home)
 		_held(o, dt)
-		hands(q, o)
+		if q.fig.feel_on or main.care.has(who): # this takes both hands
+			hands(q, o)
+		elif _ours(q, o) and not q.fig.still: # the hands stay where they are
+			q.fig.halt()
 		return
 	o.held = maxf(0., o.held - dt)
 	if o.held > 0.: # a breath, and then on from where they were
 		_wait(o, dt)
+	elif q.fig.still and not _waits(o):
+		q.fig.go_on()
 	if main.talking or main.carry.busy(): # with somebody else: they go on with what they are at, and say nothing
 		o.said = true
 	var u: float = at[2] + (SLOT if moment(at) > o.n else 0.)
@@ -615,6 +625,10 @@ func _do(who: String, q: Dictionary, o: Dictionary, dt: float) -> void:
 			o.told = far
 			main.hud.bubble(who, _one(o.c.d.say, o.n))
 	if o.beats.is_empty():
+		if o.c.src == "own" and o.c.d.has("after") and far > o.c.gaze and not o.done:
+			o.done = true
+			if far < o.c.gaze + 1.5 and not main.talking:
+				_bubble(who, o.c.d.after)
 		return
 	if o.with and o.c.stop and o.beats != o.c.all[0]: # with you beside them they see it through
 		o.beats = o.c.all[0]
@@ -629,10 +643,12 @@ func _do(who: String, q: Dictionary, o: Dictionary, dt: float) -> void:
 	if o.done and q.fig.clip == "" and who != "gabung":
 		_breathe(q, clock())
 		return
-	if i < 0 or o.held > 0. or easy.has(who):
+	if i < 0 or o.held > 0. or easy.has(who) or q.fig.still:
 		return
 	var b: Dictionary = o.beats[i]
 	var x: float = far - b.at
+	if o.b == i and q.fig.clip == "" and x < b.t - .4: # it was taken out of their hands for something else
+		o.b = -1
 	if o.seat < 0 and o.c.src != "two" and q.act != "sit": # a little further on, or over to the next thing
 		o.face = o.home + b.turn * .38
 		if b.to != null and o.k:
@@ -653,17 +669,37 @@ func _do(who: String, q: Dictionary, o: Dictionary, dt: float) -> void:
 ## It is done. A word about it, perhaps; and if you did it with them, now it is something the two of you did.
 func _finish(who: String, q: Dictionary, o: Dictionary, far: float) -> void:
 	o.done = true
-	if o.with and q.p.distance_to(main.P.p) < 6.:
-		_said(who)["j:" + o.c.id] = Purse.day()
-		main.keep()
+	var both: bool = o.with and o.get("tried", false) and q.p.distance_to(main.P.p) < 6. # you said so, you did it, and you are still there
+	if both:
+		var said := _said(who)
+		said["f:" + o.c.id] = Purse.day()
+		said.erase("a:" + o.c.id)
+		said.erase("y:" + o.c.id)
 	if far > o.long + 1.5 or not _hears(q):
+		if both:
+			main.keep()
 		return
+	if both and o.c.src == "own" and o.c.d.has("won"): # and this is what came of it, before your eyes
+		_said(who)["w:" + o.c.id] = Purse.day()
+		main.keep()
+		_bubble(who, o.c.d.won)
+		q.fig.smile = maxf(q.fig.smile, 1.6)
+		return
+	if both:
+		main.keep()
 	if o.c.stop and not o.with:
 		main.hud.bubble(who, _one(words(who).get("stop", ["…"]), o.n))
-	elif o.c.d.has("fin") and far - o.told > 5. and (o.with or rnd("%s%d fin" % [who, o.n]) < .7):
-		main.hud.bubble(who, o.c.d.fin)
+	elif o.c.src == "own" and o.c.d.has("fin") and far - o.told > 5. and (o.with or rnd("%s%d fin" % [who, o.n]) < .7):
+		_bubble(who, o.c.d.fin)
 	if not o.c.stop and o.c.g in ["play", "sound", "hands", "snack"]:
 		q.fig.smile = maxf(q.fig.smile, 1.6)
+func _bubble(who: String, s: String) -> void: # and they do not tell you the same thing once more when you come up to them
+	if who != "gabung" and not _hears(days.s.nests.body(who)):
+		return
+	main.hud.bubble(who, s)
+	_told(who, s)
+func _told(who: String, s: String) -> void:
+	texts[who] = ([s] + texts.get(who, [])).slice(0, 3)
 ## Kept from it by you: it waits. Of two who are at something together the other waits as well.
 func _wait(o: Dictionary, dt: float) -> void:
 	o.lag += dt
@@ -673,6 +709,12 @@ func _wait(o: Dictionary, dt: float) -> void:
 		if other and other.c.src == "two" and other.n == o.n and other.held <= 0.:
 			other.lag += dt
 			other.stop += dt
+			var b: Dictionary = days.s.nests.body(o.c.pair.who[1 - o.c.me])
+			if b and _ours(b, other) and not b.fig.still:
+				b.fig.halt()
+## Is it the other one who is being spoken to?
+func _waits(o: Dictionary) -> bool:
+	return o.c.src == "two" and now.get(o.c.pair.who[1 - o.c.me], {}).get("held", 0.) > 0.
 func _held(o: Dictionary, dt: float) -> void:
 	o.held = .8
 	if o.stage == "do":
@@ -756,22 +798,25 @@ func clear() -> void:
 	room = ""
 	_stop_along()
 ## 가붕 has no counter: between two laps of the square he stands still, and that is his free moment.
-func _gab(at: Array) -> void:
+func _gab(at: Array, dt: float) -> void:
 	var G = main.G
 	var ok: bool = G.post == "" and main.shop.id == "" and G.errand.is_empty() and G.act == "idle" and not days.s.running() and not main.snap.has("gabung") and G.p.distance_to(main.P.p) < 42. and G.reply <= 0. and not G.fig.feel_on
 	if now.has("gabung"):
 		var o: Dictionary = now.gabung
-		if not ok or moment(at) != o.n or at[2] > o.stop or main.care.has("gabung"):
+		if not ok or moment(at) < o.n or moment(at) > o.n + 1 or at[2] + (SLOT if moment(at) > o.n else 0.) > o.stop or main.care.has("gabung"):
 			release("gabung")
 		elif main.talking and main.mate.get("who") == "gabung":
-			_held(o, main.get_process_delta_time())
-			hands(G, o)
+			_held(o, dt)
+			if _ours(G, o) and not G.fig.still:
+				G.fig.halt()
 		else:
 			G.wait = maxf(G.wait, 1.)
-			o.held = maxf(0., o.held - main.get_process_delta_time())
+			o.held = maxf(0., o.held - dt)
 			if o.held > 0.:
-				_wait(o, main.get_process_delta_time())
-			_do("gabung", {who = "gabung", fig = G.fig, p = G.p, act = "sit", home = G.a}, o, main.get_process_delta_time())
+				_wait(o, dt)
+			elif G.fig.still:
+				G.fig.go_on()
+			_do("gabung", {who = "gabung", fig = G.fig, p = G.p, act = "sit", home = G.a}, o, dt)
 		return
 	if not ok or main.talking or G.goal != null or over.get("gabung", -1) == moment(at) or turned.has("gabung"):
 		return
@@ -792,54 +837,168 @@ func doing(who: String) -> Dictionary:
 func _said(who: String) -> Dictionary:
 	return main.bond.of(who).said
 func _put(s: String, c: Dictionary) -> String: # "기지개 켜기" -> "기지개 켜던"
-	return s.replace("{do}", c.it.trim_suffix("기") + "던").replace("{it}", c.it).replace("{name}", main.bond.name_of(c.get("from", "charong")) if c.has("from") else "")
+	return s.replace("{to}", _to(c.it)).replace("{do}", c.it.trim_suffix("기") + "던").replace("{it}", c.it).replace("{name}", main.bond.name_of(c.get("from", "charong")) if c.has("from") else "")
+## "별 보기" -> "별 보러", "책 읽기" -> "책 읽으러"
+static func _to(it: String) -> String:
+	var s := it.trim_suffix("기")
+	for p in [["걷", "걸으러"], ["듣", "들으러"], ["짓", "지으러"], ["살피", "살피러"]]:
+		if s.ends_with(p[0]):
+			return s.trim_suffix(p[0]) + p[1]
+	var end := (s.unicode_at(s.length() - 1) - 0xAC00) % 28 if s else 0
+	return s + ("러" if end in [0, 8] else "으러")
 ## Somebody who has no words of their own for this yet speaks plainly.
 static func line(who: String, k: String) -> Array:
 	var l = words(who).get(k, PLAIN.get(k, []))
 	return l if l is Array else [l]
-const PLAIN := {done = ["{it}, 방금 끝냈어요.", "방금 다 했어요. 이제 잠깐 쉬려고요."], wonder = "어제부터 이게 좀 궁금했어요. {it}요.", do = ["{do} 중이었어요.", "아, {do} 참이었어요."], rest = ["잠깐 쉬고 있었어요.", "그냥 있었어요. 가끔은 그래요."], learn = ["{name} 씨한테 배웠어요. {it}요."], drop = ["{it}는 그만뒀어요. 저랑은 안 맞더라고요."], join = "좋아요, 같이 해요.", again = "지난번에 같이 {do} 거, 재미있었어요."}
+const PLAIN := {go = ["{to} 가던 길이에요.", "잠깐 {to} 가는 중이에요."], repeat = ["네, 듣고 있어요."], later = ["지난번에 같이 하자고 하셨죠. 다음에 마저 해요."], gone = ["방금 건 다 했어요. 다음에 같이 할까요?"], stop = ["오늘은 여기까지만 할래요."], done = ["{it}, 방금 끝냈어요.", "방금 다 했어요. 이제 잠깐 쉬려고요."], wonder = "어제부터 이게 좀 궁금했어요. {it}요.", do = ["{do} 중이었어요.", "아, {do} 참이었어요."], rest = ["잠깐 쉬고 있었어요.", "그냥 있었어요. 가끔은 그래요."], learn = ["{name} 씨한테 배웠어요. {it}요."], drop = ["{it}는 그만뒀어요. 저랑은 안 맞더라고요."], join = "좋아요, 같이 해요.", again = "지난번에 같이 {do} 거, 재미있었어요."}
+## What is going on with them this very moment, read and not touched. main.gd asks for it before they put anything down, and what they say afterwards is said of this and of nothing else, whatever the clock does meanwhile.
+## stage: go (on the way there), begin (nothing in hand yet), mid, done (a moment ago, and they are still there), stop (they let it be), late (it is a while ago), or "" if they are at nothing that could be spoken of.
+func look(who: String) -> Dictionary:
+	var v := {who = who, n = -1, stage = "", c = _none(0), i = 0, clip = "", tool = "", with = false, other = "", idle = false, road = ""}
+	if on and days.going.has(who) and days.going[who].stage != "wait":
+		v.road = days.toward(who)
+		v.n = -2 - posmod(hash("%s%d" % [v.road, clock()[0]]), 99999) # once for each way
+		v.stage = "go"
+	elif now.has(who):
+		var o: Dictionary = now[who]
+		var b := days.s.nests.body(who) if who != "gabung" else {}
+		var f: Figure = main.G.fig if who == "gabung" else b.fig if b else null
+		v.merge({n = o.n, c = o.c, i = o.i, with = o.with, clip = f.clip if f else "", tool = f.tool_k if f else ""}, true)
+		if o.c.src == "two":
+			v.other = o.c.pair.who[1 - o.c.me]
+		var far := _far(o)
+		var core: Array = o.beats.filter(func(x): return x.core)
+		var gone: bool = o.c.stop and not o.with
+		if o.stage == "go":
+			v.stage = "go"
+		elif core and far >= _end(core[-1]):
+			v.stage = "late" if far > o.long + 20. else "stop" if gone else "done"
+		elif o.stage == "back":
+			v.stage = ""
+		elif core and far < core[0].at + .3:
+			v.stage = "begin"
+		elif core.is_empty() and o.done:
+			v.stage = "late" if far > o.c.get("gaze", 0.) + 20. else "done"
+		else:
+			v.stage = "mid"
+	elif free_now(who) and choice(who).src == "":
+		v.idle = true
+		v.n = moment()
+	return v
+## You speak to them.
+func meet(who: String) -> void:
+	scene = look(who)
+	var t: Array = times.get(who, [-2, 0])
+	times[who] = [scene.n, t[1] + 1 if t[0] == scene.n and scene.n != -1 else 1]
+## They keep hold of it while they talk.
+func keeps(who: String) -> bool:
+	var q = main.G if who == "gabung" else days.s.nests.body(who)
+	return q and now.has(who) and _ours(q, now[who]) and not q.fig.feel_on
+func _scene(who: String) -> Dictionary: # as it was when you spoke to them; somebody who only wants to know now gets now
+	return scene if scene.get("who", "") == who and main.talking and main.mate.get("who") == who else look(who)
+## The level they speak on, for the few words that are written once for everybody (`speech` in words/cast.json). Whoever speaks in a way of their own has none of these put into their mouth.
+static func speech(who: String) -> String:
+	return Cast.row(who).get("speech", "")
+## What is written for anybody who does this, whoever they are.
+static func common(who: String, c: Dictionary) -> String:
+	return ALL.common.get(c.id, {}).get(speech(who), "")
+## Everything they could say of it at that point of it: of the place where their hands are, if they are; never of an end before there is one, nor of a beginning when it is over.
+func lines(who: String, v: Dictionary) -> Array:
+	var c: Dictionary = v.c
+	var own: bool = c.src == "own"
+	if c.src == "two":
+		var p: Dictionary = c.pair
+		return [p.mid[c.me]] if v.stage in ["begin", "mid"] else [p.end[c.me]] if v.stage == "done" and now.get(p.who[0], {}).get("line", -1) >= p.say.size() - 1 else []
+	match v.stage:
+		"go":
+			return line(who, "go")
+		"stop":
+			return line(who, "stop")
+		"done":
+			if v.with and own and c.d.has("won"): # what came of it has been said, and it is yours as well
+				return [c.d.won] + line(who, "done")
+			if c.g == "body" or c.beats and Figure.clips()[c.clips[-1]].get("stay", 0):
+				return []
+			var l: Array = ([c.d.after] if own and c.d.has("after") else []) + ([c.d.fin] if own and c.d.has("fin") else [])
+			return l if l else line(who, "done")
+		"begin", "mid":
+			if c.src == "sit":
+				return words(who).tired if mood(who, clock()[0], clock()[1]) == "tired" and words(who).has("tired") else line(who, "rest")
+			var l: Array = []
+			if v.stage == "mid":
+				if own and c.d.has("mid"):
+					l.append(c.d.mid)
+				if c.id == "any.drops" and words(who).has("rain"): # one rain, and everybody hears something else in it
+					l.append(words(who).rain)
+			if own:
+				l.append_array(c.d.talk)
+			elif common(who, c) and (v.stage == "mid" or c.beats.is_empty()):
+				l.append(common(who, c))
+			return l + line(who, "do")
+	return []
 ## For Bond.opening: [key, lines]. What they are at, each time put differently; and on another day what the two of you did. Who was not there hears nothing of it.
 func opening(who: String) -> Array:
 	var said := _said(who)
-	var o := doing(who)
-	if o and spoke.get(who, -1) != o.n and not o.c.src in ["two"]:
-		var c: Dictionary = o.c
-		if _due(said, c.id): # the same again, and you were with them the last time
-			return ["t:" + c.id, [_again(who, c)]]
+	var v := _scene(who)
+	var c: Dictionary = v.c
+	if v.road: # on the way somewhere: where to, and nothing of what they will do there
+		return ["i:road", [line(who, "boat" if v.road == "부두로" and words(who).has("boat") else "go")[0].replace("{to}", v.road)]] if spoke.get(who, -1) != v.n else []
+	if v.stage and v.stage != "late" and spoke.get(who, -1) != v.n:
+		if c.src != "two" and v.stage in ["begin", "mid"]:
+			if _due(said, c.id): # the same again, and the two of you did it the last time
+				return ["t:" + c.id, [_again(who, c)]]
 		var n: int = int(said.get("i:" + c.id, 0))
-		var l: Array = []
-		if o.done and c.beats and not c.stop and c.g != "body" and not Figure.clips()[c.clips[-1]].get("stay", 0): # you come when it is over
-			l = [c.d.fin] if c.src == "own" and c.d.has("fin") else line(who, "done")
-		elif c.src == "taught" and n == 0: # a neighbour is named only if you have met that neighbour at it yourself
-			l = line(who, "learn" if _said(c.from).has("i:" + c.id) or _said(c.from).has("j:" + c.id) else "wonder")
-		elif c.src == "sit":
-			l = words(who).get("tired", []) if mood(who, clock()[0], clock()[1]) == "tired" and words(who).has("tired") else line(who, "rest")
-		else:
-			l = (c.d.talk if c.src == "own" else []) + line(who, "do")
-		if n < l.size() or not c.id in lately.get(who, []): # not a fourth time within the same few words
-			return ["i:" + c.id, [_put(l[n % l.size()], c)]]
-	elif on and o.is_empty() and spoke.get(who, -1) != moment() and free_now(who) and choice(who).src == "" and rnd("%s%d idle" % [who, moment()]) < .3 and not "rest" in lately.get(who, []):
+		var l := lines(who, v)
+		if c.src == "taught" and n == 0 and v.stage in ["begin", "mid"]: # a neighbour is named only if you have met that neighbour at it yourself
+			l = line(who, "learn" if ["i:", "j:", "f:"].any(func(x): return _said(c.from).has(x + c.id)) else "wonder")
+		if l and (n < l.size() or not c.id in lately.get(who, [])): # not a fourth time within the same few words
+			for i in l.size():
+				var s := _put(l[(n + i) % l.size()], c)
+				if not s in texts.get(who, []):
+					return ["i:" + c.id, [s]]
+	if spoke.get(who, -1) == v.n and v.stage in ["go", "begin", "mid"]: # you have had your word about it: see once_more()
+		return []
+	for k in said: # on another day, whatever they are at
+		if str(k).substr(0, 2) in ["f:", "a:", "y:", "j:"] and (_due(said, str(k).substr(2)) or _promised(said, str(k).substr(2))):
+			var f := find(who, str(k).substr(2))
+			if f and _due(said, f.id):
+				return ["t:" + f.id, [_again(who, f)]]
+			if f and v.c.id != f.id: # you wanted to, and it came to nothing. It is said once. While they are at it again, they need only be asked
+				return ["t:" + f.id, line(who, "later").slice(0, 1)]
+	var up := pursuit(who, _date(clock()[0]))
+	if up.off and ["i:", "j:", "f:"].any(func(x): return said.has(x + up.id)) and Purse.day() - int(said.get("d:" + up.id, -99)) > 6:
+		var f := find(who, up.id)
+		if f:
+			return ["d:" + up.id, [_put(line(who, "drop")[0], f)]]
+	if on and v.idle and spoke.get(who, -1) != v.n and rnd("%s%d idle" % [who, v.n]) < .3 and not "rest" in lately.get(who, []):
 		var l: Array = line(who, "rest") if mood(who, clock()[0], clock()[1]) != "tired" or not words(who).has("tired") else words(who).tired
 		return ["i:rest", [l[int(said.get("i:rest", 0)) % l.size()]]]
-	for k in said: # on another day, whatever they are at
-		if str(k).begins_with("j:"):
-			var c := find(who, str(k).trim_prefix("j:"))
-			if c and _due(said, c.id):
-				return ["t:" + c.id, [_again(who, c)]]
-	var up := pursuit(who, _date(clock()[0]))
-	if up.off and (said.has("i:" + up.id) or said.has("j:" + up.id)) and Purse.day() - int(said.get("d:" + up.id, -99)) > 6:
-		var c := find(who, up.id)
-		if c:
-			return ["d:" + up.id, [_put(line(who, "drop")[0], c)]]
 	return []
+## For Bond.opening, when nothing else is to be said: spoken to again while they are at the same thing, they answer shortly, and after that they only raise their head. null if it is not that.
+func once_more(who: String):
+	var v := _scene(who)
+	if not v.stage in ["go", "begin", "mid", "done", "stop"] or spoke.get(who, -1) != v.n:
+		return null
+	return line(who, "repeat").slice(0, 1) if times.get(who, [v.n, 1])[1] <= 2 else []
+## And what one sees of that.
+func nods(who: String) -> String:
+	var v := _scene(who)
+	return "(손은 그대로 두고 눈만 들어 보인다.)" if v.stage == "mid" and v.clip and Figure.clips().get(v.clip, {}).get("halt", 0.) > .5 else "(고개를 들어 눈을 맞춘다.)"
 func free_now(who: String) -> bool:
 	var k = _place(who) if who != "gabung" else null
 	return k is String and k == _usual(who, clock()[0], clock()[1]) and not days.life.taken_by(who)
 func _due(said: Dictionary, id_: String) -> bool:
-	var d: int = int(said.get("j:" + id_, -1))
+	var d: int = int(said.get("f:" + id_, -1))
 	return d >= 0 and d < Purse.day() and int(said.get("t:" + id_, -1)) < d
+func _promised(said: Dictionary, id_: String) -> bool:
+	var d := maxi(maxi(int(said.get("a:" + id_, -1)), int(said.get("j:" + id_, -1))), int(said.get("y:" + id_, -1)))
+	return d >= 0 and d < Purse.day() and d > int(said.get("f:" + id_, -1)) and int(said.get("t:" + id_, -1)) < d
+## Of what came of it they speak only if you saw it with them; otherwise of the thing itself, and of no more than that.
 func _again(who: String, c: Dictionary) -> String:
-	return c.d.again[0] if c.src == "own" and c.d.has("again") else _put(line(who, "again")[0], c)
+	if c.src == "own" and c.d.has("again"):
+		var w: int = int(_said(who).get("w:" + c.id, -1))
+		return c.d.again[-1 if w >= 0 and w >= int(_said(who).get("f:" + c.id, 0)) else 0]
+	return _put(line(who, "again")[0], c)
 ## A thing by its name, as they would do it; {} if it is no longer among the things there are.
 func find(who: String, id_: String) -> Dictionary:
 	var w := id_.get_slice(".", 0)
@@ -865,7 +1024,10 @@ func find(who: String, id_: String) -> Dictionary:
 func heard(who: String, key: String) -> bool:
 	if key.length() < 3 or key[1] != ":" or not key[0] in "ijtd":
 		return false
-	spoke[who] = moment()
+	var v := _scene(who)
+	spoke[who] = v.n if v.n != -1 else moment()
+	if main.bond.told.get("who", "") == who and main.bond.told.get("text", "") is String and main.bond.told.get("text", ""):
+		_told(who, main.bond.told.text)
 	var l: Array = lately.get(who, [])
 	l.append(key.substr(2))
 	lately[who] = l.slice(-3)
@@ -878,30 +1040,42 @@ func asks(who: String) -> Array:
 	return [[o.c.d.ask if o.c.src == "own" and o.c.d.has("ask") else "옆에서 같이 할래", "spare_with"]]
 func answer(who: String) -> void:
 	var o := doing(who)
-	if o.is_empty():
-		main.end_talk()
+	if o.is_empty() or o.with or scene.get("who", who) == who and scene.get("n", -1) >= 0 and (scene.n != o.n or scene.c.id != o.c.id): # it is over, or this is another one: nothing is counted
+		main.show_lines(line(who, "gone"), main.choices)
 		return
 	o.with = true
-	main.stamps.did("S43")
+	main.stamps.did("S43") # for the answer, whatever becomes of it
+	_said(who)["a:" + o.c.id] = Purse.day()
+	main.keep()
 	main.show_lines(o.c.d.so if o.c.src == "own" and o.c.d.has("so") else line(who, "join"), func():
 		main.end_talk()
-		if main.P.act == "idle":
-			var l: Array = o.beats.filter(func(b): return b.core and _end(b) > _far(o) + .6)
-			if l:
-				mine = {clip = l[0].clip, t = 0., p = main.P.p}
-				main.P.fig.clip = mine.clip)
+		var l: Array = (o.c.all[0] if o.c.stop else o.beats).filter(func(b): return b.core and _end(b) > _far(o) + .6)
+		o.tried = l.is_empty() # there is only the end left to see
+		if l and main.P.act == "idle":
+			mine = {clip = l[0].clip, t = 0., p = main.P.p, who = who, of = o}
+			main.P.fig.tool_for = l[0].tool
+			main.P.fig.clip = mine.clip)
 func _along(dt: float) -> void:
 	if mine.is_empty():
 		return
 	mine.t += dt
 	if main.P.fig.clip != mine.clip or main.P.act != "idle" or main.P.p.distance_to(mine.p) > .05 or main.P.fig.done():
+		if mine.clip != "act_rest" and mine.t >= Figure.clips()[mine.clip].t - .1:
+			_tried()
 		_stop_along()
 	elif Figure.clips()[mine.clip].loop and mine.t >= Figure.clips()[mine.clip].t: # once, and the hands come down
+		_tried()
 		main.P.fig.take("")
 		mine.clip = "act_rest"
 		main.P.fig.clip = "act_rest"
+## Your own hands have been through it once.
+func _tried() -> void:
+	if mine.has("of") and not mine.of.get("tried", false):
+		mine.of.tried = true
+		_said(mine.who)["y:" + mine.of.c.id] = Purse.day()
 func _stop_along() -> void:
 	if mine and main.P.fig.clip == mine.clip:
 		main.P.fig.clip = ""
 		main.P.fig.take("")
+	main.P.fig.tool_for = ""
 	mine = {}

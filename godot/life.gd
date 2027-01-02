@@ -205,17 +205,30 @@ func _on(who: String, w: Dictionary, q: Dictionary, o: Dictionary, dt: float) ->
 			if o.stage == "go":
 				_stand(q, q.p, q.home) # where the last step fell
 			o.stage = "held"
-			_hands(q)
 			if main.talking and main.mate.get("who") == who and o.there and o.at and w.has("show") and not o.shown: # shown on their own collar, never on yours
+				_hands(q)
 				o.shown = true
 				q.fig.clip = w.show[0]
+			elif main.talking and not main.care.has(who) and not q.fig.feel_on and q.fig.clip: # the hands stay where they are
+				q.fig.halt()
+			else:
+				_hands(q)
 		o.t = 0.
 		return
+	if q.fig.still and o.stage != "held": # spoken to and left again within a moment
+		q.fig.go_on()
 	match o.stage:
 		"held": # asked once, when you are done: is there still a reason for it, is there time, is the place free?
 			o.t += dt
 			if o.t < 1.2:
 				return
+			if q.fig.still:
+				if _sky(w) and not (o.there and _friends(w)) and _time(who, _long(w, o.i) if w.has("steps") else o.left):
+					o.t = Figure.clips()[q.fig.clip].t # not the line of this step once more
+					q.fig.go_on()
+					o.stage = "hear"
+					return
+				_hands(q)
 			if q.fig.clip == "" and _sky(w) and _time(who, _long(w, o.i) if w.has("steps") else o.left) and not (o.there and _friends(w)):
 				if not o.there or q.p.distance_to(o.goal) < .1:
 					o.stage = "hear"
@@ -497,6 +510,10 @@ func hello(who: String) -> Array:
 	return [WANTS[who].hello]
 ## For Bond.opening. What they were at when you spoke to them; or, on another day, what the two of you had of it: who did it with them, who met them over it, who looked on.
 ## Who was not there is told nothing of it.
+## Do their hands stay on what they have in them while you talk?
+func keeps(who: String) -> bool:
+	var q: Dictionary = days.s.nests.body(who) if who != "gabung" else {}
+	return q and q.fig.clip and not q.fig.feel_on and (now.has(who) and not WANTS[who].has("show") or now.has(who) and now[who].shown or who in days.hush.play.get("who", []) or days.glint.has_method("keeps") and days.glint.keeps(who))
 func opening(who: String) -> Array:
 	var v := days.hush.opening(who) + days.glint.opening(who)
 	if v:

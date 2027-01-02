@@ -172,22 +172,35 @@ func _free(all := false) -> void:
 				q.home = Nests.spot(main, w, Nests.where(main, w))[1]
 	play.cup = false
 	play.on = false
+func _drop_it() -> void: # both hands for something else: from the last place where nothing was in them
+	_free()
+	play.i = play.safe
+	play.erase("hands")
+	play.hold = true
+	play.wait = 0.
 func _drop(keep: bool) -> void:
 	_free()
 	rest = {id = play.id, r = play.r, safe = play.safe, told = play.told, laid = play.get("laid", "")} if keep else {}
 	play = {}
 func _on(dt: float) -> void:
 	if main.talking or main.book.visible or days.s.running() or not main.shop.going.is_empty():
-		if not play.hold and main.talking and main.mate.get("who") in play.who or days.s.running():
-			_free()
-			play.i = play.safe
+		if not play.hold and main.talking and main.mate.get("who") in play.who and not days.s.running(): # the cup stays where it is, and so does the other one
 			play.hold = true
 			play.wait = 0.
+			play.hands = play.who.map(func(w): return days.s.nests.body(w).fig.clip)
+			for w in play.who:
+				days.s.nests.body(w).fig.halt()
+		if days.s.running():
+			_drop_it()
 		return
 	if play.hold:
 		play.wait += dt
 		if play.wait < 1.2 or play.who.any(func(w): return main.care.has(w)):
 			return
+		if play.has("hands") and play.hands != play.who.map(func(w): return days.s.nests.body(w).fig.clip): # something else was put into them
+			_drop_it()
+		for w in play.who:
+			days.s.nests.body(w).fig.go_on()
 		play.hold = false
 	for w in play.who:
 		var q: Dictionary = days.s.nests.body(w)

@@ -209,6 +209,10 @@ func opening(who: String) -> Dictionary:
 				o = {key = v[0], l = v[1]}
 		if o.is_empty() and sky.weather in ["rain", "snow"] and int(r.said.get(sky.weather, -99)) != Purse.day():
 			o = {key = sky.weather, l = [_line(who, sky.weather)]}
+		if o.is_empty() and main.story: # once more, while they are at the same thing
+			var v = main.story.days.spare.once_more(who)
+			if v != null:
+				o = {key = "", l = v}
 		if o.is_empty():
 			var l := pool(who).filter(func(k): return not _lately(r, k) and text(who, k) != "")
 			if l:
@@ -217,7 +221,7 @@ func opening(who: String) -> Dictionary:
 		if o.is_empty(): # everything has been said this week
 			var l = [main.story.stay.line(who, sky.time)] if main.story and main.story.stay.line(who, sky.time) else w.open.get(sky.weather, w.open.get(sky.time)) # never `any`: those are the words for somebody new
 			o = {key = "", l = l if l and l[0] != _line(who, "hello") else [_line(who, "again")]}
-	told = {who = who, key = o.key}
+	told = {who = who, key = o.key, text = o.l[0] if o.l else ""}
 	return o
 func text(who: String, k: String) -> String:
 	if k.begins_with("more"):

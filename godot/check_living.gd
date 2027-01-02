@@ -207,7 +207,7 @@ func customer() -> void:
 	ok("not shown twice", not heard(w.show[1]) and stage() == "hear")
 	talk()
 	run(.05)
-	ok("spoken to: there at once, with empty hands", stage() == "held" and body().fig.tool_k == "")
+	ok("spoken to: there at once, and the needle waits", stage() == "held" and body().fig.still and body().fig.clip.begins_with("own_"))
 	var l := all_of_it()
 	ok("she says what she was at: %s" % [l], l[0] in w.talk)
 	ok("and sells clothes all the same", m.shown.any(func(a): return a[1] is String and a[1] == "clothes"))

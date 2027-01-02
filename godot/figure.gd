@@ -630,8 +630,25 @@ func _written(c: Dictionary, x: float) -> Dictionary:
 var pit := 0.
 var pit_to := 0.
 var stroke := 0.
+## Somebody has a word with them in the middle of it (design paper 57). The movement stands still where it is: the eyes come up first, then the hands settle on the very place (`halt` of the movement), and afterwards it goes on from there.
+## Whatever else they are given to do ends that by itself, and nothing stays in their hands.
+var still := false
+var still_to := 1. # how much of it the hands keep
+var still_w := 0. # the head
+var still_h := 1. # the hands
+func halt(to := -1.) -> void:
+	if clips().has(clip):
+		still = true
+		still_to = to if to >= 0. else float(CLIPS[clip].get("halt", 1. if tool_k else 0.))
+func go_on() -> void:
+	still = false
 var clip := "": # a thing done once from beginning to end: pick, give, take
 	set(v):
+		if still and v != clip:
+			still = false
+			still_h = 1.
+			if v == "" or not clips().get(v, {}).get("tool", ""):
+				take("")
 		clip = v
 		clip_t = 0.
 		clip_old = 0.
@@ -1097,7 +1114,9 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 			fold.append([thigh.get_rotation_quaternion(), Quaternion(Vector3.RIGHT, kn2[i])])
 	if is_instance_valid(eyewear): # nobody sleeps in their glasses; back on after the stretch
 		eyewear.visible = not (act == "sit" and pose in ["snug", "bedup"] and clip != "")
-	clip_t += dt
+	still_w = move_toward(still_w, 1. if still else 0., dt / .22)
+	still_h = move_toward(still_h, still_to if still else 1., dt / .4)
+	clip_t += 0. if still else dt
 	clip_old += dt
 	prop_t += dt
 	match clip:
@@ -1200,7 +1219,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 				take("")
 		else:
 			var o := _written(cl, fposmod(clip_t, cl.t) if cl.loop else clip_t)
-			var g := (1. if join else smoothstep(0., .14 if clip_old > clip_t - .05 else .3, clip_old)) * (1. if cl.loop or on_ else 1. - smoothstep(cl.t - .16, cl.t, clip_t))
+			var g := (1. if join else smoothstep(0., .14 if clip_old > clip_t - .05 else .3, clip_old)) * (1. if cl.loop or on_ else 1. - smoothstep(cl.t - .16, cl.t, clip_t)) * smoothstep(0., 1., still_h)
 			if runs(clip):
 				for k in join:
 					if not join[k] is String and o.has(k):
@@ -1210,12 +1229,13 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 			L = L.lerp(o.L, st)
 			K = K.lerp(o.K, st)
 			hy += o.hy * st
-			lean += o.lean * g
-			hx += o.hx * g
-			hz += o.hz * g
+			var up := 1. - smoothstep(0., 1., still_w) # the face is yours
+			lean += o.lean * g * (.35 + .65 * up)
+			hx += o.hx * g * up
+			hz += o.hz * g * (.4 + .6 * up)
 			tw += o.tw * g
 			bz += o.bz * g
-			turn_head += o.turn * g
+			turn_head += o.turn * g * up
 			if o.has("l"):
 				aL = aL.lerp(Vector3(o.l.x, o.l.y, o.l.z), g)
 				fL = lerpf(fL, o.l.w, g)
@@ -1224,7 +1244,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 				fR = lerpf(fR, o.r.w, g)
 			if o.has("q"):
 				tool_q = o.q
-			clip_face = [o.eye, o.lip]
+			clip_face = [o.eye, o.lip] if still_w < .5 else ["", ""]
 			if clip == "guitar":
 				fR += .55 * (hits[0] - hits[1])
 				aL.z += .1 * sin(t * 1.7)
@@ -1511,7 +1531,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 			show_feel("")
 	# Talking hands: open palms now and then; both of them when it is exciting; one beside the mouth for a secret.
 	for i in 3:
-		says[i] = lerpf(says[i], 1. if say == i + 1 and clip == "" and not feel_on else 0., 1. - exp(-dt * 9.))
+		says[i] = lerpf(says[i], 1. if say == i + 1 and (clip == "" or still and still_h < .1) and not feel_on else 0., 1. - exp(-dt * 9.))
 	if says[0] > .01:
 		var g: float = pow(maxf(0., sin(t * 2.7)), .7) * says[0]
 		var left := fmod(t * 2.7, TAU * 2.) > TAU
