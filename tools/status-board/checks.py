@@ -65,5 +65,5 @@ res = old.get("list", {}) if only and old.get("h") == head else {}
 for k, v in out.items():
     asked = [r["asked"] for r in v if r["asked"]]
     res[k] = dict(say=say.get(k, ""), ok=all(r["ok"] for r in v), asked=sum(asked) if asked else None, bad=sum(r["bad"] or 0 for r in v), sec=sum(r["sec"] for r in v), **({"fail": [r["name"] for r in v if not r["ok"]]} if any(not r["ok"] for r in v) else {}))
-path.write_text(json.dumps(dict(h=head, at=datetime.now(timezone.utc).isoformat(timespec="seconds"), where="리눅스, 화면 없이" + (f", {os.environ['FIXNOTE']}" if os.environ.get("FIXNOTE") else ""), list=dict(sorted(res.items()))), ensure_ascii=False, indent=1) + "\n")
+path.write_text(json.dumps(dict(h=head, at=datetime.now(timezone.utc).isoformat(timespec="seconds"), where="리눅스, 화면 없이" + (f". {os.environ['FIXNOTE']}" if os.environ.get("FIXNOTE") else ""), list=dict(sorted(res.items()))), ensure_ascii=False, indent=1) + "\n")
 print(head, "검사", len(res), "통과", sum(r["ok"] for r in res.values()), "설명 없는 것", [k for k, r in res.items() if not r["say"]])
