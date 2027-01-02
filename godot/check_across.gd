@@ -51,7 +51,7 @@ func secs(s: float, dt := .1) -> void:
 		for w in m.hud.sheets:
 			if is_instance_valid(m.hud.sheets[w]) and last.get(w) != m.hud.sheets[w]:
 				last[w] = m.hud.sheets[w]
-				heard.append([w, m.hud.sheets[w].text, snappedf(t.u(), .1)])
+				heard.append([w, m.hud.sheets[w].text.replace("\n", " "), snappedf(t.u(), .1)])
 func to_slot(sec := 0.) -> void: # the next round's third thing, without walking through the first two
 	Kst.pin += 3600.
 	d.beat = Days.LAST + .01 if d.since() > 5. else 0.
@@ -227,6 +227,17 @@ func nobody() -> void:
 	t.now.append([2, "lux", "naru", "ask", "no"]) # and this would see it if they did
 	t._fold(t.round_() + 1)
 	ok("one meeting more would show", var_to_str([t.ties, t.acts, t.now]) != book)
+	# called away in the middle of a road, metres from any that leads to the new place (they used to stand there until nobody looked)
+	var l_ := body("lux")
+	var was_: Vector2 = l_.p
+	l_.p = Vector2(32.68, 10.88)
+	l_.erase("node")
+	d.going.clear()
+	Place.drop_solid("lux")
+	var go: Array = d._join(l_.p, "out:@race.1")
+	ok("from beside the road they still find their way: %s" % [go], go.size() > 2 and go[0] == l_.p and range(1, 4).all(func(i): return m.story._clear(go[i - 1], go[i]) or go[i - 1].distance_to(go[i]) < .8))
+	ok("nobody finds one out of the sea", d._join(Vector2(0, 190), "out:@race.1").is_empty())
+	l_.p = was_
 	# somebody speaks to one of them just then
 	none()
 	await to_slot()

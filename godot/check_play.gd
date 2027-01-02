@@ -46,6 +46,7 @@ func _go() -> void:
 	var longest := 0.
 	var figs: Array = [m.P.fig, m.G.fig] + m.crowd.map(func(q): return q.fig)
 	for f in figs:
+		f.grip = false # 담이 may just have been taking a picture of their own, by the clock
 		for k in Figure.clips():
 			f.clip = k
 			var over := 0.

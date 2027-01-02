@@ -208,14 +208,18 @@ func send(q: Dictionary, to: Array, k: String) -> bool:
 	var a := _here(q)
 	var b := node(q.who, k, main.sky.time)
 	var way := path(a, b) if a != b else []
-	if way.is_empty() and (a != b or a == "") and q.p.x < Place.ROOMS_AT and a != "pier": # somewhere along the way: from here, then
+	if way.is_empty() and (a != b or a == "") and q.p.x < Place.ROOMS_AT and a != "pier" and Kst.now() > lost.get(q.who, 0.): # somewhere along the way: from here, then
 		way = _join(q.p, b)
+		if way.is_empty():
+			lost[q.who] = Kst.now() + 20.
 	if a != b and way.is_empty():
 		return false
 	going[q.who] = {k = k, to = to, b = b, way = way, leg = [], stage = "wait", u = 0., t = .5 + posmod(hash(q.who + main.sky.time), 160) / 10. if q.p.y > Guests.AWAY.y * .5 else 2. + 1.5 * going.values().filter(func(g): return g.near.y < Guests.AWAY.y * .5).size(), from = Shop.inside_at(q.p), near = q.p}
 	return true
-static func _join(p: Vector2, b: String) -> Array:
-	var best := 2.5
+var lost := {} # who found no way a moment ago: it is a long search, and not for every second
+const ASTRAY := 14. # called away in the middle of a road, one may be this far from the next that leads there
+func _join(p: Vector2, b: String) -> Array:
+	var best := ASTRAY
 	var o := []
 	for k: String in WAYS.get("ways", {}):
 		if not k.ends_with(">" + b) and not k.begins_with(b + ">"):
@@ -226,6 +230,9 @@ static func _join(p: Vector2, b: String) -> Array:
 			if c.distance_to(p) < best:
 				best = c.distance_to(p)
 				o = [p, c] + l.slice(i)
+	if best > 2.5 and o: # over the grass to that road, round whatever stands between
+		var by: Array = s._round(p, o[1])
+		return [p] + by + o.slice(2) if by else []
 	return o
 func drop(who: String) -> void:
 	going.erase(who)

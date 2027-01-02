@@ -486,7 +486,7 @@ func _errand(dt: float) -> void:
 	var g: Dictionary = main.G.errand
 	if k:
 		if g.get("to") != k:
-			main.G.errand = {to = k, way = Days._join(main.G.p, "out:" + k)}
+			main.G.errand = {to = k, way = days._join(main.G.p, "out:" + k)}
 			if main.G.errand.way.is_empty():
 				main.G.errand.way = [main.G.p, Days.LAP] + Days.path("lap", "out:" + k)
 	elif g.get("to", ""):
