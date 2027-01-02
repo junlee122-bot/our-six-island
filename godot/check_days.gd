@@ -47,6 +47,8 @@ func turn(what: String, most := 260.) -> float:
 			var a: Vector2 = seen[q.who][0]
 			var near: bool = m.P.p.distance_to(a) < 22. and (a.x < Place.ROOMS_AT) == (m.P.p.x < Place.ROOMS_AT)
 			var step := a.distance_to(q.p)
+			if d.spare.eased.has(q.who): # on to a seat, or up from it: what one sees of it
+				step = Vector2(seen[q.who][1].x, seen[q.who][1].z).distance_to(Vector2(q.fig.root.position.x, q.fig.root.position.z))
 			if step > .3 and near and not dark: # only at a door, or off the deck
 				var door: bool = m.shop.doors.any(func(o): return o.p.distance_to(a) < 3.3) or Shop.inside_at(a) != "" and (a.distance_to(m.shop.mats[Shop.inside_at(a)]) < .8 or Nests.INNER.keys().any(func(k): return Nests.before(k).distance_to(a) < .8))
 				if not door:

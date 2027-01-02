@@ -237,7 +237,10 @@ const FAIR := ["lux", "fortune", "beatrice", "shanks", "frieren", "thresh", "gwe
 var dusk := 0.
 var cast := {} # how to stand while fishing: Fishing.STANCE
 const RING := Vector3(-.405, .505, .09) # where the hanging thing is held, in its own drawing
-func _carry(act: String) -> void:
+var carried := ""
+func _carry() -> void:
+	var act := carried
+	carried = ""
 	if held:
 		held.visible = not act in ["dance", "wave", "fish", "eat", "swim"] and not feel_on and tool == null and clip == ""
 	if plumb:
@@ -894,7 +897,9 @@ func _follow(dt: float) -> void:
 ## Returns the count of footfalls so far.
 func update(dt: float, speed: float, act: String, hold: float, look_y: float, glow: float) -> int:
 	dusk = glow
-	_carry.call_deferred(act)
+	if carried == "": # once a frame, however often one is moved in it
+		_carry.call_deferred()
+	carried = act
 	if act == "ride":
 		act = "sit"
 	t += dt

@@ -1599,6 +1599,8 @@ func end_talk() -> void:
 	presents.drop()
 	story.errand.drop()
 	play.field.asking = false
+	if talking and say.is_empty() and typed >= full.length() and bond.told.get("key", "").substr(1, 1) == ":": # read to its end, and walked away from without a press
+		bond.heard()
 	talking = false
 	carry.drop()
 	hud.box.visible = false

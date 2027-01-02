@@ -393,6 +393,7 @@ func sig(who: String) -> bool:
 # ---- from moment to moment
 func step(dt: float) -> void:
 	_along(dt)
+	_easing(dt)
 	for w in turned.keys():
 		turned[w] -= dt
 		if turned[w] <= 0.:
@@ -400,7 +401,7 @@ func step(dt: float) -> void:
 	if main.talking and main.mate.get("who"):
 		turned[main.mate.who] = 3.5
 	var here_: String = main.shop.id
-	if not on or not main.started or main.title.visible or not main.shop.going.is_empty():
+	if not on or not main.started or main.title.visible or not main.shop.going.is_empty() and not main.shop.going.went: # once it is dark you are in there, and everybody takes their place before it is light again
 		room = ""
 		near = {}
 		for w in now.keys():
@@ -542,6 +543,23 @@ func _goal(who: String, q: Dictionary, c: Dictionary, k: String) -> Dictionary:
 func _taken(who: String, p: Vector2, r := .75) -> bool:
 	return main.P.p.distance_to(p) < r or main.net.mates.values().any(func(f): return f.here and f.p.distance_to(p) < r) or main.crowd.any(func(o): return o.who != who and o.p.distance_to(p) < r) \
 		or now.keys().any(func(o): return o != who and now[o].stage == "go" and now[o].goal.distance_to(p) < r)
+## Down on a seat and up from it is half a step, and not a leap: before your eyes the body comes after within less than half a second.
+var eased := {} # who -> [their figure, from, to, seconds, where it was put last]
+func _ease(q: Dictionary, was: Vector3) -> void:
+	if near.has(q.who) and main.shop.going.is_empty() and was.distance_to(q.fig.root.position) < 1.2:
+		eased[q.who] = [q.fig, was, q.fig.root.position, 0., was]
+		q.fig.root.position = was
+func _easing(dt: float) -> void:
+	for w in eased.keys():
+		var e: Array = eased[w]
+		if e[0].root.position.distance_to(e[4]) > .01: # something else moves them by now
+			eased.erase(w)
+			continue
+		e[3] += dt
+		e[4] = e[1].lerp(e[2], smoothstep(0., .42, e[3]))
+		e[0].root.position = e[4]
+		if e[3] >= .42:
+			eased.erase(w)
 func _arrive(q: Dictionary, o: Dictionary) -> void:
 	o.stage = "do"
 	o.t = 0.
@@ -557,15 +575,19 @@ func _arrive(q: Dictionary, o: Dictionary) -> void:
 		q.act = "sit"
 		q.fig.pose = "chair"
 		q.fig.seat = s[3]
+		var was: Vector3 = q.fig.root.position
 		q.fig.root.position = Vector3(q.p.x, s[4], q.p.y)
 		Place.drop_solid(q.who)
+		_ease(q, was)
 		return
 	days.life._stand(q, o.goal, o.face if o.there and near.is_empty() else q.home)
 func _up(q: Dictionary, o: Dictionary) -> void:
 	if o.seat >= 0 and q.act == "sit" and o.there:
 		q.act = "idle"
 		q.fig.hold_cup(false)
+		var was: Vector3 = q.fig.root.position
 		days.life._stand(q, o.goal, q.home)
+		_ease(q, was)
 func _on(who: String, q: Dictionary, o: Dictionary, at: Array, dt: float) -> void:
 	if q.is_empty() or q.get("secret", false) or days.going.has(who) or days.s.running() and days.s.who == who or days.life.taken_by(who) or is_same(main.shop.coming.get("q"), q) or main.snap.has(who) or main.bite.at(q):
 		release(who)
