@@ -37,6 +37,7 @@ func _go() -> void:
 	root.add_child(m)
 	await process_frame
 	m.begin()
+	m.story.days.spare.on = false # somebody at the thing itself would be talked to first (they come and go by check_spare.gd)
 	var sh: Shop = m.shop
 	var only := OS.get_cmdline_user_args()
 	if "dock" in only: # there is such a door only where 나루 lives
