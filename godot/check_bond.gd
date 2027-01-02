@@ -107,6 +107,7 @@ func _init() -> void:
 	root.add_child(m)
 	await process_frame
 	m.begin()
+	m.story.days.spare.on = false # a free moment has its own words (check_spare.gd)
 	m.title.visible = false
 	m.started = true
 	var b: Bond = m.bond

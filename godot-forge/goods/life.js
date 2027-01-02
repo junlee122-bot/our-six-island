@@ -2,6 +2,8 @@
 import * as T from 'three';
 import { box, cyl, ball, lathe, sweep } from '../kit.js';
 const PI = Math.PI, OAT = '#d9c9aa', LINING = '#55636b', DARK = '#4a3b33', OAK = '#c79a6c', NUT = '#8a6245', COPPER = '#c98556', CREAM = '#fbf1de', SAGE = '#93a581', WINE = '#a8505a';
+/** The same builder, for a thing that has to be read across a room: everything a little larger than life. */
+const big = (b, k) => ({ add(g, col, t = {}, ...more) { g.scale(k, k, k); b.add(g, col, { ...t, p: (t.p ?? [0, 0, 0]).map((v) => v * k) }, ...more); return this; } });
 /** How the cloth hangs: round the chest, and in two soft folds at the cut edge below. */
 const hang = (x, y) => -1.9 * (x + 0.05) ** 2 + 0.011 * Math.sin(x * 46 + 1) * Math.max(0, 0.05 - y) / 0.13 + 0.004 * Math.sin(y * 30 + x * 20);
 const onit = (x, y, z = 0) => [x, y, z + hang(x, y)];
@@ -44,17 +46,20 @@ export const LIFE = {
   hushcloth(b) { b.add(box(0.135, 0.008, 0.12, 0.003, 2), '#dfe7df', { p: [0, 0.004, 0], r: [0, 0.16, 0] }).add(box(0.13, 0.007, 0.114, 0.003, 2), '#e9efe7', { p: [0.002, 0.0115, 0.001], r: [0, 0.2, 0] }).add(box(0.13, 0.0012, 0.006, 0.0005), SAGE, { p: [0.011, 0.0155, 0.045], r: [0, 0.2, 0] }); },
   /** A mandarin being peeled in one go: what is open already, and the peel that hangs from it in a curl. */
   mandarin(b) {
+    b = big(b, 1.45);
     b.add(ball(0.031, 22, 16), '#f0973a', { p: [0, 0, 0], s: [1, 0.86, 1] }); for (let i = 0; i < 9; i++) { const a = i * 0.698; b.add(ball(0.0125, 10, 8), '#f6b456', { p: [Math.cos(a) * 0.0165, 0.014, Math.sin(a) * 0.0165], s: [0.8, 1.15, 0.8] }); }
     b.add(sweep(Array.from({ length: 26 }, (_, i) => { const a = i * 0.42, u = i / 25; return [Math.cos(a) * (0.031 - u * 0.004), 0.006 - u * 0.088, Math.sin(a) * (0.031 - u * 0.004)]; }), 0.0058, { n: 8 }), '#f0973a').add(ball(0.0036, 8, 6), '#7a8f4a', { p: [0, 0.029, 0] });
   },
   /** A bird folded from wrapping paper, one wing a little short. */
   paperbird(b) {
-    const P = '#e6d3ae', Q = '#d6bf94'; b.add(box(0.012, 0.024, 0.07, 0.003), Q, { p: [0, 0, 0] });
+    b = big(b, 1.75);
+    const P = '#9fbfc8', Q = '#7fa3ae'; b.add(box(0.012, 0.024, 0.07, 0.003), Q, { p: [0, 0, 0] });
     for (const s of [-1, 1]) b.add(box(s > 0 ? 0.052 : 0.066, 0.0022, 0.044, 0.0008), P, { p: [s * (s > 0 ? 0.029 : 0.036), 0.016, -0.002], r: [0.08, 0, s * 0.42] });
     b.add(box(0.007, 0.03, 0.01, 0.002), P, { p: [0, 0.018, 0.04], r: [0.6, 0, 0] }).add(box(0.005, 0.007, 0.02, 0.0015), Q, { p: [0, 0.031, 0.054], r: [0.35, 0, 0] }).add(box(0.006, 0.006, 0.036, 0.001), P, { p: [0, 0.014, -0.048], r: [-0.55, 0, 0] });
   },
   /** A pompom of wool, not quite round yet. */
   pompom(b) {
+    b = big(b, 1.35);
     b.add(ball(0.03, 18, 14), '#a8505a', { p: [0, 0, 0] }); for (let i = 0; i < 90; i++) { const y = 1 - (i + 0.5) / 45, r = Math.sqrt(1 - y * y), a = i * 2.39996; b.add(ball(0.0072, 7, 5), i % 7 === 3 ? '#f2e6d0' : '#b55c65', { p: [Math.cos(a) * r * 0.031, y * 0.031, Math.sin(a) * r * 0.031] }); }
   },
 };
