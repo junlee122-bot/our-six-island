@@ -999,7 +999,7 @@ func look_(w: String) -> void:
 	ok("%s: it can be shown (%s)" % [w, n.p], "leaf_show" in keys.call())
 	m.pick(keys.call().find("leaf_show"))
 	pass_(.5)
-	ok("held out, and looked at", m.P.fig.clip == "offer" and m.P.fig.prop != null and n.fig.clip == Stamps.SHOWN[w].clip and n.fig.tool_k == "" and m.full == Stamps.SHOWN[w].say[0])
+	ok("held out, and looked at", m.P.fig.clip == "show" and m.P.fig.prop != null and n.fig.clip == Stamps.SHOWN[w].clip and n.fig.tool_k == "" and m.full == Stamps.SHOWN[w].say[0])
 	m.end_talk()
 	ok("walked away: hands empty, nothing said", m.P.fig.clip == "" and m.P.fig.prop == null and n.fig.clip == "" and not me().stamps.get("shown", {}).has(w))
 	talk.call()

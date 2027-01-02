@@ -347,7 +347,7 @@ func _prop(who: String) -> Node3D:
 func _show(who: String) -> void:
 	main.come_near()
 	held = true
-	main.P.fig.clip = "offer"
+	main.P.fig.clip = "show"
 	main.P.fig.give_prop(_prop(who))
 	main.mate.fig.take("") # whatever they were holding
 	main.mate.fig.clip = SHOWN[who].clip
@@ -376,7 +376,7 @@ func drop() -> void:
 		asking = false
 		held = false
 		for f in [main.P.fig, main.mate.fig]:
-			if f.clip in ["read", "own_reach", "offer", "span", "peep"]:
+			if f.clip in ["read", "own_reach", "show", "span", "peep"]:
 				f.clip = ""
 		main.P.fig.give_prop(null)
 var held := false

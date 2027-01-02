@@ -137,7 +137,7 @@ class Shut extends Control:
 			var long := w * .8
 			GiftPage.wave(self, Vector2(w * .11, h * .7), long, w * .022, 0., maxf(1.5, w * .018))
 			GiftPage.wave(self, Vector2(w * .11, h * lerpf(.99, .78, u)), long, w * .022, lerpf(5., 1.6, u), maxf(1.5, w * .018), Color(LINE, u))
-## Put away with that cover on it: small, at the foot of the picture, and nothing waits for it.
+## Put away with that cover on it: small, over the button of the bag, and nothing waits for it.
 static func shuts(main: Node3D) -> void:
 	var old: Node = main.hud.get_node_or_null("Shut")
 	if old:
@@ -146,8 +146,8 @@ static func shuts(main: Node3D) -> void:
 	var n := Shut.new()
 	n.name = "Shut"
 	n.size = Vector2(118, 154)
-	var all: Vector2 = main.get_viewport().get_visible_rect().size
-	n.position = Vector2(all.x / 2. - 59., all.y - 330.)
+	var bag: Control = main.hud.icons.bag
+	n.position = bag.global_position + Vector2(bag.size.x / 2. - 59., -168.) # over the bag it goes back into
 	n.modulate.a = 0.
 	main.hud.add_child(n)
 	var w := n.create_tween()
