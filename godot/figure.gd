@@ -254,9 +254,18 @@ func _carry(act: String) -> void:
 			light.light_energy = 1.25 * dusk * (1. + .05 * sin(t * 11.) * sin(t * 6.1))
 			light.position = m.position + q * (RING + Vector3(0, -.14, .02))
 
-## Puts on clothes: slot -> whose. Arms come with the top, legs with the bottom.
 var cloth: ArrayMesh # the top as it is worn, and how it hangs: where 그웬 may sew (stitch.gd)
 var cloth_hang: Array = []
+## The shape is shared and lives on, its paint does not: whoever takes something off or goes away lets go of the paint first (53-talking-together.md).
+static func _bare(n: Node) -> void:
+	if n is MeshInstance3D:
+		for i in n.get_surface_override_material_count():
+			n.set_surface_override_material(i, null)
+func leave() -> void:
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		_bare(n)
+	root.queue_free()
+## Puts on clothes: slot -> whose. Arms come with the top, legs with the bottom.
 func dress(what: Dictionary) -> void:
 	for slot in what:
 		if slot != "who":
@@ -268,8 +277,7 @@ func dress(what: Dictionary) -> void:
 	fits = false
 	for c in sk.get_children():
 		if c is MeshInstance3D:
-			for i in c.get_surface_override_material_count(): # the shape is shared and lives on, its paint does not: let go of the paint first (53-talking-together.md)
-				c.set_surface_override_material(i, null)
+			_bare(c)
 			c.queue_free()
 	if plumb:
 		plumb.queue_free()
@@ -530,6 +538,7 @@ static func clips() -> Dictionary:
 		CLIPS = JSON.parse_string(FileAccess.get_file_as_string("res://people/clips.json"))
 	return CLIPS
 var tool: Node3D
+const KEPT := ["hammer", "camera", "seam", "seamknot", "hush", "cup"]
 var grip := false # more than one stroke is coming: it is not put away between them
 var tool_k := ""
 var tool_q := Vector3.ZERO
@@ -628,9 +637,9 @@ var clip := "": # a thing done once from beginning to end: pick, give, take
 var clip_t := 0.
 var last_ := {} # where the hands were a moment ago, if the next movement is to go on from there
 var join := {}
-## Movements with the camera, and for a picture, follow one another without the hands going down in between.
+## Movements with the camera, for a picture, and what the residents are at by themselves follow one another without the hands going down in between.
 static func runs(c: String) -> bool:
-	return c.begins_with("cam_") or c.begins_with("snap_")
+	return c.begins_with("cam_") or c.begins_with("snap_") or c.begins_with("own_")
 ## Through to its end, though with `grip` it waits there for what comes next.
 func done() -> bool:
 	return clip == "" or clips().has(clip) and not CLIPS[clip].loop and clip_t >= CLIPS[clip].t
@@ -1180,7 +1189,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 		if cl.tool and tool_k != cl.tool:
 			take(cl.tool)
 		tool_at = cl.hand if cl.tool else tool_at
-		var on_: bool = grip and clip.begins_with("cam_")
+		var on_: bool = grip and (clip.begins_with("cam_") or clip.begins_with("own_"))
 		if not cl.loop and clip_t >= cl.t and not on_:
 			clip = ""
 			if cl.tool and not cl.tool in ["net", "hoe"] and not (grip and cl.tool == "hammer"): # the net stays in hand
@@ -1233,7 +1242,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 				hy += .02 * maxf(hits[0], hits[1])
 	if not runs(clip):
 		last_ = {}
-	if tool_k and clip == "" and tool_k != "net" and tool_k != "hoe" and tool_k != "snowball" and not (grip and tool_k in ["hammer", "camera"]):
+	if tool_k and clip == "" and tool_k != "net" and tool_k != "hoe" and tool_k != "snowball" and not (grip and tool_k in KEPT):
 		take("")
 	for i in 2:
 		hits[i] = maxf(0., hits[i] - dt / .22)

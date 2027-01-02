@@ -21,7 +21,7 @@ func out() -> bool: # she has something else on today
 func at_home() -> bool:
 	return body().p.distance_to(Nests.spot(m, W, "tea")[0]) < .05
 func at_window() -> bool:
-	return body().p.distance_to(Shop.base("tea") + Life.WANTS[W].at) < .05
+	return body().p.distance_to(Shop.base("tea") + Life.WANTS[W].at[0]) < .05
 func stage() -> String:
 	return L.now[W].stage if L.now.has(W) else ""
 func left_() -> float:
@@ -97,7 +97,7 @@ func _go() -> void:
 	ok("then she goes", until(func(): return stage() == "go", 25.))
 	ok("and comes to the window", until(at_window, 8.) and stage() == "hear")
 	run(2.)
-	ok("her hand is at her ear, she looks out", body().fig.clip == "listen" and absf(angle_difference(body().home, L._look(Life.WANTS[W]))) < .2)
+	ok("her hand is at her ear, she looks out", body().fig.clip == "listen" and absf(angle_difference(body().home, L._look(Life.WANTS[W], body().p))) < .2)
 	ok("nobody hands her a cup meanwhile", not body().has("tea"))
 	ok("once there nobody walks through her", Place.solid(body().p, .1))
 	ok("she comes back", until(func(): return stage() == "", 45.) and at_home())
@@ -217,12 +217,12 @@ func _go() -> void:
 	ok("a friend comes in: she is back at her counter", until(func(): return stage() == "", 10.) and at_home())
 	m.net.mates.erase("dowon")
 	fresh()
-	m.P.p = Shop.base("tea") + Life.WANTS[W].at
+	m.P.p = Shop.base("tea") + Life.WANTS[W].at[0]
 	run(9.)
 	ok("you stand at the window yourself: she does not push", at_home() and stage() in ["hear", ""])
 	fresh()
 	until(func(): return stage() == "go" and body().p.distance_to(Nests.spot(m, W, "tea")[0]) > .3, 70.)
-	m.P.p = body().p + (Shop.base("tea") + Life.WANTS[W].at - body().p).normalized() * .6
+	m.P.p = body().p + (Shop.base("tea") + Life.WANTS[W].at[0] - body().p).normalized() * .6
 	run(3.)
 	ok("somebody in her way: she waits and walks through nobody", body().p.distance_to(m.P.p) > .4)
 	run(4.)

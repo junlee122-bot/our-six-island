@@ -136,7 +136,7 @@ func opening(who: String) -> Dictionary:
 	if w.has("first") and w.first.has(main.me.who) and not r.said.has("known"):
 		o = {key = "known", l = w.first[main.me.who]}
 	elif int(r.met) < 0:
-		o = {key = "hello", l = ["처음 뵙겠습니다. 씨앗 가게의 나세라입니다.", "실례지만… 저희, 어디서 만났던가요?"] if pair(who) else [_line(who, "hello")]}
+		o = {key = "hello", l = ["처음 뵙겠습니다. 씨앗 가게의 나세라입니다.", "실례지만… 저희, 어디서 만났던가요?"] if pair(who) else (main.story.days.life.hello(who) if main.story else []) + [_line(who, "hello")]}
 	elif pair(who) and int(r.n) < 48 and not r.said.has("cups") and main.shop.id == "seed": # before anything of theirs has begun
 		o = {key = "cups", l = ["{me} 씨, 차 한 잔 드시겠습니까.".replace("{me}", me()), "…아. 잔은 이미 두 개가 나와 있군요."]}
 	else:

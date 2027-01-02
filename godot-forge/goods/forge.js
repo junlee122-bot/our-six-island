@@ -14,7 +14,7 @@ import { SETTLE } from './settle.js';
 import { SUPPER } from './supper.js';
 import { PARCEL } from './parcel.js';
 import { NASERA } from './nasera.js';
-import { SIBLINGS } from './siblings.js';
+import { SIBLINGS } from './siblings.js'; import { LIFE } from './life.js';
 import { FIELD } from './field.js'; import { FURROW } from './furrow.js';
 import { COOK } from './cook.js'; import { FEAST } from './feast.js'; import { HARVEST } from './harvest.js'; import { LETTERS } from './letters.js'; import { ACROSS } from './across.js'; import { QUAY } from './quay.js'; import { LITTLE } from './little.js'; import { TANK } from './tank.js'; import { ERRAND } from './errand.js'; import { CRUMB } from './crumb.js'; import { HALL } from './hall.js'; import { HEARTH, SPRING, SUMMER } from './hearth.js';
 const chunks = [], meshes = []; let size = 0;
@@ -26,7 +26,7 @@ function mesh(g) {
   meshes.push({ v: put(new Float32Array(g.attributes.position.array)), n: put(new Float32Array(g.attributes.normal.array)), c: put(o), i: put(ix) }); return meshes.length - 1;
 }
 window.dump = async () => {
-  const goods = {}; for (const [id, f] of Object.entries({ ...GOODS, ...YARD, ...TOOLS, ...WILD, ...FIELD, ...FURROW, ...HOME, ...FLOCK, ...BOATS, ...TALES, ...NARU, ...SETTLE, ...SUPPER, ...SIBLINGS, ...NASERA, ...PARCEL, ...ACROSS, ...FEAST, ...HEARTH, ...SPRING, ...SUMMER, ...HARVEST, ...LETTERS, ...COOK, ...QUAY, ...LITTLE, ...TANK, ...ERRAND, ...CRUMB, ...HALL })) { const b = new Builder(); f(b); goods[id] = Object.entries(b.parts).map(([k, l]) => ({ k, m: mesh(mergeGeometries(l)) })); }
+  const goods = {}; for (const [id, f] of Object.entries({ ...GOODS, ...YARD, ...TOOLS, ...WILD, ...FIELD, ...FURROW, ...HOME, ...FLOCK, ...BOATS, ...TALES, ...NARU, ...SETTLE, ...SUPPER, ...SIBLINGS, ...LIFE, ...NASERA, ...PARCEL, ...ACROSS, ...FEAST, ...HEARTH, ...SPRING, ...SUMMER, ...HARVEST, ...LETTERS, ...COOK, ...QUAY, ...LITTLE, ...TANK, ...ERRAND, ...CRUMB, ...HALL })) { const b = new Builder(); f(b); goods[id] = Object.entries(b.parts).map(([k, l]) => ({ k, m: mesh(mergeGeometries(l)) })); }
   const all = new Uint8Array(size); let q = 0; for (const c of chunks) { all.set(c, q); q += c.length; } let s = ''; for (let i = 0; i < all.length; i += 32768) s += String.fromCharCode.apply(null, all.subarray(i, i + 32768));
   return { json: JSON.stringify({ meshes, goods }), bin: btoa(s), images: [] };
 };

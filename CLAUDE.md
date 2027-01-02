@@ -159,6 +159,7 @@ godot --headless --path godot --script check_hours.gd  # 남은 시간, 닫힌 �
 godot --headless --path godot --script check_apart.gd  # 내 이야기 중에는 남에게 안 보이기: 모든 주민의 모든 장 (-- friends, 또는 주민 이름 몇 개씩)
 godot --headless --path godot --script check_cast.gd  # 주민 명단: 스물다섯 번째 손님, 순서와 이름 바꾸기, 옛 판, 100명
 godot --headless --path godot --script check_life.gd  # 주민이 스스로 하는 일(차롱과 빗소리): 말 걸기, 비가 그침, 막힌 길, 친구가 들어옴, 저물 때
+godot --headless --path godot --script check_living.gd  # 마키마의 단추, 손님 응대, 친구마다 다른 다음 말, 두 사람이 같은 자리로 갈 때 (-- alone, customer, friends, places로 나눠서)
 godot --headless --path godot --script check_across.gd  # 주민끼리 부르고 거절하고 기억하기, 한 사람 건너 아홉 막과 오해 두 편, 둘의 오해를 거들기, 내 기록 (-- plan, meet, nobody, tales, hand, page, late로 나눠서)
 node --experimental-strip-types --no-warnings moshi-server/check_town.mjs  # 주민 사이의 장부: 아무도 없으면 안 적히기, 한 번만, 사본
 node moshi-server/town.mjs <고도>                   # 게임 두 개로 주민 이야기 한 막, 마흔 날 뒤

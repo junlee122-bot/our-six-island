@@ -793,6 +793,8 @@ func _move(to: String) -> void:
 			desk.rotation.y = -PI / 2.
 			made[id].add_child(desk)
 			Place.put_solid(desk, [base(id).x + 3.95, base(id).y + 1.5, .36, .21, -PI / 2.])
+		if main.story:
+			main.story.days.life.furnish(id, made[id])
 		if is_home(id):
 			main.homes.enter(id, made[id])
 			main.homes.greet(id)

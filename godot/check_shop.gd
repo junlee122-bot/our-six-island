@@ -58,6 +58,7 @@ func _init() -> void:
 		while t < s:
 			m.tick(.033)
 			t += .033
+	m.story.days.life.done.makima = Purse.day() # what she is at for her own sake is another matter (check_living.gd)
 	for w in [["thresh", 3], ["makima", 1]]:
 		for n in m.crowd:
 			if n.who == w[0]:

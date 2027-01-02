@@ -100,7 +100,7 @@ func free_() -> void:
 		if n:
 			n.queue_free()
 	main.hud.hush(who)
-	fig.root.queue_free()
+	fig.leave()
 	tag.queue_free()
 
 ## Of what they wear, what this game has; clothes it does not know yet stay on their hanger.

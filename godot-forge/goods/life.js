@@ -1,0 +1,45 @@
+// What the residents are at for their own sake (godot/life.gd, design paper 54). Real sizes in metres. What is held hangs from the hand that holds it at [0, 0, 0], front toward +z; what stands sits on y 0.
+import * as T from 'three';
+import { box, cyl, ball, lathe, sweep } from '../kit.js';
+const PI = Math.PI, OAT = '#d9c9aa', LINING = '#55636b', DARK = '#4a3b33', OAK = '#c79a6c', NUT = '#8a6245', COPPER = '#c98556', CREAM = '#fbf1de', SAGE = '#93a581', WINE = '#a8505a';
+/** How the cloth hangs: round the chest, and in two soft folds at the cut edge below. */
+const hang = (x, y) => -1.9 * (x + 0.05) ** 2 + 0.011 * Math.sin(x * 46 + 1) * Math.max(0, 0.05 - y) / 0.13 + 0.004 * Math.sin(y * 30 + x * 20);
+const onit = (x, y, z = 0) => [x, y, z + hang(x, y)];
+/** Cloth between two edges, each an x for every y: thin at its rim, and round enough within to be wool and no board. */
+const cloth = (left, right, y0, y1, h, z = 0) => {
+  const n = 22, m = 22, P = [], I = [], W = n + 1, N = W * (m + 1);
+  for (const s of [1, -1]) for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const u = i / n, v = j / m, y0_ = y0 + (y1 - y0) * v, x = left(y0_) + (right(y0_) - left(y0_)) * u, e = Math.min(1, Math.min(u, 1 - u, v, 1 - v) * 9), y = y0_ + 0.012 * Math.sin(u * 2.6) * v - 0.006 * Math.sin(u * 7) * (1 - v); P.push(x, y, z + hang(x, y) + s * h * 0.5 * Math.sqrt(1 - (1 - e) ** 2)); }
+  for (const s of [0, 1]) for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = s * N + j * W + i, q = [a, a + 1, a + W, a + 1, a + W + 1, a + W]; I.push(...(s ? q.reverse() : q)); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
+};
+/** One front of a coat to practise on, cut off at the ribs: the edge with its last buttons, turned out so far that the lining shows, and in that the hole. */
+const seam = (b, knot) => {
+  const fold = (y) => -0.085 + y * 0.26;
+  b.add(cloth(() => -0.15, (y) => 0.026 - Math.max(0, y - 0.05) * 0.5, -0.085, 0.125, 0.014), OAT).add(cloth(() => -0.152, fold, -0.083, 0.122, 0.012, 0.012), LINING);
+  b.add(sweep([[-0.15, 0.124], [-0.1, 0.14], [-0.05, 0.137], [-0.006, 0.118]].map(([x, y]) => onit(x, y, 0.004)), 0.0135, { n: 10 }), OAT).add(sweep([-0.084, -0.03, 0.03, 0.08, 0.126].map((y) => onit(fold(y), y, 0.014)), 0.0062, { n: 8 }), OAT);
+  for (let i = 0; i < 9; i++) b.add(box(0.0022, 0.009, 0.002, 0.0006), NUT, { p: onit(0.013 - Math.max(0, i * 0.02 - 0.12) * 0.5, -0.07 + i * 0.02, 0.0075) });
+  for (const y of [0.07, -0.01]) { const at = (dx, dz) => onit(-0.024, y, dz).map((v, i) => (i ? v : v + dx)); b.add(cyl(0.0155, 0.0155, 0.007, 26).rotateX(PI / 2), DARK, { p: at(0, 0.0105) }, 'gloss').add(new T.TorusGeometry(0.0135, 0.0024, 7, 24), DARK, { p: at(0, 0.014) }, 'gloss'); for (const s of [-1, 1]) b.add(cyl(0.002, 0.002, 0.003, 8).rotateX(PI / 2), CREAM, { p: at(s * 0.0042, 0.0147) }); }
+  b.add(box(0.03, 0.0046, 0.003, 0.0014), DARK, { p: onit(-0.105, 0.052, 0.0185), r: [0, 0.2, 0.1] }); for (const s of [-1, 1]) b.add(box(0.032, 0.0022, 0.0034, 0.001), OAT, { p: onit(-0.105, 0.052 + s * 0.0042, 0.0187), r: [0, 0.2, 0.1] });
+  if (knot) { b.add(ball(0.0095, 14, 10), WINE, { p: onit(-0.083, 0.06, 0.021) }).add(ball(0.0068, 12, 9), WINE, { p: onit(-0.0865, 0.07, 0.0205) }); for (const s of [-1, 1]) b.add(sweep([onit(-0.083, 0.06, 0.022), onit(-0.083 + s * 0.008, 0.044, 0.024), onit(-0.083 + s * 0.011, 0.033, 0.021)], 0.0019, { n: 5 }), WINE); }
+};
+export const LIFE = {
+  seam(b) { seam(b, false); }, seamknot(b) { seam(b, true); },
+  /** A stool of the workroom that is not for sitting: thread, a pincushion, and room for the coat front when her hands are needed. */
+  seamstool(b) {
+    for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; b.add(cyl(0.015, 0.019, 0.47, 10), NUT, { p: [Math.cos(a) * 0.125, 0.235, Math.sin(a) * 0.125], r: [Math.sin(a) * 0.14, 0, -Math.cos(a) * 0.14] }); }
+    b.add(cyl(0.2, 0.19, 0.035, 36), OAK, { p: [0, 0.48, 0] }).add(cyl(0.18, 0.18, 0.008, 36), '#e9d9c0', { p: [0, 0.5, 0] });
+    b.add(cyl(0.022, 0.022, 0.006, 16), OAK, { p: [0.12, 0.507, 0.06] }).add(cyl(0.017, 0.017, 0.03, 16), WINE, { p: [0.12, 0.524, 0.06] }).add(cyl(0.022, 0.022, 0.006, 16), OAK, { p: [0.12, 0.542, 0.06] });
+    b.add(ball(0.032, 18, 12), SAGE, { p: [0.1, 0.515, -0.07], s: [1, 0.72, 1] }); for (let i = 0; i < 4; i++) b.add(cyl(0.0011, 0.0011, 0.034, 5), '#dfe3e2', { p: [0.1 + Math.cos(i * 1.7) * 0.012, 0.546, -0.07 + Math.sin(i * 1.7) * 0.012], r: [0.2 * Math.sin(i * 2), 0, 0.3 * Math.cos(i * 2.4)] }, 'metal').add(ball(0.0042, 8, 6), ['#e9b84f', WINE, CREAM, '#6f94b8'][i], { p: [0.1 + Math.cos(i * 1.7) * 0.012 - 0.005 * Math.cos(i * 2.4), 0.563, -0.07 + Math.sin(i * 1.7) * 0.012 + 0.0034 * Math.sin(i * 2)] }, 'gloss');
+  },
+  /** By the round window: as high as a hand that lets go of a cup. */
+  cupstand(b) {
+    b.add(lathe([[0, 0], [0.15, 0], [0.15, 0.018], [0.05, 0.045], [0.026, 0.09], [0.024, 0.3], [0.034, 0.34], [0.024, 0.38], [0.026, 0.5], [0.07, 0.545], [0, 0.55]], 34), NUT); b.add(cyl(0.19, 0.18, 0.026, 44), OAK, { p: [0, 0.56, 0] }).add(new T.TorusGeometry(0.186, 0.009, 8, 48).rotateX(PI / 2), SAGE, { p: [0, 0.573, 0] });
+  },
+  /** What 뚜깡 makes for under it: wood with a copper hoop on three small feet, and one place left open, so that it says one thing and no more. */
+  hush(b) {
+    for (let i = 0; i < 3; i++) b.add(ball(0.008, 10, 8), DARK, { p: [Math.cos(i * 2.094 + 0.5) * 0.042, 0.006, Math.sin(i * 2.094 + 0.5) * 0.042], s: [1, 0.75, 1] });
+    b.add(cyl(0.062, 0.058, 0.014, 40), NUT, { p: [0, 0.0175, 0] }).add(new T.TorusGeometry(0.0615, 0.0052, 9, 44, PI * 1.84).rotateX(PI / 2).rotateY(0.4), COPPER, { p: [0, 0.021, 0] }, 'metal').add(cyl(0.04, 0.04, 0.002, 30), '#a57c56', { p: [0, 0.0255, 0] });
+  },
+  /** And what 차롱 finds by herself: a thin cloth folded once, and laid two fingers in from the edge. */
+  hushcloth(b) { b.add(box(0.135, 0.008, 0.12, 0.003, 2), '#dfe7df', { p: [0, 0.004, 0], r: [0, 0.16, 0] }).add(box(0.13, 0.007, 0.114, 0.003, 2), '#e9efe7', { p: [0.002, 0.0115, 0.001], r: [0, 0.2, 0] }).add(box(0.13, 0.0012, 0.006, 0.0005), SAGE, { p: [0.011, 0.0155, 0.045], r: [0, 0.2, 0] }); },
+};
