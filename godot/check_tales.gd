@@ -155,7 +155,7 @@ func resting(w: String) -> void:
 		m.tick(.05)
 	ok("%s has nothing else in hand" % w, not st.days.life.has(w))
 	var h: Array = st.tales.home(w)
-	ok("%s is back at work: %s" % [w, body(w).p - h[0][0]], body(w).p.distance_to(h[0][0]) < .3 and not body(w).get("secret", false) and body(w).act == "idle" and body(w).fig.clip in ["", "hammer"])
+	ok("%s is back at work: %s" % [w, [body(w).p - h[0][0], body(w).get("secret", false), body(w).act, body(w).fig.clip, st.days.spare.now.get(w)]], body(w).p.distance_to(h[0][0]) < .3 and not body(w).get("secret", false) and body(w).act == "idle" and body(w).fig.clip in ["", "hammer", "act_look", "act_shift", "act_rest"]) # the last three: only a breath taken (spare.gd _breathe)
 	ok("your hands are free", not st.running() and not m.talking and m.P.act == "idle" and m.P.fig.tool_k == "" and m.P.fig.cup == null and st.tales.ring.is_empty() and m.hud.bars[0].visible)
 func _init() -> void:
 	m = load("res://main.tscn").instantiate()
