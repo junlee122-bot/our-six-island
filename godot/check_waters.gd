@@ -161,7 +161,7 @@ func page() -> void:
 			ok("%s by its name only when you have met it" % k, all.has(Fish.KINDS[k].name) == known and all.any(func(s): return "만나지 못했어요" in s) == not known)
 			for l in m.book.stage.find_children("*", "Label", true, false):
 				var wide: float = l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
-				ok("it fits: %s %d in %d" % [l.text, wide, l.size.x], wide <= l.size.x + 1. or l.autowrap_mode != TextServer.AUTOWRAP_OFF)
+				ok("it fits: %s %d in %d" % [l.text, wide, l.size.x], wide <= l.get_meta("room", l.size.x) + 1. or l.autowrap_mode != TextServer.AUTOWRAP_OFF)
 		ok("how many: %s" % known, words(m.book.stage).has("%d가지 가운데 %d가지" % [Fish.KINDS.size(), Fish.KINDS.size() if known else 0]))
 		for l in m.book.stage.get_children().filter(func(c): return c is Button):
 			ok("the tab is there", l.position.x + l.size.x < 130. + 1262.) # short of the button that closes the book
@@ -202,7 +202,7 @@ func shelves() -> void:
 			ok("%s by its name only when it is known" % k, all.has(Goods.about(k).name) == (FishPage.had(m, k) != ""))
 			for l in m.book.stage.find_children("*", "Label", true, false):
 				var wide: float = l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
-				ok("it fits: %s %d in %d" % [l.text, wide, l.size.x], wide <= l.size.x + 1. or l.autowrap_mode != TextServer.AUTOWRAP_OFF)
+				ok("it fits: %s %d in %d" % [l.text, wide, l.size.x], wide <= l.get_meta("room", l.size.x) + 1. or l.autowrap_mode != TextServer.AUTOWRAP_OFF)
 			if k == "tiger":
 				ok("somebody else's stands there and the page is still empty", "박물관에는 호현이 맡긴 것이 있어요" in all and "아직 만나지 못했어요" in all)
 			if k == "rhino":

@@ -237,7 +237,7 @@ static func _mine(b: Book) -> void:
 			b._press(p, EDGE[e], Rect2(700 + j * 150, 544, 142, 44), func(): edge = e; b.draw_all(), edge == e).name = "Edge_" + e
 			j += 1
 		b._press(p, "회관에 걸기" if solo or A._open(q) else "회관에 걸자고 하기", Rect2(1040, 541, 260, 50), func(): A.ask("hang", q.id, {slot = slot, frame = edge}), true, able and not A.hanging(slot)).name = "Hang"
-		_say(b, p, "섬 친구 모두가 봐요. 언제든 내릴 수 있어요." if solo else "함께 찍은 친구가 모두 좋다고 해야 걸려요. 하루 안에 대답이 없으면 없던 일로 해요.", Rect2(700, 600, 600, 28), 17)
+		_say(b, p, "섬 친구 모두가 봐요. 언제든 내릴 수 있어요." if solo else "모두 좋다고 해야 걸려요. 하루 안에 대답이 없으면 없던 일로 해요.", Rect2(700, 600, 600, 28), 17)
 	var again: bool = sure == q.id
 	b._press(p, "정말 뺄래요" if again else "이 사진 빼기", Rect2(1100, 682, 200, 46), func():
 		if again:

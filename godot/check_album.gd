@@ -64,7 +64,7 @@ func fits(what: String) -> void:
 		if l.text and l.size.x > 0.:
 			ok("%s: '%s' has room (%d of %d)" % [what, l.text, l.get_content_height() if l.has_method("get_content_height") else l.get_line_count() * l.get_line_height(), l.size.y], l.get_line_count() * l.get_line_height() <= l.size.y + 8. or l.autowrap_mode == TextServer.AUTOWRAP_OFF)
 			if l.autowrap_mode == TextServer.AUTOWRAP_OFF:
-				ok("%s: '%s' is not too long" % [what, l.text], l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x <= l.size.x + 2.)
+				ok("%s: '%s' is not too long" % [what, l.text], l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x <= l.get_meta("room", l.size.x) + 2.)
 func _go() -> void:
 	seed(5)
 	m = (load("res://main.tscn") as PackedScene).instantiate()

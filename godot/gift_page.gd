@@ -5,7 +5,7 @@ const ALL := [10, 20, 30, 40]
 const TEAL := Color("#3f8f8b")
 const LINE := Color("#f4ead2")
 const SAY := {
-	"20": "공책 겉장이에요. 펴면 물결이 한 줄이고, 닫으면 두 줄이 천천히 포개져요.",
+	"20": "공책 겉장이에요. 펴면 물결 한 줄, 닫으면 두 줄이 포개져요.",
 	"30": "작은 나무 상자예요. 모은 도장 가운데 하나를 앞에 세워 둘 수 있어요.",
 	"40": "내 사진첩의 사진에만 덧대요. 찍은 사진은 그대로예요."}
 
@@ -32,8 +32,8 @@ static func _small(b: Book, c: Control, k: String, s: Stamps, had: bool) -> void
 		"20":
 			n = Shut.new()
 			n.u = 1.
-			n.size = Vector2(62, 80)
-			n.position = Vector2(36, 9)
+			n.size = Vector2(57, 74)
+			n.position = Vector2(38, 9)
 			c.add_child(n)
 		"30": n = b._pic(c, "home:stampbox", Rect2(17, 0, 100, 100))
 		"40":
@@ -94,7 +94,7 @@ static func _edge(b: Book, p: Control, s: Stamps) -> void:
 	AlbumPage._print(b, p, q if q else {id = "view", o = true}, Rect2(765, 84, 480, 336), true)
 	b._press(p, "원래대로 보기" if s.glows(k) else "노을빛 둘러 보기", Rect2(742, 566, 250, 58), func(): s.glow(k); b.draw_all(), not s.glows(k)).name = "Edge"
 	b._press(p, "내 사진첩 펴기", Rect2(1012, 566, 250, 58), func(): b.turn("snaps")).name = "Snaps"
-	b._words(p, "사진첩에서 한 장씩 두르고 벗길 수 있어요. 회관에 거는 사진은 달라지지 않아요.", Rect2(700, 636, 610, 30), 18, Book.SOFT, true)
+	b._words(p, "사진첩에서 한 장씩 두르고 벗겨요. 회관에 거는 사진은 그대로예요.", Rect2(700, 636, 610, 30), 18, Book.SOFT, true)
 	_foot(b, p, "담이에게 보여 줄 수도 있어요." if s.asks("dami") else "")
 
 ## The cover around an open page: the two halves side by side, and their lines meet in one.

@@ -133,7 +133,7 @@ func _go() -> void:
 		root.size = sz
 		for q: Label in m.book.stage.find_children("*", "Label", true, false):
 			var wide: float = q.get_theme_font("font").get_string_size(q.text, HORIZONTAL_ALIGNMENT_LEFT, -1, q.get_theme_font_size("font_size")).x
-			ok("'%s' fits: %.0f of %.0f" % [q.text, wide, q.size.x], wide <= q.size.x + 1. or q.autowrap_mode != TextServer.AUTOWRAP_OFF)
+			ok("'%s' fits: %.0f of %.0f" % [q.text, wide, q.size.x], wide <= q.get_meta("room", q.size.x) + 1. or q.autowrap_mode != TextServer.AUTOWRAP_OFF)
 		for q: Button in m.book.stage.find_children("*", "Button", true, false):
 			if q.text:
 				var wide: float = q.get_theme_font("font").get_string_size(q.text, HORIZONTAL_ALIGNMENT_LEFT, -1, q.get_theme_font_size("font_size")).x

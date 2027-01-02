@@ -271,7 +271,7 @@ func _go() -> void:
 			ok("%s is drawn" % st, m.book.visible and m.book.mode == "parcel" and m.book.stage.find_children("*", "Label", true, false).size() > 3)
 			for q: Label in m.book.stage.find_children("*", "Label", true, false):
 				var wide: float = q.get_theme_font("font").get_string_size(q.text, HORIZONTAL_ALIGNMENT_LEFT, -1, q.get_theme_font_size("font_size")).x
-				ok("%s: '%s' fits: %.0f of %.0f" % [st, q.text, wide, q.size.x], wide <= q.size.x + 1. or q.autowrap_mode != TextServer.AUTOWRAP_OFF and wide <= q.size.x * floorf(q.size.y / (q.get_theme_font_size("font_size") * 1.2)) * .95)
+				ok("%s: '%s' fits: %.0f of %.0f" % [st, q.text, wide, q.size.x], wide <= q.get_meta("room", q.size.x) + 1. or q.autowrap_mode != TextServer.AUTOWRAP_OFF and wide <= q.size.x * floorf(q.size.y / (q.get_theme_font_size("font_size") * 1.2)) * .95)
 			for q: Button in m.book.stage.find_children("*", "Button", true, false):
 				if q.text:
 					var wide: float = q.get_theme_font("font").get_string_size(q.text, HORIZONTAL_ALIGNMENT_LEFT, -1, q.get_theme_font_size("font_size")).x

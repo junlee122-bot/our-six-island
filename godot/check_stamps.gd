@@ -999,7 +999,7 @@ func look_(w: String) -> void:
 	ok("%s: it can be shown (%s)" % [w, n.p], "leaf_show" in keys.call())
 	m.pick(keys.call().find("leaf_show"))
 	pass_(.5)
-	ok("held out, and looked at", m.P.fig.clip == "offer" and m.P.fig.prop != null and n.fig.clip == Stamps.SHOWN[w].clip and m.full == Stamps.SHOWN[w].say[0])
+	ok("held out, and looked at", m.P.fig.clip == "offer" and m.P.fig.prop != null and n.fig.clip == Stamps.SHOWN[w].clip and n.fig.tool_k == "" and m.full == Stamps.SHOWN[w].say[0])
 	m.end_talk()
 	ok("walked away: hands empty, nothing said", m.P.fig.clip == "" and m.P.fig.prop == null and n.fig.clip == "" and not me().stamps.get("shown", {}).has(w))
 	talk.call()
@@ -1048,7 +1048,7 @@ func wide(l: Label) -> bool: # does what is written stay within its place
 	var f := l.get_theme_font("font")
 	var px := l.get_theme_font_size("font_size")
 	if l.autowrap_mode == TextServer.AUTOWRAP_OFF:
-		return f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= l.size.x + 1.
+		return f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= l.get_meta("room", l.size.x) + 1.
 	return f.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, l.size.x, px).y <= l.size.y + 8.
 func fits(what: String) -> void:
 	var l: Array = m.book.stage.find_children("*", "Label", true, false).filter(func(q): return not wide(q))

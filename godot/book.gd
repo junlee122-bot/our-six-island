@@ -115,6 +115,7 @@ func _words(p: Control, t: String, r: Rect2, px: int, c := INK, center := false,
 	l.mouse_filter = MOUSE_FILTER_IGNORE
 	p.add_child(l)
 	l.size = r.size # again: before it knew to wrap it had grown
+	l.set_meta("room", r.size.x) # a line too long for it makes the label wider, so what it was given has to be kept for whoever checks
 	return l
 func _style(c: Color, rad: int, edge := Color.TRANSPARENT, w := 0) -> StyleBoxFlat:
 	var s: StyleBoxFlat = Hud.flat(c, rad, Vector2(8, 4))

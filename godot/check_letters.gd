@@ -66,7 +66,7 @@ func shelf() -> void:
 	run(.2)
 	ok("the page is open: " + w, m.book.visible and m.book.mode == "letter")
 func over() -> Array: # labels that say more than fits
-	return m.book.stage.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree() and l.text_overrun_behavior == 0 and not l.clip_text and (l.get_line_count() * l.get_line_height() > l.size.y + 14. or l.autowrap_mode == 0 and l.get_minimum_size().x > l.size.x + 1.)).map(func(l): return l.text)
+	return m.book.stage.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree() and l.text_overrun_behavior == 0 and not l.clip_text and (l.get_line_count() * l.get_line_height() > l.size.y + 14. or l.autowrap_mode == 0 and l.get_minimum_size().x > l.get_meta("room", l.size.x) + 1.)).map(func(l): return l.text)
 func _go() -> void:
 	# ---- the paper
 	for v in ["s0", "g3c", "b1coral", "s2f5", "s00f801n612gb2"]:

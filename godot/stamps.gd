@@ -309,10 +309,10 @@ func _seat(dt: float) -> void:
 const ANSWERS := [["제일 자주 펴는 쪽이야", "그럼 이 잎도 그 쪽을 금방 외우겠습니다."], ["더 보고 싶은 쪽이야", "좋습니다. 잎은 재촉하지 않으니까요."]]
 ## The other three, each to the one who would look at it: what you say, whether you have it with you, what they say to it, and another day.
 const SHOWN := {
-	lux = {ask = "공책 표지 보여 주기", clip = "span", say = ["닫으면 두 줄인데, 펴면 한 줄이에요!"], then = ["아, 제가 닫는 방향을 거꾸로 셌네요!"]},
+	lux = {ask = "공책 표지 보여 주기", clip = "peep", say = ["닫으면 두 줄인데, 펴면 한 줄이에요!"], then = ["아, 제가 닫는 방향을 거꾸로 셌네요!"]},
 	valkyrie = {ask = "도장 보관함 보여 주기", clip = "peep", say = ["열어 봐도 되나? 안에는 니가 보여 주고 싶은 것만 꺼내라."], then = ["요렇게 받치믄 소리도 덜 난다."],
 		picks = [["응, 열어 봐", "칸이 얌전하네. 경첩도 안 운다."], ["오늘은 겉만 봐 줘", "그래. 겉만 봐도 안다. 잘 짰다."]]},
-	dami = {ask = "노을빛 사진 보여 주기", clip = "cam_look", say = ["제일 바깥이 따뜻하니까 안쪽 빛이 더 잘 보여요."], then = ["그때 그 색, 오늘은 유리에 걸렸어요."]}}
+	dami = {ask = "노을빛 사진 보여 주기", clip = "span", say = ["제일 바깥이 따뜻하니까 안쪽 빛이 더 잘 보여요."], then = ["그때 그 색, 오늘은 유리에 걸렸어요."]}}
 func carries(who: String) -> bool:
 	return {lux = cover(), valkyrie = gift(30) and box_at() != "room", dami = gift(40) and not mine().get("glow", []).is_empty()}.get(who, false)
 func _prop(who: String) -> Node3D:
@@ -321,8 +321,8 @@ func _prop(who: String) -> Node3D:
 	var hold := Node3D.new()
 	if who == "valkyrie":
 		var n := Goods.make("stampbox")
-		n.scale = Vector3.ONE * .62
-		n.position.y = -.16
+		n.scale = Vector3.ONE * .55
+		n.position.y = -.03 # on both hands, and above any counter
 		mark(n)
 		hold.add_child(n)
 		return hold
@@ -349,6 +349,7 @@ func _show(who: String) -> void:
 	held = true
 	main.P.fig.clip = "offer"
 	main.P.fig.give_prop(_prop(who))
+	main.mate.fig.take("") # whatever they were holding
 	main.mate.fig.clip = SHOWN[who].clip
 	main.show_lines(SHOWN[who].say, func():
 		if SHOWN[who].has("picks"):
@@ -375,7 +376,7 @@ func drop() -> void:
 		asking = false
 		held = false
 		for f in [main.P.fig, main.mate.fig]:
-			if f.clip in ["read", "own_reach", "offer", "span", "peep", "cam_look"]:
+			if f.clip in ["read", "own_reach", "offer", "span", "peep"]:
 				f.clip = ""
 		main.P.fig.give_prop(null)
 var held := false

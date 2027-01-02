@@ -49,7 +49,7 @@ func shoot() -> void:
 		elif g and g.packs() and shot == "": # what is begun is done to its end, and then it goes into the bag
 			k = ""
 	f.grip = k not in ["", "cam_away"]
-	if k == "" and f.clip.begins_with("cam_") and not main.stamps.held or k != "" and f.clip != k and (f.clip == "" or f.clip.begins_with("cam_")):
+	if k == "" and f.clip.begins_with("cam_") or k != "" and f.clip != k and (f.clip == "" or f.clip.begins_with("cam_")):
 		if not (k in ["cam_out", "cam_click", "cam_peek", "cam_away"] and shot == k): # once is once
 			f.clip = k
 	if k:

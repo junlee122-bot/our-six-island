@@ -94,7 +94,7 @@ static func draw(b: Book) -> void:
 		var c := b._cell(p, Rect2(44 + (i % ROW) * 118, 112 + (i / ROW) * 122, 110, 114), n == b.sel, func(): b.sel = n; b.draw_all())
 		var seen := had(m, k) != ""
 		picture(b, c, k, Rect2(10, 4, 90, 80), seen)
-		b._words(c, Goods.about(k).name if seen else place(k).get_slice(" 어디", 0), Rect2(0, 84, 110, 24), 16 if seen or place(k).length() < 8 else 14, Book.INK if seen else Book.SOFT, true)
+		b._words(c, Goods.about(k).name if seen else place(k).get_slice(" 어디", 0), Rect2(0, 84, 110, 24), 16 if (Goods.about(k).name if seen else place(k)).length() < 8 else 14, Book.INK if seen else Book.SOFT, true)
 	var k: String = l[b.sel]
 	var how := had(m, k)
 	var fish := Fish.KINDS.has(k)
