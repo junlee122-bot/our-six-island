@@ -455,6 +455,9 @@ func open(path: String) -> String:
 		var life_ := Hush.clean(o.get("life")) # played alone: what has come of their own doings (hush.gd)
 		if life_:
 			m.life = life_
+		var stamps_ := Stamps.clean(o.get("stamps")) # what you have done on the island, as the notebook noticed it (stamps.gd)
+		if stamps_:
+			m.stamps = stamps_
 		var more := _beyond(o, m)
 		_give(more, aside)
 		if more:

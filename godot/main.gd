@@ -242,6 +242,8 @@ func book_at() -> String: # where the island's book lies on this computer
 var grumbled := false
 func keep() -> bool: # false: it could not be written down
 	hud.tags[0].text = NAMES[me.who]
+	if stamps: # a stamp is written down with the thing it is for, never before or after
+		stamps.look()
 	if not kept():
 		return true
 	if purse.shut:
@@ -504,6 +506,7 @@ var harvest: Harvest
 var letters: Letters
 var moments: Moments
 var presents: Presents
+var stamps: Stamps
 var damp: Damp
 var bite: Bite
 var morrow: Morrow
@@ -575,6 +578,7 @@ func _extras() -> void:
 	letters = Letters.new(self)
 	moments = Moments.new(self)
 	presents = Presents.new(self)
+	stamps = Stamps.new(self)
 	damp = Damp.new(self)
 	bite = Bite.new(self)
 	morrow = Morrow.new(self)
@@ -1411,6 +1415,8 @@ func asks_of(who: String) -> Array:
 		return moments.asks(who)
 	if story.errand.asking:
 		return story.errand.asks(who)
+	if stamps.asking:
+		return stamps.asks(who)
 	if presents.asks(who):
 		return presents.asks(who)
 	if play.field.asks(who):
@@ -1418,7 +1424,7 @@ func asks_of(who: String) -> Array:
 	var l := Talk.asks(who)
 	if who == "gwen" and play.field.page().odd: # she would like to sew it
 		l.insert(1, ["내가 찾은 무늬", "stitch"])
-	return story.asks(who) + story.days.life.asks(who) + story.errand.asks(who) + harvest.asks(who) + letters.asks(who) + l.slice(0, -1) + snap.asks(who) + l.slice(-1)
+	return story.asks(who) + story.days.life.asks(who) + story.errand.asks(who) + harvest.asks(who) + letters.asks(who) + stamps.asks(who) + l.slice(0, -1) + snap.asks(who) + l.slice(-1)
 func pick(i: int) -> void:
 	if story.picked(i):
 		return
@@ -1474,6 +1480,9 @@ func pick(i: int) -> void:
 		return
 	if ask[1] is String and str(ask[1]).begins_with("moment_"):
 		moments.answer(ask[1])
+		return
+	if ask[1] is String and str(ask[1]).begins_with("leaf_"):
+		stamps.answer(ask[1])
 		return
 	if ask[1] is String and str(ask[1]).begins_with("gift_"):
 		presents.answer(ask[1])
@@ -1563,6 +1572,7 @@ func talk_to(n: Dictionary) -> void:
 		choices())
 func end_talk() -> void:
 	moments.drop()
+	stamps.drop()
 	presents.drop()
 	story.errand.drop()
 	play.field.asking = false
@@ -1658,7 +1668,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_C:
 				open_book("wardrobe")
 			KEY_TAB:
-				open_book("bag")
+				open_book(stamps.falls_open())
 			KEY_ESCAPE:
 				if book.visible:
 					book.close()
@@ -2296,6 +2306,7 @@ func tick(dt: float, now := false) -> void:
 	homes.step(dt)
 	frames.step()
 	nap.run(dt)
+	stamps.run(dt)
 	cards.run(dt)
 	yut.run(dt)
 	play.step(dt)

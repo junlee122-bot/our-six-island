@@ -472,6 +472,7 @@ func water(c: int) -> void:
 		var now := _still(q)
 		if now:
 			now[4] = true
+			main.stamps.did("S22")
 			main.keep()
 			lay(), 1.7)
 	job.pour = Vector2(q[1], q[2])

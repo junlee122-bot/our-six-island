@@ -58,6 +58,7 @@ func open(m: String) -> void:
 	sel = -1 if m == "mail" else 0
 	at = 0
 	YearPage.today(self)
+	StampPage.fresh(self)
 	trial = {}
 	done = false
 	rail = {salon = "month", clothes = "today", wardrobe = "own"}.get(m, "all")
@@ -81,6 +82,7 @@ func turn(m: String) -> void:
 	sel = -1 if m == "mail" else 0
 	at = 0
 	YearPage.today(self)
+	StampPage.fresh(self)
 	scroll = null
 	draw_all()
 
@@ -194,10 +196,12 @@ func draw_all() -> void:
 	for q in stage.get_children():
 		stage.remove_child(q)
 		q.queue_free()
-	if mode in ["bag", "fish", "folk", "mail", "diary", "parcel"]:
+	if mode in Stamps.LEAVES:
 		FolkPages.tabs(self)
 	if mode == "folk":
 		FolkPages.folk(self)
+	elif mode == "stamps":
+		StampPage.draw(self)
 	elif mode == "parcel":
 		ParcelPage.draw(self)
 	elif mode == "fish":

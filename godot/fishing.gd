@@ -317,6 +317,7 @@ func give_back() -> void:
 		_card()
 		return
 	if main.purse.let_go():
+		main.stamps.did("S13")
 		main.keep()
 		_go("free")
 

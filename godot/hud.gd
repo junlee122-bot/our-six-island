@@ -311,6 +311,13 @@ func _menu() -> void:
 			q.text = o[i]
 			keys.add_child(q)
 var keys := GridContainer.new()
+## Something new lies in there: its corner lifts, once, and nothing is laid over what you are looking at.
+func lift(k: String) -> void:
+	var b: Control = icons[k]
+	b.pivot_offset = Vector2(b.size.x * .5, 66)
+	var t := b.create_tween()
+	for a in [-.16, .12, 0.]:
+		t.tween_property(b, "rotation", 0. if Prefs.now.calm else a, .16).set_trans(Tween.TRANS_SINE)
 func _tap(k: String) -> void:
 	if k == "map":
 		wide_toggled.emit()

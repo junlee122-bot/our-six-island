@@ -164,7 +164,7 @@ func page() -> void:
 				ok("it fits: %s %d in %d" % [l.text, wide, l.size.x], wide <= l.size.x + 1. or l.autowrap_mode != TextServer.AUTOWRAP_OFF)
 		ok("how many: %s" % known, words(m.book.stage).has("%d가지 가운데 %d가지" % [Fish.KINDS.size(), Fish.KINDS.size() if known else 0]))
 		for l in m.book.stage.get_children().filter(func(c): return c is Button):
-			ok("the tab is there", l.position.x + l.size.x < 1180.)
+			ok("the tab is there", l.position.x + l.size.x < 130. + 1262.) # short of the button that closes the book
 		m.book.close()
 	m.purse.mine().best = best
 	m.purse.mine().bag = held

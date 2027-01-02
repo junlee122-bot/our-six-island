@@ -187,6 +187,10 @@ func opening(who: String) -> Dictionary:
 			var v: Array = main.play.field.opening(who)
 			if v:
 				o = {key = v[0], l = v[1]}
+		if o.is_empty() and main.stamps: # 나세라 has been thinking of your leaf
+			var v: Array = main.stamps.opening(who)
+			if v:
+				o = {key = v[0], l = v[1]}
 		if o.is_empty() and main.presents: # something they have for you, or that they see you in it
 			var v: Array = main.presents.opening(who)
 			if v:

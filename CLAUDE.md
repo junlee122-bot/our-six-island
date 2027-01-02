@@ -160,6 +160,7 @@ godot --headless --path godot --script check_apart.gd  # 내 이야기 중에는
 godot --headless --path godot --script check_cast.gd  # 주민 명단: 스물다섯 번째 손님, 순서와 이름 바꾸기, 옛 판, 100명
 godot --headless --path godot --script check_life.gd  # 주민이 스스로 하는 일(차롱과 빗소리): 말 걸기, 비가 그침, 막힌 길, 친구가 들어옴, 저물 때
 godot --headless --path godot --script check_living.gd  # 마키마의 단추, 손님 응대, 친구마다 다른 다음 말, 두 사람이 같은 자리로 갈 때 (-- alone, customer, friends, places로 나눠서)
+godot --headless --path godot --script check_stamps.gd  # 수첩의 도장 열 개와 책갈피: 예전 기록, 손으로 하나씩, 한 번만, 나세라 (그림은 godot-forge/stamps/forge.mjs)
 godot --headless --path godot --script check_hush.gd  # 뚜깡이 찻집에 오는 날과 조용한 잔 (-- visit, steps, cloth, server로 나눠서)
 godot --headless --path godot --script check_glint.gd  # 담이의 차양 밑 빛: 오가는 길, 찍지 않고 내리기, 안의 일은 모르기, 막배
 node --experimental-strip-types --no-warnings moshi-server/check_life.mjs  # 조용한 잔의 섬 장부: 비, 시각, 차례, 하루 한 걸음, 사본
@@ -229,7 +230,8 @@ npm run check                                      # 웹 게임 검사 (예전 �
 - **바다를 드나드는 발, 가게 지붕 아홉, 새 방 셋**(45장): 물에서는 앞발과 뒷발로 나오고, 첫 배에서는 경사판을 걸어 내린다. 가게 아홉 곳은 지붕만 보고 알아본다(`godot-forge/moshi/street.js`). 운세 천막, 바람 관측소, 강물 과수원은 돌보는 이 없이 늘 열려 있다(`godot/pavilions.gd`, `godot-forge/rooms/wander.js`).
 - **주민끼리의 하루**(41장): 낮마다 한 번 누가 누구를 불러내고, 상대는 가거나 거절하고, 거절한 쪽이 다음에 먼저 부른다. 하루 한 막씩 ‘한 사람 건너’ 세 편(HK02, HK04, HK01)과 오해를 푸는 두 편(CF12, CF15. 곁에 있으면 거들 수 있다)이 번갈아 온다(`godot/town.gd`, `words/across.json`, `moshi-server/src/town.ts`). 자동 검사와 게임 두 개로 확인. **새 서버가 올라가야 여럿이 함께 본다**(그 전에는 부르기만 있고 기억과 막은 없다). 나머지 다섯 편, 후일담, 재회는 아직이다.
 - **손님과 손님 사이**(54장): 스스로 하고 싶은 일을 하며 사는 주민은 지금 **네 명**이다. 차롱(빗소리)과 마키마(혼자 잠글 수 있는 마지막 단추)는 `godot/life.gd`, 비 오는 날 찻집까지 걸어와 받침을 만드는 뚜깡은 `hush.gd`(섬에 남는 결과만 `moshi-server/src/life.ts`), 차양 밑에서 빛을 보다 찍지 않고 내리는 담이는 `glint.gd`. 말을 걸면 바로 멈추고 끝나면 이어 간다. 함께 본 친구만 다음에 그 이야기를 듣는다. **새 서버가 올라가야 조용한 잔의 결과가 남는다.** 나머지는 한 명씩.
-- **공동 공사, 투표, 이번 주 목표, 일상 사건, 도장 예순 개**는 아직 설계만(55장). 지금 게임에서 할 수 있는 도장은 마흔하나다. 등대 28만과 큰 배 52만은 시험 견적이다.
+- **수첩의 도장**(55장, `stamps.gd`, `stamp_page.gd`): 예순 가운데 **열 개와 첫 선물 잎맥 책갈피**(꽂은 쪽이 Tab에 펴진다). 내 기록에만 있고, 짐작으로 주지 않는다. 다음은 지금 할 수 있는 나머지 서른한 개와 선물 셋.
+- **공동 공사, 투표, 이번 주 목표, 일상 사건**은 아직 설계만(55장). 등대 28만과 큰 배 52만은 시험 견적이다.
 - 다음: **집 안 연습 섬에서 윈도우와 맥(`38-first-install.md`) → 진짜 컴퓨터 두 대와 시험 서버 한 번(날은 운영자가 정한다)** → 나머지 주민의 이야기. **차례는 `33-review-and-plan.md` 끝 한곳에만 적는다.** 낮과 밤 음악 두 곡(일레븐랩스, `21-music.md`)은 하루 한도가 풀리면.
 - **보류**(뺀 것이 아니다): 공용 탈것(지금 시안이 마음에 안 들어서. 요동이는 그대로 민재만), 다른 섬으로의 이사와 아랫섬(돌담포구), 갈대섬, 귤섬(이름과 집 여섯 채의 자리만 33장에. 지금은 갈 수 없다).
 - 정하지 않은 게임 고민거리는 `22-open-questions.md`, 범의 크기 제안은 `23-money-and-streets.md`(아직 정하지 않음).

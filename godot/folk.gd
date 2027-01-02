@@ -1,12 +1,17 @@
 class_name FolkPages extends RefCounted
 ## Two pages of the notebook: the neighbours and how close you are, and the letters that have come.
-const TABS := [["bag", "가방"], ["fish", "도감"], ["folk", "이웃"], ["mail", "편지"], ["diary", "수첩"], ["parcel", "봉투"]]
+const TABS := [["bag", "가방"], ["fish", "도감"], ["folk", "이웃"], ["mail", "편지"], ["diary", "수첩"], ["parcel", "봉투"], ["stamps", "도장"]]
 const CORAL := Color("#e8705f")
 const SHEET := 24 # faces on one sheet
 static var full := false # the number itself, only when asked for
 
 ## Paper tabs sticking out over the top of the notebook.
 static func tabs(b: Book) -> void:
+	if b.main.stamps.leaf() == b.mode: # the pressed leaf: only its tip looks out from under the page
+		var l := StampPage.art(b.stage, "leaf", true, Rect2(742, 660, 116, 232))
+		l.flip_v = true
+		l.name = "Leaf"
+		l.rotation = .05
 	for i in TABS.size():
 		var k: String = TABS[i][0]
 		var on: bool = b.mode == k
@@ -28,7 +33,7 @@ static func tabs(b: Book) -> void:
 			if b.mode != k:
 				b.turn(k))
 		b.stage.add_child(t)
-		if k == "mail" and b.main.bond.unread() or k == "parcel" and b.main.parcel.calls():
+		if k == "mail" and b.main.bond.unread() or k == "parcel" and b.main.parcel.calls() or k == "stamps" and not on and b.main.stamps.mine().get("new"):
 			dot(t, Vector2(122, 12), 9.)
 static func dot(p: Control, at: Vector2, r: float) -> void:
 	var d := Panel.new()
