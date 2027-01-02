@@ -13,6 +13,7 @@ import { COUNT, Photos } from './photos.ts';
 import { Post } from './post.ts';
 import { Release } from './release.ts';
 import { Shared } from './shared.ts';
+import { Life } from './life.ts';
 import { Town } from './town.ts';
 import { bearer, newCode, newKey, print, readCode, same, spoken } from './keys.ts';
 import { FRIENDS, NAMES, VERSION, hear, isFriend, theirs, type How, type Wear, type Who } from './words.ts';
@@ -38,6 +39,7 @@ export class Island extends DurableObject<Env> {
   release = new Release(this.sql);
   shared = new Shared(this.sql);
   town = new Town(this.sql);
+  life = new Life(this.sql);
   post = new Post(this.sql);
   museum = new Museum(this.sql);
   parcels = new Parcels(this.sql);
@@ -104,6 +106,12 @@ export class Island extends DurableObject<Env> {
       if (JSON.stringify(town) !== before) this.tell({ t: 'town', town, turn: ++this.turn });
       return why ? no(409, why, { town, turn: this.turn }) : Response.json({ town, turn: this.turn });
     }
+    if (pathname === '/life') { // something has come of what a resident does for its own sake
+      if (!this.lines(row.who).length) return no(409, 'not here');
+      const at = this.now(), before = JSON.stringify(this.life.state(at)), why = this.ctx.storage.transactionSync(() => this.life.do(body, at)), life = this.life.state(at);
+      if (JSON.stringify(life) !== before) this.tell({ t: 'life', life, turn: ++this.turn });
+      return why ? no(409, why, { life, turn: this.turn }) : Response.json({ life, turn: this.turn });
+    }
     if (pathname === '/gift') { // for the museum: it is on their page already, and in nobody's bag
       const who = row.who, page = this.books.read(who)?.page, tab = Number.isSafeInteger(body.tab) ? body.tab as number : -1; // a game that keeps a tab has a line of it, as of everything else that goes out of a bag for good
       const before = JSON.stringify(this.museum.state()), g = this.ctx.storage.transactionSync(() => {
@@ -148,7 +156,7 @@ export class Island extends DurableObject<Env> {
     this.ctx.acceptWebSocket(ours, [row.who]);
     ours.serializeAttachment(line);
     this.sql.exec('UPDATE keys SET seen = ? WHERE key = ?', now, key);
-    ours.send(JSON.stringify({ t: 'here', chat: 2, you: row.who, v: VERSION, now: this.now(), turn: this.turn, isle: this.ledger.state(now), shared: this.shared.state(this.now()), town: this.town.state(this.now()), post: this.post.state(row.who, this.now()), parcel: this.parcels.state(row.who), photos: this.photos.state(row.who, now), museum: this.museum.state(), release: this.release.rule(), live: this.release.live(), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
+    ours.send(JSON.stringify({ t: 'here', chat: 2, you: row.who, v: VERSION, now: this.now(), turn: this.turn, isle: this.ledger.state(now), shared: this.shared.state(this.now()), town: this.town.state(this.now()), life: this.life.state(this.now()), post: this.post.state(row.who, this.now()), parcel: this.parcels.state(row.who), photos: this.photos.state(row.who, now), museum: this.museum.state(), release: this.release.rule(), live: this.release.live(), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
     this.tell({ t: 'came', who: row.who }, row.who);
     this.count('in');
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + LOOK);

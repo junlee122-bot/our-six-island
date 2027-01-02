@@ -452,6 +452,9 @@ func open(path: String) -> String:
 		var town_ := _town(o.get("town")) # what you saw between the residents, and, played alone, all that has been
 		if town_:
 			m.town = town_
+		var life_ := Hush.clean(o.get("life")) # played alone: what has come of their own doings (hush.gd)
+		if life_:
+			m.life = life_
 		var more := _beyond(o, m)
 		_give(more, aside)
 		if more:

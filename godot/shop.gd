@@ -352,10 +352,10 @@ func hours(now := false) -> void:
 			k = "" if due else Nests.BOAT
 		if k == null or q.has("deck") or q.get("secret", false) or is_same(coming.get("q"), q) or main.yut.on and q.who == YutTable.HOST or main.talking and main.mate.get("who") == q.who or main.story and (main.story.nests.stays(q) or main.story.running() and main.story.who == q.who):
 			continue
-		if not now and days and days.life.has(q.who) and k == Life.WANTS[q.who].room: # a few steps from the counter, for her own sake (life.gd)
+		if not now and days and days.life.now.has(q.who) and k == Life.WANTS[q.who].room: # a few steps from the counter, for her own sake (life.gd)
 			continue
 		var to: Array = Nests.spot(main, q.who, k)
-		if q.p.distance_to(to[0]) < 1. and (q.act != "sit" or to[2] >= 0) or not now and days and days.going.has(q.who):
+		if q.p.distance_to(to[0]) < (.2 if Glint.has(k) else 1.) and (q.act != "sit" or to[2] >= 0) or not now and days and days.going.has(q.who):
 			if now and k != Nests.BOAT: # they stand there already: say so, or nobody would know what they are out for
 				Days.mark(q, Days.node(q.who, k, main.sky.time))
 			continue

@@ -20,6 +20,7 @@ var state := "" # "" not walking; "ask" the door is being knocked at; "open" the
 var t := 0.
 var tries := 0
 var mates := {} # friend -> Mate
+var fresh := true # the island has not yet said what hour it is
 var ahead := 0.: # the server's clock less this one, in ms
 	set(v):
 		ahead = v
@@ -305,6 +306,8 @@ func _hear(raw: String) -> void:
 			main.letters.hear(m.get("post"), true)
 			newer(m, "town", true)
 			main.story.days.town.hear(m.get("town"))
+			newer(m, "life", true)
+			main.story.days.hush.hear(m.get("life"))
 			newer(m, "museum", true)
 			main.hall.hear(m.get("museum"))
 			newer(m, "parcel", true)
@@ -313,6 +316,9 @@ func _hear(raw: String) -> void:
 			main.renew.heard(m.get("release"))
 			main.news.hear(m.get("live"))
 			ahead = float(m.now) - Time.get_unix_time_from_system() * 1000.
+			if fresh and main.started and not main.title.visible and main.shop.inside(): # in your bed still, and only now told what hour it is
+				main.title.settle()
+			fresh = false
 			var here := []
 			for q in m.friends:
 				if q.get("who") in main.FRIENDS:
@@ -347,6 +353,9 @@ func _hear(raw: String) -> void:
 		"post":
 			if newer(m, "post"):
 				main.letters.hear(m.get("post"))
+		"life":
+			if newer(m, "life"):
+				main.story.days.hush.hear(m.get("life"))
 		"town":
 			if newer(m, "town"):
 				main.story.days.town.hear(m.get("town"))

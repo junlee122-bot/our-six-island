@@ -53,6 +53,10 @@ func fresh(weather := "rain") -> void: # into the room on a wet day; you sit now
 	m.choose("day", weather, true)
 	m.story.days.was = "day" # early in it: nobody calls anybody out yet
 	m.story.days.beat = 200.
+	var town = m.story.days.town # the hour of three in which 뚜깡 stays at her forge: the others are for check_hush.gd
+	town.turn += posmod(-town.turn, 3)
+	town.r = mini(town.r, town.turn)
+	town._u = 0. # the day set back is no new hour
 	m.shop.hours(true)
 	m.shop._move("tea")
 	m.P.p = Shop.base("tea") + Vector2(0, 2.4)
@@ -81,6 +85,7 @@ func _go() -> void:
 	m.begin()
 	m.story.stop()
 	m.bond.of(W).met = 0
+	m.purse.mine().life = {"hush.heard": 1, "hush.made": 30, "hush.set": 60} # the quiet cup is long since found: of that there is check_hush.gd
 	while out():
 		Purse.ahead += 1
 	L = m.story.days.life

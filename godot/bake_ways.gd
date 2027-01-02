@@ -57,7 +57,7 @@ func go() -> void:
 	for w in Days.SOLO:
 		for i in 2:
 			ends["out:%s.%d" % [w, i]] = Vector2(Days.SOLO[w].stops[i][0], Days.SOLO[w].stops[i][1])
-	for f in Days.FAIR.values() + Days.BREAKS:
+	for f in Days.FAIR.values() + Days.BREAKS + Glint.STOPS:
 		ends["out:" + f.id] = Vector2(f.at[0], f.at[1])
 	for i in Days.PAIRS.size():
 		for j in 2:
@@ -91,7 +91,7 @@ func go() -> void:
 		for t in ["day", "dusk", "night"]:
 			for r in ([""] + (["mend"] if w == "ttukkang" else [])):
 				l[Days.node(w, r, t)] = true
-		for k in [Nests.WORK.get(w, ""), Nests.room_of(w)] + {muzan = ["antique", "parlor"], shanks = ["cabin", "tavern"], jeong = ["playhouse"], charong = ["tea"]}.get(w, []):
+		for k in [Nests.WORK.get(w, ""), Nests.room_of(w)] + {muzan = ["antique", "parlor"], shanks = ["cabin", "tavern"], jeong = ["playhouse"], charong = ["tea"], ttukkang = ["tea"]}.get(w, []):
 			if k:
 				l[Days.node(w, k)] = true
 		if not w in ["nasera", "fortune", "jjajang", "hyungman", "bongmison", "thresh", "jeong"]:
@@ -102,7 +102,10 @@ func go() -> void:
 		for i in ks.size():
 			for j in range(i + 1, ks.size()):
 				want[ks[i] + ">" + ks[j]] = true
-		for f in Days.BREAKS:
+		if w == Glint.WHO:
+			for i in [0, 2]:
+				want["out:%s>out:%s" % [Glint.STOPS[i].id, Glint.STOPS[i + 1].id]] = true
+		for f in Days.BREAKS + Glint.STOPS:
 			if f.who == w:
 				for k in ks:
 					want[k + ">out:" + f.id] = true

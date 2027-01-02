@@ -628,11 +628,19 @@ func _process(dt: float) -> void:
 			sheet.color.a = 0.
 			mark.modulate.a = 0.
 			name_.modulate.a = 1.
+## The day went on without you: nobody sets out only now because you have opened your eyes. The island's own sky first, for where everybody is goes by it.
+func settle() -> void:
+	if main.net.url:
+		var l := Net.sky(main.net.now())
+		main.sky.aim = Net.light(main.net.now())
+		main.choose(l[0], l[1], true)
+	main.shop.hours(true)
 func wake(sailing := false) -> void:
 	visible = false
 	step = ""
 	sheet.color.a = 0.
 	main.begin()
+	settle()
 	if main.story.arrival.due() and main.kept():
 		main.story.arrival.begin()
 		if not sailing: # out of the dark, unless the boat is before your eyes already

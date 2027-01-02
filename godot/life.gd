@@ -66,6 +66,8 @@ func due(who: String, secs: float) -> bool:
 	if main.sky.time != "day":
 		return false
 	var u := days.since()
+	if who == "charong" and (days.hush.visits() or u < Hush.VISIT[0] and Hush.VISIT[0] - u < secs and days.hush.visits(Hush.VISIT[0] + 1.)): # she has company, or is about to
+		return true
 	var l := Days.today(days.day())
 	for i in 2:
 		if who in days.who_of(l[i]) and u < Days.START[i] and Days.START[i] - u < secs:
@@ -86,7 +88,7 @@ func _you() -> bool: # nothing of yours asks for them
 func _seen(w: Dictionary) -> bool:
 	return main.shop.id == w.room
 func has(who: String) -> bool:
-	return now.has(who)
+	return now.has(who) or days.hush.has(who)
 
 # ---- what there is to do, and where
 ## The steps of a day, with its end.
@@ -425,6 +427,7 @@ func release(who: String) -> void:
 			return
 	_stand(q, q.p, q.home)
 func clear() -> void:
+	days.hush.clear()
 	for who in now.keys():
 		release(who)
 	idle = {}
@@ -433,6 +436,7 @@ func clear() -> void:
 # ---- the things for it
 ## Called when a room is built (shop.gd).
 func furnish(id: String, into: Node3D) -> void:
+	days.hush.furnish(id, into)
 	for p in PROPS.get(id, []):
 		var g := Goods.make(p[0])
 		g.position = Vector3(p[1], 0., p[2])
@@ -481,6 +485,9 @@ func hello(who: String) -> Array:
 ## For Bond.opening. What they were at when you spoke to them; or, on another day, what the two of you had of it: who did it with them, who met them over it, who looked on.
 ## Who was not there is told nothing of it.
 func opening(who: String) -> Array:
+	var v := days.hush.opening(who) + days.glint.opening(who)
+	if v:
+		return v
 	for k in WANTS: # a neighbour who has it before their eyes
 		if WANTS[k].get("beside", {}).has(who) and _busy(k) and now[k].at and _seen(WANTS[k]) and Shop.inside_at(days.s.nests.body(who).get("p", Vector2.ZERO)) == WANTS[k].room and int(main.bond.of(who).said.get(WANTS[k].key + "_by", -1)) != Purse.day():
 			return [WANTS[k].key + "_by", [WANTS[k].beside[who]]]
@@ -497,7 +504,7 @@ func opening(who: String) -> Array:
 			return [w.key + "_told", [_one(l[end(w, d)] if l[0] is Array else l)]]
 	return []
 func asks(who: String) -> Array:
-	return [[WANTS[who].ask, "life_with"]] if _busy(who) and not now[who].with and not now[who].said and (now[who].at or not WANTS[who].has("steps")) and _time(who, _left(who, WANTS[who])) else []
+	return days.hush.asks(who) + days.glint.asks(who) + ([[WANTS[who].ask, "life_with"]] if _busy(who) and not now[who].with and not now[who].said and (now[who].at or not WANTS[who].has("steps")) and _time(who, _left(who, WANTS[who])) else [])
 func answer(who: String) -> void:
 	var w: Dictionary = WANTS[who]
 	if not now.has(who):

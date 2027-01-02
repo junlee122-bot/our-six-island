@@ -66,6 +66,8 @@ var s: Story
 var going := {} # who -> {k, to, legs, i, u, wait}: on their way
 var town: Town
 var life: Life # what they do for their own sake
+var hush: Hush # a neighbour who comes to another, and what the island has of it
+var glint: Glint # 담이 and a light nobody has prepared
 var beat := 0. # since the day began, when there is no island's clock
 var was := "" # the hour a moment ago
 var boat: Node3D
@@ -81,6 +83,8 @@ func _init(story: Story) -> void:
 	main = s.main
 	town = Town.new(self)
 	life = Life.new(self)
+	hush = Hush.new(self)
+	glint = Glint.new(self)
 	if WAYS.is_empty() and FileAccess.file_exists("res://words/ways.json"):
 		WAYS = JSON.parse_string(FileAccess.get_file_as_string("res://words/ways.json"))
 
@@ -109,7 +113,7 @@ func fair(who: String) -> Dictionary:
 			return FAIR[k]
 	return {}
 static func _fair(k: String) -> Dictionary: # by the name of the place
-	for f in FAIR.values() + BREAKS:
+	for f in FAIR.values() + BREAKS + Glint.STOPS:
 		if f.id == k.trim_prefix("out:"):
 			return f
 	return {}
@@ -123,7 +127,8 @@ func stop(who: String, u := since()) -> String:
 	if away(u).get("who", "") == who and main.sky.weather == "clear":
 		return away(u).id
 	if not SOLO.has(who):
-		return town.stop(who)
+		var g := glint.stop(u) if who == Glint.WHO else ""
+		return g if g else town.stop(who)
 	var f := fair(who)
 	if f:
 		return f.id
@@ -144,6 +149,8 @@ func stop(who: String, u := since()) -> String:
 ## For Nests.where: a stop is a place like any other. Somebody who has a chapter for you is where the chapter is.
 func place(who: String) -> String:
 	var k := stop(who)
+	if k == "" and who == "ttukkang" and hush.visits() and not (s.running() and s.who == who or s.ready(who)): # over at 차롱's (hush.gd)
+		return "tea"
 	if k.begins_with("@"):
 		return "out:" + k
 	return "" if k == "" or s.running() and s.who == who or s.ready(who) or who == "mongeul" and (s.coda(who) or s.hung or s.visit.stage or s.visit.wants()) else "out:" + k
@@ -502,6 +509,8 @@ func step(dt: float) -> void:
 			gate.erase(k)
 	town.step(dt)
 	life.step(dt)
+	hush.step(dt)
+	glint.step()
 	_overhear()
 ## What you hear when you come by.
 func _overhear() -> void:
@@ -530,7 +539,7 @@ func _overhear() -> void:
 ## For Bond.opening: what they are out for, once.
 func opening(who: String) -> Array:
 	var k: String = s.nests.body(who).get("node", "") if main.crowd.any(func(q): return q.who == who) else ""
-	if not k.begins_with("out:") or k.begins_with("out:@") or going.has(who) or int(main.bond.of(who).said.get("out", -1)) == Purse.day():
+	if not k.begins_with("out:") or k.begins_with("out:@") or Glint.has(k) or going.has(who) or int(main.bond.of(who).said.get("out", -1)) == Purse.day():
 		return []
 	return ["out", (_fair(k) if _fair(k) else SOLO[who]).talk]
 ## Where they are, for the notebook.

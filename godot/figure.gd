@@ -538,7 +538,7 @@ static func clips() -> Dictionary:
 		CLIPS = JSON.parse_string(FileAccess.get_file_as_string("res://people/clips.json"))
 	return CLIPS
 var tool: Node3D
-const KEPT := ["hammer", "camera", "seam", "seamknot", "hush", "cup"]
+const KEPT := ["hammer", "camera", "seam", "seamknot", "hush", "hushcloth", "cup"]
 var grip := false # more than one stroke is coming: it is not put away between them
 var tool_k := ""
 var tool_q := Vector3.ZERO

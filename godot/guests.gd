@@ -37,11 +37,17 @@ func shoot() -> void:
 	var f: Figure = q.fig
 	var due_: Array = due("dami", main.sky.time)
 	var k := ""
-	if due_ and f.root.visible and not q.near and q.hi <= 0. and q.act == "idle" and q.get("v", 0.) < .05 and q.p.distance_to(Vector2(due_[0], due_[1])) < .6 and not f.feel_on and not f.parts.umbrella.visible and not (main.talking and main.mate.get("who", "") == "dami"):
+	var g: Glint = main.story.days.glint if main.story and main.story.days else null
+	var aside := g != null and g.there() # before the tea house in the rain: up, and down again (glint.gd)
+	if (due_ or aside) and f.root.visible and not q.near and q.hi <= 0. and q.act == "idle" and q.get("v", 0.) < .05 and (aside or q.p.distance_to(Vector2(due_[0], due_[1])) < .6) and not f.feel_on and not f.parts.umbrella.visible and not (main.talking and main.mate.get("who", "") == "dami"):
 		var u := fposmod(main.net.now(), ROLL)
 		for s in TAKE:
 			if u >= s[1]:
 				k = s[0]
+		if aside:
+			k = g.hands()
+		elif g and g.packs() and shot == "": # what is begun is done to its end, and then it goes into the bag
+			k = ""
 	f.grip = k not in ["", "cam_away"]
 	if k == "" and f.clip.begins_with("cam_") or k != "" and f.clip != k and (f.clip == "" or f.clip.begins_with("cam_")):
 		if not (k in ["cam_out", "cam_click", "cam_peek", "cam_away"] and shot == k): # once is once

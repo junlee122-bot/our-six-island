@@ -157,7 +157,7 @@ static func spot(m: Node3D, who: String, k: String) -> Array: # [where, which wa
 		var g: Array = Guests.due(who, "dusk" if m.sky.time != "day" else "day")
 		return [Vector2(g[0], g[1]), g[2], -1]
 	if k:
-		var q: Array = Shop.ROOMS[k].folk[who]
+		var q: Array = Shop.ROOMS[k].folk[who] if Shop.ROOMS[k].folk.has(who) else Hush.SEAT[who][k] # at home there, or come to see who is
 		return [Shop.base(k) + Vector2(q[0], q[1]), q[2], q[3] if q.size() > 3 else -1]
 	for v in m.VILLAGERS:
 		if v[0] == who:

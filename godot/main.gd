@@ -1008,7 +1008,7 @@ func _catching(dt: float) -> void:
 		if l:
 			var q: Dictionary = l.pick_random()
 			var own: Array = Feel.own(q.who)[3]
-			if Play.WORK.has(q.who) and randf() < .6 and q.fig.clip == "" and not q.has("tea") and not q.fig.parts.umbrella.visible:
+			if Play.WORK.has(q.who) and not (q.who == "ttukkang" and shop.id == "tea") and randf() < .6 and q.fig.clip == "" and not q.has("tea") and not q.fig.parts.umbrella.visible:
 				q.fig.clip = Play.WORK[q.who]
 				q.busy = 7.
 				return
@@ -1462,6 +1462,12 @@ func pick(i: int) -> void:
 		return
 	if ask[1] is String and str(ask[1]).begins_with("err_"):
 		story.errand.answer(ask[1])
+		return
+	if ask[1] is String and ask[1] in ["glint_0", "glint_1"]:
+		story.days.glint.answer(ask[1])
+		return
+	if ask[1] is String and ask[1] == "hush_what":
+		story.days.hush.answer()
 		return
 	if ask[1] is String and ask[1] == "life_with":
 		story.days.life.answer(mate.who)
@@ -2247,7 +2253,7 @@ func tick(dt: float, now := false) -> void:
 		var see: float = angle_difference(p.fig.root.rotation.y, atan2(P.p.x - p.fig.root.position.x, P.p.y - p.fig.root.position.z)) if d < 3.6 else 0.
 		p.fig.parts.scarf.visible = cold and not Faces.warm(p.who, p.fig.wears.get("coat", ""))
 		var lit: bool = Figure.LANTERNS.has(p.who) and glow > .25
-		p.fig.parts.umbrella.visible = pours and not (story.seeds.cover and p.who == Seeds.WHO) and p.act != "dance" and not Figure.LANTERNS.has(p.who)
+		p.fig.parts.umbrella.visible = pours and not (p.who == Glint.WHO and story.days.glint.there()) and not (story.seeds.cover and p.who == Seeds.WHO) and p.act != "dance" and not Figure.LANTERNS.has(p.who)
 		var home: float = p.home if p.act == "sit" else atan2(P.p.x - p.p.x, P.p.y - p.p.y) if talking and mate.who == p.who and not story.visit.view and not story.busy_with(p.who) else p.home
 		if snap.has(p.who):
 			see = clampf(angle_difference(p.fig.root.rotation.y, snap.toward(p.p)), -.7, .7)
