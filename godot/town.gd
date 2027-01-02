@@ -171,7 +171,7 @@ func plan() -> Dictionary: # {k: "act" | "ask", a, b, at, yes, on, act}
 	var n := round_()
 	_fold(n)
 	var out: Array = days.out_today()
-	var key := [n, Kst.day(), out]
+	var key := [n, days.day(), out]
 	if key == _for:
 		return _plan
 	_for = key

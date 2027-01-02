@@ -838,6 +838,7 @@ func full() -> void:
 
 ## Twenty, thirty and forty of them: the cover, the box, the edge; and the three who look at them.
 func gifts() -> void:
+	answers()
 	print("the other three gifts")
 	bare()
 	for b in m.hud.bars:
@@ -944,10 +945,12 @@ func gifts() -> void:
 	button("Gift_40").pressed.emit()
 	fits("the edge")
 	button("Edge").pressed.emit()
-	ok("without one picture of your own it can be tried all the same", S.glows("view") and m.book.stage.find_children("Glow", "Control", true, false).size() == 1)
+	ok("without one picture of your own it can be tried all the same", GiftPage.trial and m.book.stage.find_children("Glow", "Control", true, false).size() == 1 and not me().stamps.has("glow") and S.asks("dami").is_empty())
 	button("Edge").pressed.emit()
-	ok("and taken off", not S.glows("view") and not me().stamps.has("glow"))
+	ok("and taken off", not GiftPage.trial and not me().stamps.has("glow"))
+	button("Edge").pressed.emit()
 	m.book.close()
+	ok("only on that page", not GiftPage.trial)
 	for i in 2:
 		me().get_or_add("snaps", []).append({id = "1-%d" % i, w = "", o = true, d = Purse.day(), l = "", f = ["plain", "plain"], p = ["still", "still"], coat = "", wear = {}})
 	var pics: String = JSON.stringify(me().snaps)
@@ -963,13 +966,134 @@ func gifts() -> void:
 	ok("a picture thrown away leaves no edge behind", not me().stamps.has("glow"))
 	m.book.close()
 	# who looks
+	S.glow("nowhere")
+	ok("no evening around a picture that is not there", not me().stamps.has("glow"))
+	S._mine().glow = ["view", "9-9"] # as an older game may have left it
+	ok("and none to show for it", S.asks("dami").is_empty() and S.lit().is_empty())
+	S._mine().erase("glow")
 	S.glow("1-1")
+	S.glow("1-1")
+	ok("on and off again: nothing to show", S.asks("dami").is_empty())
+	S.glow("1-1")
+	ok("on: there is", not S.asks("dami").is_empty())
 	S.dress(true)
 	for w in ["lux", "valkyrie", "dami"]:
 		await look_(w)
 	bare("dowon")
 	ok("another friend has nothing of it", not S.cover() and not S.glows("1-1") and S.box_at() == "" and ["lux", "valkyrie", "dami"].all(func(w): return S.asks(w).is_empty() and S.opening(w).is_empty()))
 	m.become("gangjae")
+## Nothing is a deed before it is done (the review of e7852f2c).
+func answers() -> void:
+	print("only what came to pass")
+	var S: Stamps = m.stamps
+	var real = m.shared
+	var nine := func():
+		bare()
+		me().bag = []
+		for i in Stamps.open_().filter(func(x): return not x in ["S29", "S34"]).slice(0, 9):
+			S.did(i)
+		m.P.act = "sit"
+		m.P.p = Meal.TABLE + Meal.SEATS[0]
+	for why in ["nothing in the bag", "far", "not here", ""]:
+		nine.call()
+		var r := Reply.new(m)
+		r.why = why
+		m.shared = r
+		m.meal.eating = {t = Figure.clips().dine.t, id = "" if why.begins_with("n") and why != "not here" else "meal-%d-soup-0" % Kst.day(), k = "soup"}
+		m.meal._eat(.1)
+		r.reply()
+		pass_(1.2)
+		ok("the table, ‘%s’: %s" % [why, S.has("S29")], S.has("S29") == (why == "") and S.gift(10) == (why == "") and again().mine().stamps.got.has("S29") == (why == ""))
+	var got: Dictionary = me().stamps.duplicate(true)
+	m.meal.hear([r_pot()], false) # told the same once more
+	pass_(1.2)
+	ok("told twice, it is one", me().stamps.got.size() == got.got.size() and me().stamps.gifts == got.gifts and me().deeds.size() == 1)
+	# the answer gets lost, and the island tells of it later
+	nine.call()
+	var late_ := Reply.new(m)
+	late_.why = "far"
+	m.shared = late_
+	m.meal.eating = {t = Figure.clips().dine.t, id = "meal-%d-soup-0" % Kst.day(), k = "soup"}
+	m.meal._eat(.1)
+	late_.reply()
+	ok("the answer is lost", not S.has("S29"))
+	m.meal.hear([r_pot()], true)
+	pass_(1.2)
+	ok("and made good when the island tells how things stand", S.has("S29") and S.gift(10))
+	# the answer comes when somebody else plays
+	nine.call()
+	var slow := Reply.new(m)
+	slow.why = ""
+	m.shared = slow
+	m.meal.eating = {t = Figure.clips().dine.t, id = "meal-%d-soup-0" % Kst.day(), k = "soup"}
+	m.meal._eat(.1)
+	m.P.act = "idle"
+	bare("dowon")
+	slow.mute = true
+	slow.reply()
+	pass_(1.2)
+	ok("it is not written down for whoever plays by then", not S.has("S29") and not me().has("deeds"))
+	m.meal.hear(null, true)
+	# your own bowl
+	nine.call()
+	m.shared = real
+	me().bag = [{k = "soup", n = 2, cm = 0.}]
+	m.meal.eating = {t = Figure.clips().dine.t, id = "", k = "soup"}
+	m.meal._eat(.1)
+	pass_(1.2)
+	ok("your own: one bowl, one deed, one stamp", me().bag[0].n == 1 and me().deeds.size() == 1 and S.has("S29") and S.gift(10))
+	m.shared = real
+	m.P.act = "idle"
+	# the picture, when you come back to the island
+	bare()
+	var photo := {id = "p1", at = Kst.now() * 1000., v = 1, with = ["dowon", m.me.who], who = "dowon", slots = [], kept = true, slot = 0, frame = ""}
+	var wall := photo.merged({with = ["dowon"], slot = 1, slots = []}, true)
+	m.album.hear({wall = [wall], sit = null, mine = [], notes = []}, true)
+	pass_(1.2)
+	ok("one of others on the wall is not yours", not S.has("S50"))
+	m.album.hear({wall = [wall], sit = null, mine = [photo], notes = []}, true)
+	pass_(1.2)
+	ok("one with you in it, told on coming in: %s" % [me().get("stamps", {})], S.has("S50") and me().stamps.got.S50 == [Kst.day(), 0])
+	m.album.hear(null, true)
+	# the front of the box
+	bare()
+	for i in Stamps.open_().filter(func(x): return x != "S34"):
+		S.did(i)
+	S.box_home()
+	m.go(Shop.base(m.homes.my_home()) + Vector2(0, -.3))
+	pass_(.5)
+	ok("the box is the first thing ever set up", m.homes.take_out("stampbox") and S.has("S34"))
+	var it: Dictionary = m.haul.all.filter(func(q): return q.k == "stampbox")[0]
+	var on_it := func() -> String: return it.n.get_node("Front").texture.resource_path.get_file().get_basename()
+	ok("and shows the stamp that came of it: %s" % on_it.call(), S.front() == "S34" and on_it.call() == "S34")
+	var sorted := {}
+	var ids: Array = me().stamps.got.keys()
+	ids.sort()
+	for i in ids:
+		sorted[i] = me().stamps.got[i]
+	me().stamps.got = sorted
+	ok("the page comes back from elsewhere in another order: still that one", S.front() == "S34")
+	S.stand("S12")
+	me().stamps.got.erase("S35")
+	S.did("S35")
+	ok("chosen by hand, it stays", S.front() == "S12" and on_it.call() == "S12")
+	m.homes.put_away(it)
+	m.go(Vector2(1., 6.5))
+	pass_(.3)
+func r_pot() -> Dictionary:
+	return {id = "meal-%d-soup-0" % Kst.day(), day = Kst.day(), dish = "soup", did = {"a%d" % Meal.WHOLE: {"dowon": "1"}, "eat": {"gangjae": ""}}}
+class Reply extends Shared:
+	var why := ""
+	var mute := false
+	var then_ := Callable()
+	func ask(_id: String, _k: String, _v: String, then := Callable()) -> void:
+		then_ = then
+	func reply() -> void:
+		if not then_.is_valid():
+			return
+		if why == "" and not mute:
+			main.meal.hear([{id = "meal-%d-soup-0" % Kst.day(), day = Kst.day(), dish = "soup", did = {"a%d" % Meal.WHOLE: {"dowon": "1"}, "eat": {main.me.who: ""}}}], false)
+		then_.call(why)
 func look_(w: String) -> void:
 	var S: Stamps = m.stamps
 	var n: Dictionary = m.story.nests.body(w)

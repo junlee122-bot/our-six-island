@@ -4,6 +4,7 @@ class_name GiftPage extends RefCounted
 const ALL := [10, 20, 30, 40]
 const TEAL := Color("#3f8f8b")
 const LINE := Color("#f4ead2")
+static var trial := false # the evening around the view that stands in for a picture of yours: only while the page is open, and nowhere else
 const SAY := {
 	"20": "공책 겉장이에요. 펴면 물결 한 줄, 닫으면 두 줄이 포개져요.",
 	"30": "작은 나무 상자예요. 모은 도장 가운데 하나를 앞에 세워 둘 수 있어요.",
@@ -75,6 +76,7 @@ static func _box(b: Book, p: Control, s: Stamps) -> void:
 	_head(b, p, "30")
 	var d := FolkPages.plate(b, p, Rect2(730, 84, 300, 320), Book.CELL, 30)
 	b._pic(d, "home:stampbox", Rect2(0, 10, 300, 300))
+	StampPage.art(d, s.front(), true, Rect2(95, 135, 74, 74)).name = "On_it"
 	b._words(p, "앞에 세운 도장", Rect2(1050, 92, 250, 30), 21, Book.SOFT, true)
 	var f: String = s.front()
 	StampPage.art(p, f, true, Rect2(1107, 132, 136, 136)).rotation = 0.
@@ -91,8 +93,11 @@ static func _edge(b: Book, p: Control, s: Stamps) -> void:
 	var l: Array = b.main.snap.mine()
 	var q: Dictionary = l[-1] if l else {}
 	var k: String = q.get("id", "view") # without a picture of your own there is a view to try it on
-	AlbumPage._print(b, p, q if q else {id = "view", o = true}, Rect2(765, 84, 480, 336), true)
-	b._press(p, "원래대로 보기" if s.glows(k) else "노을빛 둘러 보기", Rect2(742, 566, 250, 58), func(): s.glow(k); b.draw_all(), not s.glows(k)).name = "Edge"
+	var on: bool = s.glows(k) if q else trial
+	AlbumPage._print(b, p, q if q else {id = "view", o = true}, Rect2(765, 84, 480, 336), on)
+	if on and not q:
+		AlbumPage.evening(p, Rect2(765, 84, 480, 336))
+	b._press(p, "원래대로 보기" if on else "노을빛 둘러 보기", Rect2(742, 566, 250, 58), (func(): s.glow(k); b.draw_all()) if q else (func(): trial = not trial; b.draw_all()), not on).name = "Edge"
 	b._press(p, "내 사진첩 펴기", Rect2(1012, 566, 250, 58), func(): b.turn("snaps")).name = "Snaps"
 	b._words(p, "사진첩에서 한 장씩 두르고 벗겨요. 회관에 거는 사진은 그대로예요.", Rect2(700, 636, 610, 30), 18, Book.SOFT, true)
 	_foot(b, p, "담이에게 보여 줄 수도 있어요." if s.asks("dami") else "")

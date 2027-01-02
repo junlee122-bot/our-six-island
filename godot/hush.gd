@@ -107,7 +107,7 @@ func _due() -> String:
 	if main.shop.id == "tea" and days.s.nests.body("charong") and _at("charong", "tea"):
 		if visits():
 			return _next() if _at("ttukkang", "tea") else ""
-		if _rain() and _may() and not past("hush.set") and not past("hush.cloth") and not (days.since() < VISIT[0] and visits(VISIT[0] + 1.)) and not days.life.now.has("charong") and days.life.done.get("charong", -1) == Purse.day(): # she has listened by herself: now her own cup
+		if _rain() and _may() and not past("hush.set") and not past("hush.cloth") and not (days.since() < VISIT[0] and visits(VISIT[0] + 1.)) and not days.life.now.has("charong") and days.life.done.get("charong", -1) == days.day(): # she has listened by herself: now her own cup
 			return "hush.cloth" if past("hush.try") else "hush.try"
 	elif past("hush.heard") and not past("hush.made") and _may() and not visits() and main.sky.time != "night" and main.shop.id in ["", "mend"]:
 		var q: Dictionary = days.s.nests.body("ttukkang")

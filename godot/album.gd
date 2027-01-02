@@ -76,6 +76,8 @@ func hear(o, all := false) -> void:
 			taken = was.id
 			main.stamps.did("S50")
 			was = {}
+		elif mine and main.stamps and main.stamps.look(): # one that was taken before you lost the line, or on your other computer
+			main.keep()
 	if o.has("wall"):
 		var l := _list(o.wall)
 		for q in l:

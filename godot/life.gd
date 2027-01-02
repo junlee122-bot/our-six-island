@@ -90,7 +90,7 @@ func _ours(w: Dictionary) -> bool:
 	return not any and days.spare.sig(WANTS.find_key(w))
 ## They have had enough of it today, unless a friend beside you sees them at it now.
 func _had(who: String) -> bool:
-	return done.get(who, -1) == Purse.day() and not (_ours(WANTS[who]) and _others(WANTS[who]))
+	return done.get(who, -1) == days.day() and not (_ours(WANTS[who]) and _others(WANTS[who]))
 func _you() -> bool: # nothing of yours asks for them
 	return main.started and not main.title.visible and not main.talking and not main.book.visible and not main.carry.busy() and main.nap.step == "" and not days.s.running()
 func _seen(w: Dictionary) -> bool:
@@ -102,7 +102,7 @@ func taken_by(who: String) -> bool: # by this or by what the island has of their
 
 # ---- what there is to do, and where
 ## The steps of a day, with its end.
-func steps(w: Dictionary, day := Purse.day()) -> Array:
+func steps(w: Dictionary, day := days.day()) -> Array:
 	return w.steps + w.ends[end(w, day)] if w.has("steps") else []
 static func end(w: Dictionary, day: int) -> int:
 	return posmod(day, w.ends.size()) if w.has("ends") else 0
@@ -140,10 +140,10 @@ func step(dt: float) -> void:
 				_on(who, w, q, now[who], dt)
 			_lie(who, w)
 			continue
-		if rest.has(who) and rest[who].day != Purse.day():
+		if rest.has(who) and rest[who].day != days.day():
 			rest.erase(who)
 		if room != w.room and main.shop.id == w.room and _hers(who, q) and _sky(w) and main.started and not main.title.visible and not _had(who) and not rest.has(who) and _time(who, _long(w)) and not _friends(w) \
-				and (any and posmod(hash(who) + Purse.day() + int(main.net.now() / Net.DAYS), 2) == 0 or _ours(w)): # the door has just opened: they have not waited for you to begin
+				and (any and posmod(hash(who) + days.day() + int(main.net.now() / Net.DAYS), 2) == 0 or _ours(w)): # the door has just opened: they have not waited for you to begin
 			var at := _pick(who, w, q)
 			if at != Vector2.INF:
 				if q.has("tea"):
@@ -280,7 +280,7 @@ func _listen(who: String, w: Dictionary, q: Dictionary, o: Dictionary, dt: float
 		o.with = o.with and main.P.p.distance_to(q.p) < NEAR
 		main.hud.bubble(who, _one(w.shared if o.with else w.hear))
 		if o.with:
-			main.bond.of(who).said[w.key] = Purse.day()
+			main.bond.of(who).said[w.key] = days.day()
 			main.keep()
 	if o.left <= 0. and q.fig.clip == "":
 		_enough(who, w, q, o)
@@ -327,12 +327,12 @@ func _do(who: String, w: Dictionary, q: Dictionary, o: Dictionary) -> void:
 	if o.i >= l.size():
 		_hands(q)
 		if w.has("saw") and _seen(w): # from beginning to end, before your eyes; a friend elsewhere on the island has seen nothing
-			main.bond.of(who).said[w.key + "_saw"] = Purse.day()
+			main.bond.of(who).said[w.key + "_saw"] = days.day()
 			main.keep()
 		_enough(who, w, q, o)
 func _enough(who: String, w: Dictionary, q: Dictionary, o: Dictionary) -> void:
 	if o.there or not _friends(w) and not w.has("steps") and not rest.has(who):
-		done[who] = Purse.day()
+		done[who] = days.day()
 		rest.erase(who)
 	if not o.there:
 		idle[who] = -40.
@@ -347,7 +347,7 @@ func _let(who: String, w: Dictionary, q: Dictionary, o: Dictionary) -> void:
 	_home(who, q, o)
 func _put_by(who: String, o: Dictionary) -> void:
 	if o.at or o.i > 0 or o.said or o.with:
-		rest[who] = {day = Purse.day(), i = o.i, left = o.left, told = o.told, said = o.said, with = o.with, shown = o.shown}
+		rest[who] = {day = days.day(), i = o.i, left = o.left, told = o.told, said = o.said, with = o.with, shown = o.shown}
 func _other(who: String, w: Dictionary, q: Dictionary, o: Dictionary) -> void:
 	_put_by(who, o)
 	if o.again > 0 or _pick(who, w, q, o.goal) == Vector2.INF:
@@ -421,7 +421,7 @@ func _hands(q: Dictionary) -> void: # only what this began is ended here
 func release(who: String) -> void:
 	if not now.has(who):
 		return
-	if now[who].stage != "back" and done.get(who, -1) != Purse.day() and _sky(WANTS[who]):
+	if now[who].stage != "back" and done.get(who, -1) != days.day() and _sky(WANTS[who]):
 		_put_by(who, now[who])
 	now.erase(who)
 	idle[who] = minf(idle.get(who, 0.), 0.)
@@ -478,12 +478,12 @@ func _lie(who: String, w: Dictionary) -> void:
 ## Is the knot in it? Until the day has shown that it pricks.
 func knotted(who: String) -> bool:
 	var w: Dictionary = WANTS[who]
-	if done.get(who, -1) == Purse.day():
-		return end(w, Purse.day()) == 0
+	if done.get(who, -1) == days.day():
+		return end(w, days.day()) == 0
 	return (now[who].i if now.has(who) and now[who].there else rest[who].i if rest.has(who) else 0) >= w.knot
 
 # ---- a word with them
-func _one(l: Array, day := Purse.day()) -> String:
+func _one(l: Array, day := days.day()) -> String:
 	return l[posmod(day, l.size())]
 ## Are they at it, or on the way to it, as you come up to them?
 func _busy(who: String) -> bool:
@@ -493,7 +493,7 @@ func hello(who: String) -> Array:
 	if not _busy(who):
 		return []
 	if WANTS[who].has("first"):
-		main.bond.of(who).said[WANTS[who].key + "_first"] = Purse.day()
+		main.bond.of(who).said[WANTS[who].key + "_first"] = days.day()
 	return [WANTS[who].hello]
 ## For Bond.opening. What they were at when you spoke to them; or, on another day, what the two of you had of it: who did it with them, who met them over it, who looked on.
 ## Who was not there is told nothing of it.
@@ -505,7 +505,7 @@ func opening(who: String) -> Array:
 	return v if v else days.spare.opening(who)
 func _opening(who: String) -> Array:
 	for k in WANTS: # a neighbour who has it before their eyes
-		if WANTS[k].get("beside", {}).has(who) and _busy(k) and now[k].at and _seen(WANTS[k]) and Shop.inside_at(days.s.nests.body(who).get("p", Vector2.ZERO)) == WANTS[k].room and int(main.bond.of(who).said.get(WANTS[k].key + "_by", -1)) != Purse.day():
+		if WANTS[k].get("beside", {}).has(who) and _busy(k) and now[k].at and _seen(WANTS[k]) and Shop.inside_at(days.s.nests.body(who).get("p", Vector2.ZERO)) == WANTS[k].room and int(main.bond.of(who).said.get(WANTS[k].key + "_by", -1)) != days.day():
 			return [WANTS[k].key + "_by", [WANTS[k].beside[who]]]
 	if not WANTS.has(who):
 		return []
@@ -515,7 +515,7 @@ func _opening(who: String) -> Array:
 	var said: Dictionary = main.bond.of(who).said
 	for k in [["", "again"], ["_first", "first"], ["_saw", "saw"]]:
 		var d: int = int(said.get(w.key + k[0], -1))
-		if _sky(w) and w.has(k[1]) and d >= 0 and d < Purse.day() and int(said.get(w.key + "_told", -1)) < d:
+		if _sky(w) and w.has(k[1]) and d >= 0 and d < days.day() and int(said.get(w.key + "_told", -1)) < d:
 			var l: Array = w[k[1]]
 			return [w.key + "_told", [_one(l[end(w, d)] if l[0] is Array else l)]]
 	return []
@@ -534,6 +534,6 @@ func answer(who: String) -> void:
 	var i := int(knotted(who)) # you have it in your own hands now, and nobody else's are on it
 	main.P.fig.clip = w.tries[i]
 	main.show_lines(w.so[i], func():
-		main.bond.of(who).said[w.key] = Purse.day()
+		main.bond.of(who).said[w.key] = days.day()
 		main.keep()
 		main.end_talk())

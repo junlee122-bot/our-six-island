@@ -57,7 +57,7 @@ func _sky(d: int, s: int) -> Array:
 func _date(d: int) -> int:
 	if main.net.url == "":
 		return floori(d / 1000.)
-	return Purse.day() - floori((main.net.now() + 14400.) / 86400.) + floori((d * Net.DAYS + 14400.) / 86400.)
+	return Kst.ahead + Kst.at(d * Net.DAYS)
 func moment(at := clock()) -> int:
 	return at[0] * DAY + at[1]
 
@@ -206,7 +206,7 @@ func _place(who: String):
 # ---- which of it
 ## All the moments of a day, one after the other: what came before has a say in what comes next. A day goes on from the one before it, back to the last fourth one.
 func day(who: String, d: int) -> Array:
-	var key := "%s %s" % [main.net.url == "" and main.sky.weather, main.ledger == null or main.ledger.lives(who)]
+	var key := "%s %s" % [main.net.url == "" and main.sky.weather, main.ledger != null and main.ledger.few() and main.ledger.live.keys()]
 	if book.get(who, {}).get("key", "") != key:
 		book[who] = {key = key, days = {}}
 	var b: Dictionary = book[who].days

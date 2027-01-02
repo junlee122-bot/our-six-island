@@ -62,8 +62,51 @@ func _go() -> void:
 	await process_frame
 	quit(1 if bad else 0)
 
+## Can a body stand there, whoever it is? Their own place is not in their own way.
+func ground(w: String, p: Vector2, r: float) -> bool:
+	var s = Place.moving.get(w)
+	Place.drop_solid(w)
+	var yes := Place.stand(p, r)
+	if s:
+		Place.put_solid(w, s)
+	return yes
+## One clock for all: somebody whose own book is a day ahead (the clock of a land further east) sees the same island as everybody else.
+func clocks() -> void:
+	var pin := Kst.pin
+	var who := Cast.ids()
+	m.net.url = "ws://nowhere.invalid"
+	for at in [Kst.dawn(20922) - 1., Kst.dawn(20922), Kst.dawn(20922) + 1800., Kst.dawn(20922) + 7 * 3600. + 30.]:
+		Kst.pin = at
+		var of_ := {}
+		for before in [-1, Kst.at(at) + 1, Kst.at(at)]: # nothing written; a day ahead; as it is
+			Kst.lived = before
+			P_.book = {}
+			var r := floori(m.net.now() / Net.DAYS)
+			var t: String = Net.sky(at)[0]
+			m.sky.time = t
+			m.sky.weather = Net.sky(at)[1]
+			var o := {days = who.map(func(w): return [r - 1, r, r + 1].map(func(d): return P_.day(w, d).map(func(c): return [c.id, c.off, c.secs, c.get("pair", {}).get("id", "")]))), out = Days.today(m.story.days.day()), late = m.trade.late(),
+				at = who.map(func(w): return Nests.usual(w, t, Days.isle(m) % 2 == 1, false, true, false)), stands = who.map(func(w): return str(Nests.where(m, w))), steps = Life.WANTS.values().map(func(w): return m.story.days.life.steps(w))}
+			if of_.is_empty():
+				of_ = o
+			for k in o:
+				ok(JSON.stringify(o[k]) == JSON.stringify(of_[k]), "%s: ‘%s’ goes by the book of whoever looks (%d)" % [Kst.clock(at), k, before])
+		ok(before_five(at), "what is given once a day keeps to your own days")
+	Kst.lived = -1
+	Kst.pin = pin
+	m.net.url = ""
+	m.sky.time = "day"
+	P_.book = {}
+func before_five(at: float) -> bool:
+	Kst.lived = Kst.at(at) + 1
+	var yes := Purse.day() == Kst.at(at) + 1
+	Kst.lived = -1
+	return yes
+
 # ---- what is drawn
 func drawn() -> void:
+	clocks()
+	ok(Place.hash.values().filter(func(l): return l and l[0][0] > 1000.).slice(0, 60).all(func(l): return not ground("", Vector2(l[0][0], l[0][1]), .2)) and m.shop.mats.keys().all(func(k): return k.begins_with("home") or k.begins_with("up") or ground("", m.shop.mats[k], .2)), "the check of the ground itself finds nothing, or everything") # in the middle of a table or a wall, and on every mat
 	# as if on an island with others: the clock alone says it
 	m.net.url = "ws://nowhere.invalid"
 	var t0 := Time.get_ticks_usec()
@@ -146,7 +189,7 @@ func drawn() -> void:
 	# a hundred residents
 	t0 = Time.get_ticks_usec()
 	for i in 100:
-		P_.day("guest%02d" % i if i > 30 else who[i % who.size()], d0 + 1)
+		P_.day("guest%02d" % i if i >= who.size() else who[i], d0 + 1) # each of them once
 	print("  %.0f ms for a hundred people, the first time; the longest wait is one of them a frame" % ((Time.get_ticks_usec() - t0) / 1000.))
 	Spare.ALL = was
 	# the public rule and where they really stand are one and the same
@@ -290,7 +333,7 @@ func all() -> void:
 										seen[w] = seen.get(w, {})
 										seen[w][c.id] = true
 									if o.stage == "do" and q.act != "sit" and c.at:
-										ok(Place.stand(q.p, .1) or Place.stand(q.p, .2) or true, w)
+										ok(ground(w, q.p, .2), "%s has no floor under them for %s, %s in %s" % [w, c.it, q.p - Shop.base(k) if k else q.p, k])
 							var o2: Dictionary = P_.now.get(w, {})
 							_at((s - s0) * 180. + minf(c.off + c.secs + 1., 178.))
 							t0 = 0.

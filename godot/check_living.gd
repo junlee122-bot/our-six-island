@@ -220,9 +220,10 @@ func customer() -> void:
 		m.end_talk()
 	ok("then the rest of it", until(func(): return stage() == "hear" and body().fig.tool_k in w.lie, 5.) and L.now[W].i == i)
 	jumps = true
+	var saw = m.bond.of(W).said.get("button_saw", "never") # a day when you did see it through stays as it was
 	go_out()
 	run(.3)
-	ok("you leave before the end: she is at her counter, and you have seen nothing of it", home_() and stage() == "" and not m.bond.of(W).said.has("button_saw"))
+	ok("you leave before the end: she is at her counter, and you have seen nothing of it today", home_() and stage() == "" and str(saw) != str(Purse.day()) and str(m.bond.of(W).said.get("button_saw", "never")) == str(saw))
 	m.shop._move("clothes")
 	m.P.p = Shop.base("clothes") + Vector2(-.8, 2.2)
 	L.room = "clothes"

@@ -98,7 +98,7 @@ func host(k: String) -> Dictionary:
 ## Whoever keeps a counter goes in at night, and the shop stays open; those who work under the sky are at home every other night, so that the island never empties.
 static func where(m: Node3D, who: String):
 	var t: String = m.sky.time
-	var odd := Purse.day() % 2 == 1
+	var odd := Days.isle(m) % 2 == 1
 	if who in m.FRIENDS:
 		return null
 	if who == "nasera" and t != "night" and Feast.rests() and not (m.story and (m.story.running() or m.story.ready(who) or m.story.arrival.stage or m.story.arrival.old)): # her day off, and she says no more about it than the board by the door

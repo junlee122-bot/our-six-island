@@ -48,7 +48,7 @@ func minute() -> float:
 	return {day = 8., dusk = 36., night = 50.}[t]
 ## Who stays open tonight.
 func late() -> Array:
-	var d: int = int(floor(main.net.now() / Net.DAYS)) + Kst.day() if main.net.url else Kst.day()
+	var d: int = int(floor(main.net.now() / Net.DAYS)) + Days.isle(main) if main.net.url else Kst.day()
 	return ROTA[posmod(d, ROTA.size())]
 ## They stand at the counter in the night as well, unless they have something to tell you, which waits in their own room.
 func stays(who: String) -> bool:
@@ -73,7 +73,7 @@ func asks(who: String, mode: String) -> String:
 	return state(who) if KEEPERS.has(who) and mode in KEEPERS[who].modes else ""
 func word(who: String, why: String) -> String: # in their own words; the same the whole day
 	var l: Array = KEEPERS[who][why]
-	return l[posmod(Kst.day() + int(minute() / 20.), l.size())]
+	return l[posmod(Days.isle(main) + int(minute() / 20.), l.size())]
 ## Seconds until they open again; -1 when nobody can say.
 func till(who: String) -> float:
 	if not main.net.url:

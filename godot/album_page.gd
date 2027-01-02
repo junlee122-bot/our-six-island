@@ -314,11 +314,13 @@ static func _print(b: Book, p: Control, q: Dictionary, r: Rect2, warm := false) 
 	elif r.size.x > 200.:
 		_say(b, p, "인화하는 중이에요", Rect2(r.position.x, r.get_center().y - 18, r.size.x, 36), 22)
 	if warm and b.main.stamps.glows(q.id):
-		var g := GiftPage.Glow.new()
-		g.name = "Glow"
-		g.position = r.position
-		g.size = r.size
-		p.add_child(g)
+		evening(p, r)
+static func evening(p: Control, r: Rect2) -> void:
+	var g := GiftPage.Glow.new()
+	g.name = "Glow"
+	g.position = r.position
+	g.size = r.size
+	p.add_child(g)
 static func _which(n: int) -> String:
 	return "큰 액자" if n == 1 else "작은 액자 %d" % (n - 1)
 

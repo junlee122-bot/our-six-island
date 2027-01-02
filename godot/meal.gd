@@ -329,7 +329,10 @@ static func beside(dish: String) -> String:
 	return {braised = "mackerel", compote = "honey"}.get(dish, "")
 ## Cut, or stirred: when the hands have finished. If a friend was a moment quicker it is done all the same.
 func _done(id: String, k: String) -> void:
+	var who := me()
 	main.shared.ask(id, k, "", func(why):
+		if who != me():
+			return
 		if why in ["far", "not here"]:
 			main.toast("섬에 닿지 않았어요. 재료는 그대로 있어요")
 		elif k == "stir" and find(id) and ready(find(id)):
@@ -429,9 +432,11 @@ func _eat(dt: float) -> void:
 	var o := eating
 	eating = {}
 	main.P.fig.smile = 3.
-	main.stamps.did("S29")
-	if o.id:
+	var who := me()
+	if o.id: # eaten is what the island has written down; the stamp for it looks at that as well (stamps.gd proof)
 		main.shared.ask(o.id, "eat", "", func(why):
+			if who != me():
+				return
 			if why in ["far", "not here"]:
 				main.toast("섬에 닿지 않았어요. 그릇은 그대로 있어요")
 			elif why == "":

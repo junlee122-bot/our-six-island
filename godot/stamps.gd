@@ -50,7 +50,7 @@ static func clean(o) -> Dictionary: # what it does not know, of a newer game, st
 		for id in o.new:
 			if id is String and not id in c.get("new", []) and (c.get("got", {}).has(id) or c.get("gifts", {}).has(id)):
 				c.get_or_add("new", []).append(id)
-	for k in ["wish", "leaf", "front"]:
+	for k in ["wish", "leaf", "front", "last"]:
 		if o.get(k) is String and o[k]:
 			c[k] = o[k]
 	if num.call(o.get("cover")) and int(o.cover) > 0:
@@ -98,8 +98,13 @@ func proof(id: String):
 			return -1 if m.get("farm", {}).get("more", {}) or m.get("farm", {}).get("odd", []) else null
 		"S25": # the odd one is known only to whoever took it in
 			return -1 if m.get("farm", {}).get("odd", []) else null
+		"S29": # a bowl that was eaten out and written down, alone or with the others; and however late the island's answer comes
+			return _first(m.get("deeds", {}), _ate.bind(m.get("deeds", {})), true)
 		"S31":
 			return -1 if m.get("first", "") in ["plain", "done"] else null
+		"S50": # you stand in it, and the island has it: on coming back as well as there and then
+			var d: Array = main.album.mine.filter(func(q): return q.get("with") is Array and main.me.who in q.with).map(func(q): return Kst.at(float(q.at) / 1000.) if q.get("at") is float or q.get("at") is int else -1) if main.album.heard else []
+			return d.min() if d else null
 		"S38":
 			var d: Array = m.get("snaps", []).filter(func(q): return q.get("o", false)).map(func(q): return int(q.d))
 			return d.min() if d else null
@@ -111,8 +116,10 @@ func proof(id: String):
 			var d: Array = m.get("errand", {}).get("done", {}).values().map(func(q): return int(q[0]))
 			return d.min() if d else null
 	return null
-static func _first(met: Dictionary, is_it: Callable):
-	var d := met.keys().filter(is_it).map(func(k): return int(met[k]))
+static func _ate(id: String, l: Dictionary) -> bool:
+	return id.begins_with("meal-") or id.begins_with("plate-") or id.begins_with("soup-") and l[id].get("v") in ["warm", "kept"]
+static func _first(met: Dictionary, is_it: Callable, deeds := false):
+	var d := met.keys().filter(is_it).map(func(k): return int(met[k].get("day", k.get_slice("-", 1) if k.begins_with("soup-") else -1)) if deeds else int(met[k]))
 	return d.min() if d else null
 
 # ---- and how it comes to be there
@@ -127,7 +134,7 @@ func look() -> bool:
 		if not has(id):
 			var d = proof(id)
 			if d != null:
-				var old: bool = before or id == "S20" # the museum's book comes from the island a little later than the page
+				var old: bool = before or id == "S20" or id in ["S29", "S50"] and d != Purse.day() # the museum's book comes from the island a little later than the page, and so do pictures and bowls
 				_put(id, d if old or d >= 0 else Purse.day(), old)
 				any = true
 	return _gifts() or any
@@ -141,10 +148,12 @@ func did(id: String) -> void:
 func _put(id: String, day: int, before: bool) -> void:
 	var m := _mine()
 	m.get_or_add("got", {})[id] = [day, int(before)]
+	m.last = id # which came last: two of one day cannot be told apart, and a page that has been elsewhere comes back in another order
 	_new(id)
 	if m.get("wish", "") == id:
 		m.erase("wish")
 	stir = true
+	_faces()
 func _new(id: String) -> void:
 	if not id in _mine().get_or_add("new", []):
 		_mine().new.append(id)
@@ -200,15 +209,20 @@ func front() -> String: # the one you chose, or the newest
 	var f: String = mine().get("front", "")
 	if f and has(f) and not about(f).is_empty():
 		return f
+	f = mine().get("last", "")
+	if f and has(f) and not about(f).is_empty():
+		return f
 	var l: Array = mine().get("got", {}).keys().filter(func(i): return not about(i).is_empty())
 	return l[-1] if l else ""
 func stand(id: String) -> void:
 	if gift(30) and has(id):
 		_mine().front = id
 		main.keep()
-		for it in main.haul.all:
-			if it.k == "stampbox" and it.who == main.me.who:
-				mark(it.n)
+		_faces()
+func _faces() -> void: # the box that stands at home shows at once what the page shows
+	for it in main.haul.all if main.haul else []:
+		if it.k == "stampbox" and it.who == main.me.who and is_instance_valid(it.n):
+			mark(it.n)
 ## Where the box is: "room" when it stands at home, "store" in the store room, "" when it is only in the notebook.
 func box_at() -> String:
 	var h: Dictionary = main.homes.of(main.me.who)
@@ -236,8 +250,11 @@ func mark(n: Node3D) -> void:
 		l.modulate = StampPage.ink(about(f).g)
 func glows(id: String) -> bool:
 	return gift(40) and id in mine().get("glow", [])
+## The pictures of your own that really have the evening around them now. A view to try it on is none, nor is one that has been taken out of the album.
+func lit() -> Array:
+	return main.snap.mine().filter(func(q): return glows(q.id)).map(func(q): return q.id)
 func glow(id: String) -> void: # on, and off again: the picture itself is not touched
-	if not gift(40):
+	if not gift(40) or not glows(id) and not main.snap.mine().any(func(q): return q.id == id):
 		return
 	if glows(id):
 		mine().glow.erase(id)
@@ -314,7 +331,7 @@ const SHOWN := {
 		picks = [["응, 열어 봐", "칸이 얌전하네. 경첩도 안 운다."], ["오늘은 겉만 봐 줘", "그래. 겉만 봐도 안다. 잘 짰다."]]},
 	dami = {ask = "노을빛 사진 보여 주기", clip = "span", say = ["제일 바깥이 따뜻하니까 안쪽 빛이 더 잘 보여요."], then = ["그때 그 색, 오늘은 유리에 걸렸어요."]}}
 func carries(who: String) -> bool:
-	return {lux = cover(), valkyrie = gift(30) and box_at() != "room", dami = gift(40) and not mine().get("glow", []).is_empty()}.get(who, false)
+	return {lux = cover(), valkyrie = gift(30) and box_at() != "room", dami = gift(40) and not lit().is_empty()}.get(who, false)
 func _prop(who: String) -> Node3D:
 	if who == "lux":
 		return Goods.make("wavebook")
@@ -326,7 +343,7 @@ func _prop(who: String) -> Node3D:
 		mark(n)
 		hold.add_child(n)
 		return hold
-	var id: String = mine().glow[-1]
+	var id: String = lit()[-1]
 	var q: Array = main.snap.mine().filter(func(x): return x.id == id)
 	var w := MeshInstance3D.new()
 	w.mesh = QuadMesh.new()

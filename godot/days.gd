@@ -91,9 +91,12 @@ func _init(story: Story) -> void:
 		WAYS = JSON.parse_string(FileAccess.get_file_as_string("res://words/ways.json"))
 
 # ---- what is on today
-## The island's day, the same for all: it begins at five in the morning.
+## The island's day, the same for all: it begins at five in the morning. Kst.day() is yours, and may be one ahead for the sake of what is given once a day;
+## with others about, what everybody sees goes by this one alone.
+static func isle(m: Node3D) -> int:
+	return Kst.ahead + Kst.at(Kst.now()) if m.net.url else Kst.day()
 func day() -> int:
-	return Kst.day()
+	return isle(main)
 ## Two things a day: two who chat and one alone, or, every third day, two each by themselves. In fourteen days or so it has been everybody's turn.
 static func today(d: int) -> Array:
 	var names: Array = SOLO.keys()

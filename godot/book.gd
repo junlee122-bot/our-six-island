@@ -97,6 +97,7 @@ func close() -> void:
 	if trial or main.change.is_valid(): # closed in the middle of the turn: what you chose is on, what you only tried is off
 		main.as_is()
 	trial = {}
+	GiftPage.trial = false
 	main.purse.last = []
 	main.keep()
 	main.book_closed(mode, done)
