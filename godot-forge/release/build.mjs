@@ -26,6 +26,7 @@ import { entries } from './pck.mjs';
 import { called, machines, rewrite, unzip, zip } from './zip.mjs';
 import { twin, within } from './where.mjs';
 import { home } from './lan.mjs';
+import { stale } from '../from.mjs';
 
 // Where each one keeps its saves. These names never change again: whoever renames one takes everybody's island away.
 // The test one is called after the first build that was handed out, and stays so in every later test build.
@@ -86,6 +87,7 @@ if (PATCH) {
 // ---- a copy, with its own settings
 const lack = BAKED.filter((f) => !existsSync(join(game, f)));
 if (lack.length) stop(`구워 둔 것이 빠졌어요: ${lack.join(', ')}. godot/README.md의 순서대로 먼저 구워 주세요.`);
+const old = await stale(); if (old.length) stop(`구워 둔 것이 지금 코드와 달라요: ${old.map(([part, why]) => `${part} (${why})`).join(', ')}. 다시 구운 뒤에 만들어 주세요 (node godot-forge/from.mjs가 알려 줘요).`);
 const work = mkdtempSync(join(tmpdir(), 'moshi-build-')), copy = join(work, 'godot'); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1)); process.on('exit', () => rmSync(work, { recursive: true, force: true })); // however it ends: it is four hundred megabytes
 const run = (args, dir = copy) => { const r = spawnSync(godot, ['--headless', '--path', dir, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 }); return { code: r.status, out: (r.stdout ?? '') + (r.stderr ?? '') }; };
 let bad = 0; const ok = (what, yes, more = '') => { if (!yes) bad++; console.log(yes ? '  ok   ' : 'PROBLEM', what, yes ? '' : more); };

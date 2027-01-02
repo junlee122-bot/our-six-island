@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import path from 'node:path';
 import { twin, within } from './where.mjs';
 import { paper } from './lan.mjs';
+import { PARTS, mark, stale } from '../from.mjs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +34,10 @@ const w = JSON.parse(fs.readFileSync(path.join(at, 'want.json'))); console.log('
     ok('no game to hand out for an address about the house', /집 안에서만 통하는/.test(make('https://192.168.0.9:1'))); ok('no practice game for one out in the world', /집 안 주소로만/.test(make('https://example.com', '--practice', crt)));
     ok('and none for friends alone or for the real island', ['solo', 'main'].every((w) => /--for test와 함께/.test(spawnSync(process.execPath, [join(here, 'build.mjs'), godot, '--for', w, '--dirty', '--practice', crt], { encoding: 'utf8' }).stderr))); ok('nothing was made of it', !existsSync(join(dir, 'drill')));
     const from = join(dir, '한 글', 'a'); mkdirSync(join(from, 'b'), { recursive: true }); writeFileSync(join(from, 'b/글.txt'), '모시'); writeFileSync(join(from, 'no'), ''); twin(from, join(dir, '사 본'), (f) => !f.endsWith('no')); ok('a folder is copied whole, whatever it is called', readFileSync(join(dir, '사 본/b/글.txt'), 'utf8') === '모시' && !existsSync(join(dir, '사 본/no')));
+  }
+  { // what was baked from older drawings is not handed out
+    const at = join(dir, 'older'), say = (part, from) => writeFileSync(join(at, PARTS[part][1]), JSON.stringify({ from })), names = async () => (await stale(at)).map((q) => q[0]).join(); for (const d of ['baked', 'goods']) mkdirSync(join(at, d), { recursive: true });
+    ok('nothing says what it was baked from', (await names()) === 'island,rooms,goods'); for (const part in PARTS) say(part, await mark(PARTS[part][0])); ok('all of today', (await names()) === ''); say('rooms', 'f00d'); ok('the rooms are older', (await names()) === 'rooms'); ok('and here they are as they should be', !(await stale()).length);
   }
   // ---- where things lie: as Windows writes it, and through links
   { const W = path.win32, really = (f) => W.resolve(f), R = 'C:\\games\\모시'; for (const [f, yes] of [[R, true], [R + '\\build\\k.pem', true], ['c:\\GAMES\\모시\\k.pem', true], [R + '/release/k.pem', true], ['C:\\games\\모시-열쇠\\k.pem', false], ['C:\\games\\k.pem', false], ['D:\\games\\모시\\k.pem', false], [R + '\\..k\\k.pem', true]]) ok(`${f}: ${yes ? 'inside' : 'outside'}`, within(R, f, W, really) === yes);

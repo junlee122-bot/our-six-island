@@ -64,6 +64,7 @@
 ```
 node godot-forge/moshi/forge.mjs <크로미움> godot/raw   # 섬 모양 만들기
 godot --headless --path godot --script bake.gd     # 장면 굽기
+node godot-forge/from.mjs                          # 구워 둔 섬, 방, 물건이 지금 코드로 구운 것인지 (다르면 나눠 줄 판을 만들지 않는다)
 godot --headless --path godot --script check.gd    # 모든 길 걸어 보기
 godot --headless --path godot --script check_land.gd  # 섬을 다시 만든 뒤: 나무와 바위 4,047개가 제자리인지, 감나무 다섯 자리
 node godot-forge/check_signs.mjs <크로미움> [godot/raw]  # 간판 53개가 모두 우리 글꼴인지

@@ -168,7 +168,8 @@ static func _look(b: Book, p: Control, L: RoomLooks, q: Dictionary, title: Strin
 		elif L.put(q, o, some, at == "back"):
 			done_ = at != "back"
 			at = ""
-			main.toast("방을 바꿨어요. 방금 전으로 돌릴 수 있어요" if done_ else "방금 전 모습으로 돌려놓았어요")
+			if not done_: # the leaf itself says the other
+				main.toast("방금 전 모습으로 돌려놓았어요")
 		elif L.plan(q).hash() != o.hash():
 			main.toast("그사이 방이 바뀌었어요. 다시 봐 주세요")
 		else:

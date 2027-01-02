@@ -39,11 +39,19 @@ func load_raw(name: String) -> void:
 	bin = FileAccess.get_file_as_bytes("res://raw/%s.bin" % name)
 	made = {}
 
+## Written down, and then let go of: what was put together here is nobody else's, and would still lie about when the work is done.
 func save(root: Node, path: String) -> void:
 	_own(root, root)
 	var ps := PackedScene.new()
 	ps.pack(root)
 	print(path, " ", ResourceSaver.save(ps, path, ResourceSaver.FLAG_COMPRESS))
+	root.free()
+
+## Which drawings it was baked from (godot-forge/from.mjs): release/build.mjs hands out nothing that is older than they are.
+func from(name: String, folder: String) -> void:
+	var f := FileAccess.open("res://%s/from-%s.json" % [folder, name], FileAccess.WRITE)
+	f.store_string(JSON.stringify({from = str(j.get("from", ""))}))
+	f.close()
 
 func _own(n: Node, root: Node) -> void:
 	for c in n.get_children():
@@ -144,6 +152,7 @@ func _init() -> void:
 		o[k] = j[k]
 	var t := FileAccess.open("res://baked/land.json", FileAccess.WRITE)
 	t.store_string(JSON.stringify(o))
+	from("island", "baked")
 	if "island" in OS.get_cmdline_user_args(): # only the land and what stands on it: `-- island`
 		t.close()
 		leans()
@@ -376,12 +385,13 @@ func rooms() -> void:
 			n.set_meta("k", "sign")
 			n.set_meta("t", texture("r%d.png" % int(s.t)))
 			root.add_child(n)
-		save(root, "res://baked/room-%s.scn" % id)
 		o[id] = {glows = q.glows, places = q.places, rails = q.rails, forms = q.forms, fire = q.fire, mirrors = q.mirrors, seats = q.seats, more = q.more, out = q.out}
 		o[id].floor = floor_of(root, q.rails, q.forms, q.more.get("pool", []))
+		save(root, "res://baked/room-%s.scn" % id)
 	var t := FileAccess.open("res://baked/rooms.json", FileAccess.WRITE)
 	t.store_string(JSON.stringify(o))
 	t.close()
+	from("rooms", "baked")
 
 ## A map of the floor seen from above: each square its height in centimetres, 255 where something stands or there is no floor.
 const SQUARE := .08
@@ -614,6 +624,7 @@ func goods() -> void:
 		for c in j.goods[id]:
 			r.add_child(inst(c.k, int(c.m)))
 		save(r, "res://goods/%s.scn" % id)
+	from("goods", "goods")
 	figurehead()
 
 ## The head of 요동이 as he is, cut off at the neck, for the bow of 민재's boat (godot-forge/goods/boats.js). His picture stays with him.
@@ -742,3 +753,4 @@ func leans() -> void:
 	var f := FileAccess.open("res://baked/leans.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify({walls = walls, trunks = trunks, flowers = flowers, bushes = bushes}))
 	f.close()
+	isle.free()

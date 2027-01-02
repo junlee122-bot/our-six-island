@@ -36,6 +36,7 @@
 - 얼굴만 다시 구우려면 `bake.gd -- people faces`(약 3분). 얼굴마다 눈을 감았을 때 쓸 매끈한 살결 방향을 함께 적는다.
 - 나무와 덤불의 철(물듦, 낙엽, 앙상한 가지)만 다시 구우려면 `bake.gd -- season`.
 - 기댈 곳, 꽃, 덤불의 자리는 섬을 다시 구울 때 함께 적힌다(`bake.gd -- leans`만 따로 할 수도 있다).
+- 구운 섬·방·물건에는 무엇으로 구웠는지가 적힌다(`from-*.json`). `node godot-forge/from.mjs`가 지금 코드와 맞는지 알려 주고, 다르면 `release/build.mjs`가 나눠 줄 판을 만들지 않는다.
 
 ```
 node godot-forge/goods/forge.mjs <크로미움> godot/raw && godot --headless --path godot --script bake.gd -- goods
