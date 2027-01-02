@@ -137,6 +137,7 @@ func read(i: String) -> void:
 	var q: Dictionary = book().next.get(i.trim_prefix("next-"), {}) if i.begins_with("next-") else book().got.get(i, {})
 	if q and not q.get("read", false):
 		q.read = true
+		main.stamps.did("S42")
 		main.keep()
 
 # ---- to a friend

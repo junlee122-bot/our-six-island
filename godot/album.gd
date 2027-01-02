@@ -74,6 +74,7 @@ func hear(o, all := false) -> void:
 				shoot.forget(id)
 		if was and not had.has(was.id) and mine.any(func(q): return q.id == was.id):
 			taken = was.id
+			main.stamps.did("S50")
 			was = {}
 	if o.has("wall"):
 		var l := _list(o.wall)

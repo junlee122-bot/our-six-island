@@ -82,6 +82,8 @@ func give(l: Array) -> void:
 			if wants(k) and not p.museum.has(k) and p.use(k, 1):
 				p.museum[k] = main.me.who
 				got.append(k)
+		if got:
+			main.stamps.did("S20")
 		main.shop.room.fill(all())
 		main.keep()
 		_thank(got, [])
@@ -127,6 +129,8 @@ func _settled(g: Dictionary, got: Array) -> void:
 	_thank(got.filter(func(k): return not Goods.about(str(k)).is_empty()), back.map(func(q): return q[0]))
 	g.l = back
 	g.home = true
+	if got:
+		main.stamps.did("S20")
 	_home(g)
 func _home(g: Dictionary) -> void:
 	t = 0.

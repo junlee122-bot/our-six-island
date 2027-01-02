@@ -9,11 +9,13 @@ const LEAVES := ["bag", "fish", "folk", "mail", "diary", "parcel", "stamps"] # w
 const REST := 1.5 # how long a seat is sat on before it was a rest
 static var book := {}
 var main: Node3D
+var eyes: StampEyes
 var page: Dictionary # the page that was looked through last: on another, whatever is found was there before
 
 func _init(m: Node3D) -> void:
 	main = m
 	words()
+	eyes = StampEyes.new(self)
 static func words() -> Dictionary:
 	if book.is_empty():
 		book = JSON.parse_string(FileAccess.get_file_as_string("res://words/stamps.json"))
@@ -23,6 +25,9 @@ static func about(id: String) -> Dictionary:
 		if q.id == id:
 			return q
 	return {}
+## Whether it can be done on this very day: one of them needs the island's own server.
+func ready(id: String) -> bool:
+	return id != "S50" or main.album.up()
 static func open_() -> Array: # those that can be had in this game
 	return words().l.filter(func(q): return q.has("how")).map(func(q): return q.id)
 static func clean(o) -> Dictionary: # what it does not know, of a newer game, stays as it is
@@ -77,6 +82,26 @@ func proof(id: String):
 		"S41":
 			var d: Array = m.bond.values().filter(func(r): return int(r.get("met", -1)) >= 0).map(func(r): return int(r.met))
 			return d.min() if d else null
+		"S17":
+			return _first(m.get("met", {}), func(k): return k == "fossil")
+		"S20":
+			return -1 if main.hall.known() and main.hall.kinds().any(func(k): return main.me.who in main.hall.who(k)) else null
+		"S24":
+			return -1 if m.get("farm", {}).get("more", {}) or m.get("farm", {}).get("odd", []) else null
+		"S25": # the odd one is known only to whoever took it in
+			return -1 if m.get("farm", {}).get("odd", []) else null
+		"S31":
+			return -1 if m.get("first", "") in ["plain", "done"] else null
+		"S38":
+			var d: Array = m.get("snaps", []).filter(func(q): return q.get("o", false)).map(func(q): return int(q.d))
+			return d.min() if d else null
+		"S42":
+			return -1 if m.post.box.any(func(q): return q.get("read", false)) else null
+		"S43":
+			return -1 if m.get("errand", {}).get("done", {}) or m.get("errand", {}).get("on", {}) else null
+		"S44":
+			var d: Array = m.get("errand", {}).get("done", {}).values().map(func(q): return int(q[0]))
+			return d.min() if d else null
 	return null
 static func _first(met: Dictionary, is_it: Callable):
 	var d := met.keys().filter(is_it).map(func(k): return int(met[k]))
@@ -94,7 +119,8 @@ func look() -> bool:
 		if not has(id):
 			var d = proof(id)
 			if d != null:
-				_put(id, d if before or d >= 0 else Purse.day(), before)
+				var old: bool = before or id == "S20" # the museum's book comes from the island a little later than the page
+				_put(id, d if old or d >= 0 else Purse.day(), old)
 				any = true
 	return _gifts() or any
 ## Something you have just done that leaves no other trace.
@@ -159,6 +185,7 @@ var sat := 0.
 var slept := false # in your own bed, and not yet out of it; a friend's bed is a friend's
 func run(dt: float) -> void:
 	if main.title.visible:
+		eyes.run(dt)
 		was_id = main.shop.id
 		door = []
 		sat = 0.
@@ -171,6 +198,7 @@ func run(dt: float) -> void:
 			main.keep()
 	_door()
 	_seat(dt)
+	eyes.run(dt)
 	if main.nap.step in ["asleep", "stir", "up"]:
 		slept = main.homes.mine()
 	elif main.nap.step == "" and slept: # and up, with a yawn or without

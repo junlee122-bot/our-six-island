@@ -64,9 +64,12 @@ func unlock(what: String, id: String) -> bool:
 func dress(what: String, id: String) -> bool:
 	if not mine() or not has_look(what, id):
 		return false
+	var was: bool = of(main.me.who).look.get(what) == id
 	of(main.me.who).look[what] = id
 	papered()
 	main.keep()
+	if what in ["wall", "floor"] and not was:
+		main.stamps.did("S36")
 	return true
 static func cloth_on(mt: ShaderMaterial, o: Dictionary) -> void:
 	mt.set_shader_parameter("kind", o.kind)
@@ -586,6 +589,7 @@ func take_out(k: String) -> bool:
 	_stand(k, spot, 0.)
 	papered()
 	note()
+	main.stamps.did("S34")
 	return true
 func put_away(it: Dictionary) -> void:
 	if it.get("room", "") != here or it.who != main.me.who:
@@ -669,7 +673,10 @@ func use() -> void:
 				main.shop.say(Haul.KINDS[it.k].name, "딸깍. 창밖이 조금 더 잘 보여요." if dark else "딸깍. 방이 조금 포근해졌어요."), .95)
 	else:
 		var o: Array = TOUCH[it.k]
-		main.play._work(o[1], func(): main.shop.say(Haul.KINDS[it.k].name, main.shop.next("own_" + it.k, o[3])), o[2])
+		main.play._work(o[1], func():
+			if it.k == "fireplace":
+				main.stamps.did("S07")
+			main.shop.say(Haul.KINDS[it.k].name, main.shop.next("own_" + it.k, o[3])), o[2])
 ## The kitchen of this home, whoever's it is, or {}.
 func pot() -> Dictionary:
 	for it in main.haul.all if here else []:

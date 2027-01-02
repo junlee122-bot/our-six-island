@@ -444,6 +444,8 @@ func doing(k: String) -> bool:
 		look(Vector2(P.p.x - base(id).x if k in ["drawer", "stamps"] else o[3][0], o[3][1]))
 		main.presents.did({p_cups = "cups"}.get(k, k))
 		main.play._work(o[1], func():
+			if k in ["j_pot", "stove"]:
+				main.stamps.did("S27")
 			if k == "model" and main.story.stay.may_flip():
 				main.story.stay.flip()
 			else:
@@ -527,6 +529,7 @@ func doing(k: String) -> bool:
 			look(Vector2(-2.3, -2.1))
 			main.play._work("stir", Callable())
 			main.play.job.after = func():
+				main.stamps.did("S27")
 				P.act = "eat"
 				P.fig.serve("broth")
 				P.want = main.c.yaw + .5
@@ -553,7 +556,9 @@ func doing(k: String) -> bool:
 				main.toast("보리차예요. 아홉 잔이 저마다 색이 달라요"), .9)
 		"hearth":
 			look(Vector2(0., .05))
-			main.play._work("warm", func(): P.fig.smile = 3., 1.6)
+			main.play._work("warm", func():
+				P.fig.smile = 3.
+				main.stamps.did("S07"), 1.6)
 		"stage":
 			main.glide(base(id) + (Vector2(.35, -3.55) if id == "hall" else Vector2(2.3, -1.75)))
 			main.play.pick_n = 0
@@ -588,10 +593,14 @@ func doing(k: String) -> bool:
 			if f:
 				look(Vector2(room.cases[f][0].x, room.cases[f][0].z))
 				var who: Array = main.hall.who(f)
+				if who and main.hall.kinds().all(main.hall.has): # nothing is left to bring
+					main.stamps.did("S20")
 				say(Goods.about(f).name if who else "빈 받침", "%s %s, %s." % [Goods.about(f).say, "처음 가져온 이웃" if who.size() == 1 else "처음 무렵에 함께 맡긴 이웃", Hall.names(who, main.NAMES)] if who else "전시 기록을 확인하고 있어요." if not main.hall.known() else "무엇이 올까요? 새로운 것을 찾으면 베아트리스에게 맡겨 보세요.")
 		"warm":
 			look(Vector2(-3.7, -1.9))
-			main.play._work("warm", func(): P.fig.smile = 3., 1.6)
+			main.play._work("warm", func():
+				P.fig.smile = 3.
+				main.stamps.did("S07"), 1.6)
 		"bread":
 			look(Vector2(P.p.x - base(id).x, -1.2))
 			main.play._work("door", Callable())

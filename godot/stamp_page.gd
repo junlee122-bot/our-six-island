@@ -60,7 +60,7 @@ static func draw(b: Book) -> void:
 		var q: Dictionary = l[i]
 		var r := Rect2(44 + (i % 5) * 118, 174 + (i / 5) * 156, 110, 148)
 		var done: bool = got.has(q.id)
-		var can: bool = q.has("how")
+		var can: bool = q.has("how") and s.ready(q.id)
 		var k := b._cell(p, r, pick == q.id, func(): pick = "" if pick == q.id else q.id; b.draw_all())
 		k.name = q.id
 		if can or done:
@@ -139,7 +139,7 @@ static func _last(b: Book, p: Control, s: Stamps, got: Dictionary) -> void:
 	var w: String = s.mine().get("wish", "")
 	FolkPages.plate(b, p, Rect2(712, 556, 584, 3), Book.RULE, 1)
 	b._words(p, "다음에 해 보고 싶은 것", Rect2(716, 574, 500, 36), 24, Book.INK, false, true)
-	if w and Stamps.about(w).has("how"):
+	if w and Stamps.about(w).has("how") and s.ready(w):
 		art(p, w, false, Rect2(716, 616, 92, 92))
 		b._words(p, Stamps.about(w).name, Rect2(830, 624, 440, 32), 23, Book.INK)
 		b._words(p, Stamps.about(w).how, Rect2(830, 660, 460, 28), 19, Book.SOFT)
@@ -147,7 +147,7 @@ static func _last(b: Book, p: Control, s: Stamps, got: Dictionary) -> void:
 		b._words(p, "왼쪽에서 하나 골라 두면 여기에 적혀요. 안 골라도 괜찮아요.", Rect2(716, 622, 570, 30), 19, Book.SOFT)
 static func _one(b: Book, p: Control, s: Stamps, q: Dictionary) -> void:
 	var got: Array = s.mine().get("got", {}).get(q.id, [])
-	var folded: bool = not q.has("how") and got.is_empty()
+	var folded: bool = not (q.has("how") and s.ready(q.id)) and got.is_empty()
 	var disc := FolkPages.plate(b, p, Rect2(898, 90, 210, 260) if folded else Rect2(868, 84, 270, 270), Book.CELL, 22 if folded else 135)
 	b._words(p, q.name, Rect2(700, 370, 610, 60), 42, Book.INK, true, true)
 	if folded:
@@ -155,7 +155,7 @@ static func _one(b: Book, p: Control, s: Stamps, q: Dictionary) -> void:
 		ear.size = disc.size
 		disc.add_child(ear)
 		b._words(p, "이 칸은 아직 접어 두었어요.", Rect2(700, 446, 610, 34), 23, Book.INK, true)
-		b._words(p, "섬에 그 일이 생기면 펴질 거예요. 지금은 할 수 없어요.", Rect2(700, 486, 610, 34), 20, Book.SOFT, true)
+		b._words(p, "섬 서버에 닿은 날에 펴져요." if q.has("how") else "섬에 그 일이 생기면 펴질 거예요. 지금은 할 수 없어요.", Rect2(700, 486, 610, 34), 20, Book.SOFT, true)
 		return
 	art(disc, q.id, not got.is_empty(), Rect2(28, 28, 214, 214))
 	if got:

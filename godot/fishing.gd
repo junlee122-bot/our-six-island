@@ -373,6 +373,7 @@ func step(dt: float) -> void:
 				_ring(hook, .35)
 			if t > bite_at:
 				_go("bite")
+				main.stamps.did("S11")
 		"bite":
 			if bot and t > .3:
 				press()

@@ -343,6 +343,7 @@ func feed(c: int) -> void:
 		if now.is_empty() or fed(now) or main.play.ripe(now) or not main.purse.use("compost", 1):
 			return
 		own().more[key(now)] = 1
+		main.stamps.did("S24")
 		main.keep()
 		main.play.lay(), 1.1)
 	main.play.job.crumbs = Vector2(q[1], q[2])

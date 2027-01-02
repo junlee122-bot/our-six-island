@@ -313,6 +313,7 @@ static func read(b: Book, q: Dictionary, i: int) -> void:
 	b.sel = i
 	if not q.read:
 		q.read = true
+		b.main.stamps.did("S42")
 		if cushion(q) and b.main.story.seat():
 			b.main.toast("양털 구름 방석을 집 창고에 넣어 두었어요")
 		b.main.keep()

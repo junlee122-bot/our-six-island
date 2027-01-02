@@ -167,6 +167,8 @@ func buy(k: String) -> bool:
 	else:
 		main.purse.mine().beom -= cost(k)
 		gain(packet(k))
+		if CROPS.get(k, {}).has("when"):
+			main.stamps.did("S23")
 		return true
 	return false
 func at_work() -> bool: # right at the bench or the pot: work comes before talk
@@ -459,6 +461,8 @@ func sow(k := "") -> void:
 		elif crop_at(at, .5) < 0 and main.purse.mine().crops.size() < PLOTS and main.purse.use(k, 1):
 			main.presents.did("sown")
 			main.purse.mine().crops.append([c, snappedf(at.x, .01), snappedf(at.y, .01), Purse.day(), false])
+			if CROPS[c].has("when"):
+				main.stamps.did("S23")
 			main.keep()
 			lay(), .95)
 	job.clods = at
@@ -541,6 +545,7 @@ func harvest(i: int) -> void:
 		if odd[1]:
 			main.toast("%s 처음 만났어요! 모양을 그웬에게 보여 줘도 좋겠어요" % Talk.object(Field.ODD[k][0]))
 		field.reaped()
+		main.stamps.did("S25")
 		main.keep()
 		if SOIL.get(k, 0):
 			clods(at, SOIL[k])
@@ -730,6 +735,9 @@ func make_(of: Dictionary, where: String, clips_: Array) -> void:
 			if where == "kitchen":
 				main.knack.cooked(k)
 			gain(k)
+			if where == "kitchen":
+				main.stamps.did("S27")
+				main.stamps.did("S28")
 			main.toast(Goods.about(k).name + "! " + Goods.about(k).say)
 			_work("peep", func(): P.fig.give_prop(null), 2.75)
 			show_(k, 1.05)

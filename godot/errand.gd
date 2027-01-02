@@ -168,6 +168,7 @@ func answer(k: String) -> void:
 			asking = ""
 			if k == "err_no":
 				mine().skip = Purse.day()
+				main.stamps.did("S43")
 				main.keep()
 			main.show_lines([words()[i].later], main.choices)
 		"err_yes":

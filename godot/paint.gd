@@ -80,6 +80,7 @@ func put(want: Dictionary, price: int) -> bool:
 		p.on[k] = want[k]
 	m.beom -= c
 	m.paint = p
+	main.stamps.did("S37")
 	lay(main.FRIENDS.find(main.me.who), p.on)
 	main.keep()
 	return true

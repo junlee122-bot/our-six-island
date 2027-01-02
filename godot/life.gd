@@ -527,6 +527,7 @@ func answer(who: String) -> void:
 		main.end_talk()
 		return
 	now[who].with = true
+	main.stamps.did("S43")
 	if not w.has("tries"):
 		main.show_lines(w.so, main.end_talk)
 		return

@@ -710,6 +710,7 @@ func answer(who: String) -> void:
 		main.end_talk()
 		return
 	o.with = true
+	main.stamps.did("S43")
 	o.stop = maxf(o.stop, clock()[2] + 9. + (SLOT if moment() > o.n else 0.)) # a little longer, for the two of you
 	main.show_lines(o.c.d.so if o.c.src == "own" and o.c.d.has("so") else line(who, "join"), func():
 		_said(who)["j:" + o.c.id] = Purse.day()

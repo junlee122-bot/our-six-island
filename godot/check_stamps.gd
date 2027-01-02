@@ -1,8 +1,9 @@
 extends SceneTree
-## The stamps of the notebook (design paper 55): what an older page bears out and what it does not, each of the ten done by hand, the leaf that ten of them bring,
+## The stamps of the notebook (design paper 55): what an older page bears out and what it does not, each of them done by hand, the leaf that ten of them bring,
 ## once whatever one does, where it may lie, 나세라, and the page as it is written down and read again.
-##   godot --headless --path godot --script check_stamps.gd
-const DIR := "user://check_stamps"
+##   godot --headless --path godot --script check_stamps.gd [-- ten | rest | pages]
+var DIR := "user://check_stamps" + "-".join(OS.get_cmdline_user_args()) # several parts may run beside each other
+const NOT := ["S06", "S08", "S19", "S30", "S39", "S45", "S46", "S47", "S48", "S49", "S51", "S52", "S53", "S54", "S55", "S56", "S57", "S59", "S60"] # what the island does not have yet
 const TEN := ["S02", "S04", "S12", "S13", "S15", "S16", "S21", "S22", "S40", "S41"]
 var bad := 0
 var asked := 0
@@ -22,7 +23,7 @@ func pass_(s: float) -> void:
 func me() -> Dictionary:
 	return m.purse.mine()
 func got() -> Array:
-	var l: Array = me().get("stamps", {}).get("got", {}).keys()
+	var l: Array = me().get("stamps", {}).get("got", {}).keys().filter(func(i): return i in TEN) # the first ten; the others come in between, each in its own part of this
 	l.sort()
 	return l
 func tap(k: int) -> void:
@@ -71,14 +72,22 @@ func _go() -> void:
 	m.choose("day", "clear", true)
 	m.G.wait = 1e6
 	m.alone = 1e6
-	table()
-	before()
-	beyond()
-	await by_hand()
-	roundabout()
-	presents()
-	await pages()
-	await she()
+	var a := OS.get_cmdline_user_args()
+	var part := func(k): return a.is_empty() or k in a
+	if part.call("ten"):
+		table()
+		before()
+		beyond()
+		await by_hand()
+		roundabout()
+		presents()
+	if part.call("rest"):
+		older()
+		await rest()
+	if part.call("pages"):
+		full()
+		await pages()
+		await she()
 	wipe()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(DIR))
 	print("asked ", asked, " problems ", bad)
@@ -92,8 +101,9 @@ func table() -> void:
 		ids[q.id] = true
 	ok("sixty of them, each its own", l.size() == 60 and ids.size() == 60)
 	ok("six leaves of ten", range(6).all(func(g): return l.filter(func(q): return q.g == g).size() == 10))
-	ok("ten can be had, and all the words for them are there", Stamps.open_() == TEN and l.filter(func(q): return q.has("how")).all(func(q): return q.how and q.did and q["or"]))
-	ok("and both pictures", TEN.all(func(i): return ResourceLoader.exists("res://stamps/%s.png" % i) and ResourceLoader.exists("res://stamps/%s-dots.png" % i)))
+	var open_ := Stamps.open_()
+	ok("forty-one can be had, and all the words for them are there", open_.size() == 41 and TEN.all(func(i): return i in open_) and NOT.all(func(i): return not i in open_) and l.filter(func(q): return q.has("how")).all(func(q): return q.how and q.did and q["or"]))
+	ok("and both pictures", open_.all(func(i): return ResourceLoader.exists("res://stamps/%s.png" % i) and ResourceLoader.exists("res://stamps/%s-dots.png" % i)))
 
 func before() -> void:
 	print("what was written before there were stamps")
@@ -120,7 +130,7 @@ func before() -> void:
 	m.stamps.look()
 	ok("five are borne out: %s" % [got()], got() == ["S12", "S15", "S16", "S21", "S41"])
 	var g: Dictionary = me().stamps.got
-	ok("each with its own day, and the fish with none: %s" % [g], g == {"S12": [-1, 1], "S15": [d - 5, 1], "S16": [d - 9, 1], "S21": [d - 7, 1], "S41": [d - 12, 1]})
+	ok("each with its own day, and the fish with none, and the fossil: %s" % [g], g == {"S12": [-1, 1], "S15": [d - 5, 1], "S16": [d - 9, 1], "S17": [d - 30, 1], "S21": [d - 7, 1], "S41": [d - 12, 1]})
 	var was: String = JSON.stringify(me().stamps)
 	for i in 30:
 		m.stamps.page = {}
@@ -283,7 +293,7 @@ func by_hand() -> void:
 	pass_(1.2)
 	ok("heard to the end", m.stamps.has("S41"))
 	# bed
-	ok("nine, and no leaf yet: %s" % [got()], got().size() == 9 and not m.stamps.gift(10))
+	ok("nine, and no leaf yet: %s" % [got()], got().size() == 9 and m.stamps.gift(10) == (m.stamps.count() >= 10))
 	m.go(m.shop.mats[home])
 	pass_(.5)
 	m.homes.lie_down(m.nap.own())
@@ -298,6 +308,10 @@ func by_hand() -> void:
 	pass_(.3)
 	ok("slept and up again (%s)" % m.nap.step, m.stamps.has("S40"))
 	ok("and ten bring the leaf", got() == TEN and m.stamps.gift(10) and me().stamps.gifts == {"10": Purse.day()})
+	for i in me().stamps.got.keys(): # from here on the ten alone
+		if not i in TEN:
+			me().stamps.got.erase(i)
+			me().stamps.new.erase(i)
 	await process_frame
 
 ## The same two, by every other way there is to them (the review of 69361868).
@@ -372,6 +386,7 @@ func presents() -> void:
 	m.purse.all[m.me.who] = q.mine()
 	m.stamps.look()
 	ok("the page is read from the disk: nothing new", me().stamps == q.mine().stamps and me().stamps.gifts.size() == 1)
+	m.stamps.eyes.page = null
 	# nine, and then the page goes from one computer to the other just as the tenth is done on both
 	var nine: Dictionary = me().duplicate(true)
 	nine.stamps.got.erase("S13")
@@ -394,6 +409,431 @@ func presents() -> void:
 	ok("what was given is not taken back", m.stamps.gift(10) and m.stamps.count() == 8)
 	m.purse.all[m.me.who] = q.mine()
 
+## What older pages say about the other thirty-one.
+func older() -> void:
+	print("older pages, the rest")
+	var d := Purse.day()
+	for q in [
+		["S17", {met = {fossil = d - 3}}, [d - 3, 1]], ["S24", {farm = {land = [], more = {"1:2": 1}, odd = []}}, [-1, 1]], ["S25", {farm = {land = [], more = {}, odd = ["carrot"]}}, [-1, 1]],
+		["S31", {first = "plain"}, [-1, 1]], ["S31", {first = "done"}, [-1, 1]], ["S31", {first = ""}, null],
+		["S38", {snaps = [{id = "a", w = "", d = d - 8}, {id = "b", w = "", o = true, d = d - 4}]}, [d - 4, 1]], ["S38", {snaps = [{id = "a", w = "lux", d = d - 8}]}, null],
+		["S42", {post = {day = -1, box = [{w = "lux", k = "0", d = 1, read = false, re = -1, out = false}]}}, null], ["S42", {post = {day = -1, box = [{w = "lux", k = "0", d = 1, read = true, re = -1, out = false}]}}, [-1, 1]],
+		["S43", {errand = Errand.blank().merged({on = {"ER26_1": {day = d, part = 0, seen = [], pick = 0}}}, true)}, [-1, 1]], ["S44", {errand = Errand.blank().merged({on = {"ER26_1": {day = d, part = 0, seen = [], pick = 0}}}, true)}, null],
+		["S44", {errand = Errand.blank().merged({done = {"ER26_1": [d - 6, d - 2, 2, 0, 0.]}}, true)}, [d - 6, 1]], ["S25", {bag = [{k = "carrot", n = 9, cm = 0.}]}, null], ["S34", {home = Homes.new_home().merged({box = {"chair": 2}}, true)}, null]]:
+		bare()
+		me().merge(q[1].duplicate(true), true)
+		m.stamps.page = {}
+		m.stamps.look()
+		ok("%s %s: %s" % [q[0], q[1].keys(), q[2]], me().get("stamps", {}).get("got", {}).get(q[0]) == q[2])
+	bare()
+	m.purse.museum = {fossil = m.me.who}
+	m.stamps.page = {}
+	m.stamps.look()
+	ok("your name by a stand in the museum, whenever it was", me().get("stamps", {}).get("got", {}).get("S20") == [-1, 1])
+	m.purse.museum = {fossil = "dowon"}
+	bare()
+	m.stamps.look()
+	ok("a friend's name is not yours", not m.stamps.has("S20"))
+	m.purse.museum = {}
+	bare()
+
+func to(p: Vector2, by := .14) -> void: # step by step
+	while m.P.p.distance_to(p) > .01:
+		m.P.p = m.P.p.move_toward(p, by)
+		m.tick(.033)
+func seat_(p: Vector2) -> void: # set down somewhere: that is no walk
+	m.go(p)
+	pass_(.1)
+func job_() -> void: # until the hands are done
+	for i in 400:
+		m.tick(.033)
+		if m.play.job.is_empty() and m.P.act != "work":
+			return
+func tried(id: String, what: String, yes := true) -> void:
+	ok("%s %s%s" % [id, what, "" if yes else ": not for that"], m.stamps.has(id) == yes)
+## Each of the other thirty-one, and by its second way where that is another one.
+func rest() -> void:
+	print("the rest, done")
+	bare()
+	var home: String = m.homes.my_home()
+	var S: Stamps = m.stamps
+	# feet
+	seat_(Vector2(1., 6.5))
+	seat_(Vector2(4., 7.5))
+	tried("S01", "set down here and there", false)
+	to(Vector2(4., 10.))
+	tried("S01", "three steps")
+	var at: Vector2 = m.story.nests.body("nasera").p
+	seat_(Vector2(1., 6.5))
+	m.look_at_map("nasera")
+	pass_(.1)
+	ok("looked for: %s" % [S.eyes.asked], S.eyes.asked == {who = "nasera"})
+	m.look_out() if m.has_method("look_out") else null
+	m.c.wide = false
+	pass_(.2)
+	ok("the map is folded, and she is still looked for", m.sought == "" and S.eyes.asked == {who = "nasera"})
+	tried("S03", "the map alone", false)
+	var d_: Array = S.eyes.places("nasera")
+	ok("to her, or to her door: %s" % [d_], d_.size() == 2)
+	seat_(d_[1] + Vector2(1., 0.))
+	tried("S03", "before her door")
+	me().stamps.got.erase("S03")
+	m.look_at_map("nasera")
+	pass_(.1)
+	m.c.wide = false
+	pass_(.1)
+	ok("from her own doorstep there is nothing to look for", S.eyes.asked.is_empty())
+	var arches: Array = Place.d.spans.filter(func(q): return q.kind == "arch")
+	for q in arches:
+		me().stamps.got.erase("S09")
+		var a := Vector2(q.a[0], q.a[1])
+		var b := Vector2(q.b[0], q.b[1])
+		seat_(a.lerp(b, .5))
+		to(b)
+		tried("S09", "from the middle of " + q.id, false)
+		to(a.lerp(b, .5))
+		to(b)
+		tried("S09", "halfway and back", false)
+		to(a)
+		tried("S09", "the whole of " + q.id)
+	ok("%d bridges" % arches.size(), arches.size() >= 5)
+	me().stamps.got.erase("S10")
+	S.eyes.fresh()
+	seat_(Vector2(0., 8.))
+	to(Vector2(0., 20.), 1.)
+	to(Vector2(0., 8.), 1.)
+	tried("S10", "around the corner", false)
+	to(Vector2(45., 20.), 1.)
+	seat_(Vector2(0., 8.))
+	tried("S10", "carried back", false)
+	to(Vector2(45., 20.), 1.)
+	to(Vector2(0., 8.), 1.)
+	tried("S10", "far, and back to the square")
+	me().stamps.got.erase("S10")
+	S.eyes.fresh()
+	var h: Dictionary = m.haul.home(m.me.who)
+	var yard := Vector2(h.x, h.z) + Vector2(0., 4.)
+	seat_(yard)
+	to(yard.move_toward(Vector2.ZERO, 46.) if yard.length() > 60. else yard + Vector2(46., 0.), 1.)
+	to(yard, 1.)
+	tried("S10", "from home and home again")
+	# water
+	m.go(Vector2(60, -27))
+	m.doing("fish")
+	m.sea.kind = "carp"
+	m.sea._go("wait")
+	tried("S11", "still waiting", false)
+	m.sea.t = m.sea.bite_at + .01
+	m.sea._process(.033) if m.sea.has_method("_process") else null
+	pass_(.3)
+	tried("S11", "it bit")
+	m.stop()
+	pass_(2.)
+	m.stop()
+	var shore = null
+	for i in 400:
+		var p := Vector2.from_angle(i * .8) * (40. + i * .25)
+		if Place.stand(p, .3):
+			m.go(p)
+			for k in 8:
+				m.P.a = k * PI / 4
+				if m.play.edge() != null:
+					shore = p
+					break
+		if shore != null:
+			break
+	ok("a shore %s" % [shore], shore != null)
+	m.play.jump_in()
+	pass_(3.)
+	ok("in the water", m.play.wet)
+	tried("S18", "in it", false)
+	m.play.go_back()
+	m.play.wet = false
+	pass_(.3)
+	tried("S18", "set back on the shore", false)
+	S.eyes.wet = false
+	m.play.dip = {out = true, t = 9., from = m.P.p, to = m.P.p, y0 = 0., y1 = 0.}
+	S.eyes._water()
+	m.play.dip = {}
+	S.eyes._water()
+	tried("S18", "up the bank")
+	m.stop()
+	# the notebook's fish
+	seat_(Vector2(1., 6.5))
+	m.open_book("fish")
+	FishPage.part = "fish"
+	pass_(1.)
+	tried("S14", "one nobody met", false)
+	m.book.close()
+	me().best = {carp = 44.}
+	m.open_book("fish")
+	m.book.sel = FishPage.list("fish").find("carp")
+	m.book.draw_all()
+	pass_(.2)
+	tried("S14", "turned past", false)
+	pass_(.7)
+	tried("S14", "looked at")
+	m.book.close()
+	m.purse.add("fossil", 0.)
+	pass_(1.1)
+	tried("S17", "from somebody's hand", false)
+	m.purse.meet("fossil")
+	pass_(1.1)
+	tried("S17", "out of the ground")
+	# counters and mirrors
+	m.open_book("seeds")
+	pass_(.3)
+	tried("S05", "the book of seeds only opened", false)
+	m.book.sel = 1
+	m.book.draw_all()
+	pass_(.1)
+	tried("S05", "one of them looked at")
+	m.book.close()
+	for q in [["salon", "dye", "S32"], ["salon", "tips", "S32"], ["goods", "cap", "S33"], ["clothes", "top", "S05"]]:
+		S.mine().got.erase(q[2])
+		m.open_book(q[0])
+		pass_(.1)
+		tried(q[2], q[0], false)
+		var v: String = {dye = Salon.PRICE.keys()[0], cap = "cap_shore", top = "t_x"}.get(q[1], "x") if q[1] in ["cap"] else "x"
+		m.book.trial = {q[1]: v}
+		S.eyes._book(.033)
+		tried(q[2], "%s, %s tried" % [q[0], q[1]])
+		m.book.trial = {}
+		m.book.close()
+	me().stamps.got.erase("S33")
+	m.open_book("wardrobe")
+	m.book.slot = "cap"
+	m.book._try("cap", "")
+	pass_(.1)
+	tried("S33", "nothing on the head", false)
+	m.book._try("cap", "cap_shore")
+	pass_(.1)
+	tried("S33", "one's own hat")
+	tried("S31", "a hat is no dress", false)
+	m.book._try("shoes", "dowon")
+	pass_(.1)
+	tried("S31", "changed before the mirror")
+	m.book.close()
+	# own home
+	seat_(m.shop.mats[home])
+	pass_(.5)
+	var H: Homes = m.homes
+	var box: Dictionary = H.of(m.me.who).box
+	box.chair = 1
+	pass_(1.1)
+	tried("S34", "a chair in the store room", false)
+	ok("taken out", H.take_out("chair"))
+	tried("S34", "and given a place")
+	pass_(1.2)
+	tried("S35", "as it was set down", false)
+	var it: Dictionary = m.haul.all.filter(func(q): return q.k == "chair" and q.get("room", "") == home)[0]
+	m.haul._at(it, it.p + Vector2(.05, 0.), it.a)
+	it.p += Vector2(.05, 0.)
+	pass_(1.2)
+	tried("S35", "nudged", false)
+	m.haul._at(it, it.p + Vector2(.5, 0.), it.a)
+	it.p = it.p if it.p.distance_to(S.eyes.seen[it.n.get_instance_id()]) > .3 else it.p + Vector2(.5, 0.)
+	pass_(1.2)
+	tried("S35", "put further along")
+	me().stamps.got.erase("S35")
+	m.haul.clear_room()
+	H.spawn()
+	pass_(1.2)
+	tried("S35", "the room laid anew", false)
+	m.open_book("wall")
+	pass_(.1)
+	m.book.sel = 1
+	pass_(.1)
+	tried("S36", "paper alone", false)
+	m.book.turn("floor")
+	pass_(.1)
+	m.book.sel = 2
+	pass_(.1)
+	tried("S36", "paper and boards side by side")
+	m.book.close()
+	me().stamps.got.erase("S36")
+	H.dress("wall", H.of(m.me.who).look.wall)
+	tried("S36", "the same again", false)
+	H.of(m.me.who).get_or_add("looks", [])
+	for k in Homes.LOOKS.wall:
+		if H.has_look("wall", k) and k != H.of(m.me.who).look.wall:
+			H.dress("wall", k)
+			tried("S36", "another paper")
+			break
+	m.open_book("paint")
+	pass_(.1)
+	tried("S37", "opened", false)
+	for k in Paint.PARTS:
+		tried("S37", "before " + k, false)
+		PaintPage.want[k] = Paint.COLOURS[k].keys()[2]
+		pass_(.1)
+	tried("S37", "all three tried")
+	m.book.close()
+	# fires
+	m.play._work("warm", Callable(), .1)
+	job_()
+	tried("S07", "only the gesture", false)
+	seat_(m.shop.mats.hall)
+	pass_(.5)
+	m.shop.doing("hearth")
+	job_()
+	tried("S07", "the fire of the hall")
+	# the knot
+	S.mine().got.erase("S58")
+	m.eaves.runs = [["dowon", 0.]]
+	S.eyes._still(.033)
+	tried("S58", "a friend's cup", false)
+	m.eaves.runs = [["me", 0.]]
+	S.eyes._still(.033)
+	tried("S58", "your cup")
+	m.eaves.runs = []
+	me().stamps.got.erase("S58")
+	seat_(Vector2(1., 6.5))
+	pass_(.5)
+	ok("two knots hang there", m.eaves.knots.size() == 2)
+	var k_: Vector3 = m.eaves.knots[0].global_position
+	m.P.p = Vector2(k_.x, k_.z)
+	pass_(.5)
+	m.P.p += Vector2(9., 0.)
+	pass_(.2)
+	tried("S58", "walked by", false)
+	m.P.p = Vector2(k_.x, k_.z)
+	pass_(2.)
+	tried("S58", "stood under it")
+	# the ground
+	seat_(yard)
+	me().beom = 9000
+	m.play.buy("carrot")
+	tried("S23", "a seed for every season", false)
+	m.play.buy("tulip")
+	tried("S23", "one of this season")
+	me().stamps.got.erase("S23")
+	me().crops = [["tulip", yard.x, yard.y + 1., Purse.day(), false]]
+	m.play.lay()
+	pass_(1.2)
+	tried("S26", "a shoot", false)
+	m.purse.add("compost", 0.)
+	m.play.field.feed(0)
+	job_()
+	tried("S24", "a handful")
+	tried("S25", "still in the ground", false)
+	me().crops[0][3] = Purse.day() - 9
+	m.play.lay()
+	pass_(1.)
+	tried("S26", "in flower")
+	me().bag = []
+	m.play.harvest(0)
+	job_()
+	tried("S25", "taken in")
+	# the pot, and what comes out of it
+	m.P.act = "eat"
+	m.P.lock = 4.
+	pass_(1.)
+	m.stop()
+	m.P.act = "idle"
+	pass_(.2)
+	tried("S29", "left after the first bite", false)
+	m.P.act = "eat"
+	m.P.lock = 1.
+	pass_(1.5)
+	tried("S29", "to the last")
+	seat_(m.shop.mats.tavern if m.shop.mats.has("tavern") else m.shop.mats[home])
+	pass_(.5)
+	m.shop.doing("soup")
+	tried("S27", "on the way to it", false)
+	job_()
+	tried("S27", "one look into the big pot")
+	me().stamps.got.erase("S27")
+	m.stop()
+	m.P.lock = 0.
+	seat_(m.shop.mats[home])
+	pass_(.5)
+	me().bag = [{k = "carrot", n = 4, cm = 0.}]
+	m.play.make_({soup = {carrot = 2}}, "kitchen", ["chop", "stir"])
+	pass_(.3)
+	tried("S28", "just begun", false)
+	for i in 900:
+		if S.has("S28"):
+			break
+		m.tick(.033)
+	tried("S28", "a dish")
+	tried("S27", "and looked into")
+	m.stop()
+	pass_(1.)
+	# the museum
+	seat_(m.shop.mats.museum)
+	pass_(.5)
+	m.purse.museum = {}
+	me().bag = [{k = "stone", n = 1, cm = 0.}, {k = "fossil", n = 1, cm = 0.}]
+	m.hall.give([])
+	tried("S20", "empty hands", false)
+	m.hall.give(["fossil"])
+	tried("S20", "something left there")
+	me().stamps.got.erase("S20")
+	m.purse.museum = {}
+	for k in m.hall.kinds():
+		m.purse.museum[k] = "dowon"
+	S.look()
+	tried("S20", "a museum filled by a friend", false)
+	var first: String = m.shop.room.cases.keys()[0]
+	m.P.p = m.shop.base("museum") + Vector2(m.shop.room.cases[first][0].x, m.shop.room.cases[first][0].z) + Vector2(0., .9)
+	m.shop.doing("case")
+	ok("there is nothing left to bring; one look at a case (%s) will do" % m.shop.case_near(m.P.p), S.has("S20") == (m.shop.case_near(m.P.p) != ""))
+	m.purse.museum = {}
+	# pictures, letters, neighbours
+	seat_(Vector2(1., 6.5))
+	me().snaps = [{id = "1-a", w = "", d = Purse.day(), l = "", f = ["plain", "plain"], p = ["still", "still"], coat = "", wear = {}}]
+	pass_(1.2)
+	tried("S38", "yourself", false)
+	me().snaps.append(me().snaps[0].duplicate(true).merged({id = "1-b", o = true}, true))
+	pass_(1.2)
+	tried("S38", "a view")
+	me().snaps = []
+	me().post.box = [{w = "lux", k = "0", d = Purse.day(), read = false, re = -1, out = false, v = 0}]
+	m.open_book("mail")
+	pass_(1.2)
+	tried("S42", "it lies there", false)
+	FolkPages.read(m.book, me().post.box[0], 0)
+	tried("S42", "read")
+	m.book.close()
+	var id: String = Errand.words().keys()[0]
+	for no in [true, false]:
+		me().stamps.got.erase("S43")
+		me().errand = Errand.blank()
+		m.talk_to(m.crowd.filter(func(c): return c.who == "lux")[0])
+		m.story.errand.asking = id
+		pass_(1.1)
+		tried("S43", "only asked", false)
+		m.story.errand.answer("err_no" if no else "err_yes")
+		pass_(1.1)
+		tried("S43", "no" if no else "yes")
+		m.end_talk()
+		m.story.errand.s.stop()
+		m.end_talk()
+	tried("S44", "taken on", false)
+	me().errand.done[id] = [Purse.day(), Purse.day(), 1, 0, 0.]
+	pass_(1.1)
+	tried("S44", "and done")
+	m.album.heard = true
+	m.album.sit = {"id": "p1", "in": true, "host": "gangjae", "seats": []}
+	m.album.hear({mine = [], sit = null})
+	tried("S50", "no picture came of it", false)
+	m.album.sit = {"id": "p1", "in": true, "host": "gangjae", "seats": []}
+	m.album.hear({mine = [{id = "p1", day = Purse.day(), with = [m.me.who], by = m.me.who, slots = [[m.me.who, 0, "plain", "still", {}]]}], sit = null})
+	tried("S50", "one that came out")
+	m.album.hear(null, true)
+	var left: Array = Stamps.open_().filter(func(i): return not S.has(i) and not i in TEN)
+	print("  by now without: ", left)
+	bare()
+	await process_frame
+## Everything of the first ten, for the pages.
+func full() -> void:
+	bare()
+	for b in m.hud.bars:
+		b.visible = true
+	for id in TEN:
+		m.stamps.did(id)
+
 func wide(l: Label) -> bool: # does what is written stay within its place
 	if l.text == "" or not l.is_visible_in_tree():
 		return true
@@ -412,7 +852,7 @@ func pages() -> void:
 	me().stamps.new = ["S13", "S21", "10"]
 	m.stamps.stir = true
 	pass_(.2)
-	ok("the corner of the notebook lifted, and once", not m.stamps.stir)
+	ok("the corner of the notebook lifted, and once %s" % [m.stamps.stir], not m.stamps.stir)
 	tap(KEY_TAB)
 	ok("Tab: the bag", m.book.visible and m.book.mode == "bag")
 	ok("the tab of the stamps has its dot", button("*") != null and m.book.stage.get_children().any(func(t): return t is Button and t.text == "도장" and t.get_child_count() > 0))
@@ -428,13 +868,13 @@ func pages() -> void:
 		for q in Stamps.words().l.filter(func(x): return x.g == g):
 			button(q.id).pressed.emit()
 			fits(q.id)
-			ok("%s: %s" % [q.id, "to be wished for" if q.has("how") and not m.stamps.has(q.id) else "no wish"], (button("Wish") != null) == (q.has("how") and not m.stamps.has(q.id)))
+			ok("%s: %s" % [q.id, "to be wished for" if q.has("how") and not m.stamps.has(q.id) else "no wish"], (button("Wish") != null) == (q.has("how") and not m.stamps.has(q.id) and m.stamps.ready(q.id)))
 			button(q.id).pressed.emit()
 			ok("%s: put down again" % q.id, StampPage.pick == "")
 		await process_frame
 	var keep_: Dictionary = me().stamps.duplicate(true)
 	me().stamps.got.erase("S16")
-	me().met.erase("shell")
+	me().get("met", {}).erase("shell")
 	StampPage.group = 1
 	m.book.draw_all()
 	button("S16").pressed.emit()

@@ -334,6 +334,8 @@ func _done(id: String, k: String) -> void:
 			main.toast("섬에 닿지 않았어요. 재료는 그대로 있어요")
 		elif k == "stir" and find(id) and ready(find(id)):
 			main.P.fig.smile = 2.5
+			main.stamps.did("S27")
+			main.stamps.did("S28")
 			main.toast("%s 다 됐어요. 옆 둥근 상에 올려 뒀어요" % Talk.subject(Goods.about(find(id).dish).name)))
 
 # ---- at the table
@@ -427,6 +429,7 @@ func _eat(dt: float) -> void:
 	var o := eating
 	eating = {}
 	main.P.fig.smile = 3.
+	main.stamps.did("S29")
 	if o.id:
 		main.shared.ask(o.id, "eat", "", func(why):
 			if why in ["far", "not here"]:
