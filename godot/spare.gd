@@ -11,12 +11,13 @@ const SLOT := 180. # seconds
 const DAY := 20 # so many of them in a day of the island
 const ALL_PATH := "res://words/spare.json"
 const NEAR := 9. # so far a word of theirs is heard
+const WALK := 5. # seconds for the few steps to where it is done: whoever comes in later finds them as far with it as those who saw them go
 const SITS := ["read", "listen", "span", "count", "puzzle", "shadow", "mutter", "peel", "fold", "rubstone", "nibble", "trim", "taplegs", "whistle"] # what one can do on a chair as well
 const WET := ["rain", "snow"]
 static var ALL := {}
 var main: Node3D
 var days: Days
-var now := {} # who -> what they are at, where you can see it: {c: the choice, n: which moment, k: the room, stage: go, do, back; goal, face, seat, way, i: which movement, t, rest: a breath between two, stop: seconds into the moment when it ends}
+var now := {} # who -> what they are at, where you can see it: {c: the choice, n: which moment, k: the room, stage: go, do, back; goal, face, seat, way, i: how many movements are done, b: which beat of it (-1: none in hand), lag: how long they have been kept from it, done, left: they had enough, stop: seconds into the moment when it ends}
 var on := true # the checks of other things let everybody stand still
 var book := {} # who -> {key, days: {d: [the twenty of that day]}}
 var spoke := {} # who -> the last moment they have said something about to you
@@ -235,14 +236,16 @@ func _draw(who: String, d: int, before: Array) -> Array:
 	return h.slice(before.size())
 var pool := {} # what there is to do in a place under a sky: the same for many moments
 static func _none(s: int) -> Dictionary:
-	return {id = "", g = "", it = "", clips = [], d = {}, src = "", at = "", s = s, off = 0., secs = 0., stop = false}
+	return {id = "", g = "", it = "", clips = [], d = {}, src = "", at = "", s = s, off = 0., secs = 0., stop = false, beats = [], long = 0.}
 func choose(who: String, c: Dictionary, d: int, s: int, h: Array) -> Dictionary:
 	var r := "%s|%d|%d|" % [who, d, s]
 	var p := _pair(who, d, s, c)
 	if p:
 		p.merge({s = s, stop = false})
+		p.beats = _beats(p.clips, c.k, r, true)
+		p.long = _long(p.beats)
 		return p
-	var quiet: float = .24 + {tired = .22, alone = .12, bright = -.1, even = 0.}[c.mood]
+	var quiet: float = .16 + {tired = .22, alone = .12, bright = -.08, even = 0.}[c.mood] # (a deed is over in a quarter of a minute now, so there may be a few more of them)
 	if h.size() > 1 and h[-1].id == "" and h[-2].id == "":
 		quiet = .1
 	if rnd(r + "quiet") < quiet:
@@ -273,14 +276,97 @@ func choose(who: String, c: Dictionary, d: int, s: int, h: Array) -> Dictionary:
 		best = best.duplicate()
 		best.s = s
 		best.off = 6. + 44. * rnd(r + "when")
-		best.secs = 34. + 40. * rnd(r + "long")
-		best.stop = best.src in ["own", "taught", "free"] and best.clips and rnd(r + "enough") < .17 # now and then one has had enough of it
-		if best.stop:
-			best.secs *= .55
+		best.stop = false
+		_course(who, c.k, r, best)
 		if best.src == "sig":
 			best.off = 0.
 			best.secs = SLOT
 	return best
+
+# ---- a beginning, a middle and an end
+## What is chosen is done like this: a look at it first, then one movement after the other, each of them once; something to close it with; and after that there is rest, and nothing begins anew until the next
+## moment has something else. The order comes from words/spare.json (`act` of a thing of their own) or from the movement itself (`act` in people/clips.json, godot-forge/moves/clips.mjs); a movement that says
+## nothing of it, a new one perhaps, is done once. All of it lies on the clock of the moment, so that whoever comes to the door sees them where they have got to, and nobody's door sets them back.
+func _course(who: String, k: String, r: String, o: Dictionary) -> void:
+	o.beats = []
+	o.long = 0.
+	if o.clips.is_empty():
+		o.secs = 34. + 40. * rnd(r + "long")
+		return
+	o.beats = _beats(str(o.d.act).split(" ") if o.d.has("act") else o.clips, k, r, not o.d.has("act"))
+	var core: Array = range(o.beats.size()).filter(func(i): return o.beats[i].core)
+	if o.src in ["own", "taught", "free"] and core.size() > 1 and rnd(r + "enough") < .2: # now and then one has had enough of it before the end
+		o.stop = true
+		o.all = [o.beats, _long(o.beats)]
+		var l: Array = o.beats.slice(0, core[0] + 1)
+		o.beats = l + _beats(["act_aside" if Figure.clips()[l[-1].clip].tool else "act_rest"], k, r, false, _end(l[-1]))
+	o.long = _long(o.beats)
+	o.secs = (WALK if o.at else 0.) + o.long + (14. + 16. * rnd(r + "long") if o.at == "seat" or Figure.clips()[o.clips[-1]].get("stay", 0) else 6. + 8. * rnd(r + "long"))
+## tokens: see clips.mjs. recipe: these are bare movements, and how the last of them ends is written with it.
+func _beats(tokens: Array, k: String, r: String, recipe: bool, from := -1.) -> Array:
+	var C: Dictionary = Figure.clips()
+	var l: Array = tokens.duplicate()
+	if recipe:
+		var last: String = l.pop_back()
+		l.append_array(str(C[last].get("act", last)).split(" "))
+	var out := []
+	var t := 1.4 + 1.2 * rnd(r + "first") if from < 0. else from
+	var more: Array = things(k)
+	var turn := 0
+	for i in l.size():
+		var s: String = l[i]
+		var c := s.trim_suffix("?").get_slice("~", 0).trim_suffix("+").trim_suffix("*")
+		if not C.has(c) or s.ends_with("?") and rnd(r + "beat%d" % i) < .5 or "*" in s and more.size() <= turn:
+			continue
+		var b := {clip = c, t = C[c].t, core = not c.begins_with("act_"), turn = 0, to = null, tool = s.trim_suffix("?").get_slice("~", 1) if "~" in s else ""}
+		if out:
+			var p: Dictionary = out[-1]
+			if C[p.clip].loop and b.core: # the hands come down before they begin again
+				p = {clip = "act_rest", t = C.act_rest.t, core = false, turn = p.turn, to = p.to, tool = "", at = t}
+				out.append(p)
+				t += p.t
+			if not b.core and not C[p.clip].loop: # out of the one into the other
+				t -= .18
+				p.t -= .18
+			elif b.core:
+				t += .5 + .9 * rnd(r + "breath%d" % i)
+			b.turn = p.turn
+			b.to = p.to
+		if "+" in s or "*" in s:
+			turn += 1
+			b.turn = turn * (1 if rnd(r + "side") < .5 else -1)
+			b.to = more[turn - 1] if "*" in s else null
+		b.at = t
+		t += b.t
+		out.append(b)
+	if out and C[out[-1].clip].loop:
+		out.append({clip = "act_rest", t = C.act_rest.t, core = false, turn = out[-1].turn, to = out[-1].to, tool = "", at = t})
+	return out
+static func _end(b: Dictionary) -> float:
+	return b.at + b.t
+static func _long(l: Array) -> float:
+	return _end(l[-1]) if l else 0.
+## What there really is to look at in a room, one after the other.
+static func things(k: String) -> Array:
+	return Shop.ROOMS[k].touch.filter(func(t): return t[4] and Shop.TELL.has(t[0])).map(func(t): return Vector2(Shop.TELL[t[0]][3][0], Shop.TELL[t[0]][3][1])) if Shop.ROOMS.has(k) else []
+## How far they are with it, in seconds. Below nought it has not begun.
+func _far(o: Dictionary) -> float:
+	var at := clock()
+	return at[2] + (SLOT if moment(at) > o.n else 0.) - o.c.off - o.lag - (WALK if o.c.at else 0.)
+## How much of the thing itself is still to come.
+func _left(o: Dictionary) -> float:
+	var l: Array = o.beats.filter(func(b): return b.core)
+	return _end(l[-1]) - _far(o) if l else 0.
+## For whoever wonders why somebody does nothing (the checks, and the operator's own eyes): nothing of it is kept.
+var missed := {} # who -> why they did not begin with what the moment has
+func reason(who: String) -> String:
+	if now.has(who):
+		var o: Dictionary = now[who]
+		return o.stage if o.stage != "do" else "held" if o.held > 0. else "done" if o.done else "do"
+	var at := clock()
+	var c := choice(who, at)
+	return "quiet" if c.src == "" else "own thing" if c.src == "sig" else "soon" if at[2] < c.off else missed.get(who, "over") if over.get(who, -1) == moment(at) else "not free"
+
 ## Not the same again so soon, nor the same kind twice running, nor round and round in one order.
 static func barred(o: Dictionary, h: Array, l: Array) -> bool:
 	if l.is_empty():
@@ -318,6 +404,8 @@ func step(dt: float) -> void:
 	var at := clock()
 	var asked := false # one search a frame
 	for q in main.crowd:
+		if easy.has(q.who) and not _easy_goes_on(q):
+			easy.erase(q.who)
 		if now.has(q.who):
 			_on(q.who, q, now[q.who], at, dt)
 			continue
@@ -331,13 +419,31 @@ func step(dt: float) -> void:
 			continue
 		asked = not book.get(q.who, {}).get("days", {}).has(at[0])
 		var c := choice(q.who, at)
-		if c.src in ["", "sig"] or at[2] < c.off or at[2] > c.off + c.secs - 10.:
+		if c.src in ["", "sig"] or at[2] < c.off or at[2] > c.off + (c.secs - 4. if c.at or c.beats.is_empty() else c.long - 1.):
 			near[q.who] = true
+			_breathe(q, at)
 			continue
 		_begin(q.who, q, c, at, not near.has(q.who) or room != here_)
 		near[q.who] = true
 	_gab(at)
 	room = here_
+## Whoever does nothing is not a statue: now and then the weight goes to the other leg, or the eyes to somewhere else. That is no deed, and nobody has a word about it.
+var easy := {} # who -> the movement
+func _breathe(q: Dictionary, at: Array) -> void:
+	var n := int(at[2] / 23.)
+	var r := "%s|%d|%d" % [q.who, moment(at), n]
+	if easy.has(q.who) or q.fig.clip or absf(at[2] - n * 23. - 3. - 12. * rnd(r)) > .4 or rnd(r + "easy") < .25:
+		return
+	var l := ["act_look", "act_shift", "act_rest"]
+	easy[q.who] = l[posmod(moment(at) * 8 + n + q.who.length(), 3)] # one after the other, so never the same twice
+	q.fig.clip = easy[q.who]
+func _easy_goes_on(q: Dictionary) -> bool:
+	if q.fig.clip != easy[q.who]:
+		return false
+	if q.act in ["idle", "sit"] and not q.fig.feel_on and not days.going.has(q.who) and not (main.talking and main.mate.get("who") == q.who) and (not now.has(q.who) or now[q.who].stage == "do" and now[q.who].done):
+		return true
+	q.fig.clip = ""
+	return false
 ## Nobody else has them, and they are where the hour has them for everybody.
 func may(who: String, q: Dictionary) -> bool:
 	var s: Story = days.s
@@ -358,19 +464,23 @@ func _until(who: String) -> float:
 	return u
 func _begin(who: String, q: Dictionary, c: Dictionary, at: Array, there: bool) -> void:
 	var k := Shop.inside_at(q.p)
-	var o := {c = c, n = moment(at), k = k, stage = "do", goal = q.p, face = q.home, seat = -1, way = [], i = 0, t = 0., rest = 0., stop = c.off + c.secs, said = false, with = false, there = false, from = q.p, again_in = 0.}
+	var o := _new(c, at)
+	o.merge({k = k, goal = q.p, face = q.home, from = q.p}, true)
 	over[who] = o.n
+	missed[who] = "something else comes"
 	if _until(who) < minf(c.secs, 20.) or c.at and days.s.ready(who): # somebody who has a chapter for you waits for you where it begins
 		return
 	if c.src == "two":
 		var b: Dictionary = days.s.nests.body(c.pair.who[1 - c.me])
 		if b.is_empty() or not now.has(b.who) and not may(b.who, b):
+			missed[who] = "the other is not free"
 			return
 		o.face = atan2(b.p.x - q.p.x, b.p.y - q.p.y)
 		if q.act == "sit":
 			o.face = q.home
 	if c.at:
 		var g := _goal(who, q, c, k)
+		missed[who] = "no room there"
 		if g.is_empty():
 			return
 		o.merge(g, true)
@@ -385,10 +495,15 @@ func _begin(who: String, q: Dictionary, c: Dictionary, at: Array, there: bool) -
 	elif c.clips.is_empty() and k == "": # only to look
 		o.face = q.home + (rnd("%s%d" % [who, o.n]) - .5) * 1.6
 	now[who] = o
+	missed.erase(who)
+	o.home = o.face
 	if there and c.at:
 		_arrive(q, o)
 	if there:
 		o.said = at[2] > c.off + 9. # they have been at it for a while already
+		o.done = c.beats and _far(o) >= c.long
+func _new(c: Dictionary, at: Array) -> Dictionary:
+	return {c = c, beats = c.beats, long = c.long, n = moment(at), k = "", stage = "do", goal = Vector2.ZERO, face = 0., home = 0., seat = -1, way = [], i = 0, b = -1, lag = 0., held = 0., t = 0., stop = c.off + c.secs, said = false, told = 0., with = false, done = false, there = false, from = Vector2.ZERO}
 ## Where it is done: a thing in the room, a chair, a few steps away. Nowhere, if somebody is there, or if a neighbour with an earlier name has the same in mind.
 func _goal(who: String, q: Dictionary, c: Dictionary, k: String) -> Dictionary:
 	var b := Shop.base(k) if k else Vector2.ZERO
@@ -425,6 +540,9 @@ func _taken(who: String, p: Vector2, r := .75) -> bool:
 func _arrive(q: Dictionary, o: Dictionary) -> void:
 	o.stage = "do"
 	o.t = 0.
+	if not o.there:
+		o.lag = maxf(0., _far(o))
+		o.stop += o.lag
 	o.there = true
 	if o.seat >= 0:
 		var s: Array = main.shop.floors[o.k].seats[o.seat]
@@ -453,9 +571,12 @@ func _on(who: String, q: Dictionary, o: Dictionary, at: Array, dt: float) -> voi
 	if main.talking and main.mate.get("who") == who or q.fig.feel_on or main.care.has(who) and o.stage != "back":
 		if o.stage == "go":
 			days.life._stand(q, q.p, q.home)
+		_held(o, dt)
 		hands(q, o)
-		o.rest = .8
 		return
+	o.held = maxf(0., o.held - dt)
+	if o.held > 0.: # a breath, and then on from where they were
+		_wait(o, dt)
 	if main.talking or main.carry.busy(): # with somebody else: they go on with what they are at, and say nothing
 		o.said = true
 	var u: float = at[2] + (SLOT if moment(at) > o.n else 0.)
@@ -471,14 +592,11 @@ func _on(who: String, q: Dictionary, o: Dictionary, at: Array, dt: float) -> voi
 			if o.seat < 0 and q.act != "sit":
 				q.home = lerp_angle(q.home, o.face, 1. - exp(-dt * 4.))
 			if u > o.stop or moment(at) > o.n + 1 or moment(at) < o.n or _until(who) < 8.: # (played alone, the day begins anew)
-				if q.fig.clip and not Figure.clips()[q.fig.clip].loop and o.t < 6. and u < o.stop + 5.: # to the end of the movement
-					o.t += dt
-					return
-				if o.c.stop and not o.get("left", false) and _hears(q):
-					main.hud.bubble(who, _one(words(who).get("stop", ["…"]), o.n))
-				_back(who, q, o)
+				o.over = o.get("over", 0.) + dt
+				if moment(at) < o.n or o.over > 3.5 or not _ours(q, o) or q.fig.clip_t >= Figure.clips()[q.fig.clip].t - .05: # to the end of the movement, and no further
+					_back(who, q, o)
 				return
-			_do(who, q, o, u, dt)
+			_do(who, q, o, dt)
 		"back":
 			if days.life._walk(q, _w(o), dt) or o.t > 6.:
 				release(who)
@@ -486,44 +604,90 @@ func _on(who: String, q: Dictionary, o: Dictionary, at: Array, dt: float) -> voi
 func _w(o: Dictionary) -> Dictionary:
 	o.n_ = o.n
 	return o
-func _do(who: String, q: Dictionary, o: Dictionary, u: float, dt: float) -> void:
+func _do(who: String, q: Dictionary, o: Dictionary, dt: float) -> void:
 	o.t += dt
+	var far := _far(o)
 	if o.c.src == "two":
-		_two(who, q, o, u)
-	elif not o.said and o.t > 2. and o.c.d.has("say") and rnd("%s%d say" % [who, o.n]) < .6:
+		_two(far, o)
+	elif not o.said and o.t > 2. and not o.done and o.c.d.has("say") and rnd("%s%d say" % [who, o.n]) < .6:
 		o.said = true
 		if _hears(q):
+			o.told = far
 			main.hud.bubble(who, _one(o.c.d.say, o.n))
-	if o.c.clips.is_empty():
+	if o.beats.is_empty():
 		return
-	var C: Dictionary = Figure.clips()
-	if o.rest > 0.:
-		o.rest -= dt
+	if o.with and o.c.stop and o.beats != o.c.all[0]: # with you beside them they see it through
+		o.beats = o.c.all[0]
+		o.stop += o.c.all[1] - o.long
+		o.long = o.c.all[1]
+	var i: int = o.beats.size() - 1
+	while i >= 0 and o.beats[i].at > far:
+		i -= 1
+	o.i = o.beats.filter(func(b): return b.core and _end(b) <= far).size()
+	if far >= o.long and not o.done:
+		_finish(who, q, o, far)
+	if o.done and q.fig.clip == "" and who != "gabung":
+		_breathe(q, clock())
 		return
-	if q.fig.clip == "":
-		var k: String = o.c.clips[o.i % o.c.clips.size()]
-		q.fig.grip = false
-		q.fig.clip = k
-		o.t2 = 0.
+	if i < 0 or o.held > 0. or easy.has(who):
 		return
-	o.t2 = o.get("t2", 0.) + dt
-	if q.fig.done() or C[q.fig.clip].loop and o.t2 >= C[q.fig.clip].t * ceilf(7. / C[q.fig.clip].t):
-		hands(q, o)
-		o.i += 1
-		o.rest = 1.2 + 2.6 * rnd("%s%d%d" % [who, o.n, o.i]) # a look about, a breath
-		if o.c.src == "two" and o.i >= o.c.clips.size():
-			o.rest = 99.
-## The first one says something, the other answers, and so on.
-func _two(_who: String, _q: Dictionary, o: Dictionary, u: float) -> void:
+	var b: Dictionary = o.beats[i]
+	var x: float = far - b.at
+	if o.seat < 0 and o.c.src != "two" and q.act != "sit": # a little further on, or over to the next thing
+		o.face = o.home + b.turn * .38
+		if b.to != null and o.k:
+			var to: Vector2 = Shop.base(o.k) + b.to - q.p
+			if to.length() > .4:
+				o.face = atan2(to.x, to.y)
+	if o.b == i or x > b.t - .3:
+		if o.b == i and _ours(q, o) and x >= b.t and (i + 1 >= o.beats.size() or Figure.clips()[b.clip].loop):
+			hands(q, o)
+			o.b = i
+		return
+	o.b = i
+	q.fig.grip = false
+	q.fig.tool_for = b.tool
+	q.fig.clip = b.clip
+	if x > .25: # in the middle of it, for whoever comes now
+		q.fig.clip_t = x
+## It is done. A word about it, perhaps; and if you did it with them, now it is something the two of you did.
+func _finish(who: String, q: Dictionary, o: Dictionary, far: float) -> void:
+	o.done = true
+	if o.with and q.p.distance_to(main.P.p) < 6.:
+		_said(who)["j:" + o.c.id] = Purse.day()
+		main.keep()
+	if far > o.long + 1.5 or not _hears(q):
+		return
+	if o.c.stop and not o.with:
+		main.hud.bubble(who, _one(words(who).get("stop", ["…"]), o.n))
+	elif o.c.d.has("fin") and far - o.told > 5. and (o.with or rnd("%s%d fin" % [who, o.n]) < .7):
+		main.hud.bubble(who, o.c.d.fin)
+	if not o.c.stop and o.c.g in ["play", "sound", "hands", "snack"]:
+		q.fig.smile = maxf(q.fig.smile, 1.6)
+## Kept from it by you: it waits. Of two who are at something together the other waits as well.
+func _wait(o: Dictionary, dt: float) -> void:
+	o.lag += dt
+	o.stop = minf(o.stop + dt, SLOT + 25.)
+	if o.c.src == "two":
+		var other: Dictionary = now.get(o.c.pair.who[1 - o.c.me], {})
+		if other and other.c.src == "two" and other.n == o.n and other.held <= 0.:
+			other.lag += dt
+			other.stop += dt
+func _held(o: Dictionary, dt: float) -> void:
+	o.held = .8
+	if o.stage == "do":
+		_wait(o, dt)
+## The first one says something, the other answers, and so on. An answer is waited for; if the other has gone nobody speaks for them.
+func _two(far: float, o: Dictionary) -> void:
 	if o.c.me != 0:
 		return
-	var i: int = int((u - o.c.off - 2.) / 4.8)
-	if i == o.get("line", -1) or u < o.c.off + 2. or i >= o.c.pair.say.size():
+	var i: int = int((far - 2.) / 4.8)
+	if i == o.get("line", -1) or far < 2. or i >= o.c.pair.say.size():
 		return
 	o.line = i
 	var w: String = o.c.pair.who[i % 2]
 	var b: Dictionary = days.s.nests.body(w)
-	if now.has(w) and now[w].c.src == "two" and _hears(b):
+	if o.c.pair.who.all(func(x): return now.has(x) and now[x].c.src == "two") and _hears(b):
 		main.hud.bubble(w, o.c.pair.say[i])
 func _hears(q: Dictionary) -> bool:
 	return not main.talking and not main.book.visible and q and q.p.distance_to(main.P.p) < NEAR and not main.hud.sheets.has(q.who)
@@ -531,9 +695,13 @@ static func _one(l: Array, n: int) -> String:
 	return l[posmod(n, l.size())]
 ## Only what is from here is taken from their hands.
 func hands(q, o: Dictionary) -> void:
-	if q.fig.clip in o.c.clips and q.fig.clip:
+	if _ours(q, o):
 		q.fig.clip = ""
 		q.fig.take("")
+	q.fig.tool_for = ""
+	o.b = -1
+static func _ours(q, o: Dictionary) -> bool:
+	return q.fig.clip != "" and o.beats.any(func(b): return b.clip == q.fig.clip)
 func _back(who: String, q: Dictionary, o: Dictionary) -> void:
 	hands(q, o)
 	if o.c.at == "":
@@ -594,23 +762,25 @@ func _gab(at: Array) -> void:
 	if now.has("gabung"):
 		var o: Dictionary = now.gabung
 		if not ok or moment(at) != o.n or at[2] > o.stop or main.care.has("gabung"):
-			if ok and o.c.stop and _hears({who = "gabung", p = G.p}):
-				main.hud.bubble("gabung", _one(words("gabung").stop, o.n))
 			release("gabung")
 		elif main.talking and main.mate.get("who") == "gabung":
+			_held(o, main.get_process_delta_time())
 			hands(G, o)
-			o.rest = .8
 		else:
 			G.wait = maxf(G.wait, 1.)
-			_do("gabung", {who = "gabung", fig = G.fig, p = G.p, act = "idle", home = G.a}, o, at[2], main.get_process_delta_time())
+			o.held = maxf(0., o.held - main.get_process_delta_time())
+			if o.held > 0.:
+				_wait(o, main.get_process_delta_time())
+			_do("gabung", {who = "gabung", fig = G.fig, p = G.p, act = "sit", home = G.a}, o, main.get_process_delta_time())
 		return
 	if not ok or main.talking or G.goal != null or over.get("gabung", -1) == moment(at) or turned.has("gabung"):
 		return
 	var c := choice("gabung", at)
-	if c.src in ["", "sig", "two"] or c.at or at[2] < c.off or at[2] > c.off + c.secs - 10. or _sky(at[0], at[1]) != [main.sky.time, main.sky.weather]:
+	if c.src in ["", "sig", "two"] or c.at or at[2] < c.off or at[2] > c.off + (c.long - 1. if c.beats else c.secs - 10.) or _sky(at[0], at[1]) != [main.sky.time, main.sky.weather]:
 		return
 	over.gabung = moment(at)
-	now.gabung = {c = c, n = moment(at), k = "", stage = "do", goal = G.p, seat = -1, i = 0, t = 0., rest = 0., stop = c.off + c.secs, said = false, with = false, there = false}
+	now.gabung = _new(c, at)
+	now.gabung.goal = G.p
 
 ## Is this where they have gone a few steps from? A guest has one spot by day and another in the evening, both under the open sky.
 func at_home(who: String, k) -> bool:
@@ -627,7 +797,7 @@ func _put(s: String, c: Dictionary) -> String: # "기지개 켜기" -> "기지�
 static func line(who: String, k: String) -> Array:
 	var l = words(who).get(k, PLAIN.get(k, []))
 	return l if l is Array else [l]
-const PLAIN := {do = ["{do} 중이었어요.", "아, {do} 참이었어요."], rest = ["잠깐 쉬고 있었어요.", "그냥 있었어요. 가끔은 그래요."], learn = ["{name} 씨한테 배웠어요. {it}요."], drop = ["{it}는 그만뒀어요. 저랑은 안 맞더라고요."], join = "좋아요, 같이 해요.", again = "지난번에 같이 {do} 거, 재미있었어요."}
+const PLAIN := {done = ["{it}, 방금 끝냈어요.", "방금 다 했어요. 이제 잠깐 쉬려고요."], wonder = "어제부터 이게 좀 궁금했어요. {it}요.", do = ["{do} 중이었어요.", "아, {do} 참이었어요."], rest = ["잠깐 쉬고 있었어요.", "그냥 있었어요. 가끔은 그래요."], learn = ["{name} 씨한테 배웠어요. {it}요."], drop = ["{it}는 그만뒀어요. 저랑은 안 맞더라고요."], join = "좋아요, 같이 해요.", again = "지난번에 같이 {do} 거, 재미있었어요."}
 ## For Bond.opening: [key, lines]. What they are at, each time put differently; and on another day what the two of you did. Who was not there hears nothing of it.
 func opening(who: String) -> Array:
 	var said := _said(who)
@@ -638,8 +808,10 @@ func opening(who: String) -> Array:
 			return ["t:" + c.id, [_again(who, c)]]
 		var n: int = int(said.get("i:" + c.id, 0))
 		var l: Array = []
-		if c.src == "taught" and n == 0:
-			l = line(who, "learn")
+		if o.done and c.beats and not c.stop and c.g != "body" and not Figure.clips()[c.clips[-1]].get("stay", 0): # you come when it is over
+			l = [c.d.fin] if c.src == "own" and c.d.has("fin") else line(who, "done")
+		elif c.src == "taught" and n == 0: # a neighbour is named only if you have met that neighbour at it yourself
+			l = line(who, "learn" if _said(c.from).has("i:" + c.id) or _said(c.from).has("j:" + c.id) else "wonder")
 		elif c.src == "sit":
 			l = words(who).get("tired", []) if mood(who, clock()[0], clock()[1]) == "tired" and words(who).has("tired") else line(who, "rest")
 		else:
@@ -701,7 +873,7 @@ func heard(who: String, key: String) -> bool:
 	return true
 func asks(who: String) -> Array:
 	var o := doing(who)
-	if o.is_empty() or o.with or not o.c.src in ["own", "taught", "free"] or not main.P.act in ["idle", ""] or main.P.fig.tool_k or main.haul.busy() or o.c.clips.is_empty() and not o.c.d.has("ask"):
+	if o.is_empty() or o.with or not o.c.src in ["own", "taught", "free"] or not main.P.act in ["idle", ""] or main.P.fig.tool_k or main.haul.busy() or o.done or _left(o) < 1.:
 		return []
 	return [[o.c.d.ask if o.c.src == "own" and o.c.d.has("ask") else "옆에서 같이 할래", "spare_with"]]
 func answer(who: String) -> void:
@@ -711,20 +883,23 @@ func answer(who: String) -> void:
 		return
 	o.with = true
 	main.stamps.did("S43")
-	o.stop = maxf(o.stop, clock()[2] + 9. + (SLOT if moment() > o.n else 0.)) # a little longer, for the two of you
 	main.show_lines(o.c.d.so if o.c.src == "own" and o.c.d.has("so") else line(who, "join"), func():
-		_said(who)["j:" + o.c.id] = Purse.day()
-		main.keep()
 		main.end_talk()
-		if o.c.clips and main.P.act == "idle":
-			mine = {clip = o.c.clips[0], t = 0., p = main.P.p}
-			main.P.fig.clip = mine.clip)
+		if main.P.act == "idle":
+			var l: Array = o.beats.filter(func(b): return b.core and _end(b) > _far(o) + .6)
+			if l:
+				mine = {clip = l[0].clip, t = 0., p = main.P.p}
+				main.P.fig.clip = mine.clip)
 func _along(dt: float) -> void:
 	if mine.is_empty():
 		return
 	mine.t += dt
-	if main.P.fig.clip != mine.clip or main.P.act != "idle" or main.P.p.distance_to(mine.p) > .05 or mine.t > 7. or main.P.fig.done():
+	if main.P.fig.clip != mine.clip or main.P.act != "idle" or main.P.p.distance_to(mine.p) > .05 or main.P.fig.done():
 		_stop_along()
+	elif Figure.clips()[mine.clip].loop and mine.t >= Figure.clips()[mine.clip].t: # once, and the hands come down
+		main.P.fig.take("")
+		mine.clip = "act_rest"
+		main.P.fig.clip = "act_rest"
 func _stop_along() -> void:
 	if mine and main.P.fig.clip == mine.clip:
 		main.P.fig.clip = ""

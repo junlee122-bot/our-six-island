@@ -3,6 +3,7 @@ extends SceneTree
 ##   -- drawn    a hundred days for everybody: never the same twice running, no round, the list turned about, one more resident, a hundred of them, a thing that is missing
 ##   -- shop     a door opened six times in one moment; customers for 0, 4, 12 and 45 seconds; three rainy noons
 ##   -- all      every resident at every hour where you see them: nobody is lost, nobody stands in a wall, every hand is empty again
+##   -- paper, eyes, hands   every deed has a beginning, a middle and an end: nothing that is done is begun again, the hands are empty afterwards; doors, late friends, customers, partners, a new movement, a 26th resident
 ##   -- mixed    all of it at once, with cups of tea and yawns in between, and you speaking to people
 ##   -- words    what they say of it, what you did together, who was not there, and every line there is
 var m
@@ -51,7 +52,7 @@ func _go() -> void:
 	for t in ["day", "dusk", "night"]:
 		if t in what: # one hour of it alone: -- all night
 			HOUR = t
-	for w in ["drawn", "shop", "all", "mixed", "words"]:
+	for w in ["drawn", "shop", "paper", "eyes", "hands", "all", "mixed", "words"]:
 		if what.is_empty() or w in what:
 			print("-- ", w)
 			await call(w)
@@ -225,7 +226,7 @@ func shop() -> void:
 		var s0 := -1
 		for s in range(1, 11):
 			c = P_.choice(w, [P_.clock()[0], s])
-			if c.src in ["see", "own", "free", "sit", "taught"] and c.secs > 30. and range(0, 130, 10).all(func(x): return d.stop(w, s * 180. + x) == ""):
+			if c.src in ["see", "own", "free", "sit", "taught"] and c.secs > 20. and range(0, 130, 10).all(func(x): return d.stop(w, s * 180. + x) == ""):
 				s0 = s
 				break
 		if s0 < 0 or Nests.where(m, w) != P_._usual(w, P_.clock()[0], s0): # a quiet day, or one that they keep for you
@@ -235,7 +236,7 @@ func shop() -> void:
 		print("  %s at the %d. moment: %s (%s), %.0f seconds" % [w, s0, c.it, c.src, c.secs])
 		var at := []
 		for i in 6: # the door again and again
-			_at(s0 * 180. + c.off + 6. + i * 4.)
+			_at(s0 * 180. + c.off + 1. + i * ((c.secs - 5. if c.at or c.beats.is_empty() else c.long - 2.) - 1.5) / 5.)
 			door(k, true)
 			m.P.act = "idle"
 			await wait(.25)
@@ -245,7 +246,7 @@ func shop() -> void:
 			door(k, false)
 			ok(P_.now.is_empty() or not P_.now.has(w), w + " is still at it behind a closed door")
 		print("   ", at) if not at.all(func(a): return a == at[0]) else null
-		ok(at[0][0] == c.id and at.all(func(a): return a == at[0]), "%s: another thing at another opening of the door %s" % [w, at])
+		ok(at[0][0] == c.id and at.all(func(a): return a == at[0]), "%s: another thing at another opening of the door %s (%s, %s)" % [w, at, c.id, P_.missed.get(w)])
 		# customers: they speak for so long, and what is left is done afterwards, and only that
 		for secs in [0., 4., 12., 45.]:
 			P_.clear()
@@ -284,6 +285,232 @@ func shop() -> void:
 		ok(l[0] != l[1] or l[1] != l[2], "%s: three rainy noons are one and the same %s" % [w, l])
 		print("  %s, three rainy noons: %s" % [w, l])
 	Purse.ahead = 0
+	P_.book = {}
+
+# ---- from beginning to end
+func watch(w: String, secs: float, on_each := Callable()) -> Dictionary: # what one sees of somebody from now on
+	var q: Dictionary = m.story.nests.body(w) if w != "gabung" else {fig = m.G.fig, p = m.G.p}
+	var l := []
+	var ease := []
+	var was := q.fig.clip as String
+	var t_ := q.fig.clip_t as float
+	var busy := 0.
+	for i in int(secs / .1):
+		m.tick(.1, false)
+		if on_each.is_valid():
+			on_each.call()
+		var c: String = q.fig.clip
+		if c and (c != was or q.fig.clip_t < t_ - .2) and P_.easy.has(w):
+			ease.append(c)
+		elif c and (c != was or q.fig.clip_t < t_ - .2):
+			l.append([c, snappedf(P_.clock()[2], .1), q.fig.tool_for, P_.now.get(w, {}).get("b", -2)])
+		busy += .1 if c else 0.
+		was = c
+		t_ = q.fig.clip_t
+	for i in range(1, ease.size()):
+		ok(ease[i] != ease[i - 1], "%s: %s twice running" % [w, ease[i]])
+	return {l = l, ease = ease.size(), busy = busy, tool = q.fig.tool_k, clip = q.fig.clip}
+func paper() -> void:
+	# on paper: a hundred days of everybody
+	m.net.url = "ws://nowhere.invalid"
+	P_.book = {}
+	var d0 := floori(m.net.now() / Net.DAYS)
+	var n := 0
+	var longest := 0.
+	var idle := 0
+	var C: Dictionary = Figure.clips()
+	for w in Cast.ids():
+		for d in 60:
+			for c in P_.day(w, d0 + d):
+				ok(c.src == "sig" or c.off + c.secs < 180., "%s: %s does not fit into its moment (%.0f)" % [w, c.id, c.off + c.secs])
+				if c.beats.is_empty():
+					ok(c.clips.is_empty() or c.src == "sig", "%s: %s has no course" % [w, c.id])
+					continue
+				n += 1
+				longest = maxf(longest, c.long)
+				idle += int(c.stop)
+				for l in [c.beats] + ([c.all[0]] if c.stop else []):
+					var had := []
+					for i in l.size():
+						var b: Dictionary = l[i]
+						var as_: Array = [b.clip, b.turn, b.tool]
+						ok(not b.core or not as_ in had, "%s: %s begins %s once more" % [w, c.id, b.clip])
+						had.append(as_)
+						ok(i == 0 or b.at >= l[i - 1].at + l[i - 1].t - .01, "%s: %s two at once" % [w, c.id])
+						ok(b.to == null or b.to in P_.things(P_._usual(w, d0 + d, c.s)), "%s: %s looks at what is not there" % [w, c.id])
+					ok(not C[l[-1].clip].loop, "%s: %s has no end" % [w, c.id])
+	print("  %d deeds on paper, the longest %.0f s, %d%% let be before the end" % [n, longest, idle * 100 / n])
+	m.net.url = ""
+	# a movement nobody has written an end for, and a resident nobody has written a word for
+	C.hopscotch = {t = 2., tool = "", hand = "", loop = true, keys = C.stretch.keys, free = {g = "play", it = "깡충 뛰기", w = 90.}}
+	P_.book = {}
+	var found := 0
+	for w in Cast.ids() + ["guest26"]:
+		for d in 4:
+			for c in P_.day(w, P_.clock()[0] + d) if w != "guest26" else []:
+				if "hopscotch" in c.clips:
+					found += 1
+					ok(c.beats.map(func(b): return b.clip) == ["hopscotch", "act_rest"], "a new movement: %s" % [c.beats])
+	var one := P_.choose("guest26", {k = "", sit = false, time = "day", sky = "clear", wet = false, mood = "even", taught = [], up = {id = "", off = false}, fresh = false}, 1, 3, [])
+	ok(found > 20 and one.has("beats") and (one.clips.is_empty() or one.beats), "a new movement and a new resident: %d, %s" % [found, one.id])
+	C.erase("hopscotch")
+	P_.pool = {}
+	P_.book = {}
+func eyes() -> void:
+	# before your eyes: three minutes each, in the shops
+	var all_ := 0
+	var full := 0.
+	var still := 0
+	for day in 3:
+		Purse.ahead = day
+		P_.clear()
+		P_.book = {}
+		for p in [["makima", "clothes"], ["charong", "tea"], ["thresh", "antique"], ["gwen", "clothes"]]:
+			m.choose("day", "rain", true)
+			_at(20.)
+			m.shop.hours(true)
+			if Nests.where(m, p[0]) != p[1]:
+				continue
+			for s in [1, 3]:
+				_at(s * 180. + 1.)
+				P_.over = {}
+				door(p[1], true)
+				var c := P_.choice(p[0], [P_.clock()[0], s])
+				var r := await watch(p[0], 90.)
+				var o: Dictionary = P_.now.get(p[0], {})
+				var l: Array = r.l.filter(func(x): return not x[0].begins_with("act_") and x[3] != -2)
+				all_ += 1
+				full += r.busy
+				var had := {}
+				for x in l:
+					had[x[0] + x[2]] = had.get(x[0] + x[2], 0) + 1
+				var want := {}
+				for b in c.beats:
+					if b.core:
+						want[b.clip + b.tool] = want.get(b.clip + b.tool, 0) + 1
+				if l.is_empty():
+					still += 1
+				ok(l.is_empty() or c.src == "two" or had == want, "%s: %s was seen as %s and is %s" % [p[0], c.id, had, want])
+				ok(r.tool == "" or o and not o.done, "%s is left with the %s" % [p[0], r.tool])
+				print("  %s, %s: %s %s" % [p[0], c.it if c.it else "쉬는 때", r.l.map(func(x): return "%s %.0f" % [x[0], x[1]]), P_.reason(p[0])], " +%d" % r.ease)
+				door(p[1], false)
+	print("  %d times ninety seconds: hands at something for %.0f%% of it, %d with none of it" % [all_, full / all_ / .9, still])
+	Purse.ahead = 0
+	P_.book = {}
+func hands() -> void:
+	m.choose("day", "clear", true)
+	m.shop.hours(true)
+	# the same deed, by hand: six doors, somebody who comes late, a customer in the middle
+	await by_hand("makima", "clothes", "bird")
+	await by_hand("makima", "clothes", "shoes")
+	await by_hand("charong", "tea", "tins")
+	await by_hand("gwen", "clothes", "hop")
+func set_(w: String, id_: String, s: int) -> Dictionary: # as if that moment had this for them
+	var d: Dictionary = Spare.words(w).deeds.filter(func(x): return x.id == id_)[0]
+	var o := {id = w + "." + id_, g = d.g, it = d.it, clips = d.clips, d = d, src = "own", at = "", w = 1., s = s, off = 8., stop = false}
+	P_._course(w, Nests.where(m, w) if Nests.where(m, w) else "", "%s|x" % w, o)
+	if o.stop:
+		o.stop = false
+		o.beats = o.all[0]
+		o.long = o.all[1]
+		o.secs = o.long + 10.
+	P_.day(w, P_.clock()[0])[s] = o
+	P_.over = {}
+	P_.spoke = {}
+	return o
+func by_hand(w: String, k: String, id_: String) -> void:
+	if Nests.where(m, w) != k:
+		print("  (%s is not in there)" % w)
+		return
+	var c := set_(w, id_, 4)
+	var core: Array = c.beats.filter(func(b): return b.core)
+	# through to its end
+	_at(4 * 180. + 1.)
+	door(k, true)
+	var r := await watch(w, c.off + c.long + 3.)
+	ok(r.l.map(func(x): return x[0]) == c.beats.map(func(b): return b.clip), "%s.%s: %s and not %s" % [w, id_, r.l, c.beats.map(func(b): return b.clip)])
+	ok(r.tool == "" and (not P_.now.has(w) or P_.now[w].done and P_.now[w].i == core.size()), "%s.%s is done and put away: %s" % [w, id_, P_.now.get(w)])
+	ok(P_.asks(w).is_empty(), "one cannot join in what is over")
+	var o1 := P_.opening(w)
+	ok(o1.is_empty() or o1[1][0] == c.d.fin, "%s.%s: what is said when it is over: %s" % [w, id_, o1])
+	r = await watch(w, 30.)
+	ok(r.l.filter(func(x): return x[3] != -2).is_empty(), "%s.%s begins again after its end: %s" % [w, id_, r.l])
+	door(k, false)
+	# somebody who comes in the middle, six times: each time as far as it is by then
+	for i in 6:
+		_at(4 * 180. + c.off + 2. + i * (c.long - 4.) / 5.)
+		door(k, true)
+		m.tick(.1, false)
+		m.tick(.1, false)
+		var o: Dictionary = P_.now.get(w, {})
+		var far: float = P_.clock()[2] - c.off
+		var b: Array = c.beats.filter(func(x): return x.at <= far and x.at + x.t > far + .4)
+		ok(o and absf(P_._far(o) - far) < .15, "%s.%s: door %d, %.1f and not %.1f" % [w, id_, i, P_._far(o) if o else -1., far])
+		if o and b:
+			var f: Figure = m.story.nests.body(w).fig
+			ok(f.clip == b[0].clip and absf(f.clip_t - (far - b[0].at)) < .45, "%s.%s: door %d shows %s %.1f and not %s %.1f" % [w, id_, i, f.clip, f.clip_t, b[0].clip, far - b[0].at])
+		door(k, false)
+	# when it is over nothing is to be seen of it
+	_at(4 * 180. + c.off + c.long + 2.)
+	door(k, true)
+	r = await watch(w, 6.)
+	ok(r.l.filter(func(x): return x[3] != -2).is_empty(), "%s.%s: begins for whoever comes late" % [w, id_])
+	door(k, false)
+	# a customer in the middle of the first movement: the hands are free at once, and then it goes on from there, and no movement is done a second time
+	P_.over = {}
+	_at(4 * 180. + 1.)
+	door(k, true)
+	await watch(w, c.off + core[0].at + 1.6 - 1.)
+	var q: Dictionary = m.story.nests.body(w)
+	var far0: float = q.fig.clip_t
+	ok(q.fig.clip == core[0].clip, "%s.%s: is at %s" % [w, id_, q.fig.clip])
+	m.talk_to(q)
+	await watch(w, 12.)
+	ok(q.fig.clip == "" and q.fig.tool_k == "", "%s.%s: both hands for you" % [w, id_])
+	m.end_talk()
+	var took := []
+	r = await watch(w, 1.6, func(): if q.fig.clip == core[0].clip: took.append(q.fig.clip_t))
+	ok(took and absf(took[0] - far0) < .7, "%s.%s goes on from where it was: %.1f, was %.1f" % [w, id_, took[0] if took else -1., far0])
+	r = await watch(w, c.long + 4.)
+	ok(r.l.map(func(x): return x[0]) == c.beats.slice(1).map(func(b): return b.clip), "%s.%s: and then the rest of it: %s" % [w, id_, r.l])
+	ok(q.fig.tool_k == "", "%s.%s: nothing is left in hand" % [w, id_])
+	# together: it is something you did when it is done, and not before
+	m.bond.of(w).said.erase("j:" + c.id)
+	P_.over = {}
+	_at(4 * 180. + c.off + 1.)
+	P_.release(w)
+	await watch(w, 3.)
+	if c.d.has("ask"):
+		m.P.p = Place.free_near(q.p + Vector2(.9, .6))
+		m.P.act = "idle"
+		ok(P_.asks(w).size() == 1, "%s.%s: one can join in" % [w, id_])
+		m.mate = q
+		m.talking = true
+		P_.answer(w)
+		for i in 6:
+			m.typed = 999
+			m.next_line()
+		ok(not m.bond.of(w).said.has("j:" + c.id), "not yet")
+		await watch(w, c.long + 2.)
+		ok(m.bond.of(w).said.get("j:" + c.id, -1) == Purse.day(), "%s.%s: now it is: %s" % [w, id_, P_.now.get(w)])
+		ok(m.P.fig.clip == "" and m.P.fig.tool_k == "", "and your own hands are empty: %s %s" % [m.P.fig.clip, m.P.fig.tool_k])
+		# and if you go away before the end it is not
+		m.bond.of(w).said.erase("j:" + c.id)
+		P_.release(w)
+		P_.over = {}
+		_at(4 * 180. + c.off + 1.)
+		await watch(w, 3.)
+		m.mate = q
+		m.talking = true
+		P_.answer(w)
+		for i in 6:
+			m.typed = 999
+			m.next_line()
+		door(k, false)
+		await watch(w, 2.)
+		ok(not m.bond.of(w).said.has("j:" + c.id), "%s.%s: left in the middle" % [w, id_])
+	else:
+		door(k, false)
 	P_.book = {}
 
 # ---- everybody, where you can see them
@@ -433,7 +660,7 @@ func words() -> void:
 			continue
 		m.shop.hours(true)
 		var c := P_.choice(w, [P_.clock()[0], s0])
-		_at(s0 * 180. + c.off + 8.)
+		_at(s0 * 180. + c.off + 2.)
 		var k: String = Nests.where(m, w)
 		door(k, true)
 		await wait(.5)
@@ -452,7 +679,7 @@ func words() -> void:
 		ok(P_.opening(w).is_empty() or P_.opening(w)[0] != o[0], w + " says it twice in one moment")
 		var q: Dictionary = m.story.nests.body(w)
 		m.P.p = Place.free_near(q.p + Vector2(.9, .6))
-		ok(P_.asks(w) and P_.asks(w)[0][0] == c.d.ask, "%s cannot be asked to do it together: %s" % [w, P_.asks(w)])
+		ok(P_.asks(w) and P_.asks(w)[0][0] == c.d.ask, "%s cannot be asked to do it together: %s %s" % [w, P_.asks(w), P_.now.get(w)])
 		ok(P_._said(w).keys().filter(func(x): return str(x).begins_with("j:")).is_empty(), w + " believes you did it together")
 		m.mate = q
 		m.talking = true
@@ -461,12 +688,14 @@ func words() -> void:
 			m.typed = 999.
 			m.next_line()
 			await process_frame
-		ok(int(P_._said(w).get("j:" + c.id, -1)) == Purse.day(), w + " does not remember it")
-		ok(m.P.fig.clip == c.clips[0], "your hands stay empty with " + w)
+		ok(not P_._said(w).has("j:" + c.id), w + " remembers what is not done yet")
+		ok(m.P.fig.clip in c.clips, "your hands stay empty with " + w)
 		await wait(.3)
 		m.P.p += Vector2(.2, .1)
 		await wait(.3)
 		ok(m.P.fig.clip == "" and m.P.fig.tool_k == "", "you carry it away from " + w)
+		await wait(32.)
+		ok(int(P_._said(w).get("j:" + c.id, -1)) == Purse.day(), "%s does not remember it: %s" % [w, P_.now.get(w)])
 		ok(P_.opening(w).is_empty() or not P_.opening(w)[0].begins_with("t:"), w + " speaks of it on the same day")
 		door(k, false)
 		Purse.ahead = ah + 1

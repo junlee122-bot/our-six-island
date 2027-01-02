@@ -541,6 +541,7 @@ var tool: Node3D
 const KEPT := ["hammer", "camera", "seam", "seamknot", "hush", "hushcloth", "cup"]
 var grip := false # more than one stroke is coming: it is not put away between them
 var tool_k := ""
+var tool_for := "" # with this in hand instead of what is written down for the movement: the second tin is not the first
 var tool_q := Vector3.ZERO
 var tool_at := "R"
 var tool2: Array = [] # the sticks of the drum
@@ -633,13 +634,15 @@ var clip := "": # a thing done once from beginning to end: pick, give, take
 	set(v):
 		clip = v
 		clip_t = 0.
+		clip_old = 0.
 		join = last_ if runs(v) else {}
 var clip_t := 0.
+var clip_old := 0. # how long since it began or was taken up again in the middle
 var last_ := {} # where the hands were a moment ago, if the next movement is to go on from there
 var join := {}
 ## Movements with the camera, for a picture, and what the residents are at by themselves follow one another without the hands going down in between.
 static func runs(c: String) -> bool:
-	return c.begins_with("cam_") or c.begins_with("snap_") or c.begins_with("own_")
+	return c.begins_with("cam_") or c.begins_with("snap_") or c.begins_with("own_") or c.begins_with("act_")
 ## Through to its end, though with `grip` it waits there for what comes next.
 func done() -> bool:
 	return clip == "" or clips().has(clip) and not CLIPS[clip].loop and clip_t >= CLIPS[clip].t
@@ -1095,6 +1098,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	if is_instance_valid(eyewear): # nobody sleeps in their glasses; back on after the stretch
 		eyewear.visible = not (act == "sit" and pose in ["snug", "bedup"] and clip != "")
 	clip_t += dt
+	clip_old += dt
 	prop_t += dt
 	match clip:
 		"pick": # down on the haunches, one hand to it, a look at it, then across to the satchel
@@ -1186,8 +1190,8 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	clip_face = ["", ""]
 	if clips().has(clip):
 		var cl: Dictionary = CLIPS[clip]
-		if cl.tool and tool_k != cl.tool:
-			take(cl.tool)
+		if cl.tool and tool_k != (tool_for if tool_for else cl.tool):
+			take(tool_for if tool_for else cl.tool)
 		tool_at = cl.hand if cl.tool else tool_at
 		var on_: bool = grip and (clip.begins_with("cam_") or clip.begins_with("own_"))
 		if not cl.loop and clip_t >= cl.t and not on_:
@@ -1196,12 +1200,12 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 				take("")
 		else:
 			var o := _written(cl, fposmod(clip_t, cl.t) if cl.loop else clip_t)
-			var g := (1. if join else smoothstep(0., .14, clip_t)) * (1. if cl.loop or on_ else 1. - smoothstep(cl.t - .16, cl.t, clip_t))
+			var g := (1. if join else smoothstep(0., .14 if clip_old > clip_t - .05 else .3, clip_old)) * (1. if cl.loop or on_ else 1. - smoothstep(cl.t - .16, cl.t, clip_t))
 			if runs(clip):
 				for k in join:
 					if not join[k] is String and o.has(k):
-						o[k] = lerp(join[k], o[k], smoothstep(0., .24, clip_t))
-				last_ = o
+						o[k] = lerp(join[k], o[k], smoothstep(0., .45 if clip.begins_with("act_") else .24, clip_t))
+			last_ = o
 			var st: float = (1. - w.sit) * g
 			L = L.lerp(o.L, st)
 			K = K.lerp(o.K, st)
@@ -1240,7 +1244,7 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 			elif clip == "flute":
 				bz += .05 * sin(t * 1.9)
 				hy += .02 * maxf(hits[0], hits[1])
-	if not runs(clip):
+	if clip == "":
 		last_ = {}
 	if tool_k and clip == "" and tool_k != "net" and tool_k != "hoe" and tool_k != "snowball" and not (grip and tool_k in KEPT):
 		take("")
