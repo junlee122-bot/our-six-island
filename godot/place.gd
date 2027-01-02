@@ -308,7 +308,8 @@ static func _leads(from: Vector2, far := 3.) -> bool:
 	return false
 
 ## The top of whatever stands here, for the camera.
-static func top(x: float, z: float) -> float:
+## Seen `by` somebody who stands before a house, on its porch or under its eave, its roof does not lie over the open air in front of its door: only what is behind the front counts.
+static func top(x: float, z: float, by := Vector2.INF) -> float:
 	if x > ROOMS_AT:
 		return 0.
 	for b in d.places:
@@ -317,7 +318,13 @@ static func top(x: float, z: float) -> float:
 		if absf(dx) < 7. and absf(dz) < 7.:
 			var cs := cos(b.r)
 			var sn := sin(b.r)
-			if absf(dx * cs - dz * sn) < b.w / 2. + .8 and absf(dx * sn + dz * cs) < b.d / 2. + .8:
+			var deep := dx * sn + dz * cs
+			if absf(dx * cs - dz * sn) < b.w / 2. + .8 and absf(deep) < b.d / 2. + .8:
+				if by.is_finite() and b.door:
+					var front: float = (b.door[0] - b.x) * sn + (b.door[1] - b.z) * cs - .35
+					var at := by - Vector2(b.x, b.z)
+					if deep > front and at.x * sn + at.y * cs > front and absf(at.x * cs - at.y * sn) < b.w / 2. + .8 and absf(at.y * cs + at.x * sn) < b.d / 2. + .8:
+						continue
 				return b.y + b.h
 	return ground(x, z)
 

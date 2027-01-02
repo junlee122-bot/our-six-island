@@ -45,6 +45,29 @@ func _go() -> void:
 					ok("%s yaw %.1f pitch %.2f sees the sky: %.2f" % [spots[i], yaw, pit, m.cam.rotation.x], m.cam.rotation.x > -pit - .15)
 				looks += 1
 		m.stop()
+	# Up to every door and away from it, the camera behind you: it does not shoot up (they had to look straight down on the steps of 회관).
+	var most := 0.
+	for d in m.shop.doors:
+		var out := Vector2(sin(d.a), cos(d.a))
+		for back in [false, true]:
+			m.c.yaw = d.a
+			m.c.pitch = .36
+			var tips: Array[float] = []
+			for i in 75: # at a walk, 2.4 m a second
+				var p: Vector2 = d.p + out * (i if back else 74 - i) * .08
+				m.P.p = p
+				m.P.act = "idle"
+				m.P.goal = null
+				for n in 40 if i == 0 else 1:
+					m.P.p = p
+					m.tick(.0333)
+				tips.append(-m.cam.rotation.x)
+			var turn := 0.
+			for i in range(30, tips.size()):
+				turn = maxf(turn, absf(tips[i] - tips[i - 30]))
+			most = maxf(most, turn)
+			ok("%s, %s the door: the camera tips %.0f degrees in a second" % [d.id, "from" if back else "to", rad_to_deg(turn)], turn < deg_to_rad(20. if d.id == "realty" and back else 15.)) # there it is a real roof you walk towards: the 놀이집
+	print("at the doors at most %.1f degrees in a second" % rad_to_deg(most))
 	m.look_about(Vector2(0, 9999))
 	ok("no further than straight down", m.c.pitch <= 1.45)
 	print("looks ", looks, " problems ", bad)

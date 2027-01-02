@@ -2015,9 +2015,9 @@ func move_cam(dt: float, now: bool) -> void:
 			need = maxf(need, atan2(Place.ground(f.x, f.z) + .16 - (at.y - 1.4), i * .5) - .06)
 	for i in range(2, int(c.dist * 2.)):
 		var f := at + Vector3(sin(yaw), 0, cos(yaw)) * i * .5
-		need = maxf(need, atan2(Place.top(f.x, f.z) + .1 - (at.y - 1.05), i * .5))
+		need = maxf(need, atan2(Place.top(f.x, f.z, Vector2(at.x, at.z)) + .1 - (at.y - 1.05), i * .5))
 	need = clampf(need, 0., 1.28)
-	c.lift = lerpf(c.lift, need, k.call(5. if need > c.lift else 2.2)) # up before the hill is in the way, and down again in no hurry
+	c.lift = lerpf(c.lift, need, k.call(5.)) if need > c.lift else maxf(lerpf(c.lift, need, k.call(2.2)), c.lift - .25 * dt) # up before the hill is in the way, and down again in no hurry
 	at -= Vector3(cos(yaw), 0, -sin(yaw)) * (.78 - .12 * c.near) * c.mirror # you to the right, the page to the left
 	at += Vector3(cos(yaw), 0, -sin(yaw)) * -.95 * q * clampf(asp - .9, 0., 1.)
 	var bay: float = c.get("bay", 0.) * sky_ # watching the fireworks (lights.gd): you to one side, and high enough to see the water over the bank
