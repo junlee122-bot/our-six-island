@@ -2159,6 +2159,9 @@ func labels(dt := 0.) -> void:
 					laid.append(Rect2(l.position, l.size))
 	hud.peep_at(cam)
 	hud.hearts_at(cam, dt, not book.visible and not c.wide) # never over the notebook, nor from the far side of the island
+	hud.hold(book.visible)
+	hud.names = func(w: String) -> Array: return (crowd.filter(func(p): return p.who != w and p.tag.visible).map(func(p): return Rect2(p.tag.position, p.tag.size))
+		+ net.mates.values().filter(func(q): return q.tag.visible).map(func(q): return Rect2(q.tag.position, q.tag.size)) + hud.tags.slice(0, 2).filter(func(l): return l.visible and not (w == "gabung" and l == hud.tags[1])).map(func(l): return Rect2(l.position, l.size)))
 	hud.bubbles_at(func(w):
 		if hud.sheets[w].has_meta("friend_chat") and (net.chat._occupied() or hud.sheets[w].get_meta("room") != net.chat.room()):
 			return null

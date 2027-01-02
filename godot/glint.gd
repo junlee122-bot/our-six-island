@@ -64,10 +64,25 @@ func opening(who: String) -> Array:
 	var said: Dictionary = days.main.bond.of(WHO).said
 	if there():
 		said.glint_at = int(days.s.nests.body(WHO).node[5]) # which of the two they stood in together
-		return ["glint", Days._fair(days.s.nests.body(WHO).node).talk] if int(said.get("glint", -1)) != Purse.day() else []
+		return ["glint", _so_far(Days._fair(days.s.nests.body(WHO).node).talk)] if int(said.get("glint", -1)) != Purse.day() else []
 	var d := int(said.get("glint", -1))
 	return ["glint_told", [TOLD[clampi(int(said.get("glint_at", 0)), 0, 1)]]] if d >= 0 and d < Purse.day() and int(said.get("glint_told", -1)) < d else []
+## How far they are with it: 0 they only stand there, 1 it is held up, 2 it is down again. Nobody says what they have not done yet.
+func far() -> int:
+	var u := days.since()
+	var k := stop(u)
+	if k == "" or not there():
+		return 0
+	var b := int(k[3])
+	var left: float = FROM + LONG[0] + (LONG[1] if b else 0.) - u
+	var l: Array = UP[0 if b == 0 else 1 + int(k[1])]
+	return 0 if left > l[0][1] and b == 0 else 2 if left <= l[2][1] or left > l[0][1] else 1
+func _so_far(l: Array) -> Array: # the second of two lines is about having looked; before that there is only the first
+	var i := int(str(days.s.nests.body(WHO).node)[-1])
+	return l if i == 0 or far() == 2 and FROM + LONG[0] + LONG[1] - days.since() <= UP[1 + int(stop(days.since())[1])][2][1] else [EARLY]
+const EARLY := "빛이 조금 옮겨 갔어요. 저도 반 발짝 따라왔고요."
+const NOT_YET := ["아직이요. 어쩌면 안 꺼낼지도 몰라요. 눈으로 보는 게 먼저라서요.", "지금 들고만 있어요. 누를지는 저도 아직 몰라요."]
 func asks(who: String) -> Array:
 	return [0, 1].map(func(i): return [ASKS[i][0], "glint_%d" % i]) if who == WHO and there() else []
 func answer(k: String) -> void:
-	days.main.show_lines([ASKS[int(k[-1])][1]], days.main.end_talk)
+	days.main.show_lines([NOT_YET[far()] if k[-1] == "0" and far() < 2 else ASKS[int(k[-1])][1]], days.main.end_talk)

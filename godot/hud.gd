@@ -654,6 +654,7 @@ func bubbles_at(where: Callable) -> void:
 			var l: Label = sheets[w]
 			l.position = at - Vector2(l.size.x * .5, l.size.y + 12)
 			if not l.has_meta("friend_chat"):
+				_clear(w, l)
 				occupied.append(l.get_rect())
 	for w in sheets:
 		var l: Label = sheets[w]
@@ -673,6 +674,20 @@ func bubbles_at(where: Callable) -> void:
 		l.visible = l.position.y > 76. and l.position.x >= 6. and l.get_rect().end.x < root.size.x - 6.
 		if l.visible:
 			occupied.append(l.get_rect())
+## Two stand close together: what the one says does not lie over the name of the other. It goes up above it, and says whose it is.
+var names := Callable() # for a neighbour's line: the name tags of all the others that are to be seen now
+func _clear(who: String, l: Label) -> void:
+	if not names.is_valid():
+		return
+	var first := l.position.y
+	for r: Rect2 in names.call(who):
+		if r.grow(3.).intersects(l.get_rect()) and r.position.y - l.size.y - 16. > 76.:
+			l.position.y = r.position.y - l.size.y - 16.
+	if not l.has_meta("of") and NAMES_.has(who):
+		l.set_meta("of", NAMES_[who])
+	if (l.get_meta("up", 0.) < 34.) != (first - l.position.y < 34.):
+		l.queue_redraw()
+	l.set_meta("up", first - l.position.y)
 func talk_step(dt: float) -> void:
 	for w in sheets.keys():
 		var l: Label = sheets[w]
@@ -942,6 +957,16 @@ func gain(t: String) -> void:
 	w.tween_property(gained, "modulate:a", 0., .4)
 	gained.set_meta("tw", w)
 
+func hold(on: bool) -> void: # the notebook is open: what you were being told waits under it, and goes on when it is shut
+	if not gained.is_inside_tree() or gained.visible != on:
+		return
+	gained.visible = not on
+	var w: Tween = gained.get_meta("tw") if gained.has_meta("tw") else null
+	if w and w.is_valid():
+		if on:
+			w.pause()
+		else:
+			w.play()
 ## A small card with a sentence or two on it: what the drawer held, what the page said.
 var card2 := PanelContainer.new()
 func note(what: String, t: String) -> void:
