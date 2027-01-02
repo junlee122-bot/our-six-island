@@ -1,7 +1,7 @@
 class_name StampPage extends RefCounted
 ## The notebook's page of what you have done (stamps.gd). Six leaves of ten; beside them what you did last and the one you would like to do next, or the one you touched.
 static var group := 0
-static var pick := "" # a stamp, or "10" for what ten of them brought
+static var pick := "" # a stamp, or "10", "20"... for what so many of them brought
 static var just := [] # new on this visit
 static var drawn := false
 
@@ -81,26 +81,11 @@ static func draw(b: Book) -> void:
 			b._words(k, "다음에", Rect2(6, 4, 60, 22), 15, Book.PERS)
 		b._words(k, two(q.name), Rect2(2, 102, 106, 42), 16, Book.INK if done else Book.SOFT if can else Color("#a2937a"), true)
 	drawn = true
-	# what so many of them bring. Nothing is missed by not hurrying: it waits
-	var had: bool = s.gift(10)
-	var pad := FolkPages.plate(b, p, Rect2(44, 508, 580, 168), Color("#f5ecd6"), 22)
-	art(pad, "leaf", true, Rect2(26, 12, 76, 146)).self_modulate = Color.WHITE if had else Color(.0, .0, .0, .16)
-	if had:
-		b._words(pad, "잎맥 책갈피", Rect2(124, 26, 300, 40), 30, Book.INK, false, true)
-		var at: String = s.leaf()
-		b._words(pad, "‘%s’ 쪽에 꽂혀 있어요" % name_of(at) if at else "아직 어디에도 꽂지 않았어요", Rect2(124, 72, 300, 30), 20, Book.SOFT)
-		b._press(pad, "닫기" if pick == "10" else "열어 보기", Rect2(414, 56, 142, 54), func(): pick = "" if pick == "10" else "10"; b.draw_all(), pick != "10").name = "Gift"
-		if "10" in just and pick != "10":
-			FolkPages.dot(pad, Vector2(548, 60), 8.)
-	else:
-		b._words(pad, "열 개가 모이면 하나 드려요", Rect2(124, 34, 430, 34), 24, Book.INK)
-		b._words(pad, "어느 쪽 것이든 열 개면 돼요. 서두를 것 없어요.", Rect2(124, 76, 430, 30), 19, Book.SOFT)
-		for i in 10:
-			FolkPages.plate(b, pad, Rect2(124 + i * 27, 118, 16, 16), c if i < s.count() else Color("#e3d6b6"), 8)
+	GiftPage.row(b, p, s) # what so many of them bring
 	b._words(p, "Tab을 누르면 접어요", Rect2(48, 712, 400, 32), 19, Book.SOFT)
-	if pick == "10" and had:
-		_leaf(b, p, s)
-	elif pick and pick != "10":
+	if pick.is_valid_int() and Stamps.GIFTS.has(int(pick)) and s.gift(int(pick)):
+		GiftPage.draw(b, p, s, pick)
+	elif pick.begins_with("S"):
 		_one(b, p, s, Stamps.about(pick))
 	else:
 		_last(b, p, s, got)

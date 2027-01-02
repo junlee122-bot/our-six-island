@@ -1,7 +1,7 @@
 extends SceneTree
 ## The stamps of the notebook (design paper 55): what an older page bears out and what it does not, each of them done by hand, the leaf that ten of them bring,
 ## once whatever one does, where it may lie, 나세라, and the page as it is written down and read again.
-##   godot --headless --path godot --script check_stamps.gd [-- ten | rest | pages]
+##   godot --headless --path godot --script check_stamps.gd [-- ten | rest | pages | gifts]
 var DIR := "user://check_stamps" + "-".join(OS.get_cmdline_user_args()) # several parts may run beside each other
 const NOT := ["S06", "S08", "S19", "S30", "S39", "S45", "S46", "S47", "S48", "S49", "S51", "S52", "S53", "S54", "S55", "S56", "S57", "S59", "S60"] # what the island does not have yet
 const TEN := ["S02", "S04", "S12", "S13", "S15", "S16", "S21", "S22", "S40", "S41"]
@@ -88,6 +88,8 @@ func _go() -> void:
 		full()
 		await pages()
 		await she()
+	if part.call("gifts"):
+		await gifts()
 	wipe()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(DIR))
 	print("asked ", asked, " problems ", bad)
@@ -834,6 +836,212 @@ func full() -> void:
 	for id in TEN:
 		m.stamps.did(id)
 
+## Twenty, thirty and forty of them: the cover, the box, the edge; and the three who look at them.
+func gifts() -> void:
+	print("the other three gifts")
+	bare()
+	for b in m.hud.bars:
+		b.visible = true
+	var S: Stamps = m.stamps
+	var l: Array = Stamps.open_()
+	var want := {10: 1, 20: 2, 30: 3, 40: 4}
+	for i in l.size():
+		S.did(l[i])
+		if i + 1 in [9, 10, 19, 20, 29, 30, 39, 40]:
+			ok("%d of them: %s" % [i + 1, me().stamps.get("gifts", {})], me().stamps.get("gifts", {}).size() == (i + 1) / 10)
+	for i in 30:
+		S.page = {} if i % 2 else S.page
+		S.look()
+	ok("four, and never again", me().stamps.gifts.size() == 4 and me().stamps.new.filter(func(q): return not q.begins_with("S")) == ["10", "20", "30", "40"])
+	var beom: int = me().beom
+	# the cover
+	ok("nothing is put on unasked", not S.cover() and not S.glows("view") and S.box_at() == "")
+	m.open_book("stamps")
+	m.book.close()
+	ok("the old cover: shut as ever", not m.hud.has_node("Shut"))
+	m.open_book("stamps")
+	button("Gift_20").pressed.emit()
+	fits("the cover")
+	button("Wave").pressed.emit()
+	ok("the waves are on", S.cover() and m.book.stage.has_node("Cover"))
+	for k in FolkPages.TABS:
+		m.book.turn(k[0])
+		ok("around ‘%s’ too, and under the page" % k[1], m.book.stage.has_node("Cover") and m.book.stage.get_node("Cover").get_index() == 0)
+	m.book.close()
+	ok("shut: two lines come together", m.hud.has_node("Shut") and m.hud.get_node("Shut").mouse_filter == Control.MOUSE_FILTER_IGNORE)
+	m.open_book("stamps")
+	m.book.close()
+	ok("twice in a row: one of them", m.hud.get_children().filter(func(n): return n is GiftPage.Shut).size() == 1)
+	for i in 90:
+		await process_frame
+	await create_timer(1.1).timeout
+	await process_frame
+	ok("and then it is gone", not m.hud.has_node("Shut"))
+	Prefs.now.calm = true
+	m.open_book("bag")
+	m.book.close()
+	ok("for whoever wants little to move, nothing moves", not m.hud.has_node("Shut"))
+	Prefs.now.calm = false
+	m.open_book("seeds")
+	ok("a shop's book is not your notebook", not m.book.stage.has_node("Cover"))
+	m.book.close()
+	m.open_book("stamps")
+	button("Gift_20").pressed.emit()
+	button("Plain").pressed.emit()
+	ok("back to the old one, for nothing", not S.cover() and not me().stamps.has("cover") and not m.book.stage.has_node("Cover") and me().beom == beom)
+	# the box
+	button("Gift_20").pressed.emit()
+	button("Gift_30").pressed.emit()
+	fits("the box")
+	ok("the newest stands in front until you choose", S.front() == l[-1])
+	button("Front_1").pressed.emit()
+	ok("the next one", S.front() == l[0] and me().stamps.front == l[0])
+	button("Front_-1").pressed.emit()
+	ok("and back", S.front() == l[-1])
+	S.stand("S06")
+	ok("none that you do not have", S.front() == l[-1])
+	button("Home").pressed.emit()
+	ok("in the store room, one", S.box_at() == "store" and m.homes.of(m.me.who).box.stampbox == 1 and button("Home").disabled)
+	fits("the box in the store room")
+	for i in 5:
+		S.box_home()
+	ok("still one", m.homes.of(m.me.who).box.stampbox == 1)
+	m.book.close()
+	var home: String = m.homes.my_home()
+	m.go(Shop.base(home) + Vector2(0, -.3))
+	pass_(.5)
+	ok("taken out", m.homes.take_out("stampbox") and S.box_at() == "room")
+	S.box_home()
+	ok("and there is no second", not m.homes.of(m.me.who).box.has("stampbox"))
+	var it: Dictionary = m.haul.all.filter(func(q): return q.k == "stampbox")[0]
+	ok("the stamp is on it", it.n.get_node("Front").visible and it.n.get_node("Front").texture == load("res://stamps/%s.png" % l[-1]))
+	S.stand("S12")
+	ok("another one, at once", it.n.get_node("Front").texture == load("res://stamps/S12.png"))
+	m.go(it.p + Vector2(0, .66))
+	m.face(m.P, it.p)
+	m.P.a = m.P.want
+	pass_(.1)
+	ok("one can look at it: %s" % [m.homes.offer()], "도장 보관함" in str(m.homes.offer()))
+	m.homes.use()
+	ok("and is at its page", m.book.visible and m.book.mode == "stamps" and StampPage.pick == "30")
+	m.book.close()
+	m.haul.clear_room()
+	m.homes.spawn()
+	it = m.haul.all.filter(func(q): return q.k == "stampbox")[0]
+	ok("the room laid anew: with its stamp", it.n.has_node("Front"))
+	var told: Dictionary = m.homes.clean(m.me.who, JSON.parse_string(JSON.stringify(m.homes.told_() if m.homes.has_method("told_") else {size = 0, up = false, look = {}, put = m.homes.of(m.me.who).put, yard = []})))
+	ok("to a friend it is a box, and says nothing of stamps", told.put.any(func(q): return q[0] == "stampbox" and q.size() == 5) and not "S12" in JSON.stringify(told))
+	m.homes.put_away(it)
+	ok("put away again", S.box_at() == "store" and not m.haul.all.any(func(q): return q.k == "stampbox"))
+	ok("never sold", not "stampbox" in Homes.list())
+	# a page that lost the box in an older game
+	m.homes.of(m.me.who).box.erase("stampbox")
+	ok("lost on the way: it can be had from the notebook again", S.box_at() == "")
+	# the edge
+	m.go(Vector2(1., 6.5))
+	pass_(.3)
+	m.open_book("stamps")
+	button("Gift_40").pressed.emit()
+	fits("the edge")
+	button("Edge").pressed.emit()
+	ok("without one picture of your own it can be tried all the same", S.glows("view") and m.book.stage.find_children("Glow", "Control", true, false).size() == 1)
+	button("Edge").pressed.emit()
+	ok("and taken off", not S.glows("view") and not me().stamps.has("glow"))
+	m.book.close()
+	for i in 2:
+		me().get_or_add("snaps", []).append({id = "1-%d" % i, w = "", o = true, d = Purse.day(), l = "", f = ["plain", "plain"], p = ["still", "still"], coat = "", wear = {}})
+	var pics: String = JSON.stringify(me().snaps)
+	AlbumPage.pick = "1-0"
+	m.open_book("snaps")
+	fits("the pictures")
+	button("Glow").pressed.emit()
+	ok("around that one and no other", me().stamps.glow == ["1-0"] and m.book.stage.find_children("Glow", "Control", true, false).filter(func(n): return n is GiftPage.Glow).size() == 2)
+	ok("the pictures are as they were taken", JSON.stringify(me().snaps) == pics)
+	var q := again()
+	ok("all of it written down: %s" % [q.mine().stamps.keys()], q.mine().stamps == me().stamps)
+	m.snap.drop("1-0")
+	ok("a picture thrown away leaves no edge behind", not me().stamps.has("glow"))
+	m.book.close()
+	# who looks
+	S.glow("1-1")
+	S.dress(true)
+	for w in ["lux", "valkyrie", "dami"]:
+		await look_(w)
+	bare("dowon")
+	ok("another friend has nothing of it", not S.cover() and not S.glows("1-1") and S.box_at() == "" and ["lux", "valkyrie", "dami"].all(func(w): return S.asks(w).is_empty() and S.opening(w).is_empty()))
+	m.become("gangjae")
+func look_(w: String) -> void:
+	var S: Stamps = m.stamps
+	var n: Dictionary = m.story.nests.body(w)
+	var r: Dictionary = m.bond.of(w)
+	r.n = 8
+	r.met = Purse.day() - 30
+	r.last = Purse.day()
+	r.hi = Purse.day()
+	for k in ["hello", "known"]:
+		r.said[k] = Purse.day() - 1
+	m.moments.later[w] = Purse.day()
+	var talk := func() -> String:
+		if m.talking:
+			m.end_talk()
+		m.go(n.p + Vector2(0, 1.2))
+		m.talk_to(n)
+		var l := ""
+		for i in 20:
+			if m.hud.picks.visible:
+				break
+			l += m.full + " "
+			m.typed = 999
+			m.next_line()
+		return l
+	var keys := func(): return m.shown.map(func(a): return str(a[1]))
+	talk.call()
+	ok("%s: it can be shown (%s)" % [w, n.p], "leaf_show" in keys.call())
+	m.pick(keys.call().find("leaf_show"))
+	pass_(.5)
+	ok("held out, and looked at", m.P.fig.clip == "offer" and m.P.fig.prop != null and n.fig.clip == Stamps.SHOWN[w].clip and m.full == Stamps.SHOWN[w].say[0])
+	m.end_talk()
+	ok("walked away: hands empty, nothing said", m.P.fig.clip == "" and m.P.fig.prop == null and n.fig.clip == "" and not me().stamps.get("shown", {}).has(w))
+	talk.call()
+	m.pick(keys.call().find("leaf_show"))
+	for i in 20:
+		if m.hud.picks.visible:
+			break
+		pass_(.1)
+		m.next_line()
+	var was: int = r.n
+	if w == "valkyrie":
+		ok("she asks first: %s" % [keys.call()], keys.call().slice(0, 2) == ["leaf_0", "leaf_1"])
+		m.pick(1)
+		ok("no: not a word of it ever after", me().stamps.shown[w] == [Purse.day(), 1])
+		Kst.pin += 86400.
+		ok("not opened, so nothing learned", S.opening(w).is_empty())
+		Kst.pin -= 86400.
+		me().stamps.shown[w] = [Purse.day(), 0]
+	ok("shown, once, and it changed nothing between you", me().stamps.shown.has(w) and r.n == was and m.P.fig.prop == null)
+	for i in 9:
+		m.next_line()
+	ok("no more to show", not "leaf_show" in keys.call())
+	m.end_talk()
+	ok("not the same day", S.opening(w).is_empty())
+	Kst.pin += 86400.
+	var then: Array = Stamps.SHOWN[w].then
+	if w == "lux":
+		S.dress(false)
+		ok("the old cover again: she does not speak of it", S.opening(w).is_empty())
+		S.dress(true)
+	if w == "dami":
+		ok("by day it is another light", S.opening(w).is_empty())
+		m.choose("dusk", "rain", true)
+		ok("in the rain too", S.opening(w).is_empty())
+		m.choose("dusk", "clear", true)
+	ok("the next day: " + then[0], S.opening(w) == ["leaf", then])
+	r.said.leaf = Purse.day()
+	ok("and once", S.opening(w).is_empty())
+	m.choose("day", "clear", true)
+	Kst.pin -= 86400.
+	await process_frame
+
 func wide(l: Label) -> bool: # does what is written stay within its place
 	if l.text == "" or not l.is_visible_in_tree():
 		return true
@@ -888,7 +1096,7 @@ func pages() -> void:
 	me().stamps = keep_
 	m.book.draw_all()
 	# the leaf
-	button("Gift").pressed.emit()
+	button("Gift_10").pressed.emit()
 	fits("the leaf")
 	for q in FolkPages.TABS:
 		button("Lay_" + q[0]).pressed.emit()
@@ -899,7 +1107,7 @@ func pages() -> void:
 		m.book.turn("bag" if q[0] != "bag" else "folk")
 		ok("and the other pages are a press away, without it", not m.book.stage.has_node("Leaf"))
 		m.book.turn("stamps")
-		button("Gift").pressed.emit()
+		button("Gift_10").pressed.emit()
 	var r := again()
 	ok("where it lies is written down", r.mine().stamps.leaf == "stamps")
 	button("Lay_").pressed.emit()
@@ -909,7 +1117,7 @@ func pages() -> void:
 	m.stamps.lay("folk")
 	ok("whoever has no leaf lays none", not me().has("stamps"))
 	m.open_book("stamps")
-	ok("an empty page opens too", button("Gift") == null and button("Wish") == null)
+	ok("an empty page opens too", button("Gift_10").disabled and button("Wish") == null)
 	fits("empty")
 	m.book.close()
 	ok("and looking at it writes nothing", not me().has("stamps"))

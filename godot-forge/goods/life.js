@@ -62,4 +62,23 @@ export const LIFE = {
     b = big(b, 1.35);
     b.add(ball(0.03, 18, 14), '#a8505a', { p: [0, 0, 0] }); for (let i = 0; i < 90; i++) { const y = 1 - (i + 0.5) / 45, r = Math.sqrt(1 - y * y), a = i * 2.39996; b.add(ball(0.0072, 7, 5), i % 7 === 3 ? '#f2e6d0' : '#b55c65', { p: [Math.cos(a) * r * 0.031, y * 0.031, Math.sin(a) * r * 0.031] }); }
   },
+  /** What thirty stamps bring (godot/gift_page.gd): a small box on a low stand, its lid a finger's breadth open, and before it a shelf for one stamp. The stamp itself is laid on by the game. */
+  stampbox(b) {
+    for (const x of [-0.165, 0.165]) for (const z of [-0.105, 0.105]) b.add(cyl(0.017, 0.012, 0.15, 12), NUT, { p: [x, 0.075, z] });
+    b.add(box(0.42, 0.024, 0.3, 0.008), NUT, { p: [0, 0.16, 0] }).add(box(0.38, 0.215, 0.235, 0.012), OAK, { p: [0, 0.28, -0.022] });
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) b.add(box(0.004, 0.026, 0.03, 0.001), NUT, { p: [s * 0.1905, 0.205 + i * 0.05, 0.081] });
+    b.add(box(0.19, 0.176, 0.006, 0.004), NUT, { p: [0, 0.279, 0.097] }).add(box(0.168, 0.154, 0.006, 0.002), '#f6ead0', { p: [0, 0.279, 0.0995] });
+    b.add(box(0.2, 0.012, 0.034, 0.004), NUT, { p: [0, 0.184, 0.113] });
+    b.add(box(0.4, 0.028, 0.255, 0.01), '#b98a5c', { p: [0, 0.409, -0.018], r: [-0.07, 0, 0] }).add(box(0.34, 0.005, 0.2, 0.002), OAK, { p: [0, 0.4245, -0.019], r: [-0.07, 0, 0] });
+    for (const x of [-0.11, 0.11]) b.add(cyl(0.008, 0.008, 0.05, 12).rotateZ(PI / 2), '#c9a24e', { p: [x, 0.393, -0.143] }, 'gloss');
+    b.add(box(0.03, 0.026, 0.008, 0.003), '#c9a24e', { p: [0, 0.404, 0.112] }, 'gloss').add(ball(0.0075, 12, 9), '#c9a24e', { p: [0, 0.394, 0.119] }, 'gloss');
+    for (const x of [-0.165, 0.165]) for (const z of [-0.105, 0.105]) b.add(cyl(0.015, 0.015, 0.004, 12), '#a8505a', { p: [x, 0.002, z] });
+  },
+  /** The notebook in the cover of twenty stamps, shut: two lines, one of each half. */
+  wavebook(b) {
+    const TEAL = '#3f8f8b', LINE = '#f4ead2';
+    b.add(box(0.172, 0.232, 0.006, 0.004), TEAL, { p: [0, 0, 0.015] }).add(box(0.172, 0.232, 0.006, 0.004), TEAL, { p: [0, 0, -0.015] }).add(box(0.16, 0.22, 0.026, 0.002), '#f7efdc', { p: [0.003, 0, 0] }).add(box(0.008, 0.232, 0.034, 0.004), '#357c78', { p: [-0.084, 0, 0] });
+    for (const y of [-0.05, -0.072]) b.add(sweep(Array.from({ length: 25 }, (_, i) => [-0.078 + i * 0.00655, y + 0.0065 * Math.sin(i * 0.785 + (y < -0.06 ? 1.6 : 0)), 0.0183]), 0.0022, { n: 6 }), LINE);
+    b.add(box(0.07, 0.03, 0.002, 0.001), LINE, { p: [0, 0.055, 0.0182] });
+  },
 };

@@ -689,6 +689,8 @@ func drop(id_: String) -> void:
 		if q.id == id_:
 			main.purse.mine().snaps = mine().filter(func(x): return x.id != id_)
 			textures.erase(id_)
+			if main.stamps.glows(id_):
+				main.stamps.glow(id_)
 			main.album.shoot.forget("snap-" + id_)
 			if main.keep() and FileAccess.file_exists(file(q)):
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(file(q)))

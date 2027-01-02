@@ -7,6 +7,8 @@ static var full := false # the number itself, only when asked for
 
 ## Paper tabs sticking out over the top of the notebook.
 static func tabs(b: Book) -> void:
+	if b.main.stamps.cover():
+		GiftPage.around(b)
 	if b.main.stamps.leaf() == b.mode: # the pressed leaf: only its tip looks out from under the page
 		var l := StampPage.art(b.stage, "leaf", true, Rect2(742, 660, 116, 232))
 		l.flip_v = true

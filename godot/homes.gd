@@ -17,6 +17,7 @@ const TOUCH := {
 	phonograph = ["축음기 틀기", "drawer", .95, ["판을 올리니 방이 조금 넓어진 것 같아요.", "지직, 하고 웃는 소리 같은 게 먼저 나요.", "같은 노래인데 저녁에는 다르게 들려요."]],
 	fireplace = ["불 쬐기", "warm", 1.6, ["손끝부터 천천히 따뜻해져요.", "장작이 탁, 하고 대답했어요."]],
 	fishbowl = ["어항 들여다보기", "peep", .6, ["물이 맑아요. 햇빛이 바닥에 그물을 그려요."]],
+	stampbox = ["도장 보관함 들여다보기", "", 0., []],
 	wardrobe = ["옷 갈아입기", "", 0., []],
 	desk = ["편지지 펼치기", "drawer", .95, ["쓰다 만 편지예요. '잘 지내?'에서 멈춰 있어요.", "잉크가 아직 촉촉해요. 뚜껑을 닫아 두었어요."]],
 	bigplant = ["잎 닦아 주기", "peep", .6, ["새잎이 하나 말려 있어요. 내일쯤 펴질 것 같아요."]],
@@ -462,6 +463,8 @@ func _stand(k: String, p: Vector2, a: float) -> Dictionary:
 	main.haul.add_child(it.n)
 	main.haul.all.append(it)
 	main.haul._at(it, p, a)
+	if k == "stampbox" and it.who == main.me.who:
+		main.stamps.mark(it.n)
 	if GLOW.has(k):
 		var l := OmniLight3D.new()
 		l.position = Vector3(0, GLOW[k][0], .16 if k == "fireplace" else 0.)
@@ -662,6 +665,12 @@ func use() -> void:
 	main.face(main.P, it.p)
 	if it.k == "wardrobe":
 		main.open_book("wardrobe")
+	elif it.k == "stampbox" and who_of(here) != main.me.who: # what is in it is theirs to show
+		main.play._work("peep", func(): main.shop.say("도장 보관함", "뚜껑에 손때가 반들반들해요. 안은 주인이 보여 줄 때 보기로 해요."), .6)
+	elif it.k == "stampbox":
+		main.open_book("stamps")
+		StampPage.pick = "30"
+		main.book.draw_all()
 	elif it.k == "piano":
 		main.play.sit_at("piano", it)
 	elif it.k in ["nightstand", "floorlamp"]:

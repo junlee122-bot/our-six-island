@@ -2,9 +2,10 @@ class_name Stamps extends RefCounted
 ## What you have done on the island, which the notebook notices a little later (design paper 55, words/stamps.json). Sixty are named there; those with a `how`
 ## can be had now, the others are a corner folded down. Nothing is counted for its own sake: each is for having done a thing once, alone and on any day.
 ## In your own page, mine().stamps: got {id: [the day, 1 when it was found in what was written before, -1 for a day nobody wrote down]}, gifts {"10": day},
-## new [what you have not looked at yet], wish: the one you would like to do next, leaf: the page the pressed leaf lies in, shown {who: [the day, what you answered]}.
+## new [what you have not looked at yet], wish: the one you would like to do next, leaf: the page the pressed leaf lies in, cover: 1 with the waves on,
+## front: the stamp that stands before the box, glow [the pictures of your own with the evening around them], shown {who: [the day, what you answered]}.
 ## It is in nobody else's page, nobody else is told, and there is no list of who has how many.
-const GIFTS := {10: "잎맥 책갈피"}
+const GIFTS := {10: "잎맥 책갈피", 20: "물결 무늬 표지", 30: "도장 보관함", 40: "노을빛 사진 테두리"} # the pages of them: gift_page.gd
 const LEAVES := ["bag", "fish", "folk", "mail", "diary", "parcel", "stamps"] # where a leaf may lie
 const REST := 1.5 # how long a seat is sat on before it was a rest
 static var book := {}
@@ -49,9 +50,16 @@ static func clean(o) -> Dictionary: # what it does not know, of a newer game, st
 		for id in o.new:
 			if id is String and not id in c.get("new", []) and (c.get("got", {}).has(id) or c.get("gifts", {}).has(id)):
 				c.get_or_add("new", []).append(id)
-	for k in ["wish", "leaf"]:
+	for k in ["wish", "leaf", "front"]:
 		if o.get(k) is String and o[k]:
 			c[k] = o[k]
+	if num.call(o.get("cover")) and int(o.cover) > 0:
+		c.cover = int(o.cover)
+	if o.get("glow") is Array and o.glow.any(func(i): return i is String and i):
+		c.glow = []
+		for i in o.glow:
+			if i is String and i and not i in c.glow:
+				c.glow.append(i)
 	return c
 func mine() -> Dictionary: # only to be read: nothing is laid in the page before there is something to write
 	return main.purse.mine().get("stamps", {})
@@ -176,6 +184,69 @@ func leaf() -> String:
 func falls_open() -> String:
 	return leaf() if leaf() else "bag"
 
+# ---- the cover, the box and the edge of pictures
+func cover() -> bool:
+	return gift(20) and int(mine().get("cover", 0)) == 1
+func dress(on: bool) -> void:
+	if gift(20):
+		if on:
+			_mine().cover = 1
+		else:
+			mine().erase("cover")
+		main.keep()
+func owned() -> Array: # as they are in the book
+	return words().l.map(func(q): return q.id).filter(has)
+func front() -> String: # the one you chose, or the newest
+	var f: String = mine().get("front", "")
+	if f and has(f) and not about(f).is_empty():
+		return f
+	var l: Array = mine().get("got", {}).keys().filter(func(i): return not about(i).is_empty())
+	return l[-1] if l else ""
+func stand(id: String) -> void:
+	if gift(30) and has(id):
+		_mine().front = id
+		main.keep()
+		for it in main.haul.all:
+			if it.k == "stampbox" and it.who == main.me.who:
+				mark(it.n)
+## Where the box is: "room" when it stands at home, "store" in the store room, "" when it is only in the notebook.
+func box_at() -> String:
+	var h: Dictionary = main.homes.of(main.me.who)
+	return "room" if h.put.any(func(q): return q[0] == "stampbox") or main.haul.all.any(func(it): return it.k == "stampbox" and it.who == main.me.who) else "store" if int(h.box.get("stampbox", 0)) > 0 else ""
+func box_home() -> void: # there is one, however often one asks
+	if gift(30) and box_at() == "":
+		main.homes.of(main.me.who).box.stampbox = 1
+		main.keep()
+		main.toast("도장 보관함을 우리 집 창고에 넣어 두었어요")
+## The stamp on its paper. Only your own game draws it: to a friend it is a box.
+func mark(n: Node3D) -> void:
+	var l: Sprite3D = n.get_node_or_null("Front")
+	if l == null:
+		l = Sprite3D.new()
+		l.name = "Front"
+		l.pixel_size = .14 / 224.
+		l.shaded = true
+		l.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		l.position = Vector3(0, .279, .1035)
+		n.add_child(l)
+	var f := front()
+	l.visible = f != ""
+	if f:
+		l.texture = load("res://stamps/%s.png" % f)
+		l.modulate = StampPage.ink(about(f).g)
+func glows(id: String) -> bool:
+	return gift(40) and id in mine().get("glow", [])
+func glow(id: String) -> void: # on, and off again: the picture itself is not touched
+	if not gift(40):
+		return
+	if glows(id):
+		mine().glow.erase(id)
+		if mine().glow.is_empty():
+			mine().erase("glow")
+	else:
+		_mine().get_or_add("glow", []).append(id)
+	main.keep()
+
 # ---- each moment: three things are seen only while they are being done
 var stir := false # the corner of the notebook lifts once, when your hands are free
 var beat := 0.
@@ -236,7 +307,65 @@ func _seat(dt: float) -> void:
 
 # ---- 나세라 sees the leaf only when you hold it out to her, and remembers what you said
 const ANSWERS := [["제일 자주 펴는 쪽이야", "그럼 이 잎도 그 쪽을 금방 외우겠습니다."], ["더 보고 싶은 쪽이야", "좋습니다. 잎은 재촉하지 않으니까요."]]
+## The other three, each to the one who would look at it: what you say, whether you have it with you, what they say to it, and another day.
+const SHOWN := {
+	lux = {ask = "공책 표지 보여 주기", clip = "span", say = ["닫으면 두 줄인데, 펴면 한 줄이에요!"], then = ["아, 제가 닫는 방향을 거꾸로 셌네요!"]},
+	valkyrie = {ask = "도장 보관함 보여 주기", clip = "peep", say = ["열어 봐도 되나? 안에는 니가 보여 주고 싶은 것만 꺼내라."], then = ["요렇게 받치믄 소리도 덜 난다."],
+		picks = [["응, 열어 봐", "칸이 얌전하네. 경첩도 안 운다."], ["오늘은 겉만 봐 줘", "그래. 겉만 봐도 안다. 잘 짰다."]]},
+	dami = {ask = "노을빛 사진 보여 주기", clip = "cam_look", say = ["제일 바깥이 따뜻하니까 안쪽 빛이 더 잘 보여요."], then = ["그때 그 색, 오늘은 유리에 걸렸어요."]}}
+func carries(who: String) -> bool:
+	return {lux = cover(), valkyrie = gift(30) and box_at() != "room", dami = gift(40) and not mine().get("glow", []).is_empty()}.get(who, false)
+func _prop(who: String) -> Node3D:
+	if who == "lux":
+		return Goods.make("wavebook")
+	var hold := Node3D.new()
+	if who == "valkyrie":
+		var n := Goods.make("stampbox")
+		n.scale = Vector3.ONE * .62
+		n.position.y = -.16
+		mark(n)
+		hold.add_child(n)
+		return hold
+	var id: String = mine().glow[-1]
+	var q: Array = main.snap.mine().filter(func(x): return x.id == id)
+	var w := MeshInstance3D.new()
+	w.mesh = QuadMesh.new()
+	w.mesh.size = Vector2(.2, .14)
+	var l := Sprite3D.new()
+	l.texture = main.snap.picture(q[0]) if q else Frames.haze()
+	for k in [[w, Color("#ee9a6a")], [l, Color.WHITE]]:
+		hold.add_child(k[0])
+	var mt := StandardMaterial3D.new()
+	mt.albedo_color = Color("#ee9a6a")
+	mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+	w.material_override = mt
+	if l.texture:
+		l.pixel_size = .178 / l.texture.get_width()
+	l.shaded = true
+	l.position.z = .002
+	return hold
+func _show(who: String) -> void:
+	main.come_near()
+	held = true
+	main.P.fig.clip = "offer"
+	main.P.fig.give_prop(_prop(who))
+	main.mate.fig.clip = SHOWN[who].clip
+	main.show_lines(SHOWN[who].say, func():
+		if SHOWN[who].has("picks"):
+			asking = true
+		else:
+			_shown(who, 0)
+		main.choices())
+func _shown(who: String, i: int) -> void:
+	_mine().get_or_add("shown", {})[who] = [Purse.day(), i]
+	drop()
+	main.keep()
 func asks(who: String) -> Array:
+	if SHOWN.has(who):
+		var o: Dictionary = SHOWN[who]
+		if asking:
+			return [[o.picks[0][0], "leaf_0"], [o.picks[1][0], "leaf_1"]]
+		return [[o.ask, "leaf_show"]] if carries(who) and not mine().get("shown", {}).has(who) else []
 	if who != "nasera" or not leaf() or mine().get("shown", {}).has(who):
 		return []
 	return [["책갈피 보여 주기", "leaf_show"]] if not asking else [[ANSWERS[0][0], "leaf_0"], [ANSWERS[1][0], "leaf_1"]]
@@ -246,10 +375,19 @@ func drop() -> void:
 		asking = false
 		held = false
 		for f in [main.P.fig, main.mate.fig]:
-			if f.clip in ["read", "own_reach"]:
+			if f.clip in ["read", "own_reach", "offer", "span", "peep", "cam_look"]:
 				f.clip = ""
+		main.P.fig.give_prop(null)
 var held := false
 func answer(k: String) -> void:
+	var w: String = main.mate.who
+	if SHOWN.has(w):
+		if k == "leaf_show":
+			_show(w)
+		else:
+			_shown(w, int(k[-1]))
+			main.show_lines([SHOWN[w].picks[int(k[-1])][1]], main.choices)
+		return
 	if k == "leaf_show":
 		main.come_near()
 		held = true
@@ -276,6 +414,8 @@ func answer(k: String) -> void:
 	main.show_lines([ANSWERS[i][1]], main.choices)
 func opening(who: String) -> Array: # another day
 	var q: Array = mine().get("shown", {}).get(who, [])
+	if SHOWN.has(who): # still the same cover; only if the lid was opened to her; and when the light is that light again
+		return ["leaf", SHOWN[who].then] if q and Purse.day() > q[0] and not main.bond.of(who).said.has("leaf") and {lux = cover(), valkyrie = q[1] == 0, dami = main.sky.time == "dusk" and main.sky.weather == "clear"}[who] else []
 	if who != "nasera" or q.is_empty() or Purse.day() <= q[0] or main.bond.of(who).said.has("leaf"):
 		return []
 	return ["leaf", ["저도 공책 한 귀를 열어 두었습니다.", "제 것은 아직 보고 싶은 쪽에 있습니다."]]

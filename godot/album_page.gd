@@ -274,7 +274,7 @@ static func _snaps(b: Book) -> void:
 		var x: Dictionary = l[page * 8 + i]
 		var c := b._cell(p, Rect2(48 + (i % 2) * 292, 108 + (i / 2) * 140, 280, 130), x.id == q.id, func(): pick = x.id; sure = ""; b.draw_all())
 		c.name = "Shot_" + x.id
-		_print(b, c, x, Rect2(8, 8, 171, 114))
+		_print(b, c, x, Rect2(8, 8, 171, 114), true)
 		var d := Kst.date(x.d)
 		b._words(c, "%d월 %d일" % [d.month, d.day], Rect2(188, 14, 88, 24), 16, Book.SOFT)
 		b._words(c, title(main, x), Rect2(188, 40, 88, 26), 18)
@@ -284,7 +284,9 @@ static func _snaps(b: Book) -> void:
 		b._press(p, "›", Rect2(374, 682, 56, 46), func(): page += 1; b.draw_all(), false, page < pages - 1).name = "After"
 	if whose:
 		b._press(p, "모두 보기", Rect2(48, 682, 150, 46), func(): whose = ""; b.draw_all()).name = "All"
-	_print(b, p, q, Rect2(700, 96, 600, 404))
+	_print(b, p, q, Rect2(700, 96, 600, 404), true)
+	if main.stamps.gift(40) and sure != q.id:
+		b._press(p, "노을빛 벗기기" if main.stamps.glows(q.id) else "노을빛 두르기", Rect2(880, 682, 200, 46), func(): main.stamps.glow(q.id); b.draw_all()).name = "Glow"
 	var d := Kst.date(q.d)
 	_say(b, p, "%s · %d년 %d월 %d일%s" % [Talk.with(main.bond.name_of(q.w)) if q.w else title(main, q), d.year, d.month, d.day, " · " + q.l if q.l else ""], Rect2(700, 512, 600, 34), 23, Book.INK)
 	_say(b, p, Snap.words(q.w).after if q.w else "", Rect2(720, 552, 560, 34), 20, Book.PERS)
@@ -301,7 +303,8 @@ static func _snaps(b: Book) -> void:
 		b._words(p, "없애면 되돌릴 수 없어요.", Rect2(700, 692, 390, 30), 18, Book.SOFT)
 static func title(main: Node3D, q: Dictionary) -> String:
 	return "풍경" if q.get("o", false) else main.bond.name_of(q.w) if q.w else "나"
-static func _print(b: Book, p: Control, q: Dictionary, r: Rect2) -> void:
+## warm: with the evening around it, where it has been given one; only in your own pages.
+static func _print(b: Book, p: Control, q: Dictionary, r: Rect2, warm := false) -> void:
 	FolkPages.plate(b, p, r, Album.EDGE.paper, 8)
 	var t: Texture2D = b.main.snap.picture(q)
 	if t:
@@ -310,6 +313,12 @@ static func _print(b: Book, p: Control, q: Dictionary, r: Rect2) -> void:
 		i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	elif r.size.x > 200.:
 		_say(b, p, "인화하는 중이에요", Rect2(r.position.x, r.get_center().y - 18, r.size.x, 36), 22)
+	if warm and b.main.stamps.glows(q.id):
+		var g := GiftPage.Glow.new()
+		g.name = "Glow"
+		g.position = r.position
+		g.size = r.size
+		p.add_child(g)
 static func _which(n: int) -> String:
 	return "큰 액자" if n == 1 else "작은 액자 %d" % (n - 1)
 

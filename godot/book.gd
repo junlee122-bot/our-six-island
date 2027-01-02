@@ -90,6 +90,8 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
+	if FolkPages.TABS.any(func(q): return q[0] == mode) and main.stamps.cover() and not Prefs.now.calm:
+		GiftPage.shuts(main)
 	PaintPage.leave(self)
 	PondPage.leave(self)
 	if trial or main.change.is_valid(): # closed in the middle of the turn: what you chose is on, what you only tried is off
