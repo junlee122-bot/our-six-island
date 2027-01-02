@@ -63,7 +63,7 @@ func _go() -> void:
 		var c: String = f.clip
 		for i in int(Figure.clips()[c].t / .05) + 2:
 			m.bite.step(.05)
-		ok("%s: %s" % [q.who, Damp.book[q.who].taste[0]], m.hud.sheets.has(q.who) and m.hud.sheets[q.who].text == Damp.book[q.who].taste[0])
+		ok("%s: %s" % [q.who, Damp.book[q.who].taste[0]], m.hud.sheets.has(q.who) and m.hud.sheets[q.who].text.replace("\n", " ") == Damp.book[q.who].taste[0])
 		for i in 60:
 			m.bite.step(.05)
 		ok("%s has empty hands again" % q.who, f.prop == null and m.bite.owed.is_empty() and not f.clip in ["bite", "offer", "dine"])

@@ -2,6 +2,7 @@
 // walk and what they say, and keeping each friend's page. What is said is passed on and forgotten.
 import { DurableObject } from 'cloudflare:workers';
 import { Books, LONGEST, bare, dump, putBack, sound, whole } from './books.ts';
+import { routeChat, type ChatSeat } from './chat.ts';
 import { health, keep, vouch } from './copies.ts';
 import { home } from './homes.ts';
 import { Ledger, dayOf } from './ledger.ts';
@@ -14,12 +15,12 @@ import { Release } from './release.ts';
 import { Shared } from './shared.ts';
 import { Town } from './town.ts';
 import { bearer, newCode, newKey, print, readCode, same, spoken } from './keys.ts';
-import { FRIENDS, NAMES, VERSION, hear, isFriend, theirs, type As, type At, type How, type Wear, type Who } from './words.ts';
+import { FRIENDS, NAMES, VERSION, hear, isFriend, theirs, type How, type Wear, type Who } from './words.ts';
 
 export interface Env { ISLAND: DurableObjectNamespace<Island>; OWNER_KEY?: string; STAGE?: string; BUILD?: string; COMMIT?: string; BACKUPS?: R2Bucket; ISLE?: string; CLOCK?: string; PRACTICE?: string; PASS_KEY?: string }
 
 /** What an open line remembers of its friend, so that the object may sleep between messages. */
-type Line = { who: Who; key: string; at?: At; as?: As; wear?: Wear; how?: How; n: number; since: number };
+type Line = ChatSeat & { key: string; wear?: Wear; how?: How; n: number; since: number };
 
 const DAY = 86_400_000;
 const INVITED = 14 * DAY; // how long an invitation is good
@@ -147,7 +148,7 @@ export class Island extends DurableObject<Env> {
     this.ctx.acceptWebSocket(ours, [row.who]);
     ours.serializeAttachment(line);
     this.sql.exec('UPDATE keys SET seen = ? WHERE key = ?', now, key);
-    ours.send(JSON.stringify({ t: 'here', you: row.who, v: VERSION, now: this.now(), turn: this.turn, isle: this.ledger.state(now), shared: this.shared.state(this.now()), town: this.town.state(this.now()), post: this.post.state(row.who, this.now()), parcel: this.parcels.state(row.who), photos: this.photos.state(row.who, now), museum: this.museum.state(), release: this.release.rule(), live: this.release.live(), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
+    ours.send(JSON.stringify({ t: 'here', chat: 2, you: row.who, v: VERSION, now: this.now(), turn: this.turn, isle: this.ledger.state(now), shared: this.shared.state(this.now()), town: this.town.state(this.now()), post: this.post.state(row.who, this.now()), parcel: this.parcels.state(row.who), photos: this.photos.state(row.who, now), museum: this.museum.state(), release: this.release.rule(), live: this.release.live(), friends: this.lines().flatMap((ws) => { const l = this.line(ws); return !l || ws === ours || l.who === row.who ? [] : [{ who: l.who, at: l.at, as: l.as, wear: l.wear }]; }) }));
     this.tell({ t: 'came', who: row.who }, row.who);
     this.count('in');
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + LOOK);
@@ -315,12 +316,26 @@ export class Island extends DurableObject<Env> {
     line.since = now;
     if (line.n < 0) return this.close(ws, NOISY, 'too much at once');
     const m = typeof raw === 'string' ? hear(raw) : null;
-    if (m?.t === 'at') line.at = m.at;
+    if (m?.t === 'chat_ready' || m?.t === 'typing' || m?.t === 'chat' || m?.t === 'invalid_chat') {
+      const send = (socket: WebSocket, packet: object): boolean => {
+        try { socket.send(JSON.stringify(packet)); return true; } catch { return false; }
+      };
+      const reply = routeChat(line, m, now, () => this.lines().flatMap((other) => {
+        const site = this.line(other);
+        return site && site.who !== line.who ? [{ site, send: (packet: object) => send(other, packet) }] : [];
+      }));
+      ws.serializeAttachment(line);
+      if (reply) send(ws, reply);
+      return; // no chat events ever reach tell(), even on rejection
+    }
+    if (m?.t === 'at') { line.at = m.at; line.room = m.room; }
+    if (m?.t === 'as' && m.as.off) delete line.room; // back in the world only after a fresh position
     if (m?.t === 'how') line.how = m.how;
     if (m?.t === 'as') { if (m.as.act === 'ride' && line.who !== 'minjae') m.as.act = 'idle'; line.as = m.as; } // 요동이 carries 민재 and nobody else
     if (m?.t === 'wear') line.wear = theirs(line.who, m.wear);
     ws.serializeAttachment(line);
     if (m?.t === 'at') { if (!this.moved.size) setTimeout(() => this.steps(), GATHER); this.moved.add(ws); }
+    else if (m?.t === 'say' && line.chat) return; // this connection can no longer send ambiguous public text
     else if (m && m.t !== 'how') this.tell({ ...m, who: line.who }, line.who);
   }
   webSocketClose(ws: WebSocket, code: number): void { this.close(ws, code >= 1000 && code < 5000 && ![1005, 1006, 1015].includes(code) ? code : 1011, ''); }

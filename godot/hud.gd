@@ -410,6 +410,7 @@ func shut_line() -> void:
 	if line_in.visible:
 		line_in.visible = false
 		line_in.release_focus()
+		line_in.text = ""
 var field: LineEdit # one on a page of the book
 func typing() -> bool:
 	return line_in.visible or is_instance_valid(field) and field.is_inside_tree() and field.has_focus()
@@ -429,6 +430,9 @@ func friends(names, why := "") -> void:
 func said(name_: String, s: String, mine: bool) -> void:
 	var l := _label(Label.new(), 19, Color.WHITE if not mine else Color("#ffe9c4"), Color(.08, .13, .14, .62))
 	l.text = "%s  %s" % [name_, s]
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.custom_minimum_size.x = clampf(l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 32., 100., 534.)
 	l.set_meta("t", 12.)
 	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	talk_log.add_child(l)
@@ -438,22 +442,43 @@ func said(name_: String, s: String, mine: bool) -> void:
 		q.queue_free()
 func bubble(who: String, s: String) -> void:
 	hush(who)
+	var l := balloon(s)
+	root.add_child(l)
+	sheets[who] = l
+## Lines that end where a word ends: 답할게요 is not to be cut in two. A word too long for a line is still cut.
+func whole_words(s: String, size: int, wide: float) -> String:
+	var all: Array[String] = [""]
+	for w in s.split(" ", false):
+		var n: String = (all[-1] + " " + w).strip_edges()
+		if all[-1] and ui.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > wide:
+			all.append(w)
+		else:
+			all[-1] = n
+	return "\n".join(all)
+## What somebody says, over their head; who it belongs to is for whoever asks for it.
+func balloon(s: String) -> Label:
 	var l := _label(Label.new(), 21, INK_, Color(0, 0, 0, 0))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.text = s
-	if l.get_theme_font("font").get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x > 330.:
+	l.text = whole_words(s, 21, 330.)
+	if ui.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x > 330.:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size.x = 360.
+		l.custom_minimum_size.x = 366.
 	var st := flat(CREAM, 20, Vector2(18, 10))
 	st.shadow_color = Color(.1, .07, .03, .22)
 	st.shadow_size = 6
 	st.shadow_offset = Vector2(0, 3)
 	l.add_theme_stylebox_override("normal", st)
 	l.draw.connect(func(): l.draw_colored_polygon(PackedVector2Array([Vector2(l.size.x * .5 - 9, l.size.y - 1), Vector2(l.size.x * .5 + 9, l.size.y - 1), Vector2(l.size.x * .5, l.size.y + 11)]), CREAM))
+	l.draw.connect(func(): # pushed up by others': then it says whose it is
+		if l.get_meta("up", 0.) < 34. or not l.has_meta("of"):
+			return
+		var w := ui.get_string_size(l.get_meta("of"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		var tab := flat(Color(.08, .13, .14, .92), 9)
+		l.draw_style_box(tab, Rect2(16, -14, w + 16, 21))
+		l.draw_string(ui, Vector2(24, 2), l.get_meta("of"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE))
 	l.set_meta("t", 3.2 + .09 * s.length())
 	l.visible = false
-	root.add_child(l)
-	sheets[who] = l
+	return l
 ## An envelope with a round seal, drawn once.
 static var envelope_: ImageTexture
 static func envelope() -> ImageTexture:
@@ -614,11 +639,33 @@ func hush(who: String) -> void:
 		sheets[who].queue_free()
 		sheets.erase(who)
 func bubbles_at(where: Callable) -> void:
+	var occupied: Array[Rect2] = []
 	for w in sheets:
 		var at = where.call(w)
 		sheets[w].visible = at != null
 		if at != null:
-			sheets[w].position = at - Vector2(sheets[w].size.x * .5, sheets[w].size.y + 12)
+			var l: Label = sheets[w]
+			l.position = at - Vector2(l.size.x * .5, l.size.y + 12)
+			if not l.has_meta("friend_chat"):
+				occupied.append(l.get_rect())
+	for w in sheets:
+		var l: Label = sheets[w]
+		if not l.visible or not l.has_meta("friend_chat"):
+			continue
+		var first := l.position.y
+		for i in occupied.size() + 1:
+			var y := l.position.y
+			for rect in occupied:
+				if rect.intersects(l.get_rect().grow(5.)):
+					l.position.y = rect.position.y - l.size.y - 20.
+			if l.position.y == y:
+				break
+		if (l.get_meta("up", 0.) < 34.) != (first - l.position.y < 34.):
+			l.queue_redraw()
+		l.set_meta("up", first - l.position.y)
+		l.visible = l.position.y > 76. and l.position.x >= 6. and l.get_rect().end.x < root.size.x - 6.
+		if l.visible:
+			occupied.append(l.get_rect())
 func talk_step(dt: float) -> void:
 	for w in sheets.keys():
 		var l: Label = sheets[w]

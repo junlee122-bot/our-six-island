@@ -6,6 +6,7 @@ const EVERY := .1 # how often you say where you are, while it changes
 const PING := 8. # a sign of life, and how long it takes
 const SILENT := 20000 # ms without an answer: the line is dead, however open it looks
 const DAYS := 3600. # a day of the island is an hour
+var chat := preload("res://island_chat.gd").new()
 var turns := {} # the youngest news heard of the island and of what is done together
 var main: Node3D
 var url := ""
@@ -156,6 +157,7 @@ func walk() -> void: # from now on, until leave()
 		tries = 0
 		_go("ask")
 func leave() -> void:
+	chat.reset()
 	if ws:
 		ws.close(1000, "")
 		ws.poll()
@@ -191,6 +193,7 @@ func _go(s: String) -> void:
 		if ws.connect_to_url(url.replace("http", "ws") + "/walk") != OK: # http -> ws, https -> wss
 			_go("wait")
 	elif s == "wait":
+		chat.reset()
 		if ws:
 			ws.close(1000, "") # it may be half dead; the island hears of it if it can
 			ws.poll()
@@ -255,6 +258,7 @@ func step(dt: float) -> void:
 		page.step(dt)
 	for w in mates:
 		mates[w].step(dt)
+	chat.update(dt)
 
 func _say(o: Dictionary) -> void:
 	ws.send_text(JSON.stringify(o))
@@ -263,10 +267,11 @@ func say(s: String) -> void:
 		return
 	if not on():
 		main.toast("지금은 섬과 이어져 있지 않아요. 다시 이어지면 말해 주세요")
-	else:
+	elif chat.ready:
+		chat.send(s)
+	elif chat.scope == "island":
 		_say({t = "say", text = s})
-		main.hud.said(main.NAMES[main.me.who], s, true)
-		main.hud.bubble(main.me.who, s)
+		chat.legacy(main.me.who, s)
 var called := -99999
 func call_() -> void: # the bell of the hall: everybody on the island hears it, once in a while
 	if on() and Time.get_ticks_msec() - called > 20000:
@@ -291,6 +296,7 @@ func _hear(raw: String) -> void:
 			ws.set_no_delay(true) # small words at once, not gathered up by the computer
 			sent_at = []
 			sent = {}
+			chat.hello(int(m.get("chat", 0)))
 			newer(m, "isle", true)
 			newer(m, "shared", true)
 			main.ledger.hear(m.get("isle"))
@@ -371,13 +377,15 @@ func _hear(raw: String) -> void:
 			if mates.has(w):
 				main.shop.ring_bell()
 				main.toast("댕, 댕. %s%s 회관에서 종을 울렸어요" % [main.NAMES[w], "이" if (main.NAMES[w].unicode_at(main.NAMES[w].length() - 1) - 0xAC00) % 28 else "가"])
+		"chat", "chat_error", "typing":
+			chat.received(m)
 		"say":
 			if mates.has(w) and m.get("text") is String:
-				main.hud.said(main.NAMES[w], m.text, false)
-				main.hud.bubble(w, m.text)
+				chat.legacy(w, m.text)
 				mates[w].talks = 1.2 + .07 * m.text.length()
 ## Who is here, by name.
 func _list() -> void:
+	chat.roster()
 	main.hud.friends(mates.keys().map(func(x): return main.NAMES[x] + (" · 이야기 중" if mates[x].off else "")))
 func _mate(w: String) -> Mate:
 	if not mates.has(w):
@@ -418,9 +426,14 @@ func _tell(dt: float) -> void:
 	var P = main.P
 	var r: Vector3 = P.fig.root.position
 	var p := [snappedf(r.x, .01), snappedf(r.y, .01), snappedf(r.z, .01), snappedf(wrapf(P.a, -PI, PI), .01), snappedf(P.stride, .1)]
-	if p != sent_at:
+	var room := chat.room() if chat.ready else ""
+	if p != sent_at or room != chat.sent_room:
 		sent_at = p
-		_say({t = "at", p = p, s = Time.get_ticks_msec()})
+		chat.sent_room = room
+		var update := {t = "at", p = p, s = Time.get_ticks_msec()}
+		if room:
+			update.room = room
+		_say(update)
 	var o := seen()
 	if o.hash() != sent.hash():
 		sent = o
@@ -447,7 +460,7 @@ func seen() -> Dictionary:
 		if f.clip.begins_with("harvest_"): # an older game knows only how to pull; what it is that is picked goes where it looks for no more than a dish
 			o.clip = "pull"
 			o.pot = f.clip.trim_prefix("harvest_")
-	if f.feel_on:
+	if f.feel_on and not f.chat_pose:
 		o.feel = f.feel
 	if o.has("clip") or o.has("feel"):
 		o.n = last.n

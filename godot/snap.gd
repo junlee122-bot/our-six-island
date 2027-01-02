@@ -17,6 +17,9 @@ var bare := false # and you are not in it
 var turn := 0. # where that camera stands
 var tip := .1
 var far := 3.4
+var chat_caption := "" # just your own most recent near line, never a received or private word
+var with_caption := false
+var card: Label
 var drag := false
 var stage := "" # "", pose, count, shot, seen
 var t := 0.
@@ -116,6 +119,8 @@ func alone() -> void:
 	main.P.goal = null
 	own = true
 	bare = false
+	with_caption = false
+	chat_caption = main.net.chat.preview_caption()
 	drag = false
 	stage = "pose"
 	t = 0.
@@ -400,6 +405,12 @@ static func crop(s: Vector2) -> Rect2:
 	var h := minf(s.y * .8, s.x * .62)
 	return Rect2((s.x - h * 1.5) / 2., (s.y * .84 - h) / 2., h * 1.5, h).abs()
 func _back() -> void:
+	if is_instance_valid(card):
+		card.hide()
+		card.queue_free()
+	card = null
+	chat_caption = ""
+	with_caption = false
 	_free(main.P.fig)
 	if own:
 		main.P.fig.root.visible = true
@@ -488,6 +499,23 @@ func draw() -> void:
 	var s: Vector2 = h.root.size
 	var k := minf(1., minf(s.x / 1280., s.y / 700.))
 	var r := crop(s)
+	if is_instance_valid(card):
+		card.hide()
+		card.queue_free()
+	card = null
+	if own and not bare and with_caption and chat_caption:
+		card = h._label(Label.new(), 22, Hud.INK_, Hud.CREAM)
+		card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		card.add_theme_stylebox_override("normal", Hud.flat(Hud.CREAM, 20, Vector2(18, 10)))
+		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card.custom_minimum_size.x = clampf(h.ui.get_string_size(chat_caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 38., 90., minf(r.size.x * .78, 642.))
+		card.text = h.whole_words(chat_caption, 22, minf(r.size.x * .78, 642.) - 38.)
+		card.position = Vector2(r.get_center().x - card.custom_minimum_size.x / 2., r.position.y + 26.)
+		card.draw.connect(func():
+			if is_instance_valid(card):
+				var p := Vector2(card.size.x / 2., card.size.y)
+				card.draw_colored_polygon(PackedVector2Array([p + Vector2(-10,-1), p + Vector2(10,-1), p + Vector2(0,10)]), Hud.CREAM))
+		h.add_child(card)
 	var f := Panel.new()
 	var b := StyleBoxFlat.new()
 	b.draw_center = false
@@ -539,7 +567,10 @@ func draw() -> void:
 				draw.call_deferred())
 		if row[2] == "Face_":
 			if own:
-				pass
+				if chat_caption and not bare:
+					btn.call(l, "내 말풍선 빼기" if with_caption else "내 말풍선 넣기", "MyCaption", with_caption, func():
+						with_caption = not with_caption
+						draw.call_deferred())
 			elif views.size() > 1:
 				btn.call(l, "다른 쪽에서", "Turn", false, func(): other(1))
 		else:
@@ -549,6 +580,7 @@ func draw() -> void:
 			if own:
 				btn.call(l, "나도 나오기" if bare else "풍경만", "Bare", false, func():
 					bare = not bare
+					with_caption = false
 					tip = 0. if bare else .1
 					draw.call_deferred())
 			btn.call(l, "찰칵 (E)", "Go", true, snap)

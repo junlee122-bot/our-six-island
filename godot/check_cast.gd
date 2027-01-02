@@ -70,6 +70,9 @@ func lacks(w: String) -> Array:
 		l.append("thanks")
 	if not words_of("res://words/gifts.json").has(w):
 		l.append("a gift")
+	var near: Dictionary = words_of("res://words/chat_replies.json").get(w, {}) # a laugh, a greeting, several together: a look and two lines for each
+	if not ["laugh", "wave", "crowd"].all(func(k): return near.get(k, {}).get("lines", []).size() == 2 and (Feel.ALL.has(near[k].get("feel", "")))):
+		l.append("what they do when friends laugh, wave or gather")
 	var said := {"talk": Talk.WORDS, "yodongi": RideWords.ALL, "soot": CardTable.SEEN, "letter": Letters.REPLY, "temper": Feel.TEMPER}
 	for q in said:
 		if not said[q].has(w):
@@ -90,7 +93,7 @@ func _go() -> void:
 	for r in own:
 		var less := lacks(r.id)
 		ok("%s has everything of their own: %s" % [r.id, less], less.is_empty())
-	ok("somebody who has nothing yet is told so: %d things" % lacks(NEW).size(), lacks(NEW).size() == 25)
+	ok("somebody who has nothing yet is told so: %d things" % lacks(NEW).size(), lacks(NEW).size() == 26)
 	for w in ["소담", "윤슬", "미래", "소루", "해원", "바대", "보름", "태오", "두리", "은도"]:
 		ok(w + " is not in the game yet", not text.contains('"%s"' % w))
 	for r in own:

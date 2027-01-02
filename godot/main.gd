@@ -590,6 +590,7 @@ func _extras() -> void:
 	ride.setup(self)
 	hud.alone(net.url == "")
 	hud.spoke.connect(net.say)
+	net.chat.mount(net)
 	title.setup(self)
 	hud.root.add_child(title)
 
@@ -1575,6 +1576,8 @@ func ground_at(at: Vector2):
 func _unhandled_input(e: InputEvent) -> void:
 	if going: # it is being shut
 		return
+	if hud.line_in.visible and e is InputEventKey:
+		return
 	if story and story.arrival.pressed(e):
 		return
 	if title.visible:
@@ -1601,7 +1604,7 @@ func _unhandled_input(e: InputEvent) -> void:
 						book.close()
 					return
 				if e.physical_keycode == KEY_ENTER and net.on() and not talking: # to the others
-					if not sea.busy():
+					if not sea.busy() and not story.apart and shop.going.is_empty():
 						hud.write()
 					return
 				if talking:
@@ -2134,6 +2137,8 @@ func labels(dt := 0.) -> void:
 	hud.peep_at(cam)
 	hud.hearts_at(cam, dt, not book.visible and not c.wide) # never over the notebook, nor from the far side of the island
 	hud.bubbles_at(func(w):
+		if hud.sheets[w].has_meta("friend_chat") and (net.chat._occupied() or hud.sheets[w].get_meta("room") != net.chat.room()):
+			return null
 		var f: Figure = P.fig if w == me.who else net.mates[w].fig if net.mates.has(w) and net.mates[w].here else null if net.mates.has(w) else body_of(w)
 		var low: bool = f != null and (P.act if w == me.who else str(net.mates[w].is_.act) if net.mates.has(w) else "idle") == "sit"
 		var at: Vector3 = f.root.position + Vector3(0, 1.74 if low else 2.05, 0) if f else Vector3.ZERO
@@ -2329,7 +2334,7 @@ func tick(dt: float, now := false) -> void:
 		hud.toast.visible = toast_t > 0.
 	if hint_t > 0.:
 		hint_t -= dt
-		hud.hint.visible = hint_t > 0. and not talking and not hud.typing() and not yut.on and not cards.on
+		hud.hint.visible = hint_t > 0. and hud.talk_log.get_child_count() < 3 and not talking and not hud.typing() and not yut.on and not cards.on
 	if talking and typed < full.length():
 		var from := int(typed)
 		typed = minf(full.length(), typed + dt * 34.)

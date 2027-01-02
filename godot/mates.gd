@@ -162,7 +162,7 @@ func _do(o: Dictionary) -> void:
 			fig.clip = c if c == "" or Figure.clips().has(c) or c in ["pick", "give", "take", "sip", "lift", "set", "door", "shake", "hide", "tuck", "sleep"] else ""
 		if o.has("feel") and Feel.ALL.has(o.feel):
 			fig.show_feel(o.feel)
-	if not o.has("feel"):
+	if not o.has("feel") and not fig.chat_pose:
 		fig.feel_on = false
 	if is_.act == "eat" and str(o.get("food", "bun")) != fig.food and o.get("food", "bun") in ["bun", "loaf", "broth", "cakeslice"]:
 		fig.serve(o.get("food", "bun"))

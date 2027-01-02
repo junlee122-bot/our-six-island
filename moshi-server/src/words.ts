@@ -24,7 +24,13 @@ export type As = Record<string, string | number | boolean>;
 export type Wear = Record<string, string>;
 /** How good their line is: ms there and back, the worst of late, times it was laid anew, pictures a second. Only the owner sees it. */
 export type How = { ms: number; worst: number; again: number; fps: number };
-export type Heard = { t: 'how'; how: How } | { t: 'at'; at: At } | { t: 'as'; as: As } | { t: 'wear'; wear: Wear } | { t: 'say'; text: string } | { t: 'call' };
+export type ChatEvent =
+  | { t: 'chat_ready' }
+  | { t: 'typing'; on: boolean }
+  | { t: 'invalid_chat'; id: number }
+  | { t: 'chat'; id: number; scope: 'near' | 'island' | 'whisper'; text: string; to?: Who; feel?: string };
+
+export type Heard = ChatEvent | { t: 'how'; how: How } | { t: 'at'; at: At; room?: string } | { t: 'as'; as: As } | { t: 'wear'; wear: Wear } | { t: 'say'; text: string } | { t: 'call' };
 
 const num = (v: unknown, most: number): number | null => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= most ? Math.round(v * 1000) / 1000 : null);
 const word = (v: unknown): string | null => (typeof v === 'string' && /^[a-z0-9_:-]{0,24}$/i.test(v) ? v : null);
@@ -52,7 +58,21 @@ export function wear_(v: unknown): Wear | null {
   return o;
 }
 /** One line, without anything that is not written or seen. */
-export const tidy = (s: string): string => Array.from(s.normalize('NFC').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (c) => (c === '\u200d' ? c : ' ')).replace(/\s+/gu, ' ').trim()).slice(0, SAY).join('');
+const oneLine = (s: string): string => s.normalize('NFC').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (c) => (c === '\u200d' ? c : ' ')).replace(/\s+/gu, ' ').trim();
+export const tidy = (s: string): string => Array.from(oneLine(s)).slice(0, SAY).join('');
+
+const FEEL = ['laugh', 'sad', 'wow', 'thanks', 'wave', 'question', 'sleep', 'heart'];
+function chat(m: Record<string, unknown>): ChatEvent {
+  const { id, scope, to, feel } = m;
+  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) return { t: 'invalid_chat', id: 0 };
+  const invalid = { t: 'invalid_chat', id } as const;
+  const text = typeof m.text === 'string' ? oneLine(m.text) : '';
+  if (!/[^\p{Cf}\p{M}\s]/u.test(text) || /\p{Cs}/u.test(text) || Array.from(text).length > SAY) return invalid;
+  if (scope === 'whisper') return isFriend(to) ? { t: 'chat', id, scope, text, to } : invalid;
+  if (to !== undefined || (scope !== 'near' && scope !== 'island')) return invalid;
+  const mood = scope === 'near' && typeof feel === 'string' && FEEL.includes(feel) ? { feel } : {};
+  return { t: 'chat', id, scope, text, ...mood };
+}
 
 export function hear(raw: string): Heard | null {
   if (raw.length > MOST) return null;
@@ -63,13 +83,18 @@ export function hear(raw: string): Heard | null {
     case 'at': {
       if (!Array.isArray(m.p) || m.p.length !== 5) return null;
       const p = m.p.map((v, i) => num(v, [20000, 500, 20000, 1000, 20][i])), s = num(m.s, 1e13);
-      return s === null || p.includes(null) ? null : { t: 'at', at: { p: p as At['p'], s } };
+      const place = typeof m.room === 'string' && /^[a-z0-9_:-]{1,64}$/i.test(m.room) ? { room: m.room } : {};
+      return s === null || p.includes(null) ? null : { t: 'at', at: { p: p as At['p'], s }, ...place };
     }
     case 'as': { const as = as_(m.as); return as && { t: 'as', as }; }
     case 'wear': { const wear = wear_(m.wear); return wear && { t: 'wear', wear }; }
     case 'how': { const [ms, worst, again, fps] = [m.ms, m.worst, m.again, m.fps].map((v) => num(v, 1e6)); return ms === null || worst === null || again === null || fps === null ? null : { t: 'how', how: { ms, worst, again, fps } }; }
     case 'call': return { t: 'call' }; // the bell of the hall
-    case 'say': { const text = typeof m.text === 'string' ? tidy(m.text) : ''; return text ? { t: 'say', text } : null; }
+    case 'chat_ready': return { t: 'chat_ready' };
+    case 'chat': return chat(m);
+    case 'typing': return typeof m.on === 'boolean' && m.to === undefined && (m.scope === undefined || m.scope === 'near') ? { t: 'typing', on: m.on } : null;
+    // Never reinterpret a targeted packet as an island-wide legacy message.
+    case 'say': { if (m.scope !== undefined || m.to !== undefined || m.id !== undefined) return null; const text = typeof m.text === 'string' ? tidy(m.text) : ''; return text ? { t: 'say', text } : null; }
   }
   return null;
 }

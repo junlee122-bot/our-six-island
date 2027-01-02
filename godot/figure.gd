@@ -693,11 +693,15 @@ var zest := 1. # how high and wide they feel things
 var pace := 1.
 var feel_w := 0.
 var feel_on := false
+var chat_pose := false # nearby chat only, never re-sent in a public pose packet
+var chat_wave := 0.
 var signs: Array = []
 var skull: MeshInstance3D
 var lids := Vector4.ZERO
 var lips := Vector4.ZERO
 func show_feel(k: String) -> void:
+	chat_pose = false
+	chat_wave = 0.
 	for n in signs:
 		n.queue_free()
 	signs = Feel.signs(k)
@@ -875,8 +879,9 @@ func update(dt: float, speed: float, act: String, hold: float, look_y: float, gl
 	else:
 		phase += v * dt * 3.35 / size
 	was_rung = rung
+	chat_wave = maxf(0., chat_wave - dt) if act in ["idle", "sit", "lean"] and v < .3 and not clip and not cup and not tool_k and not load_on and hold < .1 else 0.
 	for k in ["dance", "fish", "wave", "eat", "lean", "push"]:
-		w[k] = lerpf(w[k], 1. if act == k or k == "wave" and clip == "hi" else 0., f)
+		w[k] = lerpf(w[k], 1. if act == k or k == "wave" and (clip == "hi" or chat_wave > 0.) else 0., f)
 	if clip == "hi" and clip_t > 1.35: # a hand up, once
 		clip = ""
 	var going := sit_u < 1. and act == "sit"
