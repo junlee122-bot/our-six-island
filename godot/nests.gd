@@ -105,8 +105,38 @@ static func where(m: Node3D, who: String):
 		return room_of(who)
 	if m.story and m.story.days and m.story.days.place(who): # out on something of their own today
 		return m.story.days.place(who)
-	if m.ledger and not m.ledger.lives(who):
-		return null if Guests.is_guest(who) else _by_day(m, who, t)
+	var lives: bool = m.ledger == null or m.ledger.lives(who)
+	var wet: bool = m.sky.weather in ["rain", "snow"]
+	var k = usual(who, t, odd, wet, lives, t == "night" and m.trade != null and m.trade.stays(who))
+	match who: # and where something of your own has them stay
+		"ttukkang": # in the rain she waits outside all the same, if she has something to tell you; with others on the island she stands where they all see her
+			if k == "mend" and t != "night" and m.net.url == "" and m.story and m.story.ready(who) and Tales.room_for(who, m.story.ready(who)) == "":
+				return ""
+		"fortune":
+			if k == "prow" and m.story and (m.story.arrival.stage or m.story.arrival.old):
+				return ""
+		"mongeul": # her chapters wait for her in the field, and for a chapter of hers she stays with the sheep
+			if k in ["loft", BOAT] and (m.story == null or m.story.running() or m.story.hung or m.story.visit.stage or m.story.ready("mongeul") or m.story.coda("mongeul")):
+				return ""
+	return k
+## Who has no house here yet comes to work with the first boat and goes home with the last, whoever they are. What a shop opens for stays open:
+## the two who begin when it grows dark stay through the night and take the morning boat instead.
+const BOAT := "boat"
+## The same for everybody on the island: by the hour, by whether the day is an odd one and wet, by who lives here and who keeps their shop open tonight.
+static func usual(who: String, t: String, odd: bool, wet: bool, lives: bool, late: bool):
+	if not lives:
+		if Guests.is_guest(who):
+			return null
+		match who:
+			"muzan":
+				return "antique" if t == "night" else ""
+			"shanks":
+				return "tavern"
+			"charong":
+				return "tea" if t != "night" else BOAT
+			"mongeul":
+				return BOAT if t == "night" else ""
+		return BOAT if t == "night" else WORK.get(who, "")
 	if Guests.is_guest(who):
 		return room_of(who) if t == "night" else ""
 	match who:
@@ -119,33 +149,19 @@ static func where(m: Node3D, who: String):
 		"charong":
 			return "tea" if t == "day" else "pantry"
 		"ttukkang":
-			return "mend" if t == "night" or m.sky.weather in ["rain", "snow"] and not (m.net.url == "" and m.story and m.story.ready(who) and Tales.room_for(who, m.story.ready(who)) == "") else "" # in the rain she waits outside all the same, if she has something to tell you; with others on the island she stands where they all see her, and it waits for a drier hour
+			return "mend" if t == "night" or wet else ""
 		"fortune":
-			return "prow" if t == "night" and odd and not (m.story and (m.story.arrival.stage or m.story.arrival.old)) else ""
+			return "prow" if t == "night" and odd else ""
 		"volibas":
 			return "den" if t == "night" and odd else ""
 		"lumi":
 			return "note" if t == "night" and not odd else ""
-		"mongeul": # her chapters wait for her in the field
-			return "loft" if t == "night" and not odd and m.story and not (m.story.running() or m.story.hung or m.story.visit.stage or m.story.ready("mongeul") or m.story.coda("mongeul")) else ""
+		"mongeul":
+			return "loft" if t == "night" and not odd else ""
 	var k := room_of(who)
 	if k == "":
 		return null
-	return k if t == "night" and not (m.trade and m.trade.stays(who)) else WORK[who]
-## Who has no house here yet comes to work with the first boat and goes home with the last, whoever they are. What a shop opens for stays open:
-## the two who begin when it grows dark stay through the night and take the morning boat instead.
-const BOAT := "boat"
-static func _by_day(m: Node3D, who: String, t: String):
-	match who:
-		"muzan":
-			return "antique" if t == "night" else ""
-		"shanks":
-			return "tavern"
-		"charong":
-			return "tea" if t != "night" else BOAT
-		"mongeul": # for a chapter of hers she stays with the sheep
-			return BOAT if t == "night" and m.story and not (m.story.running() or m.story.hung or m.story.visit.stage or m.story.ready("mongeul") or m.story.coda("mongeul")) else ""
-	return BOAT if t == "night" else WORK.get(who, "")
+	return k if t == "night" and not late else WORK.get(who, "")
 const WORK := {nasera = "seed", lux = "harbor", jjajang = "post", hyungman = "realty", bongmison = "realty", valkyrie = "wood", gwen = "clothes", makima = "clothes", himmel = "bakery", frieren = "bakery", thresh = "lamps", beatrice = "museum"}
 static func spot(m: Node3D, who: String, k: String) -> Array: # [where, which way, which seat or -1]
 	if k == BOAT:

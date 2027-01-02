@@ -29,7 +29,7 @@ func wants(q: Dictionary) -> Array: # [where they should be]; nothing for the fr
 		k = "" if Guests.due(q.who, m.sky.time) else Nests.BOAT
 	return [] if k == null else [Nests.spot(m, q.who, k)[0], k]
 func astray() -> Array:
-	return m.crowd.filter(func(q): var w := wants(q); return w and q.p.distance_to(w[0]) > .6).map(func(q): return "%s %s %s" % [q.who, wants(q)[1], q.p])
+	return m.crowd.filter(func(q): var w := wants(q); return w and q.p.distance_to(w[0]) > .6 and not m.story.days.spare.now.has(q.who)).map(func(q): return "%s %s %s" % [q.who, wants(q)[1], q.p])
 ## Until everybody is where they belong; meanwhile nobody jumps, walks through a wall or is seen to vanish.
 func turn(what: String, most := 260.) -> float:
 	var t := 0.

@@ -149,7 +149,7 @@ func play(pick: int, gaps := [1., .4], quit := -1, how := "walk") -> Array:
 	return l
 func resting(w: String) -> void:
 	secs(14.)
-	for i in 900: # in the rain 차롱 may have gone to the window to listen (life.gd): she too comes back by herself
+	for i in 2400: # in the rain 차롱 may have gone to the window to listen (life.gd): she too comes back by herself
 		if not st.days.life.has(w):
 			break
 		m.tick(.05)

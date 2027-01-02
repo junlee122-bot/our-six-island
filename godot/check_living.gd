@@ -115,6 +115,9 @@ func _go() -> void:
 	await process_frame
 	m.set_process(false)
 	m.begin()
+	m.story.days.life.any = true
+	m.story.days.spare.on = false # (check_spare.gd)
+	m.alone = 1e6 # no cup of tea and no yawn by chance: those come in between in check_spare.gd -- mixed
 	m.story.stop()
 	for w in Life.WANTS:
 		m.bond.of(w).met = 0

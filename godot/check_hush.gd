@@ -90,6 +90,7 @@ func _go() -> void:
 	await process_frame
 	m.set_process(false)
 	m.begin()
+	m.story.days.life.any = true
 	m.story.stop()
 	H = m.story.days.hush
 	for w in ["charong", "ttukkang"]:

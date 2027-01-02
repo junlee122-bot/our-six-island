@@ -68,6 +68,7 @@ var town: Town
 var life: Life # what they do for their own sake
 var hush: Hush # a neighbour who comes to another, and what the island has of it
 var glint: Glint # 담이 and a light nobody has prepared
+var spare: Spare # and what everybody does with a free moment
 var beat := 0. # since the day began, when there is no island's clock
 var was := "" # the hour a moment ago
 var boat: Node3D
@@ -85,6 +86,7 @@ func _init(story: Story) -> void:
 	life = Life.new(self)
 	hush = Hush.new(self)
 	glint = Glint.new(self)
+	spare = Spare.new(self)
 	if WAYS.is_empty() and FileAccess.file_exists("res://words/ways.json"):
 		WAYS = JSON.parse_string(FileAccess.get_file_as_string("res://words/ways.json"))
 
@@ -214,6 +216,7 @@ static func mark(q: Dictionary, n: String) -> void:
 func send(q: Dictionary, to: Array, k: String) -> bool:
 	if going.has(q.who):
 		return true
+	spare.release(q.who)
 	var a := _here(q)
 	var b := node(q.who, k, main.sky.time)
 	var way := path(a, b) if a != b else []
@@ -467,6 +470,7 @@ func _boat(dt: float) -> void:
 		boat = null
 
 func clear() -> void: # everybody simply is where the hour has them
+	spare.clear()
 	life.clear()
 	going = {}
 	full = false
@@ -511,6 +515,7 @@ func step(dt: float) -> void:
 	life.step(dt)
 	hush.step(dt)
 	glint.step()
+	spare.step(dt)
 	_overhear()
 ## What you hear when you come by.
 func _overhear() -> void:

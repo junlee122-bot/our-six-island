@@ -76,18 +76,28 @@ func due(who: String, secs: float) -> bool:
 	return not p.is_empty() and who in [p.a, p.b] and u < Days.START[2] and Days.START[2] - u < secs
 func _time(who: String, secs: float) -> bool:
 	return spare() > secs + SPARE and not due(who, secs + SPARE)
-func _friends(w: Dictionary) -> bool:
+func _friends(w: Dictionary) -> bool: # in the moment that is meant for it all of you see the same, and she need not mind who comes in
+	return not _ours(w) and _others(w)
+func _others(w: Dictionary) -> bool:
 	return main.net.mates.values().any(func(f): return f.here and Shop.inside_at(f.p) == w.room)
 ## Nobody else has them, and they are where they work.
 func _hers(who: String, q: Dictionary) -> bool:
 	var s: Story = days.s
 	return not (q.is_empty() or q.get("secret", false) or days.going.has(who) or q.has("deck") or is_same(main.shop.coming.get("q"), q) or s.running() and s.who == who or days.town.play and who in [days.town.play.p.get("a"), days.town.play.p.get("b")]
 		or days.town.stop(who)) and Nests.where(main, who) == WANTS[who].room and Shop.inside_at(q.p) == WANTS[who].room
+var any := false # for the checks: whenever there is time for it, and not only when the day has drawn it (spare.gd)
+func _ours(w: Dictionary) -> bool:
+	return not any and days.spare.sig(WANTS.find_key(w))
+## They have had enough of it today, unless a friend beside you sees them at it now.
+func _had(who: String) -> bool:
+	return done.get(who, -1) == Purse.day() and not (_ours(WANTS[who]) and _others(WANTS[who]))
 func _you() -> bool: # nothing of yours asks for them
 	return main.started and not main.title.visible and not main.talking and not main.book.visible and not main.carry.busy() and main.nap.step == "" and not days.s.running()
 func _seen(w: Dictionary) -> bool:
 	return main.shop.id == w.room
 func has(who: String) -> bool:
+	return now.has(who) or days.hush.has(who) or days.spare.now.has(who)
+func taken_by(who: String) -> bool: # by this or by what the island has of theirs, and not by any free moment
 	return now.has(who) or days.hush.has(who)
 
 # ---- what there is to do, and where
@@ -103,6 +113,7 @@ func taken(who: String, at: Vector2) -> bool:
 	return main.P.p.distance_to(at) < .75 or main.net.mates.values().any(func(f): return f.here and f.p.distance_to(at) < .75) \
 		or main.crowd.any(func(o): return o.who != who and o.p.distance_to(at) < .75) \
 		or now.keys().any(func(o): return o != who and now[o].there and now[o].stage != "back" and now[o].goal.distance_to(at) < .75) \
+		or days.spare.now.keys().any(func(o): return o != who and days.spare.now[o].stage == "go" and days.spare.now[o].goal.distance_to(at) < .75) \
 		or days.going.keys().any(func(o): return o != who and days.going[o].to is Array and days.going[o].to[0].distance_to(at) < .75) or not Place.stand(at, .25)
 ## The first place for it that is free, or INF. Their own body is no hindrance to themselves.
 func _pick(who: String, w: Dictionary, q: Dictionary, not_this := Vector2.INF) -> Vector2:
@@ -131,8 +142,8 @@ func step(dt: float) -> void:
 			continue
 		if rest.has(who) and rest[who].day != Purse.day():
 			rest.erase(who)
-		if room != w.room and main.shop.id == w.room and _hers(who, q) and _sky(w) and main.started and not main.title.visible and done.get(who, -1) != Purse.day() and not rest.has(who) and _time(who, _long(w)) and not _friends(w) \
-				and posmod(hash(who) + Purse.day() + int(main.net.now() / Net.DAYS), 2) == 0: # the door has just opened: they have not waited for you to begin
+		if room != w.room and main.shop.id == w.room and _hers(who, q) and _sky(w) and main.started and not main.title.visible and not _had(who) and not rest.has(who) and _time(who, _long(w)) and not _friends(w) \
+				and (any and posmod(hash(who) + Purse.day() + int(main.net.now() / Net.DAYS), 2) == 0 or _ours(w)): # the door has just opened: they have not waited for you to begin
 			var at := _pick(who, w, q)
 			if at != Vector2.INF:
 				if q.has("tea"):
@@ -150,7 +161,7 @@ func step(dt: float) -> void:
 				_lie(who, w)
 				continue
 		_lie(who, w)
-		if not (_seen(w) and main.shop.going.is_empty() and _hers(who, q) and _sky(w) and _you()) or q.act != "idle" or q.fig.clip or q.fig.feel_on or q.has("tea") or q.has("busy") or main.care.has(who) or done.get(who, -1) == Purse.day() or not _time(who, _left(who, w)):
+		if not (any or _ours(w)) or days.spare.now.has(who) or not (_seen(w) and main.shop.going.is_empty() and _hers(who, q) and _sky(w) and _you()) or q.act != "idle" or q.fig.clip or q.fig.feel_on or q.has("tea") or q.has("busy") or main.care.has(who) or _had(who) or not _time(who, _left(who, w)):
 			idle[who] = 0.
 			continue
 		idle[who] = idle.get(who, 0.) + dt
@@ -490,6 +501,9 @@ func opening(who: String) -> Array:
 	var v := days.hush.opening(who) + days.glint.opening(who)
 	if v:
 		return v
+	v = _opening(who)
+	return v if v else days.spare.opening(who)
+func _opening(who: String) -> Array:
 	for k in WANTS: # a neighbour who has it before their eyes
 		if WANTS[k].get("beside", {}).has(who) and _busy(k) and now[k].at and _seen(WANTS[k]) and Shop.inside_at(days.s.nests.body(who).get("p", Vector2.ZERO)) == WANTS[k].room and int(main.bond.of(who).said.get(WANTS[k].key + "_by", -1)) != Purse.day():
 			return [WANTS[k].key + "_by", [WANTS[k].beside[who]]]
@@ -506,7 +520,7 @@ func opening(who: String) -> Array:
 			return [w.key + "_told", [_one(l[end(w, d)] if l[0] is Array else l)]]
 	return []
 func asks(who: String) -> Array:
-	return days.hush.asks(who) + days.glint.asks(who) + ([[WANTS[who].ask, "life_with"]] if _busy(who) and not now[who].with and not now[who].said and (now[who].at or not WANTS[who].has("steps")) and _time(who, _left(who, WANTS[who])) else [])
+	return days.hush.asks(who) + days.glint.asks(who) + days.spare.asks(who) + ([[WANTS[who].ask, "life_with"]] if _busy(who) and not now[who].with and not now[who].said and (now[who].at or not WANTS[who].has("steps")) and _time(who, _left(who, WANTS[who])) else [])
 func answer(who: String) -> void:
 	var w: Dictionary = WANTS[who]
 	if not now.has(who):

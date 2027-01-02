@@ -43,6 +43,7 @@ func _go() -> void:
 	await process_frame
 	m.set_process(false)
 	m.begin()
+	m.story.days.life.any = true
 	m.story.stop()
 	m.alone = 999.
 	D = m.story.days

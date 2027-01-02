@@ -89,6 +89,7 @@ func _init() -> void:
 	t = until(func(): return g.body("naru").p.x < 0. and q.p.x < 0. and m.story.days.going.is_empty())
 	ok("and they walk to their evening places: %.0f s" % t, t > 5. and t < 200.)
 	print("담이 and the camera")
+	m.story.days.spare.on = false
 	var d: Dictionary = g.body("dami")
 	for t0 in ["day", "dusk"]:
 		at(Vector2(60, -40))

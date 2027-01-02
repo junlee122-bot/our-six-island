@@ -1475,6 +1475,9 @@ func pick(i: int) -> void:
 	if ask[1] is String and ask[1] == "hush_what":
 		story.days.hush.answer()
 		return
+	if ask[1] is String and ask[1] == "spare_with":
+		story.days.spare.answer(mate.who)
+		return
 	if ask[1] is String and ask[1] == "life_with":
 		story.days.life.answer(mate.who)
 		return

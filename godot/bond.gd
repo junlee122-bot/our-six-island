@@ -250,7 +250,8 @@ func heard() -> void:
 		return
 	var r := of(told.who)
 	if told.key:
-		r.said[told.key] = Purse.day()
+		if not (main.story and main.story.days.spare.heard(told.who, told.key)): # how often, and not when
+			r.said[told.key] = Purse.day()
 		if told.key.begins_with("w-"): # one word about the weather a day
 			r.said.w = Purse.day()
 	if told.key == "reply":
