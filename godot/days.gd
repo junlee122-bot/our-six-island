@@ -149,7 +149,7 @@ func stop(who: String, u := since()) -> String:
 ## For Nests.where: a stop is a place like any other. Somebody who has a chapter for you is where the chapter is.
 func place(who: String) -> String:
 	var k := stop(who)
-	if k == "" and who == "ttukkang" and hush.visits() and not (s.running() and s.who == who or s.ready(who)): # over at 차롱's (hush.gd)
+	if k == "" and who == "ttukkang" and hush.visits() and not (s.running() and s.who == who): # over at 차롱's (hush.gd), for everybody: a chapter of your own waits for her to come home
 		return "tea"
 	if k.begins_with("@"):
 		return "out:" + k

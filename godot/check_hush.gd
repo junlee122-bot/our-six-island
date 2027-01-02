@@ -115,6 +115,40 @@ func visit() -> void:
 	var s := Shop.base("tea") + Hush.STAND
 	var t := Shop.base("tea") + Vector2(Hush.SEAT.ttukkang.tea[0], Hush.SEAT.ttukkang.tea[1])
 	var c := Shop.base("tea") + Vector2(1.55, -1.75)
+	# a chapter of your own that is open moves nobody: she is where everybody sees her, and it waits
+	var t_rec: Dictionary = m.bond.of("ttukkang").duplicate(true)
+	for k in [14, 60]:
+		m.purse.mine().erase("life")
+		H._mine()
+		H.seen = ""
+		morrow()
+		m.bond.of("ttukkang").merge({n = k, story = {done = 3 if k == 60 else 0, day = -1, picks = {}, note = 0}, reached = {"14": 1, "30": 1, "45": 1, "60": 1}, said = {}}, true)
+		at(300.)
+		in_("tea")
+		ok("정 %d, a chapter open: she is at the tea house (%s %s)" % [k, m.story.ready("ttukkang"), Nests.where(m, "ttukkang")], m.story.ready("ttukkang") == k and Shop.inside_at(body("ttukkang").p) == "tea")
+		ok("and is no chapter there", not m.story.asks("ttukkang").any(func(a): return a[1] == "story"))
+		whole("hush.heard")
+		ok("heard with both of them in the room", H.facts.has("hush.heard") and m.bond.of("ttukkang").said.has("hush.heard_saw"))
+		at(1400.)
+		ok("afterwards it can begin: %s" % [Nests.where(m, "ttukkang")], m.story.ready("ttukkang") == k and Nests.where(m, "ttukkang") != "tea")
+	m.purse.mine().erase("life")
+	H._mine()
+	H.seen = ""
+	morrow()
+	at(300.)
+	in_("tea")
+	until(func(): return not H.play.is_empty(), 12.)
+	run(3.)
+	body("ttukkang").p = Shop.base("mend") # wherever else she may be, and for whatever reason
+	run(.2)
+	ok("one of the two is not in the room: no scene, no fact", H.play.is_empty() and not H.facts.has("hush.heard") and H._due() == "")
+	ok("and nobody says she is there", not "hush_here" in H.opening("charong"))
+	m.bond.all()["ttukkang"] = t_rec
+	H.clear()
+	m.purse.mine().erase("life")
+	H._mine()
+	H.seen = ""
+	m.bond.of("charong").said = {}
 	morrow()
 	in_("tea")
 	for w in ["charong", "ttukkang"]:

@@ -329,7 +329,21 @@ func friends() -> void:
 	run(.5)
 	ok("a friend in the shop: she stays at her counter, and the coat front on its stool is the same for both", home_())
 	ok("for a moment", until(func(): return stage() == "", 9.) and home_() and L.done.get(W, -1) != Purse.day())
-	f.here = false
+	for wait in [0., 4., 12., 45.]: # however long they stay, what was begun at the window is as it was
+		f.here = false
+		L.clear()
+		L.idle = {}
+		begin()
+		until(func(): return L.now.get(W, {}).get("i", 0) == 3, 40.)
+		var told: Array = L.now[W].told.duplicate()
+		f.here = true
+		until(func(): return stage() == "" and home_(), 15.)
+		run(wait)
+		ok("a customer of %d seconds: %s" % [wait, L.rest.get(W)], L.rest.get(W, {}).get("i", 0) == 3 and L.rest[W].told == told and L.lie[W].get_child(1).visible)
+		f.here = false
+		L.idle[W] = 0.
+		ok("on from there", begin() and L.now[W].i == 3 and L.now[W].told == told)
+	L.clear()
 	L.idle = {}
 	begin()
 	run(3.)

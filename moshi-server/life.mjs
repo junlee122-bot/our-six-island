@@ -24,12 +24,15 @@ try {
   await turn(false, 300); for (const g of G) await go(g, '', 0, 12); const home = await until(async () => { const l = await at(a); return Math.hypot(l[0] - 36.5, l[1] + 39.1) < 0.1 && l; }, 90000), [x, z] = home || [0, 0]; ok('she has walked home to her forge', home); await go(a, '', x + 0.3, z + 2.4);
   ok('made, before the eyes of one', await until(async () => 'hush.made' in (await facts(c)), 120000)); await nap(500); ok('only theirs', (await saw(a, 'hush.made')) === true && !(await saw(b, 'hush.made')) && !(await saw(c, 'hush.made')));
   await turn(true, 330); await go(a, 'tea', 0.6, 0.9); await go(b, 'tea', -0.8, 1.2); await go(c, '', 20, -36);
-  ok('laid under the cup, once', await until(async () => 'hush.set' in (await facts(c)), 150000)); ok('two have seen it', await until(async () => (await saw(a, 'hush.set')) && (await saw(b, 'hush.set')), 20000)); ok('the third has not', !(await saw(c, 'hush.set')) && same(...(await Promise.all(G.map(facts)))));
+  ok('laid under the cup, once', await until(async () => 'hush.set' in (await facts(c)), 150000)); const both = await until(async () => (await saw(a, 'hush.set')) && (await saw(b, 'hush.set')), 90000); ok('two have seen it, each to its end', both);
+  if (!both) for (const g of [a, b]) console.log('   ', JSON.stringify(await g.gd(`[${H}.play, ${H}.seen, ${H}.owed, ${H}.rest, ${H}.visits(), ${H}._due(), story.days.since(), care, ${H}.still]`))); // what stood in the way
+  ok('the third has not', !(await saw(c, 'hush.set')) && same(...(await Promise.all(G.map(facts)))));
   const e = await k.ask('/owner/export'); ok(`three lines in the copy: ${JSON.stringify(e.lived)}`, e.lived?.length === 3);
   await turn(false, 300); await go(c, 'tea', 0.6, 0.9); await nap(800); ok('whoever comes another day sees it lying there', (await c.gd(`${H}.pad()`)) === 'hush');
   if (old) {
     k.kill(); await nap(600); r = await next(r, true); sleep(r, 330); await serve(old); ok('an older server', await until(async () => (await Promise.all(G.map(on))).every(Boolean), 60000)); await go(a, 'tea', 0.6, 0.9); await go(b, '', 20, -36); await nap(1500);
-    ok('she comes all the same, in one place', await until(async () => { const [x, y] = [await at(a), await at(b)]; return same(x, y) && x[0] > 1000; }, 90000)); // the clock has jumped under them, so she may still be on her way console.log('old', JSON.stringify([await a.gd(`${H}.pad()`), await facts(a), await a.gd(`${H}.here`)])); ok('nothing lies there, nothing is claimed', (await a.gd(`${H}.pad()`)) === '' && same(await facts(a), {})); ok('she has heard it', await until(() => a.gd('bond.of("charong").said.has("hush_old")'), 90000)); ok('and nothing is owed', same(await a.gd(`${H}.owed`), []));
+    ok('she comes all the same, in one place', await until(async () => { const [x, y] = [await at(a), await at(b)]; return same(x, y) && x[0] > 1000; }, 90000)); // the clock has jumped under them, so she may still be on her way
+    ok('nothing lies there, nothing is claimed', (await a.gd(`${H}.pad()`)) === '' && same(await facts(a), {})); ok('she has heard it', await until(() => a.gd('bond.of("charong").said.has("hush_old")'), 90000)); ok('and nothing is owed', same(await a.gd(`${H}.owed`), []));
   }
   for (const [i, g] of G.entries()) ok(`no errors in ${'abc'[i]}: ${g.errors.slice(0, 4).join(' | ')}`, !g.errors.length);
 } catch (x) { k.bad++; console.log('BAD it broke off:', x); console.log(k.log.slice(-800)); }

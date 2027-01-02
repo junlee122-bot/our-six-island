@@ -104,20 +104,20 @@ func _done(id: String) -> bool:
 ## What is there to be played before you now, and by whom; "" for nothing.
 func _due() -> String:
 	_mine()
-	if main.shop.id == "tea" and days.s.nests.body("charong") and _at("charong"):
+	if main.shop.id == "tea" and days.s.nests.body("charong") and _at("charong", "tea"):
 		if visits():
-			return _next() if _at("ttukkang") else ""
+			return _next() if _at("ttukkang", "tea") else ""
 		if _rain() and _may() and not past("hush.set") and not past("hush.cloth") and not (days.since() < VISIT[0] and visits(VISIT[0] + 1.)) and not days.life.now.has("charong") and days.life.done.get("charong", -1) == Purse.day(): # she has listened by herself: now her own cup
 			return "hush.cloth" if past("hush.try") else "hush.try"
 	elif past("hush.heard") and not past("hush.made") and _may() and not visits() and main.sky.time != "night" and main.shop.id in ["", "mend"]:
 		var q: Dictionary = days.s.nests.body("ttukkang")
-		if q and Shop.inside_at(q.p) == main.shop.id and q.p.distance_to(main.P.p) < 7. and _at("ttukkang"):
+		if q and Shop.inside_at(q.p) == main.shop.id and q.p.distance_to(main.P.p) < 7. and _at("ttukkang", main.shop.id):
 			return "hush.made"
 	return ""
-## They stand where they belong, and nobody else has them.
-func _at(who: String) -> bool:
+## They stand where they belong, in this very room, and nobody else has them. Without both of them there is nothing to hear, to end or to have seen.
+func _at(who: String, room: String) -> bool:
 	var q: Dictionary = days.s.nests.body(who)
-	if q.is_empty() or q.get("secret", false) or days.going.has(who) or q.has("deck") or q.act != "idle" or days.s.running() and days.s.who == who or is_same(main.shop.coming.get("q"), q):
+	if q.is_empty() or q.get("secret", false) or days.going.has(who) or q.has("deck") or q.act != "idle" or Shop.inside_at(q.p) != room or days.s.running() and days.s.who == who or is_same(main.shop.coming.get("q"), q):
 		return false
 	var k = Nests.where(main, who)
 	return k is String and not k.begins_with("out:") and k != Nests.BOAT and q.p.distance_to(Nests.spot(main, who, k)[0]) < .4
@@ -136,7 +136,7 @@ func step(dt: float) -> void:
 	_props()
 	if play:
 		var back: bool = play.r == round_() and main.shop.id == play.room
-		if not back or not play.who.all(_at) or play.id != "hush.made" and play.who.size() == 2 and not visits():
+		if not back or not play.who.all(func(w): return _at(w, play.room)) or play.id != "hush.made" and play.who.size() == 2 and not visits():
 			_drop(back or play.r == round_())
 			return
 		_on(dt)
@@ -168,7 +168,7 @@ func _free(all := false) -> void:
 			q.fig.take("")
 		if q:
 			q.fig.grip = false
-			if all and _at(w):
+			if all and _at(w, play.room):
 				q.home = Nests.spot(main, w, Nests.where(main, w))[1]
 	play.cup = false
 	play.on = false
@@ -324,7 +324,7 @@ func opening(who: String) -> Array:
 	if not AFTER.has(who):
 		return []
 	var said: Dictionary = main.bond.of(who).said
-	if main.shop.id == "tea" and visits() and _at("ttukkang") and int(said.get("hush_here", -1)) != Purse.day():
+	if main.shop.id == "tea" and visits() and _at("ttukkang", "tea") and int(said.get("hush_here", -1)) != Purse.day():
 		return ["hush_here", [HERE[who]]]
 	var last := "" # the latest of what you saw
 	for id in AFTER[who]:

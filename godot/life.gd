@@ -170,14 +170,16 @@ func _begin(who: String, w: Dictionary, q: Dictionary, not_this := Vector2.INF) 
 	var at := Vector2.INF if _friends(w) else _pick(who, w, q, not_this)
 	var o := _new(at)
 	o.left = _left(who, w)
+	if at == Vector2.INF: # no place for it just now: from here, then, and only for a moment. That is a thing of its own: what was begun at the window waits as it is
+		o.left = _long(w)
+		now[who] = o
+		_from_here(q, o)
+		return
 	if rest.has(who):
 		for k in ["i", "told", "said", "with", "shown"]:
 			o[k] = rest[who][k]
 		rest.erase(who)
 	now[who] = o
-	if at == Vector2.INF: # no place for it just now: from here, then, and only for a moment
-		_from_here(q, o)
-		return
 	Place.drop_solid(who)
 	o.way = [] if q.p.distance_to(at) < .1 else days.s._round(q.p, at)
 func _from_here(q: Dictionary, o: Dictionary) -> void:
@@ -318,7 +320,7 @@ func _do(who: String, w: Dictionary, q: Dictionary, o: Dictionary) -> void:
 			main.keep()
 		_enough(who, w, q, o)
 func _enough(who: String, w: Dictionary, q: Dictionary, o: Dictionary) -> void:
-	if o.there or not _friends(w) and not w.has("steps"):
+	if o.there or not _friends(w) and not w.has("steps") and not rest.has(who):
 		done[who] = Purse.day()
 		rest.erase(who)
 	if not o.there:
@@ -467,7 +469,7 @@ func knotted(who: String) -> bool:
 	var w: Dictionary = WANTS[who]
 	if done.get(who, -1) == Purse.day():
 		return end(w, Purse.day()) == 0
-	return (now[who].i if now.has(who) else rest[who].i if rest.has(who) else 0) >= w.knot
+	return (now[who].i if now.has(who) and now[who].there else rest[who].i if rest.has(who) else 0) >= w.knot
 
 # ---- a word with them
 func _one(l: Array, day := Purse.day()) -> String:

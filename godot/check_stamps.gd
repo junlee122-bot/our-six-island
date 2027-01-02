@@ -41,7 +41,7 @@ func bare(w := "gangjae") -> void: # somebody of whom nothing is known
 	m.become(w)
 	m.purse.all[w] = Purse.fresh()
 	me().arrive = 3
-	m.stamps.door = ""
+	m.stamps.door = []
 func again() -> Purse: # as it comes back from the disk
 	m.keep()
 	var q := Purse.new()
@@ -75,6 +75,7 @@ func _go() -> void:
 	before()
 	beyond()
 	await by_hand()
+	roundabout()
 	presents()
 	await pages()
 	await she()
@@ -298,6 +299,64 @@ func by_hand() -> void:
 	ok("slept and up again (%s)" % m.nap.step, m.stamps.has("S40"))
 	ok("and ten bring the leaf", got() == TEN and m.stamps.gift(10) and me().stamps.gifts == {"10": Purse.day()})
 	await process_frame
+
+## The same two, by every other way there is to them (the review of 69361868).
+func roundabout() -> void:
+	print("the long way round")
+	var home: String = m.homes.my_home()
+	var h: Dictionary = m.homes.of(m.me.who)
+	h.size = 2
+	h.up = true
+	var fresh := func() -> void:
+		m.go(Vector2(1., 6.5))
+		pass_(.3)
+		bare()
+		m.homes.of(m.me.who).merge({size = 2, up = true}, true)
+		pass_(.3)
+	fresh.call()
+	m.shop.through(home, true)
+	pass_(2.)
+	m.shop.climb(true)
+	pass_(2.)
+	ok("upstairs (%s)" % m.shop.id, m.shop.id.begins_with("up"))
+	m.shop.climb(false)
+	pass_(2.)
+	ok("not by the stairs", m.shop.id == home and not m.stamps.has("S02"))
+	m.shop.through(home, false)
+	pass_(2.)
+	ok("in, up, down and out", m.shop.id == "" and m.stamps.has("S02"))
+	fresh.call()
+	m.go(m.shop.mats[home])
+	pass_(.5)
+	m.shop.through(home, false)
+	pass_(2.)
+	m.shop.through("tea", true)
+	pass_(2.)
+	m.shop.through("tea", false)
+	pass_(2.)
+	ok("the door of a shop is not yours", not m.stamps.has("S02"))
+	m.shop.through(home, true)
+	pass_(2.)
+	ok("out, to the tea house, and home", m.shop.id == home and m.stamps.has("S02"))
+	for theirs in [false, true]:
+		for quick in [true, false]:
+			fresh.call()
+			var k: String = "home%d" % posmod(m.FRIENDS.find(m.me.who) + 1, 9) if theirs else home
+			m.go(m.shop.mats[k])
+			pass_(.5)
+			ok("whose: %s" % k, m.shop.id == k and m.homes.mine() == not theirs)
+			var bed: Dictionary = m.nap.own()
+			if bed.is_empty():
+				ok("a bed in %s" % k, false)
+				continue
+			m.homes.lie_down(bed)
+			pass_(5.)
+			ok("asleep", m.nap.step == "asleep")
+			m.nap.rise()
+			pass_(.3 if quick else 9.)
+			m.stop()
+			pass_(.3)
+			ok("%s, %s: %s" % ["a friend's bed" if theirs else "your own", "up at once" if quick else "with a stretch", m.stamps.has("S40")], m.nap.step == "" and m.stamps.has("S40") == not theirs)
 
 func presents() -> void:
 	print("once")

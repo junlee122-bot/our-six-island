@@ -154,15 +154,15 @@ func falls_open() -> String:
 var stir := false # the corner of the notebook lifts once, when your hands are free
 var beat := 0.
 var was_id := ""
-var door := "" # the last way you went through your own front door: "in", "out"
+var door := [] # the ways you have gone through your own front door on your own feet: "in", "out". What lies between them, upstairs or in the town, takes nothing away
 var sat := 0.
-var bed := ""
+var slept := false # in your own bed, and not yet out of it; a friend's bed is a friend's
 func run(dt: float) -> void:
 	if main.title.visible:
 		was_id = main.shop.id
-		door = ""
+		door = []
 		sat = 0.
-		bed = ""
+		slept = false
 		return
 	beat += dt
 	if beat > 1.:
@@ -171,9 +171,12 @@ func run(dt: float) -> void:
 			main.keep()
 	_door()
 	_seat(dt)
-	if bed == "up" and main.nap.step == "" and not main.going: # slept, and got up by yourself
-		did("S40")
-	bed = main.nap.step
+	if main.nap.step in ["asleep", "stir", "up"]:
+		slept = main.homes.mine()
+	elif main.nap.step == "" and slept: # and up, with a yawn or without
+		slept = false
+		if not main.going:
+			did("S40")
 	if stir and calm():
 		stir = false
 		main.hud.lift("bag")
@@ -186,12 +189,11 @@ func _door() -> void:
 	var home: String = main.homes.my_home()
 	var way := "out" if was_id == home and now == "" else "in" if was_id == "" and now == home else ""
 	was_id = now
-	if way == "" or main.shop.going.is_empty() or main.nap.step != "" or main.story.arrival.due(): # carried, not walked
-		door = ""
+	if way == "" or way in door or main.shop.going.is_empty() or main.nap.step != "" or main.story.arrival.due(): # another door, or carried and not walked
 		return
-	if door and door != way:
+	door.append(way)
+	if door.size() == 2:
 		did("S02")
-	door = way
 func _seat(dt: float) -> void:
 	var P = main.P
 	var on: bool = P.act == "lean" or P.act == "sit" and P.fig.pose == "chair" and not main.shop.inside() and not main.near_bench().is_empty() and not main.talking

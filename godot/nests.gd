@@ -119,7 +119,7 @@ static func where(m: Node3D, who: String):
 		"charong":
 			return "tea" if t == "day" else "pantry"
 		"ttukkang":
-			return "mend" if t == "night" or m.sky.weather in ["rain", "snow"] and not (m.story and m.story.ready(who) and Tales.room_for(who, m.story.ready(who)) == "") else "" # in the rain she waits outside all the same, if she has something to tell you
+			return "mend" if t == "night" or m.sky.weather in ["rain", "snow"] and not (m.net.url == "" and m.story and m.story.ready(who) and Tales.room_for(who, m.story.ready(who)) == "") else "" # in the rain she waits outside all the same, if she has something to tell you; with others on the island she stands where they all see her, and it waits for a drier hour
 		"fortune":
 			return "prow" if t == "night" and odd and not (m.story and (m.story.arrival.stage or m.story.arrival.old)) else ""
 		"volibas":
